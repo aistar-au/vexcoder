@@ -152,8 +152,52 @@ jobs:
               errors.append("Unindexed ADR files:\n" + "\n".join(sorted(expected - seen)))
           if seen - expected:
               errors.append("Invalid ADR index links:\n" + "\n".join(sorted(seen - expected)))
+          # A historical copy must not coexist with the authoritative primary ADR.
+          # Named amendment records are separate and require a primary ADR.
+          def classify_adr_files(paths):
+              primaries = {}
+              amendments = {}
+              invalid_names = []
+              for path in paths:
+                  match = re.fullmatch(
+                      r"(?:completed/)?ADR-(\d{3})-([a-z0-9][a-z0-9-]*)\.md",
+                      path,
+                  )
+                  if not match:
+                      invalid_names.append(path)
+                      continue
+                  number, slug = match.groups()
+                  target = amendments if slug.startswith("amendment-") else primaries
+                  target.setdefault(number, []).append(path)
+              return primaries, amendments, invalid_names
+
+          primaries, amendments, invalid_names = classify_adr_files(expected)
+          for path in sorted(invalid_names):
+              errors.append(f"ADR filename does not match ADR-NNN-slug.md: {path}")
+          for number, owners in sorted(primaries.items()):
+              if len(owners) != 1:
+                  errors.append(f"ADR-{number} has {len(owners)} primary files: {owners}")
+          for number, amendment_paths in sorted(amendments.items()):
+              if number not in primaries:
+                  errors.append(
+                      f"ADR-{number} has amendments without a primary record: "
+                      + ", ".join(sorted(amendment_paths))
+                  )
+
+          # Executable negative and positive regression fixtures for identity policy.
+          duplicate_fixture, _, _ = classify_adr_files({
+              "ADR-099-current.md", "completed/ADR-099-historical.md"
+          })
+          amendment_fixture, _, _ = classify_adr_files({
+              "ADR-099-current.md", "ADR-099-amendment-2026-12-11.md"
+          })
+          if len(duplicate_fixture.get("099", [])) != 2:
+              errors.append("Duplicate-primary regression fixture was not detected")
+          if len(amendment_fixture.get("099", [])) != 1:
+              errors.append("Amendment regression fixture incorrectly became a primary")
+
           if errors:
               print("\n".join(errors), file=sys.stderr)
               sys.exit(1)
-          print(f"Verified {len(listed)} ADR files and amendments in the index.")
+          print(f"Verified {len(listed)} ADR files, {len(primaries)} unique primary decisions, and amendments.")
           PY

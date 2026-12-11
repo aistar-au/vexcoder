@@ -13,3 +13,7 @@
 ## Current conformance note (2026-12-11)
 
 The ingress cutover was completed historically, but [the published schema](../schemas/runtime_envelope_v1.json) still requires `turn` while the [Rust API](../src/runtime/json_handoff.rs) emits `pulse`. [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md), [#451](https://github.com/aistar-au/vexcoder/issues/451), and [#452](https://github.com/aistar-au/vexcoder/issues/452) govern current schema and tool-result verification. Historical completion does not establish present wire conformance.
+
+## Serialization references retained from the historical record
+
+- [`serde_json`](https://docs.rs/serde_json) — envelope serialization and the [JSON standard, RFC 8259](https://www.rfc-editor.org/rfc/rfc8259).

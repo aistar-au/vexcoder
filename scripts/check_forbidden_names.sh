@@ -327,12 +327,9 @@ scan_tone_targets() {
       --glob '!adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md' \
       --glob '!adr/completed/ADR-004-runtime-seam-headless-first.md' \
       --glob '!adr/completed/ADR-006-runtime-mode-contracts.md' \
-      --glob '!adr/completed/ADR-013-tui-completion-deployment-plan.md' \
       --glob '!adr/completed/ADR-017-append-single-session-runtime.md' \
-      --glob '!adr/completed/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md' \
       --glob '!adr/completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md' \
       --glob '!adr/completed/ADR-020-looping-architecture-enriched-response-correctness.md' \
-      --glob '!adr/completed/ADR-027-full-screen-tui-command-session-capture.md' \
       "$pattern" "$@" | sed 's#\\#/#g'
     return
   fi
@@ -350,12 +347,9 @@ _TONE_EXCLUDES = {
     "adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md",
     "adr/completed/ADR-004-runtime-seam-headless-first.md",
     "adr/completed/ADR-006-runtime-mode-contracts.md",
-    "adr/completed/ADR-013-tui-completion-deployment-plan.md",
     "adr/completed/ADR-017-append-single-session-runtime.md",
-    "adr/completed/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md",
     "adr/completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md",
     "adr/completed/ADR-020-looping-architecture-enriched-response-correctness.md",
-    "adr/completed/ADR-027-full-screen-tui-command-session-capture.md",
 }
 pattern = re.compile(sys.argv[1], re.IGNORECASE)
 roots = [Path(arg) for arg in sys.argv[2:]]

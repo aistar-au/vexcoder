@@ -128,3 +128,9 @@ The merge commit for [PR #446](https://github.com/aistar-au/vexcoder/pull/446) c
 The [documentation workflow](../.github/workflows/doc-ref-check.yml) compares the complete path set to `git ls-files`, rejects duplicate or missing entries, checks row numbers and canonical raw URLs, and checks the declared count. Earlier header-only validation could report success despite missing most rows.
 
 R1 and R2 are implemented. The May 2026 observations and follow-up items are retained for historical traceability; those remaining improvements have not been declared implemented.
+
+## Amendment 2026-12-11 — One primary record per ADR number
+
+The [ADR index](ADR-README.md) now references one authoritative primary file per decision number, whether in `adr/` or `adr/completed/`. The five superseded copies of ADR-013, ADR-018, ADR-025, ADR-026 and ADR-027 were retired from the tracked tree after their unique references were retained; the earlier text remains in [the pre-cleanup Git revision](https://github.com/aistar-au/vexcoder/tree/d18b8f6c9b996375cb2d8859f60cd6b1e864a232/adr/completed).
+
+The [documentation verification workflow](../.github/workflows/doc-ref-check.yml) compares the current ADR inventory to the index and rejects repeated primary decision numbers across directories. Named `ADR-NNN-amendment-*.md` entries remain permitted, with a corresponding primary record required. The workflow also exercises two synthetic cases: a repeated primary ID must be rejected, while a separate amendment must not count as another primary record.
