@@ -10,13 +10,14 @@ pub(crate) fn init_repo(path: &Path) {
     run(path, &["config", "user.name", "fixture"]);
     run(path, &["config", "user.email", "fixture@example.invalid"]);
     run(path, &["config", "commit.gpgsign", "false"]);
+    run(path, &["config", "core.autocrlf", "false"]);
     std::fs::write(path.join("tracked.txt"), "base\n").unwrap();
     std::fs::write(path.join(".gitignore"), ".vex/\nignored.txt\n").unwrap();
     run(path, &["add", "--", "tracked.txt", ".gitignore"]);
     run(path, &["commit", "-m", "fixture base"]);
 }
 
-fn run(path: &Path, args: &[&str]) {
+pub(crate) fn run(path: &Path, args: &[&str]) {
     let mut command = Command::new("git");
     command.current_dir(path).args(args);
     for key in [

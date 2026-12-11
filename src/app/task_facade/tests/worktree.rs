@@ -42,12 +42,23 @@ fn delegate(f: &Fixture) -> String {
     .session_task_id
 }
 
-#[test]
-fn facade_release_and_status_cannot_complete_a_dirty_worktree() {
+#[rstest::rstest]
+#[case(false)]
+#[case(true)]
+fn facade_release_and_status_cannot_complete_a_dirty_worktree(#[case] autocrlf: bool) {
     let _guard = crate::test_support::ENV_LOCK.blocking_lock();
     let f = Fixture::new();
+    crate::test_support::git::run(
+        f.repo.path(),
+        &[
+            "config",
+            "core.autocrlf",
+            if autocrlf { "true" } else { "false" },
+        ],
+    );
     let id = delegate(&f);
     let lease = f.manager.load(&id).unwrap();
+    let original = std::fs::read(lease.path.join("tracked.txt")).unwrap();
     std::fs::write(lease.path.join("tracked.txt"), "preserve task history").unwrap();
     assert!(facade_release_session_task(f.repo.path(), &id).is_err());
     assert!(facade_update_session_task_status(f.repo.path(), &id, "completed").is_err());
@@ -62,7 +73,7 @@ fn facade_release_and_status_cannot_complete_a_dirty_worktree() {
         std::fs::read_to_string(lease.path.join("tracked.txt")).unwrap(),
         "preserve task history"
     );
-    std::fs::write(lease.path.join("tracked.txt"), "base\n").unwrap();
+    std::fs::write(lease.path.join("tracked.txt"), original).unwrap();
     assert!(facade_release_session_task(f.repo.path(), &id).unwrap());
     assert_eq!(
         facade_get_session_task(f.repo.path(), &id)

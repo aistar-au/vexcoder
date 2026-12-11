@@ -60,7 +60,7 @@ fn moved_worktree_is_preserved_and_repaired_only_with_owned_identity() {
         "base\n"
     );
     let repaired = f.manager.repair(&lease.task_id, &moved).unwrap();
-    assert_eq!(repaired.path, std::fs::canonicalize(&moved).unwrap());
+    assert_eq!(repaired.path, dunce::canonicalize(&moved).unwrap());
     f.manager.release(&lease.task_id).unwrap();
 }
 
@@ -104,7 +104,7 @@ fn nul_porcelain_preserves_newline_repository_paths() {
     std::fs::create_dir(&root).unwrap();
     init_repo(&root);
     let records = git::worktrees(&root).unwrap();
-    assert_eq!(records[0].path, std::fs::canonicalize(root).unwrap());
+    assert_eq!(records[0].path, dunce::canonicalize(root).unwrap());
 }
 
 #[cfg(unix)]

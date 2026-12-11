@@ -18,18 +18,11 @@ use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+mod config_fixture;
 mod protocol;
+mod token_budget;
 
-fn local_stream_test_config(url: String, protocol: ModelProtocol) -> crate::config::Config {
-    let mut config = crate::config::Config::default_for_tui();
-    config.model_name = "local/test-model".to_string();
-    config.model_url = url;
-    config.model_token = None;
-    config.model_backend = ModelBackendKind::LocalRuntime;
-    config.model_protocol = protocol;
-    config.tool_call_mode = ToolCallMode::Structured;
-    config
-}
+use config_fixture::local_stream_test_config;
 
 fn single_user_message(text: &str) -> Vec<ApiMessage> {
     vec![ApiMessage {

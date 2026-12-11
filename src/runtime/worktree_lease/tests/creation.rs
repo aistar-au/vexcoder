@@ -28,11 +28,11 @@ fn external_state_and_nested_repository_record_real_branch_identity() {
     assert_eq!(lease.base_oid, base);
     assert_eq!(
         lease.repository_root,
-        std::fs::canonicalize(f.repo.path()).unwrap()
+        dunce::canonicalize(f.repo.path()).unwrap()
     );
     assert_eq!(
         lease.common_dir,
-        std::fs::canonicalize(f.repo.path().join(".git")).unwrap()
+        dunce::canonicalize(f.repo.path().join(".git")).unwrap()
     );
     assert_eq!(
         std::fs::read_to_string(lease.path.join("tracked.txt")).unwrap(),
