@@ -16,7 +16,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 5 | `.github/workflows/arch-contracts.yml` | 43 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/arch-contracts.yml> |
 | 6 | `.github/workflows/ci.yml` | 336 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/ci.yml> |
 | 7 | `.github/workflows/deny.yml` | 55 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/deny.yml> |
-| 8 | `.github/workflows/doc-ref-check.yml` | 203 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/doc-ref-check.yml> |
+| 8 | `.github/workflows/doc-ref-check.yml` | 213 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/doc-ref-check.yml> |
 | 9 | `.github/workflows/docs-build-and-deploy.yml` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build-and-deploy.yml> |
 | 10 | `.github/workflows/docs-build.yml` | 46 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build.yml> |
 | 11 | `.github/workflows/hosted-agent-setup-checks.yml` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/hosted-agent-setup-checks.yml> |
