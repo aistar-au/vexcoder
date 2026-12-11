@@ -89,7 +89,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-009](completed/ADR-009-runtime-core-tui-interaction-contract.md) | TUI interaction contract | Accepted |
 | [ADR-010](completed/ADR-010-runtime-core-tui-viewport-and-transcript.md) | TUI viewport and transcript | Accepted |
 | [ADR-011](completed/ADR-011-runtime-core-tui-render-loop-and-lifecycle.md) | TUI render loop and lifecycle | Accepted |
-| [ADR-012](completed/ADR-012-runtime-core-tui-deployment-gate.md) | TUI deployment gate | Accepted |
+| [ADR-012](completed/ADR-012-runtime-core-tui-deployment-gate.md) | Historical TUI deployment requirement | Historical acceptance; launch flag and test no longer in current tree |
 | [ADR-013](completed/ADR-013-tui-completion-deployment-plan.md) | TUI completion and deployment plan | Accepted |
 | [ADR-014](completed/ADR-014-runtime-core-policy-dedup-and-enforcement.md) | Policy dedup and enforcement | Accepted |
 | [ADR-015](completed/ADR-015-local-endpoint-text-protocol-default.md) | Local endpoint text-protocol default | Accepted |
@@ -97,7 +97,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-017](completed/ADR-017-append-single-session-runtime.md) | Append single-session runtime | Deprecated by ADR-018 |
 | [ADR-018](completed/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md) | Managed TUI scrollback | Deprecated by ADR-027 |
 | [ADR-019](completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md) | ADR-018 correctness cutover | Deprecated by ADR-027 |
-| [ADR-020](completed/ADR-020-looping-architecture-enriched-response-correctness.md) | Looping architecture enriched response | Accepted |
+| [ADR-020](completed/ADR-020-looping-architecture-enriched-response-correctness.md) | Historical enriched-response decision | Historical acceptance; current evidence fidelity under ADR-052 and #450 |
 | [ADR-025](completed/ADR-025-runtime-json-handoff-contract.md) | Runtime JSON handoff contract | Complete |
 | [ADR-026](completed/ADR-026-localapiserver-transport-binding.md) | LocalApiServer transport binding | Complete |
-| [ADR-027](completed/ADR-027-full-screen-tui-command-session-capture.md) | Full-screen TUI command-session capture | Accepted |
+| [ADR-027](completed/ADR-027-full-screen-tui-command-session-capture.md) | Historical full-screen TUI design | Current inline behaviour is defined by ADR-031 and ADR-053 |

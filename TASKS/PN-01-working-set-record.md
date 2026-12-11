@@ -147,8 +147,7 @@ Crate APIs used (docs.rs only): `schemars::JsonSchema`, `schemars::schema_for!`.
 
 ## Phase 5 — agent-join merge (`JoinIndex`)
 
-**Status:** Batch 4 (this PR). ADR-046 JSONL routes stay. Do not rewrite
-`src/state/conversation/history.rs` in this change.
+**Status:** Phase 5 merged in [PR #447](https://github.com/aistar-au/vexcoder/pull/447) on 2026-09-09. ADR-046 JSONL routes remain in place. This work item is a historical implementation receipt; later tool-evidence continuity work is separately tracked by [#454](https://github.com/aistar-au/vexcoder/issues/454).
 
 ### Net change
 

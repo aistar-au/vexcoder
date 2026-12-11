@@ -1,10 +1,10 @@
 # ADR-051 Agent Implementation Guide: Context Continuity
 
-This document details the active work for **ADR-051: Durable Working-Set Record and Context Continuity**. It is the guide for retained, superseded, and added APIs, and the crate documentation that drives this change.
+This document records the implementation of **ADR-051: Durable Working-Set Record and Context Continuity** and the retained, superseded, and added API interfaces. Phases 1–5 were merged through [PR #447](https://github.com/aistar-au/vexcoder/pull/447); [ADR-052](../adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) governs subsequent canonical tool-evidence work.
 
 ## 1. Active Work Overview
 
-The repository is executing a 5-phase implementation plan for fragmented context construction. Each phase is an isolated, testable batch. Do not fold later phases into an earlier batch.
+The repository implemented five independently reviewed phases for context continuity. Future modifications must preserve their individual test cases and the source interfaces listed below.
 
 **Primary Checklist:** `TASKS/PN-01-working-set-record.md`
 **Architectural Decision:** `adr/ADR-051-durable-working-set-record-and-context-continuity.md`
@@ -58,12 +58,12 @@ The decisions in ADR-051 are directly informed by researching managed provider A
 
 ## 5. Batching Strategy
 
-To keep CI green and changes reviewable, ADR-051 is divided into 5 PR batches. **Do not combine these phases into a single PR.**
+For traceability, ADR-051 was implemented in four PR batches covering five phases. The source and test references below define the shipped boundaries.
 
 1.  **Batch 1 (PR #444, merged):** Schema (`schemars`), Persistence, and Token Accuracy (`tiktoken`).
 2.  **Batch 2 (PR #445, merged):** Hierarchical Instructions & Memory Candidates.
 3.  **Batch 3 (PR #446, merged):** Restore the next request from `WorkingSetRecord` on `/resume` and `/compact` (`reset_conversation_window` is no longer called on those paths).
-4.  **Batch 4 (this PR):** Agent-join merge via `JoinIndex`. JSONL ADR-046 routes stay. `poll_fan_out_join` writes `JoinSummary.supersedes`. `facade_poll_join` calls `apply_join_outcome`. `StateEnvelope` is the internal read API. Do not restore `loro` / `PeerMergeDoc`. Do not drive join replace from `PeerMessageKind`.
+4.  **Batch 4 (PR #447 merged):** Agent-join merge via `JoinIndex`. JSONL ADR-046 routes stay. `poll_fan_out_join` writes `JoinSummary.supersedes`. `facade_poll_join` calls `apply_join_outcome`. `StateEnvelope` is the internal read API. Do not restore `loro` / `PeerMergeDoc`. Do not drive join replace from `PeerMessageKind`.
 
 ## 6. Phase 5 production call graph (do not reintroduce unused join surface)
 

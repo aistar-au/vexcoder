@@ -44,7 +44,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 33 | `TASKS/PM-03-code-search.md` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-03-code-search.md> |
 | 34 | `TASKS/PM-04-auto-memory.md` | 113 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-04-auto-memory.md> |
 | 35 | `TASKS/PM-05-crate-boundaries-and-tool-calls.md` | 81 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-05-crate-boundaries-and-tool-calls.md> |
-| 36 | `TASKS/PN-01-working-set-record.md` | 203 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PN-01-working-set-record.md> |
+| 36 | `TASKS/PN-01-working-set-record.md` | 202 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PN-01-working-set-record.md> |
 | 37 | `TASKS/PR-347-ratatui-native-followup.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-347-ratatui-native-followup.md> |
 | 38 | `TASKS/PR-348-transcript-first-debug.md` | 105 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-348-transcript-first-debug.md> |
 | 39 | `TASKS/PR-390-detached-worktree-skill-bootstrap-followup.md` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-390-detached-worktree-skill-bootstrap-followup.md> |

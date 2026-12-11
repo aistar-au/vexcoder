@@ -19,14 +19,14 @@
 1. **Identify task** — Check `adr/` for open architecture decisions.
 2. **Anchor test** — Every task has exactly one failing Rust test before work begins. No anchor, no work.
 3. **Module isolation** — Work is confined to the `Target File` named in the task checklist (± one helper file).
-4. **Verification** — Success is `cargo test <anchor_name>` passing, `cargo nextest run` staying green for the branch, plus `cargo test --all-targets` showing no regressions.
+4. **Verification** — Record successful exit codes for the named anchor test, `cargo nextest run`, and `cargo test --all-targets`, and provide the exact tested revision and CI job results.
 
 Runtime mode additions and naming-policy changes require explicit confirmation before implementation or documentation. See ADR-007.
 Primary production work path is runtime-core only: `Runtime<M>::run` → `RuntimeMode::on_user_input` → `RuntimeContext::start_pulse`.
 Alternate app-owned work channels are forbidden in production paths.
-Runtime-core ratatui TUI behavior must conform to ADR-009, ADR-010, and ADR-011 before merge.
-Runtime-core TUI deployment is gated by ADR-012; no deploy if any ADR-012 item is unmet.
-Architecture gates enforcing ADR-007 must remain green:
+The archived ADR-009–013 records describe historical TUI rollout decisions. Current inline Ratatui rendering follows [ADR-031](adr/ADR-031-operator-surface-ui-overhaul.md), [ADR-041](adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md) and [ADR-053](adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md). Production acceptance requires the [#449](https://github.com/aistar-au/vexcoder/issues/449) PTY and scrollback tests **after** the internal tool-result contract from [ADR-052](adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) and [#455](https://github.com/aistar-au/vexcoder/issues/455) is verified. The old `--ui` flag and `tests/tui_integration.rs` requirement are not present in the current tree.
+
+The ADR-007 routing checks require successful execution:
 `bash scripts/check_no_alternate_routing.sh`
 `bash scripts/check_forbidden_imports.sh`
 Tests that mutate process environment variables must hold `crate::test_support::ENV_LOCK`; `cargo test --all-targets` must pass without `--test-threads=1`. Keep `.git/hooks/pre-push` installed and wired to `cargo nextest run` for every local push so nextest uses its default cross-platform concurrency. The `ci` workflow runs 8 parallel jobs (lint, clippy, nextest, doctest, test-all-targets on Ubuntu; clippy+fmt, test, package on Windows) with cargo registry and build-artifact caching.
@@ -49,8 +49,8 @@ naming-policy changes.
 ## Language and PR Hygiene
 
 Use neutral repository-approved status terms in docs, ADRs, plans, PR text, and
-agent-authored notes. Keep `bash scripts/check_forbidden_names.sh` green and
-treat that gate as authoritative for wording that must not ship.
+agent-authored notes. Require `bash scripts/check_forbidden_names.sh` to exit successfully and
+treat its exact prohibited-term diagnostics as authoritative.
 
 When describing the operator surface in prose, prefer `CLI`, `CLI app`, or
 `surface` over the generic host-app noun (banned, see `check_forbidden_names.sh`)
