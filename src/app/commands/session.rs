@@ -294,14 +294,21 @@ impl TuiMode {
         }
     }
     pub(crate) fn handle_compact_command(&mut self, ctx: &mut RuntimeContext) {
-        use crate::runtime::ContextCompactionRecord;
+        use crate::runtime::{ContextCompactionRecord, NoticeSeverity};
+
+        let Some(record) = self.write_working_set_sidecar() else {
+            self.push_document_notice(
+                "[compact] working-set save failed. Session history was preserved.".to_string(),
+                NoticeSeverity::Warning,
+            );
+            return;
+        };
+
         let task_id = self.task_doc.info.id.clone();
         let turns_before = self.task_doc.completed_turns.len();
         let turn_index = turns_before;
         self.active_edit_loop = None;
         ctx.reset_session_tokens();
-
-        let written = self.write_working_set_sidecar();
 
         self.task_doc
             .context_compaction
@@ -314,11 +321,7 @@ impl TuiMode {
 
         self.task_doc.completed_turns.clear();
         self.persist_task_document();
-        if let Some(record) = written {
-            ctx.seed_from_working_set(record);
-        } else {
-            ctx.clear_conversation();
-        }
+        ctx.seed_from_working_set(record);
         self.reset_session_surface();
         self.push_history_line(format!(
             "[compacted: {turns_before} pulse(s) cleared; task {task_id} continues]"

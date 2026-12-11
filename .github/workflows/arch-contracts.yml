@@ -18,6 +18,7 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           AUTH="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
@@ -25,6 +26,13 @@ jobs:
           git remote add origin "https://github.com/${REPO}.git"
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch --depth=1 origin "$SHA"
           git checkout --detach FETCH_HEAD
+          if [[ -z "$BASE" || "$BASE" == 0000000000000000000000000000000000000000 ]]; then
+            git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch --deepen=1 origin "$SHA"
+            BASE="$(git rev-parse HEAD^)"
+          else
+            git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch --depth=1 origin "$BASE"
+          fi
+          printf 'VEX_TEST_MODULE_BASE=%s\n' "$BASE" >> "$GITHUB_ENV"
 
       - name: Install Rust
         run: |
@@ -39,5 +47,6 @@ jobs:
       - name: Run architecture gate targets
         run: |
           make check-arch
+          python3 scripts/check_test_module_growth.py "$VEX_TEST_MODULE_BASE"
           make check-disk-policy
           make test-targets
