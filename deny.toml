@@ -53,6 +53,8 @@ reason = "proc-macro-error2 is unmaintained; pulled transitively via tabled_deri
 
 [[advisories.ignore]]
 id = "RUSTSEC-2026-0543"
+expiry = "2027-02-15"
+allow = ["vexcoder@0.1.0-rc.9", "schemars@1.2.2", "oauth2@4.4.2"]
 reason = "chrono 0.4.44 is unmaintained (INFO, no security vulnerability, no patched release). Required by vexcoder, schemars (chrono04), and unconditionally by oauth2 (public DateTime<Utc> API; upstream ramosbugs/oauth2-rs#351 requires a breaking major release for jiff 1.0). Tracked in #462 (review by 2027-02-15): migrate vexcoder+schemars to jiff and remove once oauth2 drops chrono."
 
 [bans]

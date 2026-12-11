@@ -128,7 +128,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 117 | `clippy.toml` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/clippy.toml> |
 | 118 | `crates/vexcoder-api-types/Cargo.toml` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/crates/vexcoder-api-types/Cargo.toml> |
 | 119 | `crates/vexcoder-api-types/src/lib.rs` | 406 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/crates/vexcoder-api-types/src/lib.rs> |
-| 120 | `deny.toml` | 97 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/deny.toml> |
+| 120 | `deny.toml` | 103 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/deny.toml> |
 | 121 | `docs/src/SUMMARY.md` | 6 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/SUMMARY.md> |
 | 122 | `docs/src/commands.md` | 385 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
 | 123 | `docs/src/config-update.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
