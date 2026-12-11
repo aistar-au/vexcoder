@@ -1,6 +1,6 @@
 # ADR-053: Ratatui Inline Viewport and Scrollback Integrity
 
-**Status:** Accepted; implementation pending ([#449](https://github.com/aistar-au/vexcoder/issues/449))
+**Status:** Active (decision accepted; implementation and CI verification pending) ([#449](https://github.com/aistar-au/vexcoder/issues/449))
 **Chain:** ADR-027, ADR-041, ADR-052
 
 ## Context

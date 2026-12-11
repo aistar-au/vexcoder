@@ -1,6 +1,6 @@
 # ADR-049: Shared Prefix Prompt Caching and Fork Controls
 
-**Status:** Proposed  
+**Status:** Active (shared-prefix rendering and cache hints exist; remaining validation pending)  
 **Chain:** ADR-030, ADR-032, ADR-033, ADR-045
 
 ## Context
@@ -62,3 +62,7 @@ The same reasoning applies to the fork affordance. Slash commands remain necessa
 
 - [Crossterm 0.29 Event Module](https://docs.rs/crossterm/0.29.0/crossterm/event/index.html)
 
+
+## Implementation assessment (2026-12-11)
+
+[`ContextAssembler::render_shared_prefix`](../src/runtime/context_assembler/mod.rs) and [`ApiMessage.cache_hint`](../crates/vexcoder-api-types/src/lib.rs) are in current source. This is an implemented portion of the proposed design rather than a new feature. The end-to-end cache-prefix lifetime, prompt changes after compaction and fork-control user interface still require executable verification before this decision can be marked complete. Follow [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) when cache context includes tool-evidence references.

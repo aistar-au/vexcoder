@@ -1,6 +1,6 @@
 # ADR-052: Canonical Tool Evidence and Internal API Conformance
 
-**Status:** Accepted; implementation pending ([#450](https://github.com/aistar-au/vexcoder/issues/450))
+**Status:** Active (decision accepted; implementation and CI verification pending) ([#450](https://github.com/aistar-au/vexcoder/issues/450))
 **Chain:** ADR-025, ADR-045, ADR-051
 
 ## Context

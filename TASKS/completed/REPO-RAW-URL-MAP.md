@@ -99,8 +99,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 88 | `adr/ADR-047-amendment-2026-05-03.md` | 51 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-05-03.md> |
 | 89 | `adr/ADR-047-block-delta-protocol-discovery-dual-protocol-support.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-block-delta-protocol-discovery-dual-protocol-support.md> |
 | 90 | `adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md> |
-| 91 | `adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md` | 64 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md> |
-| 92 | `adr/ADR-050-doc-codepath-drift-detection.md` | 122 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-050-doc-codepath-drift-detection.md> |
+| 91 | `adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md> |
+| 92 | `adr/ADR-050-doc-codepath-drift-detection.md` | 130 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-050-doc-codepath-drift-detection.md> |
 | 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 409 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
 | 94 | `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
 | 95 | `adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md> |

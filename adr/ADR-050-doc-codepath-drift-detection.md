@@ -1,6 +1,6 @@
 # ADR-050: Doc-Codepath and Context Drift Detection
 
-**Status:** Proposed
+**Status:** Active (single file map and path-membership check implemented; other follow-ups pending)
 **Chain:** ADR-028 (module sharding), ADR-049 (shared-prefix prompt caching)
 **PR:** #435 (`work/vexcoder-transcript-ansi-overstrike`)
 
@@ -8,7 +8,7 @@
 
 Agent runs that depend on the repository's documented file map repeatedly resolve symbols at obsolete paths and re-read files that the manifest fails to enumerate. The cost is two-fold: redundant tool rounds during context assembly, and incorrect base anchors during edit planning.
 
-Two manifests describe the repository today. `CONTRIBUTING.md` carries an inline raw-URL table covering 96 paths. `TASKS/completed/REPO-RAW-URL-MAP.md` carries the canonical 417-row table validated by `.github/workflows/doc-ref-check.yml`.
+The following findings describe the May 2026 audit baseline, when `CONTRIBUTING.md` still carried a separate source-path table and the canonical map contained 417 entries. Current enforcement and corrections are recorded in the December 2026 amendment below.
 
 A line-by-line audit of merged PRs #428, #429, #431, #433, #434 against both manifests yields the following invariants and drift cases.
 
@@ -74,7 +74,7 @@ The literature on documentation drift treats freshness metrics (file age, count 
 ## Consequences
 
 - This PR updates `REPO-RAW-URL-MAP.md` for the five `stream_ingress` paths and ADR-049, and removes the replaced `eventsource` rows from the canonical manifest.
-- A subsequent PR MUST land the membership check in `doc-ref-check.yml`. It SHOULD also reduce or remove the inline table from `CONTRIBUTING.md` so there is one canonical path manifest.
+- Implemented on 2026-12-11: the documentation workflow now checks every tracked path and raw URL against the map. The competing source-path table in `CONTRIBUTING.md` has been replaced with a small entrypoint list and the canonical reference.
 - Agent profiles whose prompts hard-code path lists become drift surfaces. Either the lists are regenerated from the manifest at release time, or the prompts are reduced to module-root references and a pointer to the manifest.
 
 ## References
@@ -120,3 +120,11 @@ The remaining recommendations are scoped to subsystems outside this PR's stated 
 - LOOP-1: Liu et al., *Lost in the Middle: How Language Models Use Long Contexts* (arXiv:2307.03172) — context-position degradation.
 - LOOP-2: The model vendor's *advanced tool use* guidance — automatic tool-result clearing for long-session loop mitigation.
 - CACHE-1: Upstream prompt-caching documentation — 5-minute / 1-hour TTLs, 20-block lookback, prefix-invariance rules.
+
+## Amendment 2026-12-11 — Complete file inventory restored and membership verified
+
+The merge commit for [PR #446](https://github.com/aistar-au/vexcoder/pull/446) contained a complete file map of 430 entries matching its 430 tracked files. [PR #447](https://github.com/aistar-au/vexcoder/pull/447) changed this map to one entry, while the repository's tracked files increased. The [restoration commit](https://github.com/aistar-au/vexcoder/commit/315f73285511e6e5b8bd788d3fae629bb014c743) recovered the 430 historical entries, included the 10 subsequent tracked files and updated line counts for changed paths.
+
+The [documentation workflow](../.github/workflows/doc-ref-check.yml) compares the complete path set to `git ls-files`, rejects duplicate or missing entries, checks row numbers and canonical raw URLs, and checks the declared count. Earlier header-only validation could report success despite missing most rows.
+
+R1 and R2 are implemented. The May 2026 observations and follow-up items are retained for historical traceability; those remaining improvements have not been declared implemented.
