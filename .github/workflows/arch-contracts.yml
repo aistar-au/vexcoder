@@ -18,6 +18,7 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           AUTH="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
@@ -25,6 +26,8 @@ jobs:
           git remote add origin "https://github.com/${REPO}.git"
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch --depth=1 origin "$SHA"
           git checkout --detach FETCH_HEAD
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch --depth=1 origin "$BASE"
+          printf 'VEX_TEST_MODULE_BASE=%s\n' "$BASE" >> "$GITHUB_ENV"
 
       - name: Install Rust
         run: |
@@ -39,5 +42,40 @@ jobs:
       - name: Run architecture gate targets
         run: |
           make check-arch
+          python3 scripts/check_test_module_growth.py "$VEX_TEST_MODULE_BASE"
           make check-disk-policy
           make test-targets
+
+  tool-evidence-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AUTH="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git init .
+          git remote add origin "https://github.com/${REPO}.git"
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch --depth=1 origin "$SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.93.1 --profile minimal
+          rustup default 1.93.1
+
+      - name: Verify served schema, emitted SSE, and compaction retry
+        env:
+          VEX_MODEL_TOKEN: ""
+        run: |
+          set -euo pipefail
+          export VEX_TOOL_EVIDENCE_CAPTURE="$RUNNER_TEMP/tool-evidence-capture.json"
+          cargo test --locked --lib server::tests::tool_evidence_contract::capture_tool_evidence_contract_sse -- --exact
+          cargo test --locked --lib app::tests::session::compact::compact_keeps_completed_turns_when_working_set_write_fails -- --exact | tee "$RUNNER_TEMP/compaction-contract.log"
+          grep -F "test app::tests::session::compact::compact_keeps_completed_turns_when_working_set_write_fails ... ok" "$RUNNER_TEMP/compaction-contract.log"
+          python3 -m venv "$RUNNER_TEMP/tool-evidence-python"
+          "$RUNNER_TEMP/tool-evidence-python/bin/python" -m pip install 'jsonschema==4.26.0' 'rfc3339-validator==0.1.4'
+          "$RUNNER_TEMP/tool-evidence-python/bin/python" scripts/check_tool_evidence_contract.py "$VEX_TOOL_EVIDENCE_CAPTURE"

@@ -363,10 +363,6 @@ over-budget file was previously.
   problem. Do not grow a second continuity protocol beside
   `WorkingSetRecord`.
 
-## Explicit compaction write failure
-
-`/compact` must save the working-set sidecar before clearing completed turns or resetting the live prompt and token counters. A failed save keeps that state available, displays a warning, and permits a retry. `TaskDocumentCondenser::write_working_set` remains the sidecar writer. `compact_keeps_completed_turns_when_working_set_write_fails` exercises the failure and successful retry through the command handler. [#460](https://github.com/aistar-au/vexcoder/issues/460) also tracks turn-finalization reporting and stale-sidecar classification during resume.
-
 ## Validation
 
 Phases 1–4 merged in PRs #444–#446; Phase 5 merged in [PR #447](https://github.com/aistar-au/vexcoder/pull/447). Current model-facing tool-evidence fidelity is separately tracked under [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md).
