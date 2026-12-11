@@ -188,6 +188,7 @@ jobs:
             dist/*.zip
             dist/*.sha256
           if-no-files-found: error
+          retention-days: 2
 
   # Phase H (PH-03): macOS app bundle, code signing, notarisation, and .dmg.
   # Runs on the Apple Silicon runner after the build job produces the
@@ -301,6 +302,7 @@ jobs:
             dist/*.dmg
             dist/*.dmg.sha256
           if-no-files-found: error
+          retention-days: 2
 
   sign:
     name: sign artifacts
@@ -384,6 +386,7 @@ jobs:
             dist/*.dmg.sha256
             dist/*.dmg.sigstore.json
           if-no-files-found: error
+          retention-days: 2
 
   release:
     name: publish GitHub Release

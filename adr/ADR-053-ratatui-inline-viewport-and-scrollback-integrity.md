@@ -9,7 +9,7 @@
 
 ## Decision
 
-Ratatui consumes finalized, identity-stable transcript rows from ADR-052. One terminal owner performs native `insert_before` and `draw` with checked results. Failed or partial writes cannot acknowledge unwritten rows; recovery must not duplicate potentially emitted output. Reflow uses verified viewport geometry and preserves shell scrollback.
+Ratatui consumes finalized, identity-stable transcript rows from ADR-052. A single Ratatui writer performs native `insert_before` and `draw` with checked results. Failed or partial writes cannot acknowledge unwritten rows; recovery must not duplicate potentially emitted output. Reflow uses verified viewport geometry and preserves shell scrollback.
 
 ## Verification
 

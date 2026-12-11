@@ -26,6 +26,45 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch --depth=1 origin "$SHA"
           git checkout --detach FETCH_HEAD
 
+      - name: Check runner labels for standard public-repository hosting
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          # These are the reviewed standard hosted labels in this repository.
+          # Larger or custom labels require an explicit billing review.
+          allowed = {"ubuntu-latest", "ubuntu-24.04", "windows-latest",
+                     "macos-15", "macos-15-intel"}
+          matrix_runner = "$" + "{{" + "matrix.runner" + "}}"
+          pattern = re.compile(r"^\s*(runs-on|runner):\s*(.*?)\s*(?:#.*)?$")
+          failures = []
+          count = 0
+
+          for workflow in sorted(Path(".github/workflows").glob("*.y*ml")):
+              for line_no, line in enumerate(workflow.read_text().splitlines(), 1):
+                  match = pattern.match(line)
+                  if not match:
+                      continue
+                  key, value = match.groups()
+                  value = value.strip().strip("'\"")
+                  count += 1
+                  if value in allowed or (key == "runs-on" and
+                                          value.replace(" ", "") == matrix_runner):
+                      continue
+                  failures.append(f"{workflow}:{line_no}: {key}: {value!r}")
+
+          if count == 0:
+              failures.append("No runner labels found; inspect workflow syntax.")
+          if failures:
+              print("Unreviewed or nonstandard GitHub Actions runner labels:")
+              print("\n".join(failures))
+              sys.exit(1)
+          print(f"Verified {count} standard runner selections.")
+          PY
+
       - name: Verify REPO-RAW-URL-MAP.md header count matches tracked files
         run: |
           set -euo pipefail

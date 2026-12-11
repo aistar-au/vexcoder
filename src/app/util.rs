@@ -209,13 +209,19 @@ pub(super) fn new_task_id() -> String {
         .try_into()
         .unwrap_or(0u64);
 
-    let ms = LAST_TASK_MS.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |previous| {
-        Some(now_ms.max(previous.saturating_add(1)))
-    });
-
-    let stable_ms = ms
-        .map(|previous| now_ms.max(previous.saturating_add(1)))
-        .unwrap_or(now_ms);
+    let mut previous = LAST_TASK_MS.load(Ordering::SeqCst);
+    let stable_ms = loop {
+        let next = now_ms.max(previous.saturating_add(1));
+        match LAST_TASK_MS.compare_exchange(
+            previous,
+            next,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
+            Ok(_) => break next,
+            Err(observed) => previous = observed,
+        }
+    };
 
     format!("task-{stable_ms}")
 }
