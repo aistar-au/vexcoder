@@ -63,7 +63,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-051](ADR-051-durable-working-set-record-and-context-continuity.md) | Durable working-set and context continuity | Accepted (Phases 1–5 merged; #460, [#462](https://github.com/aistar-au/vexcoder/issues/462) pending) |
 | [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) | Canonical tool evidence and internal API conformance | Active (implementation pending; #450–#455) |
 | [ADR-053](ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md) | Ratatui inline viewport and scrollback integrity | Active (implementation pending; #449) |
-| [ADR-054](ADR-054-upstream-sandbox-admission-and-execution-boundary.md) | Upstream sandbox admission and execution boundary | Proposed ([#472](https://github.com/aistar-au/vexcoder/issues/472)) |
+| [ADR-054](ADR-054-upstream-sandbox-admission-and-execution-boundary.md) | Upstream sandbox admission and native process isolation | Proposed ([#472](https://github.com/aistar-au/vexcoder/issues/472)) |
 
 ## Top-Level ADRs Pending Archival
 
