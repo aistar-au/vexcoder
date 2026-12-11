@@ -1,6 +1,6 @@
 # ADR-042: Tool Registration and Approval Layer
 
-**Status:** Accepted (amended 2026-04-07)  
+**Status:** Active (base approval layer exists; configuration and annotation checks pending)  
 **Chain:** ADR-029, ADR-040
 
 ## Context
@@ -20,3 +20,7 @@ Tool names varied across providers and local endpoints. Unknown tool names were 
 
 - [`serde_json`](https://docs.rs/serde_json) — tool schema serialization
 - [RFC 7231 §4.3.1](https://www.rfc-editor.org/rfc/rfc7231#section-4.3.1) — HTTP GET semantics
+
+## Current implementation assessment (2026-12-11)
+
+PR #358 introduced registration and approval infrastructure, including `ToolPolicy`. [`src/state/conversation/tools/formatting.rs`](../src/state/conversation/tools/formatting.rs) still routes confirmation decisions. The policy described here is not evidence that every configuration source or model-facing policy annotation is implemented. The remaining implementation claims are tracked in [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md) and require executable approval and tool-policy tests.

@@ -3,10 +3,9 @@
 Single authoritative source for what is active. Both `onboarding.md` Section 2b
 and `TASKS/TASKS-WORK-MAP.md` reference this file -- they do not duplicate it.
 
-Updated by the merge workflow after each ADR-scoped PR is merged on main.
-Do not edit manually except via the standard exact-diff workflow.
+Update this source after architectural changes have merged on `main`; status claims require the referenced code path or execution evidence.
 
-Last updated: 2026-09-09 (ADR-051 Phase 5: JoinIndex, StateEnvelope, GET working-set HTTP contract)
+Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/447) and [ADR audit](../adr/ADR-README.md)).
 
 ---
 
@@ -24,17 +23,21 @@ Last updated: 2026-09-09 (ADR-051 Phase 5: JoinIndex, StateEnvelope, GET working
 | ADR-031 | Accepted (all batches A-E merged) | 0 items remaining | Status updated in Tier 9 (PR #252) |
 | ADR-032 | Accepted | 0 items remaining | Items 1-8 complete; item 4-5 verified Tier 5; item 9 transferred to ADR-033 |
 | ADR-033 | Accepted (all phases 1-4 merged) | 0 items remaining | Status updated in Tier 9 (PR #252) |
-| ADR-034 | Accepted (all phases A-E + watch-stream merged) | 0 items remaining | Phase E2 watch-stream added: GET /v1/session-tasks/{id}/watch SSE with immediate rollup + broadcast fan-out; PR #261 closes Phase E watch-stream |
+| ADR-034 | Active (initial phases merged) | Verify outstanding task orchestration and parity claims | Watch-stream landed in PR #261; the ADR remains Active until current implementation evidence establishes complete scope. |
 | ADR-035 | Accepted | 0 items remaining | Gap 14 `/undo` rollback strategy is now specified and implemented with binary-safe checkpoints |
 | ADR-038 | Accepted (Batches D-H merged) | 0 items remaining | Phase 1: bounded context cache + opt-in auto git; Phase 1a: search lane tightening; Phase 2: disk_policy.rs + config/cache.rs; Batch C: config/load.rs -> directory module (PR #279); Batch D: operator.rs -> directory module (PR #280); Batch E/F: context_assembler split + strict disk-policy gate (PR #281); Batch G: operator policy module + disk-policy wiring (PR #282); Batch H: task-state persist extraction + WAL evaluation (PR #283) |
 | ADR-039 | Proposed (Batch A merged on main) | 3 batches (B-D) | Batch A status anchors and semantic color feedback merged in PR #292; search.exclude path-boundary normalization fix in PR #293; remaining work is broader vocabulary, active indicator, and paragraph-oriented progress stream without renaming machine statuses |
-| ADR-042 | Proposed (Batch A merged) | ToolPolicy wiring, config-file support | Batch A: tool registration behind approval layer + ToolPolicy enum (PR #358); remaining: config-file `tool_policy` deserialization, system-prompt policy annotation |
-| ADR-043 | Proposed | 3 adoption gates | Future structured parser lane remains optional until live runtime wiring, parity coverage, and defect-reduction gates land |
-| ADR-045 | Proposed (Batch 1 merged) | Batches 2+ pending | Batch 1: sole-writer enforcement in streaming.rs, tool-call dedup in projection, messages-v1 default (PR #359); remaining: promote_thinking_blocks phase signals, model_update.rs TUI-layer violations, full RuntimeSignal coverage, checkpoints, rollback markers |
+| ADR-042 | Active (base tool approval in source) | Config-file policy and system-prompt policy annotation | PR #358 introduced the tool registry and approval checks; the remaining claims require current configuration and permission tests. |
+| ADR-043 | Active (optional parser path) | Three adoption checks | No replacement parser becomes default before runtime routing, parity tests, and malformed-input improvement are demonstrated. |
+| ADR-044 | Active | Fixture layout, test-size limits | Required aggregator/helpers are absent; named tests exceed the approximate 300-line target. |
+| ADR-045 | Proposed (Batch 1 merged) | Event log, checkpoint and reducer tests pending | Partial task-document plumbing exists; executable single-result tests are required by #453 before claiming deterministic full replay. |
 | ADR-046 | Accepted (PR #378 merged) | 0 items remaining | Peer message channel: append-only JSONL sidecar per parent task, two-layer locking, facade validation, POST/GET /v1/tasks/{id}/messages routes; PeerMessagePosted RuntimeSignal stub reserved for ADR-045 follow-up |
-| ADR-048 | Proposed | Pre-implementation invariants only | Permissions-overlay mode precedence, protected-path rules, untrusted-workspace demotion, and fail-closed non-interactive behavior recorded before enforcement code lands |
-| ADR-048 | Proposed | Pre-implementation invariants only | Permissions-overlay mode precedence, protected-path rules, untrusted-workspace demotion, and fail-closed non-interactive behavior recorded before enforcement code lands |
-| ADR-051 | Active | Phase 5 in this batch | Durable working-set record, `WorkingSetRecord` restore on `/resume` and `/compact`, hierarchical instruction loading, reviewable memory candidates, and agent-join merge via `JoinIndex`. Phases 1–4 merged in PRs #444–#446. |
+| ADR-048 | Proposed | Pre-implementation invariants only | Permissions-overlay mode precedence, protected-path rules, untrusted-workspace demotion, and fail-closed non-interactive behaviour remain a separate feature from current disk-access policy. |
+| ADR-051 | Accepted (Phases 1–5 merged) | Context-evidence continuity audited separately | Working-set and memory features were introduced in PRs #444–#446; `JoinIndex` and `StateEnvelope` merged in PR #447. Current tool results are addressed in ADR-052. |
+| ADR-049 | Active | Cache-prefix/fork validation | Shared-prefix rendering and cache-hint fields exist; full behavioural tests remain. |
+| ADR-050 | Active | Remaining documentation follow-ups | Path inventory restored from PR #446 and exact file membership enforced in CI. |
+| ADR-052 | Active | #451 → #452 → #453 → #454 → #455 | Versioned envelope, typed evidence, single canonical reducer, evidence continuation and a required CI check. |
+| ADR-053 | Active | #449 after #455 | Independently verify Ratatui insertion, resize, cursor and native scrollback with PTY fixtures. |
 
 ## Implementation-Complete ADRs (moved to completed/)
 
@@ -43,13 +46,15 @@ Last updated: 2026-09-09 (ADR-051 Phase 5: JoinIndex, StateEnvelope, GET working
 | ADR-013 | Accepted — moved to completed/ | All phases complete |
 | ADR-018 | Superseded — moved to completed/ | Superseded by ADR-027 |
 | ADR-023 | Complete | EL-01 through EL-13 all merged |
-| ADR-025 | Complete — moved to completed/ | PI-09 through PI-12 all merged |
+| ADR-025 | Historical cutover complete — archived | Current envelope schema conformance is tracked under ADR-052 and #451. |
 | ADR-026 | Complete — moved to completed/ | PI-13 through PI-16 all merged |
-| ADR-027 | Accepted (complete) — moved to completed/ | Supersedes ADR-018/019 |
+| ADR-027 | Historical full-screen scope — archived | Current inline viewport follows ADR-031 and ADR-053. |
 
 ---
 
-## Remaining Work: 2 Proposed In-Tree ADRs + 1 External Dependency (next batch planned)
+## Earlier phase notes and remaining independent work
+
+The entries below record the earlier roadmap and rollout phases. They are not an exhaustive current backlog. For the current source-integrity dependency sequence, the accepted source is [ADR-052](../adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) and [issue #450](https://github.com/aistar-au/vexcoder/issues/450).
 
 ADR-039 now tracks the next operator-surface lane: a neutral spatial CLI voice
 for human-facing transcript text, status copy, ANSI semantic roles, and the
@@ -94,7 +99,7 @@ Five isolated batches for context continuity: schema and persist, restore on `/r
 - JSON sidecar `memory.candidates.json` is the source of truth; markdown is a projection.
 - Only accepted candidates inject. `/memory accept` promotes pending feedback.
 
-**Phase 5 -- Agent-join merge (`JoinIndex`)** -- this batch
+**Phase 5 -- Agent-join merge (`JoinIndex`)** -- merged in [PR #447](https://github.com/aistar-au/vexcoder/pull/447)
 - JSONL `PeerMessage` append/read (ADR-046) stays.
 - `JoinIndex` is one typed JSON document per parent task at `.vex/state/{task_id}.join.json` (`schemars`, message-id `supersedes`, `live_entries`).
 - `poll_fan_out_join` writes `JoinSummary.supersedes` (spawn-declared `SessionTask.supersedes` plus same-agent earlier completions). Independent fan-out members of different agents list none.
