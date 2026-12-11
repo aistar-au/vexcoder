@@ -13,7 +13,9 @@ def git(*args):
 def is_test_module(path):
     parts = Path(path).parts
     return path.endswith(".rs") and (
-        "tests" in parts[:-1] or parts[-1] in ("tests.rs", "test_support.rs")
+        "tests" in parts[:-1]
+        or parts[-1] in ("tests.rs", "test_support.rs")
+        or parts[-1].endswith("_tests.rs")
     )
 
 

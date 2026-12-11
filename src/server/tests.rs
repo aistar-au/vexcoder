@@ -16,5 +16,4 @@ mod core;
 mod graph;
 mod phase_e;
 mod teams;
-mod tool_evidence_contract;
 mod watch;
