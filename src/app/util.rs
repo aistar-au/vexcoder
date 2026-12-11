@@ -212,12 +212,7 @@ pub(super) fn new_task_id() -> String {
     let mut previous = LAST_TASK_MS.load(Ordering::SeqCst);
     let stable_ms = loop {
         let next = now_ms.max(previous.saturating_add(1));
-        match LAST_TASK_MS.compare_exchange(
-            previous,
-            next,
-            Ordering::SeqCst,
-            Ordering::SeqCst,
-        ) {
+        match LAST_TASK_MS.compare_exchange(previous, next, Ordering::SeqCst, Ordering::SeqCst) {
             Ok(_) => break next,
             Err(observed) => previous = observed,
         }
