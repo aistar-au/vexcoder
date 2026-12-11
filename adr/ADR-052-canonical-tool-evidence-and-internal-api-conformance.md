@@ -13,4 +13,6 @@ Use one versioned, schema-validated envelope and canonical result reducer. Prese
 
 ## Verification
 
-[#451](https://github.com/aistar-au/vexcoder/issues/451)–[#455](https://github.com/aistar-au/vexcoder/issues/455) require emitted SSE to validate against `/schemas`, single-result replay, post-compaction retrieval, and a required CI status check before [#449](https://github.com/aistar-au/vexcoder/issues/449) acceptance.
+[#451](https://github.com/aistar-au/vexcoder/issues/451)–[#455](https://github.com/aistar-au/vexcoder/issues/455) require emitted SSE to validate against the envelope schema served by `GET /v1/schema`, single-result replay, post-compaction retrieval, and a required CI status check before [#449](https://github.com/aistar-au/vexcoder/issues/449) acceptance.
+
+Share each issue's baseline fixture as one unified Git patch against the exact audited commit. In a clean isolated checkout of that commit, run `git apply --check <fixture.patch>` and then `git apply <fixture.patch>` before running the recorded test command. Apply fixtures only through these commands. Avoid individual file edits or copied code fragments because they can change the reproduction. Record any local build prerequisite separately from the fixture.
