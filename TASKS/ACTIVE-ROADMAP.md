@@ -38,6 +38,7 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 | ADR-050 | Active | Remaining documentation follow-ups | Path inventory restored from PR #446 and exact file membership enforced in CI. |
 | ADR-052 | Active | #451 → #452 → #453 → #454 → #455 | Versioned envelope, typed evidence, single canonical reducer, evidence continuation and a required CI check. |
 | ADR-053 | Active | #449 after #455 | Independently verify Ratatui insertion, resize, cursor and native scrollback with PTY fixtures. |
+| ADR-054 | Proposed | [#472](https://github.com/aistar-au/vexcoder/issues/472) | Upstream sandbox admission; Windows PTY and dependency verification pending; independent of #462/#471. |
 
 ## Implementation-Complete ADRs (moved to completed/)
 
@@ -55,6 +56,8 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 ## Earlier phase notes and remaining independent work
 
 Git/GitHub implementation: [#463](https://github.com/aistar-au/vexcoder/issues/463) is the ordered acceptance plan for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns timestamp/advisory retirement. The ADR-052/#450 evidence sequence is unchanged. Native worktree enforcement is being implemented under #464; acceptance and CI receipts remain pending.
+
+[ADR-054](../adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md) proposes upstream isolation; #472 owns admission. A5/F require the admitted boundary, while #465 retains native Git execution ownership. Jiff replacement and #471 proceed independently. Upstream outreach is deferred.
 
 The entries below record the earlier roadmap and rollout phases. They are not an exhaustive current backlog. For the current source-integrity dependency sequence, the accepted source is [ADR-052](../adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) and [issue #450](https://github.com/aistar-au/vexcoder/issues/450).
 

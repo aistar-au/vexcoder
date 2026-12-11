@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 455
+- Total tracked files: 456
 
 | # | Path | Lines | Raw URL |
 | ---: | :--- | ---: | :--- |
@@ -33,7 +33,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 22 | `Makefile` | 393 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Makefile> |
 | 23 | `README.md` | 48 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
 | 24 | `RELEASING.md` | 304 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/RELEASING.md> |
-| 25 | `TASKS/ACTIVE-ROADMAP.md` | 113 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
+| 25 | `TASKS/ACTIVE-ROADMAP.md` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
 | 26 | `TASKS/ADR-051-AGENT-GUIDE.md` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ADR-051-AGENT-GUIDE.md> |
 | 27 | `TASKS/PE-01-batch-mode.md` | 239 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PE-01-batch-mode.md> |
 | 28 | `TASKS/PI-10-PI-12-adr025-phase1-continuation.md` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PI-10-PI-12-adr025-phase1-continuation.md> |
@@ -56,7 +56,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 45 | `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
 | 46 | `TASKS/TASKS-WORK-MAP.md` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
 | 47 | `TASKS/completed/PL-01-pre-post-tool-hooks.md` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
-| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 466 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
+| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 467 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
 | 49 | `TASKS/transcript-first-task-state.md` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
 | 50 | `adr/ADR-013-tui-completion-deployment-plan.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
 | 51 | `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
@@ -104,7 +104,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 411 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
 | 94 | `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
 | 95 | `adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md> |
-| 96 | `adr/ADR-README.md` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
+| 96 | `adr/ADR-README.md` | 99 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
 | 97 | `adr/completed/ADR-001-tdm-agentic-checklist-strategy.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-001-tdm-agentic-checklist-strategy.md> |
 | 98 | `adr/completed/ADR-002-lexical-path-normalization.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-002-lexical-path-normalization.md> |
 | 99 | `adr/completed/ADR-003-dual-protocol-api-auto-detection.md` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-003-dual-protocol-api-auto-detection.md> |
@@ -133,7 +133,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 122 | `docs/src/commands.md` | 385 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
 | 123 | `docs/src/config-update.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
 | 124 | `docs/src/configuration.md` | 679 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
-| 125 | `docs/src/dependency-upgrades.md` | 246 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
+| 125 | `docs/src/dependency-upgrades.md` | 248 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
 | 126 | `docs/src/introduction.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/introduction.md> |
 | 127 | `docs/src/linting.md` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linting.md> |
 | 128 | `docs/src/linux.md` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linux.md> |
@@ -464,3 +464,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 453 | `src/server/tests/fixtures.rs` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/fixtures.rs> |
 | 454 | `src/test_support/git.rs` | 46 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/test_support/git.rs> |
 | 455 | `tests/adr_cli_contract_tests.rs` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/adr_cli_contract_tests.rs> |
+| 456 | `adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md> |

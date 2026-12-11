@@ -176,6 +176,8 @@ make deps-deny ARGS="licenses"
 
 [ADR-051](../../adr/ADR-051-durable-working-set-record-and-context-continuity.md) and [#462](https://github.com/aistar-au/vexcoder/issues/462) require Jiff 1.x behind a private-field `UtcTimestamp` newtype; keep Serde/schema compatibility and use standard time primitives where sufficient. Preserve the OAuth integration seam for [#466](https://github.com/aistar-au/vexcoder/issues/466).
 
+Proposed [ADR-054](../../adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md) and [#472](https://github.com/aistar-au/vexcoder/issues/472) evaluate upstream sandbox admission: inspect Chrono, native-tls/ureq feature selection, MSRV, telemetry-free packaging and platform support before adding a dependency. No advisory exception or toolchain change is authorized by evaluation. First-party Jiff replacement remains independent.
+
 ## Unmaintained crate policy and security exceptions
 
 Keep `unmaintained = "all"` and all advisory, ban, license and source checks enabled. Prefer maintained upstream upgrades or equivalent capability-preserving consolidation. A justified temporary exception MUST identify the advisory, exact affected package and direct dependent versions, risk, tracked resolution and absolute expiry. Use native `allow` and `expiry` where supported by the checker; do not widen graph scope or silently extend expiry. Verify the same checker version locally and in CI. Remove exceptions only after locked graph and policy receipts establish retirement.
