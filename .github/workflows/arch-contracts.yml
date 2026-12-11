@@ -47,6 +47,7 @@ jobs:
       - name: Run architecture gate targets
         run: |
           make check-arch
+          make check-git-drift
           python3 scripts/check_test_module_growth.py "$VEX_TEST_MODULE_BASE"
           make check-disk-policy
           make test-targets

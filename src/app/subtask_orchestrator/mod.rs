@@ -40,12 +40,14 @@ pub struct JoinOutcome {
 #[derive(Debug, Clone)]
 pub struct SubtaskOrchestrator {
     state_dir: PathBuf,
+    repository: PathBuf,
 }
 
 impl SubtaskOrchestrator {
-    pub fn new(state_dir: impl Into<PathBuf>) -> Self {
+    pub fn new(repository: impl Into<PathBuf>, state_dir: impl Into<PathBuf>) -> Self {
         Self {
             state_dir: state_dir.into(),
+            repository: repository.into(),
         }
     }
 
@@ -73,7 +75,7 @@ impl SubtaskOrchestrator {
             TeamScheduler::Sequential => &team.members[..1],
         };
 
-        let lease_manager = WorktreeLeaseManager::new(&self.state_dir);
+        let lease_manager = WorktreeLeaseManager::new(&self.repository, &self.state_dir);
         let mut session_task_ids = Vec::with_capacity(members_to_create.len());
         let sequential = matches!(team.scheduler, TeamScheduler::Sequential);
 
@@ -85,7 +87,12 @@ impl SubtaskOrchestrator {
             let task_id = session_task.id.clone();
 
             if agent.isolation == IsolationPolicy::Worktree {
-                let lease = lease_manager.lease_for_task(&task_id, Some(parent_task_id))?;
+                let lease = lease_manager.lease_for_task(
+                    &task_id,
+                    Some(parent_task_id),
+                    member_name,
+                    &lease_manager.base_oid()?,
+                )?;
                 session_task.worktree_path = Some(lease.path);
             }
 
@@ -186,13 +193,18 @@ impl SubtaskOrchestrator {
         };
 
         let agent = find_agent(agents, member_name)?;
-        let lease_manager = WorktreeLeaseManager::new(&self.state_dir);
+        let lease_manager = WorktreeLeaseManager::new(&self.repository, &self.state_dir);
         let mut session_task = SessionTask::new(parent_task_id, member_name, prompt, None);
         session_task.stamp_join_supersedes(&parent_state.session_tasks, true);
         let task_id = session_task.id.clone();
 
         if agent.isolation == IsolationPolicy::Worktree {
-            let lease = lease_manager.lease_for_task(&task_id, Some(parent_task_id))?;
+            let lease = lease_manager.lease_for_task(
+                &task_id,
+                Some(parent_task_id),
+                member_name,
+                &lease_manager.base_oid()?,
+            )?;
             session_task.worktree_path = Some(lease.path);
         }
 

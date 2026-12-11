@@ -100,15 +100,20 @@ pub fn facade_delegate_session_task(
         let session_task_id = session_task.id.clone();
 
         if isolation == IsolationPolicy::Worktree {
-            let lease_manager = WorktreeLeaseManager::new(&state_dir);
-            let lease = lease_manager.lease_for_task(&session_task_id, Some(&parent_task_id))?;
+            let lease_manager = WorktreeLeaseManager::new(working_dir, &state_dir);
+            let lease = lease_manager.lease_for_task(
+                &session_task_id,
+                Some(&parent_task_id),
+                agent_id,
+                &lease_manager.base_oid()?,
+            )?;
             session_task.worktree_path = Some(lease.path);
         }
 
         parent_state.add_session_task(session_task);
         if let Err(error) = parent_state.save(&state_dir) {
             if isolation == IsolationPolicy::Worktree {
-                let lease_manager = WorktreeLeaseManager::new(&state_dir);
+                let lease_manager = WorktreeLeaseManager::new(working_dir, &state_dir);
                 if let Err(lease_err) = lease_manager.release(&session_task_id) {
                     tracing::error!(
                         session_task_id = %session_task_id,
@@ -171,29 +176,36 @@ pub fn facade_watch_rollup(working_dir: &Path, id: &str) -> Result<Option<Facade
 pub fn facade_release_session_task(working_dir: &Path, session_task_id: &str) -> Result<bool> {
     let state_dir = TaskState::state_dir_from(working_dir);
 
-    let Some((mut parent_state, _session_task)) =
-        TaskState::find_session_task_in_saved_states(working_dir, session_task_id)?
-    else {
-        return Ok(false);
-    };
+    with_delegate_lock(&state_dir, || {
+        let Some((mut parent_state, session_task)) =
+            TaskState::find_session_task_in_saved_states(working_dir, session_task_id)?
+        else {
+            return Ok(false);
+        };
+        verify_worktree_disposition(working_dir, &session_task)?;
+        if session_task.lifecycle_state.is_live() {
+            parent_state.update_session_task_status(session_task_id, SessionTaskStatus::Completed);
+            parent_state.save(&state_dir)?;
+        }
+        if let Err(e) = write_projection_rollup(working_dir) {
+            tracing::warn!(error = ?e, "failed to write projection rollup after release");
+        }
+        Ok(true)
+    })
+}
 
-    if parent_state
-        .session_task(session_task_id)
-        .map(|t| t.lifecycle_state.is_live())
-        .unwrap_or(false)
-    {
-        parent_state.update_session_task_status(session_task_id, SessionTaskStatus::Completed);
-        parent_state.save(&state_dir)?;
+pub(super) fn verify_worktree_disposition(working_dir: &Path, task: &SessionTask) -> Result<()> {
+    if let Some(path) = &task.worktree_path {
+        let manager =
+            WorktreeLeaseManager::new(working_dir, TaskState::state_dir_from(working_dir));
+        let lease = manager.load(&task.id)?;
+        anyhow::ensure!(
+            lease.path == *path
+                && lease.owner_id == task.agent_id
+                && lease.parent_task_id.as_deref() == Some(task.parent_task_id.as_str()),
+            "task worktree ownership mismatch"
+        );
+        manager.release(&task.id)?;
     }
-
-    let lease_manager = WorktreeLeaseManager::new(&state_dir);
-    if lease_manager.load(session_task_id).is_ok() {
-        lease_manager.release(session_task_id)?;
-    }
-
-    if let Err(e) = write_projection_rollup(working_dir) {
-        tracing::warn!(error = ?e, "failed to write projection rollup after release");
-    }
-
-    Ok(true)
+    Ok(())
 }

@@ -39,7 +39,7 @@ endif
   fmt fmt-check \
   lint \
   commit-debug-gate \
-	check-boundary check-routing check-imports check-names check-module-names check-arch check-disk-policy \
+	check-boundary check-routing check-imports check-names check-module-names check-arch check-git-drift check-disk-policy \
   test test-nextest test-targets test-single \
   bump \
   release \
@@ -273,6 +273,10 @@ check-module-names:
 	fi
 	@echo "check-module-names: clean"
 
+check-git-drift:
+	python3 scripts/check_git_contract_drift.py "$${VEX_TEST_MODULE_BASE:-origin/main}"
+	python3 scripts/test_git_contract_drift.py
+
 check-arch: \
   check-boundary \
   check-routing \
@@ -324,6 +328,7 @@ gate: \
 	lint \
 	check \
 	check-arch \
+	check-git-drift \
 	check-disk-policy \
 	test \
 	test-nextest \
@@ -336,6 +341,7 @@ gate-fast: \
 	lint \
 	check \
 	check-arch \
+	check-git-drift \
 	check-disk-policy \
 	test \
 	test-nextest \

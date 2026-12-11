@@ -34,6 +34,7 @@ async fn core_endpoints_health_privacy_schema_return_ok() {
 #[tokio::test]
 async fn delegate_and_watch_routes_create_session_task_rollup() {
     let temp = tempfile::tempdir().unwrap();
+    crate::test_support::git::init_repo(temp.path());
     std::fs::create_dir_all(temp.path().join(".vex")).unwrap();
     std::fs::write(temp.path().join(".vex/agents.toml"), "[[agents]]\nname = \"reviewer\"\nisolation = \"worktree\"\nallowed_capabilities = [\"read-file\"]\n").unwrap();
     let mut config = Config::default_for_tui();
