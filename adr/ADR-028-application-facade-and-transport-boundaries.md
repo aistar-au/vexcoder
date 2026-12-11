@@ -13,7 +13,7 @@ Transport, application and version-sensitive dependency APIs require independent
 - Maximize upstream capability coverage with minimum first-party implementation. Native Git MUST own repository operations, worktrees, refs, signing, credential helpers and remote protocols.
 - Use one bounded Git execution/discovery seam: explicit argv/CWD, cancellation, timeout, output limits, exit status, redaction and stable porcelain output. Distinguish worktree, common Git directory and non-Git workspace.
 - Gix MAY serve measured read optimizations with native Git parity tests. Consolidate overlapping git2/Gix discovery; remove dependencies only after capability and locked-graph verification.
-- GitHub CLI and official MCP providers use one registry, authorization and typed evidence boundary. Select one provider per operation; reconcile ambiguous writes before retry. Native SDKs require documented coverage or standalone need.
+- GitHub CLI and official MCP providers use one registry, authorization and typed evidence boundary. Select one provider per operation; verify remote outcomes before retrying ambiguous writes. Native SDKs require documented coverage or standalone need.
 - Do not introduce a parallel Git, GitHub or OAuth protocol engine.
 
 ## Verification

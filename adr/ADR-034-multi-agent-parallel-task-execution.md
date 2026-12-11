@@ -12,7 +12,7 @@ Concurrent coding tasks require independently verifiable worktree and branch own
 - Orchestrator owns task lifecycle; agents MUST NOT self-spawn. Profiles, teams and isolation are declared in `.vex/agents.toml`.
 - Native `git worktree` MUST allocate one verified worktree and unique task branch per mutable agent, from an explicit base OID. Detached worktrees are for exact-revision diagnostics or read-only tasks; read-only tasks MAY share the origin.
 - A lease records task/owner, repository/common directory, base OID, branch, path and lifecycle. Failed creation MUST return error without publishing a successful lease. Worktrees do not replace sandbox enforcement.
-- Reconcile persisted leases with `git worktree list --porcelain -z`; use native lock/unlock, repair and prune with verified ownership. Ordinary removal MUST preserve dirty work and unintegrated commits; forced discard requires explicit authorization. No recursive filesystem fallback.
+- Verify persisted leases against `git worktree list --porcelain -z`; use native lock/unlock, repair and prune with verified ownership. Ordinary removal MUST preserve dirty work and unintegrated commits; forced discard requires explicit authorization. No recursive filesystem fallback.
 - Record resulting commits, validation, integration revision and PR/check identity through existing task state and ADR-052 evidence. Release only after durable disposition. Operator commands delegate to orchestrator; observations do not mutate state.
 
 ## Verification
