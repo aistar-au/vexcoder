@@ -21,3 +21,7 @@ Task truth was divided between provider event order and in-memory state, causing
 
 - [`tokio`](https://docs.rs/tokio) — async task runtime
 - [`serde_json`](https://docs.rs/serde_json) — envelope serialization
+
+## Current result-state assessment (2026-12-11)
+
+The original task-state ownership decision remains the required architecture. However, [`send_message.rs`](../src/state/conversation/send_message.rs) applies provider completion and failure events to the task document, and [`push_tool_result_block`](../src/state/conversation/streaming.rs) may apply an additional result update. [#453](https://github.com/aistar-au/vexcoder/issues/453) therefore requires exact result counts under duplicate delivery, parallel completion and replay. [ADR-045](ADR-045-replay-first-task-document-and-single-writer-state.md) remains a proposed full replay design; prior acceptance did not establish the later single-reducer implementation.

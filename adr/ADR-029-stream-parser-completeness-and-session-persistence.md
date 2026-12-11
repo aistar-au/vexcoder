@@ -22,3 +22,7 @@
 
 - [`serde`](https://docs.rs/serde) / [`serde_json`](https://docs.rs/serde_json) — event deserialization
 - Server-Sent Events: <https://html.spec.whatwg.org/multipage/server-sent-events.html>
+
+## Current conformance assessment (2026-12-11)
+
+The eight original deserialization extensions were historically verified, but accepted type variants do not by themselves prove that result content is retained through the provider ingress boundary. [`protocol_ingress.rs`](../src/runtime/json_handoff/protocol_ingress.rs) currently drops the content of provider `ToolResult` and `WebSearchToolResult` variants in selected conversion paths. [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) and [#452](https://github.com/aistar-au/vexcoder/issues/452) require streamed/non-streamed fixture parity, typed output and citation preservation before that broader contract is accepted.

@@ -116,3 +116,44 @@ jobs:
               sys.exit(1)
           print(f"Verified {len(rows)} distinct file-map paths, exact URLs and index order.")
           PY
+
+      - name: Verify ADR index includes every decision and amendment
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          expected = {
+              path.as_posix().removeprefix("adr/")
+              for path in Path("adr").rglob("ADR-*.md")
+              if path.is_file()
+              and re.fullmatch(r"adr/(?:completed/)?ADR-\d+.*\.md", path.as_posix())
+          }
+          text = Path("adr/ADR-README.md").read_text()
+          listed = []
+          errors = []
+          for line in text.splitlines():
+              if not line.startswith("| [ADR-"):
+                  continue
+              match = re.search(r"\]\(((?:completed/)?ADR-\d+[^)]*\.md)\)", line)
+              if match is None:
+                  errors.append(f"Missing file link in ADR index row: {line}")
+              else:
+                  listed.append(match[1])
+
+          seen = set()
+          for path in listed:
+              if path in seen:
+                  errors.append(f"Duplicate ADR index entry: {path}")
+              seen.add(path)
+          if expected - seen:
+              errors.append("Unindexed ADR files:\n" + "\n".join(sorted(expected - seen)))
+          if seen - expected:
+              errors.append("Invalid ADR index links:\n" + "\n".join(sorted(seen - expected)))
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"Verified {len(listed)} ADR files and amendments in the index.")
+          PY
