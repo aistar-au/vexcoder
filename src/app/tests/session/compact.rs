@@ -173,3 +173,74 @@ fn compact_retains_objective_across_later_writes() {
 
     crate::test_support::test_remove_var(&_env_lock, "VEX_STATE_DIR");
 }
+
+#[test]
+fn compact_keeps_completed_turns_when_working_set_write_fails() {
+    use crate::runtime::task_state::working_set_path;
+
+    let state_dir = tempfile::tempdir().unwrap();
+    let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state_dir.path());
+    let mut mode = TuiMode::new();
+    let mut ctx = setup_ctx();
+    let task_id = mode.current_task_id();
+    let sidecar = working_set_path(state_dir.path(), &task_id);
+    let temp_sidecar = sidecar.with_file_name(format!(
+        "{}.tmp",
+        sidecar.file_name().unwrap().to_str().unwrap()
+    ));
+
+    let prior = WorkingSetRecord::new("prior objective");
+    prior.save(state_dir.path(), &task_id).unwrap();
+    let prior_bytes = std::fs::read(&sidecar).unwrap();
+    ctx.seed_from_working_set(prior);
+    let prompt = ctx.test_system_prompt_try_lock().unwrap();
+    ctx.test_record_session_pulse(crate::usage::PulseTokens {
+        input: 12,
+        output: 7,
+        ..Default::default()
+    });
+    let tokens = ctx.session_tokens_rollup();
+
+    mode.task_doc.completed_turns.push(completed_turn(
+        "current objective",
+        "current result",
+        "src/app/pulse.rs",
+    ));
+    mode.persist_task_document();
+    let saved_before = TaskState::load(state_dir.path(), &task_id).unwrap();
+    assert_eq!(saved_before.pulses.len(), 1);
+
+    std::fs::create_dir(&temp_sidecar).unwrap();
+    mode.on_user_input("/compact".into(), &mut ctx);
+
+    assert_eq!(mode.task_doc.completed_turns.len(), 1);
+    assert!(mode.task_doc.context_compaction.is_empty());
+    assert_eq!(
+        TaskState::load(state_dir.path(), &task_id).unwrap(),
+        saved_before
+    );
+    assert_eq!(std::fs::read(&sidecar).unwrap(), prior_bytes);
+    assert_eq!(ctx.test_system_prompt_try_lock().unwrap(), prompt);
+    assert_eq!(ctx.session_tokens_rollup(), tokens);
+    let history = mode.history_lines();
+    assert!(
+        history
+            .iter()
+            .any(|line| line.contains("working-set save failed"))
+    );
+    assert!(!history.iter().any(|line| line.starts_with("[compacted:")));
+
+    std::fs::remove_dir(&temp_sidecar).unwrap();
+    mode.on_user_input("/compact".into(), &mut ctx);
+
+    assert!(mode.task_doc.completed_turns.is_empty());
+    assert_eq!(mode.task_doc.context_compaction.len(), 1);
+    let saved_after = TaskState::load(state_dir.path(), &task_id).unwrap();
+    assert!(saved_after.pulses.is_empty());
+    assert_eq!(saved_after.context_compaction.len(), 1);
+    assert!(
+        ctx.test_system_prompt_try_lock()
+            .unwrap()
+            .contains("current result")
+    );
+}
