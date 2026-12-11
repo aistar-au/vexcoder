@@ -65,16 +65,54 @@ jobs:
           print(f"Verified {count} standard runner selections.")
           PY
 
-      - name: Verify REPO-RAW-URL-MAP.md header count matches tracked files
+      - name: Verify complete tracked-file map membership and canonical URLs
+        shell: bash
         run: |
-          set -euo pipefail
-          EXPECTED=$(git ls-files | wc -l | tr -d ' ')
-          HEADER=$(grep 'Total tracked files:' TASKS/completed/REPO-RAW-URL-MAP.md \
-                   | grep -oE '[0-9]+' | head -1)
-          echo "git ls-files: $EXPECTED  map header: $HEADER"
-          if [ "$EXPECTED" != "$HEADER" ]; then
-            echo "MISMATCH: map says $HEADER but git tracks $EXPECTED files."
-            echo "Regenerate TASKS/completed/REPO-RAW-URL-MAP.md before merging."
-            exit 1
-          fi
-          echo "Map coverage verified: $EXPECTED tracked files."
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          map_text = Path("TASKS/completed/REPO-RAW-URL-MAP.md").read_text()
+          tracked = set(
+              subprocess.check_output(["git", "ls-files", "-z"])
+              .decode("utf-8").rstrip("\0").split("\0")
+          )
+          marker = re.search(r"^- Total tracked files: (\d+)$", map_text, re.M)
+          row_pattern = re.compile(
+              r"^\|\s*(\d+)\s*\|\s*`([^`]+)`\s*\|\s*(\d+|~)\s*\|\s*<([^>]+)>\s*\|$"
+          )
+          rows = []
+          errors = []
+          for text_line in map_text.splitlines():
+              match = row_pattern.fullmatch(text_line)
+              if match:
+                  rows.append((int(match[1]), match[2], match[3], match[4]))
+              elif re.match(r"^\|\s*\d+\s*\|", text_line):
+                  errors.append(f"Malformed file-map row: {text_line}")
+          seen = set()
+          for i, (number, path, _, url) in enumerate(rows, 1):
+              if number != i:
+                  errors.append(f"Row {i} uses index {number}")
+              if path in seen:
+                  errors.append(f"Duplicate path: {path}")
+              seen.add(path)
+              wanted_url = "https://raw.githubusercontent.com/aistar-au/vexcoder/main/" + path
+              if url != wanted_url:
+                  errors.append(f"Incorrect raw URL for {path}")
+          missing = sorted(tracked - seen)
+          extra = sorted(seen - tracked)
+          if missing:
+              errors.append("Paths not in file map:\n" + "\n".join(missing))
+          if extra:
+              errors.append("File-map paths absent from checkout:\n" + "\n".join(extra))
+          if marker is None or int(marker[1]) != len(tracked):
+              errors.append("Header count differs from git ls-files")
+          if len(rows) != len(tracked):
+              errors.append(f"File-map has {len(rows)} rows, checkout has {len(tracked)} paths")
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"Verified {len(rows)} distinct file-map paths, exact URLs and index order.")
+          PY
