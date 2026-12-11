@@ -1,6 +1,6 @@
 # ADR-044: Test Suite Scalability and Fixture Patterns
 
-**Status:** Accepted  
+**Status:** Active (test-layout and fixture requirements not fully verified)  
 **Chain:** ADR-041, ADR-043
 
 ## Context
@@ -25,3 +25,7 @@ Test files exceeded 300 lines with duplicated setup helpers, inconsistent async 
 - [`rstest`](https://docs.rs/rstest) — parameterized test macros with async + fixture support
 - [`tokio`](https://docs.rs/tokio) — `#[tokio::test]` async test runtime
 - [`tempfile`](https://docs.rs/tempfile) — temporary file fixtures
+
+## Implementation assessment (2026-12-11)
+
+The proposed `tests/all.rs` and `tests/common/test_support.rs` paths are not in the current tree. [`tests/integration_test.rs`](../tests/integration_test.rs), [`tests/live_server_test.rs`](../tests/live_server_test.rs), and [`tests/dependency_direction_tests.rs`](../tests/dependency_direction_tests.rs) exceed the approximately 300-line target. [`src/test_support.rs`](../src/test_support.rs) already provides shared helpers, including `TempEnv`. Keep the existing regression tests until a replacement test layout has equivalent assertions and a documented execution result.
