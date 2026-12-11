@@ -101,8 +101,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 90 | `adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md> |
 | 91 | `adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md> |
 | 92 | `adr/ADR-050-doc-codepath-drift-detection.md` | 136 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-050-doc-codepath-drift-detection.md> |
-| 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 409 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
-| 94 | `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
+| 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 413 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
+| 94 | `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | 20 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
 | 95 | `adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md> |
 | 96 | `adr/ADR-README.md` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
 | 97 | `adr/completed/ADR-001-tdm-agentic-checklist-strategy.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-001-tdm-agentic-checklist-strategy.md> |
@@ -237,7 +237,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 226 | `src/app/tests/model_turn/tool_rendering.rs` | 132 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/tool_rendering.rs> |
 | 227 | `src/app/tests/overlay.rs` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/overlay.rs> |
 | 228 | `src/app/tests/render.rs` | 55 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/render.rs> |
-| 229 | `src/app/tests/session/compact.rs` | 246 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/compact.rs> |
+| 229 | `src/app/tests/session/compact.rs` | 250 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/compact.rs> |
 | 230 | `src/app/tests/session/fork.rs` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/fork.rs> |
 | 231 | `src/app/tests/session/mod.rs` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/mod.rs> |
 | 232 | `src/app/tests/session/permissions.rs` | 74 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/permissions.rs> |

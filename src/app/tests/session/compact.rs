@@ -5,6 +5,8 @@ use crate::runtime::{
 
 #[test]
 fn compact_resets_transcript_with_boundary_marker() {
+    let state_dir = tempfile::tempdir().unwrap();
+    let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state_dir.path());
     let mut mode = TuiMode::new();
     mode.push_history_line("stale transcript".to_string());
     let mut ctx = setup_ctx();
@@ -19,6 +21,8 @@ fn compact_resets_transcript_with_boundary_marker() {
 
 #[test]
 fn compact_preserves_task_id_and_grants() {
+    let state_dir = tempfile::tempdir().unwrap();
+    let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state_dir.path());
     let mut mode = TuiMode::new();
     let original_id = mode.current_task_id();
     mode.task_doc.info.active_grants.insert(
