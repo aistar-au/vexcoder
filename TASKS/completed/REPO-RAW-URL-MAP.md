@@ -33,7 +33,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 22 | `Makefile` | 387 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Makefile> |
 | 23 | `README.md` | 48 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
 | 24 | `RELEASING.md` | 304 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/RELEASING.md> |
-| 25 | `TASKS/ACTIVE-ROADMAP.md` | 111 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
+| 25 | `TASKS/ACTIVE-ROADMAP.md` | 113 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
 | 26 | `TASKS/ADR-051-AGENT-GUIDE.md` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ADR-051-AGENT-GUIDE.md> |
 | 27 | `TASKS/PE-01-batch-mode.md` | 239 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PE-01-batch-mode.md> |
 | 28 | `TASKS/PI-10-PI-12-adr025-phase1-continuation.md` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PI-10-PI-12-adr025-phase1-continuation.md> |
@@ -68,11 +68,11 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 57 | `adr/ADR-023-amendment-2026-05-01.md` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-01.md> |
 | 58 | `adr/ADR-023-amendment-2026-05-03.md` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-03.md> |
 | 59 | `adr/ADR-023-deterministic-edit-loop.md` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-deterministic-edit-loop.md> |
-| 60 | `adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md> |
+| 60 | `adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md> |
 | 61 | `adr/ADR-025-runtime-json-handoff-contract.md` | 19 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-025-runtime-json-handoff-contract.md> |
 | 62 | `adr/ADR-026-localapiserver-transport-binding.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-026-localapiserver-transport-binding.md> |
 | 63 | `adr/ADR-027-full-screen-tui-command-session-capture.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-027-full-screen-tui-command-session-capture.md> |
-| 64 | `adr/ADR-028-application-facade-and-transport-boundaries.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-028-application-facade-and-transport-boundaries.md> |
+| 64 | `adr/ADR-028-application-facade-and-transport-boundaries.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-028-application-facade-and-transport-boundaries.md> |
 | 65 | `adr/ADR-029-stream-parser-completeness-and-session-persistence.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-029-stream-parser-completeness-and-session-persistence.md> |
 | 66 | `adr/ADR-030-runtime-task-state-and-orchestrator-control-flow.md` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-030-runtime-task-state-and-orchestrator-control-flow.md> |
 | 67 | `adr/ADR-031-operator-surface-ui-overhaul.md` | 30 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-031-operator-surface-ui-overhaul.md> |
@@ -80,14 +80,14 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 69 | `adr/ADR-032-prompt-area-interactivity-and-context-guard.md` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-032-prompt-area-interactivity-and-context-guard.md> |
 | 70 | `adr/ADR-033-amendment-2026-05-12.md` | 44 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-amendment-2026-05-12.md> |
 | 71 | `adr/ADR-033-hybrid-retrieval-context-architecture.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-hybrid-retrieval-context-architecture.md> |
-| 72 | `adr/ADR-034-multi-agent-parallel-task-execution.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-034-multi-agent-parallel-task-execution.md> |
+| 72 | `adr/ADR-034-multi-agent-parallel-task-execution.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-034-multi-agent-parallel-task-execution.md> |
 | 73 | `adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md` | 22 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md> |
 | 74 | `adr/ADR-038-amendment-2026-04-13.md` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-038-amendment-2026-04-13.md> |
 | 75 | `adr/ADR-038-memory-first-architecture-with-minimal-disk-io.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-038-memory-first-architecture-with-minimal-disk-io.md> |
 | 76 | `adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md` | 25 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md> |
 | 77 | `adr/ADR-040-real-time-local-pulse-telemetry.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-040-real-time-local-pulse-telemetry.md> |
 | 78 | `adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md> |
-| 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
+| 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
 | 80 | `adr/ADR-043-structured-output-parser-adoption-gates.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-043-structured-output-parser-adoption-gates.md> |
 | 81 | `adr/ADR-044-test-suite-scalability-and-fixture-patterns.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-044-test-suite-scalability-and-fixture-patterns.md> |
 | 82 | `adr/ADR-045-replay-first-task-document-and-single-writer-state.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-045-replay-first-task-document-and-single-writer-state.md> |
@@ -101,7 +101,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 90 | `adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md> |
 | 91 | `adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md> |
 | 92 | `adr/ADR-050-doc-codepath-drift-detection.md` | 136 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-050-doc-codepath-drift-detection.md> |
-| 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 409 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
+| 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 411 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
 | 94 | `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
 | 95 | `adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md> |
 | 96 | `adr/ADR-README.md` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
@@ -133,7 +133,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 122 | `docs/src/commands.md` | 385 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
 | 123 | `docs/src/config-update.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
 | 124 | `docs/src/configuration.md` | 679 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
-| 125 | `docs/src/dependency-upgrades.md` | 259 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
+| 125 | `docs/src/dependency-upgrades.md` | 246 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
 | 126 | `docs/src/introduction.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/introduction.md> |
 | 127 | `docs/src/linting.md` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linting.md> |
 | 128 | `docs/src/linux.md` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linux.md> |

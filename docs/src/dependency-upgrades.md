@@ -170,30 +170,17 @@ make deps-deny ARGS="advisories"
 make deps-deny ARGS="licenses"
 ```
 
-## Unmaintained crate policy
+## Upstream capability and dependency ownership
 
-`deny.toml` uses `unmaintained = "all"` to check the full dependency graph,
-not just direct workspace dependencies. If `cargo deny check` fails on an
-unmaintained transitive crate, add an entry to `[advisories].ignore` with a
-`reason` field before merging (see the exception format below).
+[ADR-028](../../adr/ADR-028-application-facade-and-transport-boundaries.md) requires minimum first-party code with maximum upstream Git/GitHub coverage. Native Git is authoritative; use official GitHub CLI/MCP for remote collaboration. Retain OAuth capability and existing credentials integration. Remove overlapping Git dependencies only after semantic parity and locked reverse-graph evidence ([#465](https://github.com/aistar-au/vexcoder/issues/465)). Retain measured Gix read optimizations; do not replace upstream protocols with local implementations.
 
-## Security advisory exceptions
+[ADR-051](../../adr/ADR-051-durable-working-set-record-and-context-continuity.md) and [#462](https://github.com/aistar-au/vexcoder/issues/462) require Jiff 1.x behind a private-field `UtcTimestamp` newtype; keep Serde/schema compatibility and use standard time primitives where sufficient. Preserve the OAuth integration seam for [#466](https://github.com/aistar-au/vexcoder/issues/466).
 
-Advisories are tracked in `deny.toml` under `[advisories].ignore`. Every entry
-MUST include a `reason` field that records:
+## Unmaintained crate policy and security exceptions
 
-- The crate name and version affected
-- The dependency path (which direct dep pulls it in)
-- Why the advisory does not affect this codebase
-- The expected resolution (upstream fix / replacement crate / version bump)
+Keep `unmaintained = "all"` and all advisory, ban, license and source checks enabled. Prefer maintained upstream upgrades or equivalent capability-preserving consolidation. A justified temporary exception MUST identify the advisory, exact affected package and direct dependent versions, risk, tracked resolution and absolute expiry. Use native `allow` and `expiry` where supported by the checker; do not widen graph scope or silently extend expiry. Verify the same checker version locally and in CI. Remove exceptions only after locked graph and policy receipts establish retirement.
 
-Suggested pattern:
-
-```toml
-[[advisories.ignore]]
-id = "RUSTSEC-YYYY-NNNN"
-reason = "fxhash is unmaintained; pulled in via starlark; no fixed release yet"
-```
+See [cargo-deny advisory configuration](https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html). The current exception implementation and migration are tracked in [#462](https://github.com/aistar-au/vexcoder/issues/462); existing exceptions require separate review.
 
 ## Upgrade seams
 

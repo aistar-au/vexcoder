@@ -109,6 +109,8 @@ prefer local, inspectable state.
 
 ### 1. `WorkingSetRecord` with a generated schema
 
+Accepted migration ([#462](https://github.com/aistar-au/vexcoder/issues/462)): use one runtime `UtcTimestamp` newtype with a private Jiff 1.x field, one compatible Serde contract and one inline `JsonSchema` implementation. Preserve RFC 3339 strings, existing persisted precision and schema version; runtime envelopes retain UTC millisecond strings. Remove `chrono04` after executable compatibility checks. The following is the pre-migration implementation reference.
+
 ```rust
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;

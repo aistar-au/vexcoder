@@ -1,26 +1,29 @@
 # ADR-042: Tool Registration and Approval Layer
 
-**Status:** Active (base approval layer exists; configuration and annotation checks pending)  
-**Chain:** ADR-029, ADR-040
+**Status:** Active (base approval implemented; [#459](https://github.com/aistar-au/vexcoder/issues/459), [#466](https://github.com/aistar-au/vexcoder/issues/466) pending)
+**Chain:** ADR-029, ADR-040, ADR-048, ADR-052
 
 ## Context
 
-Tool names varied across providers and local endpoints. Unknown tool names were silently ignored. Approval tracking was coupled to tool name rather than capability.
+Local and remote tools require one capability-based admission boundary.
 
 ## Decision
 
-- Local endpoint polling: `GET /props` or `GET /v1/models`; derive `max_tokens = server_n_ctx * 0.75`.
-- Expose `n_ctx`, `n_batch`, model ID in telemetry summary line.
-- Unknown tool names return a structured error; no silent discard.
-- Multi-name alias registration: `run_command` (canonical schema), `run_shell_command`, `bash`, `execute_command`, `execute_bash` (aliases).
-- Defense-in-depth approval chain: schema declaration → `tool_requires_confirmation()` → request approval → `ApprovalScope` tracking → sandbox wrapping.
-- `ToolPolicy` enum: `Full` (all tools enabled), `Plan` (read-only), `Chat` (no tools).
+- Poll `GET /props` or `GET /v1/models`; derive token budget from server context and expose `n_ctx`, `n_batch`, model ID.
+- Unknown tools return structured errors. Register `run_command` and existing aliases once. Full/Plan/Chat allow full/read-only/no tools respectively, subject to policy.
+- Apply schema → confirmation → scoped approval → sandbox → typed evidence. Git/GitHub tools use the same boundary; distinguish read, mutation, network, protected-branch and destructive actions. Enforce host/account/repository/task scope; deny missing authorization non-interactively.
+- Reuse native Git credential helpers and authorized GitHub CLI accounts. Keep model, GitHub and MCP credentials separate. Retain native OAuth capability; use maintained upstream OAuth/RMCP implementations, OS keyring and RFC 9700 security practices. No tokens in model context, argv, transcripts, evidence or logs.
+- Expose relevant upstream tools on demand; tool output remains untrusted data. Merge, force, credential changes and workflow dispatch require explicit admission.
+
+## Verification
+
+[#459](https://github.com/aistar-au/vexcoder/issues/459) and [#466](https://github.com/aistar-au/vexcoder/issues/466) require denied-scope, account mismatch, expiry, redaction and non-interactive rejection tests. Configuration/prompt conformance remains tracked in ACTIVE-ROADMAP.
 
 ## References
 
-- [`serde_json`](https://docs.rs/serde_json) — tool schema serialization
-- [RFC 7231 §4.3.1](https://www.rfc-editor.org/rfc/rfc7231#section-4.3.1) — HTTP GET semantics
-
-## Current implementation assessment (2026-12-11)
-
-PR #358 introduced registration and approval infrastructure, including `ToolPolicy`. [`src/state/conversation/tools/formatting.rs`](../src/state/conversation/tools/formatting.rs) still routes confirmation decisions. The policy described here is not evidence that every configuration source or model-facing policy annotation is implemented. The remaining implementation claims are tracked in [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md) and require executable approval and tool-policy tests.
+- [Git credentials](https://git-scm.com/docs/gitcredentials)
+- [gh auth](https://cli.github.com/manual/gh_auth)
+- [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html)
+- [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html)
+- [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628.html)
+- [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)

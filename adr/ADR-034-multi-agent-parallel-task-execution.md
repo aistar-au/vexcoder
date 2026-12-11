@@ -1,23 +1,26 @@
 # ADR-034: Multi-Agent Parallel Task Execution
 
-**Status:** Active (Phase A + B–E baseline merged)  
-**Chain:** ADR-024, ADR-025, ADR-026, ADR-030, ADR-033
+**Status:** Active (native worktree contract accepted; [#464](https://github.com/aistar-au/vexcoder/issues/464), [#469](https://github.com/aistar-au/vexcoder/issues/469) pending)
+**Chain:** ADR-024, ADR-025, ADR-026, ADR-030, ADR-033, ADR-045, ADR-051
 
 ## Context
 
-Orchestrating multiple concurrent agent sessions required explicit lifecycle management, isolation guarantees, and a channel model for inter-agent coordination.
+Concurrent coding tasks require independently verifiable worktree and branch ownership.
 
 ## Decision
 
-- Orchestrator remains sole authority for session-task lifecycle; no agent self-spawns.
-- Agent definitions declared in `.vex/agents.toml` (profiles, teams, tool capabilities, isolation policy).
-- Worktree isolation mandatory for concurrent code-bearing agents via [`gix`](https://docs.rs/gix) worktree lease.
-- One mutable agent per leased worktree; read-only tasks may share the origin worktree.
-- Background session tasks are first-class task-state entries with explicit lifecycle metadata.
-- Operator surfaces (`/agents`, `/delegate`, `/watch`, `vex tasks`) are observational only; no direct agent mutation.
-- Handoff and export reuse ADR-025 `RuntimeEnvelope` and ADR-030 task-state ownership.
+- Orchestrator owns task lifecycle; agents MUST NOT self-spawn. Profiles, teams and isolation are declared in `.vex/agents.toml`.
+- Native `git worktree` MUST allocate one verified worktree and unique task branch per mutable agent, from an explicit base OID. Detached worktrees are for exact-revision diagnostics or read-only tasks; read-only tasks MAY share the origin.
+- A lease records task/owner, repository/common directory, base OID, branch, path and lifecycle. Failed creation MUST return error without publishing a successful lease. Worktrees do not replace sandbox enforcement.
+- Reconcile persisted leases with `git worktree list --porcelain -z`; use native lock/unlock, repair and prune with verified ownership. Ordinary removal MUST preserve dirty work and unintegrated commits; forced discard requires explicit authorization. No recursive filesystem fallback.
+- Record resulting commits, validation, integration revision and PR/check identity through existing task state and ADR-052 evidence. Release only after durable disposition. Operator commands delegate to orchestrator; observations do not mutate state.
+
+## Verification
+
+Real Git fixtures MUST cover concurrent leases, failed creation, dirty removal, interrupted operations, restart, external state directories and integration conflicts. [#464](https://github.com/aistar-au/vexcoder/issues/464) precedes [#469](https://github.com/aistar-au/vexcoder/issues/469); no completion claim without receipts.
 
 ## References
 
-- [`gix`](https://docs.rs/gix) — git worktree management (MIT)
-- [`tokio`](https://docs.rs/tokio) — async task spawning
+- [git-worktree](https://git-scm.com/docs/git-worktree)
+- [git-rev-parse](https://git-scm.com/docs/git-rev-parse)
+- [git-merge](https://git-scm.com/docs/git-merge)

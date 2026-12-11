@@ -16,24 +16,24 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 | ADR-021 | Accepted | 0 (all items complete) | All P1/P2/P3 items complete; see Tier 6 section |
 | ADR-022 amendment | Amended | Amendment only | Tightens opening-stage command-execution rules relative to ADR-022 |
 | ADR-022 | Proposed (initial validation passed) | Second-stage G/H | Roadmap; spawns ADR-023, ADR-024, ADR-027, ADR-031 |
-| ADR-024 | Proposed (pre-release complete) | 1 item (PG-03 tap auto-release -- next batch planned) | PA–PM and PP done; PG-01/PG-02/PG-03 template complete; PH-01/PH-02/PH-03 complete; PL-01 (pre/post-tool hooks, Gap 26) complete |
-| ADR-028 | Active | Ongoing boundary alignment | Phase 1, 2, and transport extraction committed 2026-03-25; boundary tests now cover direct, grouped, multiline, and `super::`-relative `server`/`bin` imports for all inner layers |
+| ADR-024 | Active | PG-03; Git/GitHub coverage | Existing parity receipts retained; [#463](https://github.com/aistar-au/vexcoder/issues/463) tracks upstream feature coverage. |
+| ADR-028 | Active | Boundary alignment; [#465](https://github.com/aistar-au/vexcoder/issues/465) | Native Git execution/discovery and upstream GitHub provider seams; dependency-direction checks remain required. |
 | ADR-029 | Accepted (amended 2026-04-01) | 0 items remaining | All 8 decision items verified in Tier 5 (PR #249); Amendment adds StreamTextNormaliser boundary for embedded tool call markup (PR #305) |
 | ADR-030 | Accepted | 0 items remaining | All 6 coverage requirements verified in Tier 5 (PR #249) |
 | ADR-031 | Accepted (all batches A-E merged) | 0 items remaining | Status updated in Tier 9 (PR #252) |
 | ADR-032 | Accepted | 0 items remaining | Items 1-8 complete; item 4-5 verified Tier 5; item 9 transferred to ADR-033 |
 | ADR-033 | Accepted (all phases 1-4 merged) | 0 items remaining | Status updated in Tier 9 (PR #252) |
-| ADR-034 | Active (initial phases merged) | Verify outstanding task orchestration and parity claims | Watch-stream landed in PR #261; the ADR remains Active until current implementation evidence establishes complete scope. |
+| ADR-034 | Active | [#464](https://github.com/aistar-au/vexcoder/issues/464), [#469](https://github.com/aistar-au/vexcoder/issues/469) | Native worktree isolation and orchestrator-owned integration; implementation receipts pending. |
 | ADR-035 | Accepted | 0 items remaining | Gap 14 `/undo` rollback strategy is now specified and implemented with binary-safe checkpoints |
 | ADR-038 | Accepted (Batches D-H merged) | 0 items remaining | Phase 1: bounded context cache + opt-in auto git; Phase 1a: search lane tightening; Phase 2: disk_policy.rs + config/cache.rs; Batch C: config/load.rs -> directory module (PR #279); Batch D: operator.rs -> directory module (PR #280); Batch E/F: context_assembler split + strict disk-policy gate (PR #281); Batch G: operator policy module + disk-policy wiring (PR #282); Batch H: task-state persist extraction + WAL evaluation (PR #283) |
 | ADR-039 | Proposed (Batch A merged on main) | 3 batches (B-D) | Batch A status anchors and semantic color feedback merged in PR #292; search.exclude path-boundary normalization fix in PR #293; remaining work is broader vocabulary, active indicator, and paragraph-oriented progress stream without renaming machine statuses |
-| ADR-042 | Active (base tool approval in source) | Config-file policy and system-prompt policy annotation | PR #358 introduced the tool registry and approval checks; the remaining claims require current configuration and permission tests. |
+| ADR-042 | Active (base approval in source) | Config/prompt annotation, #459, [#466](https://github.com/aistar-au/vexcoder/issues/466) | Scoped Git/GitHub authentication, approval and evidence. |
 | ADR-043 | Active (optional parser path) | Three adoption checks | No replacement parser becomes default before runtime routing, parity tests, and malformed-input improvement are demonstrated. |
 | ADR-044 | Active | Fixture layout, test-size limits | Required aggregator/helpers are absent; named tests exceed the approximate 300-line target. |
 | ADR-045 | Proposed (Batch 1 merged) | Event log, checkpoint and reducer tests pending | Partial task-document plumbing exists; executable single-result tests are required by #453 before claiming deterministic full replay. |
 | ADR-046 | Accepted (PR #378 merged) | 0 items remaining | Peer message channel: append-only JSONL sidecar per parent task, two-layer locking, facade validation, POST/GET /v1/tasks/{id}/messages routes; PeerMessagePosted RuntimeSignal stub reserved for ADR-045 follow-up |
 | ADR-048 | Proposed | Pre-implementation invariants only | Permissions-overlay mode precedence, protected-path rules, untrusted-workspace demotion, and fail-closed non-interactive behaviour remain a separate feature from current disk-access policy. |
-| ADR-051 | Accepted (Phases 1–5 merged) | Context-evidence continuity audited separately | Working-set and memory features were introduced in PRs #444–#446; `JoinIndex` and `StateEnvelope` merged in PR #447. Current tool results are addressed in ADR-052. |
+| ADR-051 | Accepted (Phases 1–5 merged) | #460; [#462](https://github.com/aistar-au/vexcoder/issues/462) | Preserve continuity and timestamp schema; Jiff newtype migration pending. Tool evidence remains ADR-052. |
 | ADR-049 | Active | Cache-prefix/fork validation | Shared-prefix rendering and cache-hint fields exist; full behavioural tests remain. |
 | ADR-050 | Active | Remaining documentation follow-ups | Path inventory restored from PR #446 and exact file membership enforced in CI. |
 | ADR-052 | Active | #451 → #452 → #453 → #454 → #455 | Versioned envelope, typed evidence, single canonical reducer, evidence continuation and a required CI check. |
@@ -54,6 +54,8 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 
 ## Earlier phase notes and remaining independent work
 
+Git/GitHub implementation: [#463](https://github.com/aistar-au/vexcoder/issues/463) is the ordered acceptance plan for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns timestamp/advisory retirement. The ADR-052/#450 evidence sequence is unchanged. Implementation and CI receipts remain pending.
+
 The entries below record the earlier roadmap and rollout phases. They are not an exhaustive current backlog. For the current source-integrity dependency sequence, the accepted source is [ADR-052](../adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) and [issue #450](https://github.com/aistar-au/vexcoder/issues/450).
 
 ADR-039 now tracks the next operator-surface lane: a neutral spatial CLI voice
@@ -73,7 +75,7 @@ ADR-048 now records the separate permissions-overlay lane: mode precedence,
 protected-path guarantees, untrusted-workspace demotion, and fail-closed
 non-interactive behavior at the operator-policy boundary before enforcement
 code lands.
-The only external item in the next batch is ADR-024 PG-03 tap auto-release,
+ADR-024 PG-03 tap auto-release remains an independent external item,
 which stays blocked until the separate `homebrew-vex` tap repository exists.
 
 ### Tier 14 -- Durable Working-Set Record (ADR-051) -- 5 phases
