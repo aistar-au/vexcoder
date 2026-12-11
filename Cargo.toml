@@ -63,7 +63,7 @@ hickory-resolver = { version = "0.26", default-features = false, features = [
   "https-ring",
   "tokio",
 ] }
-rmcp = { version = "1.2.0", default-features = false, features = [
+rmcp = { version = "3.13.0", default-features = false, features = [
   "client",
   "reqwest",
   "transport-child-process",
