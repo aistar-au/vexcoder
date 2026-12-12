@@ -9,6 +9,7 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::{Child, Command};
 
+pub mod admission;
 mod sandbox;
 pub use sandbox::{GitApproval, GitRequest, GitSandbox, invoke};
 #[cfg(test)]
@@ -18,7 +19,15 @@ const OUTPUT_LIMIT: u64 = 8 * 1024 * 1024;
 pub(crate) const TIMEOUT: Duration = Duration::from_secs(60);
 
 fn command(cwd: &Path, args: &[OsString]) -> Result<Command> {
-    let mut command = Command::new(which::which("git").context("Git executable missing")?);
+    Ok(process(
+        &which::which("git").context("Git executable missing")?,
+        cwd,
+        args,
+    ))
+}
+
+fn process(exe: &Path, cwd: &Path, args: &[OsString]) -> Command {
+    let mut command = Command::new(exe);
     command
         .current_dir(cwd)
         .args(args)
@@ -47,7 +56,7 @@ fn command(cwd: &Path, args: &[OsString]) -> Result<Command> {
         command.env_remove(key);
     }
 
-    Ok(command)
+    command
 }
 
 struct Running(Child, Option<u32>);
