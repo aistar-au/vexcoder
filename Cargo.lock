@@ -6777,6 +6777,7 @@ dependencies = [
 name = "vexcoder-api-types"
 version = "0.1.0-rc.9"
 dependencies = [
+ "schemars",
  "serde",
  "serde_json",
 ]

@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(schemars::JsonSchema, Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[schemars(deny_unknown_fields)]
 pub enum StreamBlock {
     Thinking {
         content: String,
@@ -9,13 +10,17 @@ pub enum StreamBlock {
     },
 
     ToolCall {
+        #[schemars(extend("minLength" = 1))]
         id: String,
+        #[schemars(extend("pattern" = r"^([a-z][a-z0-9_-]*|mcp\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*)$"))]
         name: String,
+        #[schemars(with = "std::collections::BTreeMap<String, serde_json::Value>")]
         input: serde_json::Value,
         status: ToolStatus,
     },
 
     ToolResult {
+        #[schemars(extend("minLength" = 1))]
         tool_call_id: String,
         output: String,
         is_error: bool,
@@ -26,7 +31,7 @@ pub enum StreamBlock {
     },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(schemars::JsonSchema, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ToolStatus {
     Pending,

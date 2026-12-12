@@ -15,5 +15,6 @@ use tower::ServiceExt;
 mod core;
 mod graph;
 mod phase_e;
+mod schema;
 mod teams;
 mod watch;

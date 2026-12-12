@@ -266,6 +266,10 @@ gix-config = ["src/runtime/git_rollup.rs"]
 gix-index = ["src/runtime/git_rollup.rs"]
 tiktoken = ["src/runtime/token_count.rs"]
 schemars = [
+  "src/runtime/json_handoff.rs",
+  "src/runtime/task_document/model.rs",
+  "src/state/stream_block.rs",
+  "crates/vexcoder-api-types/src/lib.rs",
   "src/runtime/task_state/working_set.rs",
   "src/runtime/task_state/join_index.rs",
   "src/runtime/task_state/envelope.rs",

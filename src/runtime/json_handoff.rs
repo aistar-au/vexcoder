@@ -23,23 +23,33 @@ use self::tool_calls::{PendingToolCall, PendingToolCallContext};
 
 const SYNTHETIC_FINAL_TEXT_BLOCK_START: usize = 1_000_000;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[schemars(deny_unknown_fields)]
+#[schemars(extend("$id" = "https://vexcoder.com/schemas/runtime_envelope_v1.json"))]
 pub struct RuntimeEnvelope {
+    #[schemars(extend("const" = 1))]
     pub version: u16,
+    #[schemars(extend("minLength" = 1))]
     pub task_id: String,
+    #[schemars(extend("minimum" = 1))]
     pub pulse: u32,
+    #[schemars(extend("minimum" = 1))]
     pub seq: u64,
+    #[schemars(extend("minLength" = 1))]
     pub frame_id: String,
+    #[schemars(extend("format" = "date-time"))]
     pub emitted_at: String,
     pub source: RuntimeEnvelopeSource,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("minLength" = 1))]
     pub request_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("minLength" = 1))]
     pub parent_frame_id: Option<String>,
     pub signal: RuntimeSignal,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RuntimeEnvelopeSource {
     Model,
@@ -48,8 +58,12 @@ pub enum RuntimeEnvelopeSource {
     System,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+const TOOL_CALL_ID_PATTERN: &str = "^tx_[0-9]+_[0-9a-f]{4}$";
+const TOOL_NAME_PATTERN: &str = r"^([a-z][a-z0-9_-]*|mcp\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*)$";
+
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[schemars(deny_unknown_fields)]
 pub enum RuntimeSignal {
     PulseStart {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -71,6 +85,7 @@ pub enum RuntimeSignal {
     },
 
     ToolCallStatusUpdated {
+        #[schemars(extend("pattern" = TOOL_CALL_ID_PATTERN))]
         tool_call_id: String,
         status: ToolStatus,
     },
@@ -81,15 +96,21 @@ pub enum RuntimeSignal {
         streaming: bool,
     },
     ToolCallStarted {
+        #[schemars(extend("pattern" = TOOL_CALL_ID_PATTERN))]
         tool_call_id: String,
+        #[schemars(extend("pattern" = TOOL_NAME_PATTERN))]
         tool_name: String,
+        #[schemars(with = "std::collections::BTreeMap<String, serde_json::Value>")]
         arguments: serde_json::Value,
         status: ToolStatus,
+        #[schemars(extend("format" = "date-time"))]
         started_at: String,
     },
     ToolCallArgumentsDelta {
+        #[schemars(extend("pattern" = TOOL_CALL_ID_PATTERN))]
         tool_call_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(extend("pattern" = TOOL_NAME_PATTERN))]
         tool_name: Option<String>,
         delta: String,
         status: ToolStatus,
@@ -99,37 +120,51 @@ pub enum RuntimeSignal {
         invalid_json: bool,
     },
     ToolCallCompleted {
+        #[schemars(extend("pattern" = TOOL_CALL_ID_PATTERN))]
         tool_call_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(extend("pattern" = TOOL_NAME_PATTERN))]
         tool_name: Option<String>,
+        #[schemars(extend("const" = "complete"))]
         status: ToolStatus,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(extend("format" = "date-time"))]
         started_at: Option<String>,
+        #[schemars(extend("format" = "date-time"))]
         completed_at: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         duration_ms: Option<u64>,
         output: String,
     },
     ToolCallFailed {
+        #[schemars(extend("pattern" = TOOL_CALL_ID_PATTERN))]
         tool_call_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(extend("pattern" = TOOL_NAME_PATTERN))]
         tool_name: Option<String>,
+        #[schemars(extend("const" = "error"))]
         status: ToolStatus,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(extend("format" = "date-time"))]
         started_at: Option<String>,
+        #[schemars(extend("format" = "date-time"))]
         completed_at: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         duration_ms: Option<u64>,
         output: String,
     },
     ApprovalRequest {
+        #[schemars(extend("minLength" = 1))]
         capability: String,
+        #[schemars(extend("enum" = ["once", "session"]))]
         scope: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tool_name: Option<String>,
     },
     ApprovalResolved {
+        #[schemars(extend("minLength" = 1))]
         capability: String,
+        #[schemars(extend("enum" = ["once", "session"]))]
         scope: String,
         approved: bool,
     },
@@ -144,43 +179,60 @@ pub enum RuntimeSignal {
         usage: TokenUsageEnvelope,
     },
     PulseEnd {
+        #[schemars(extend("enum" = ["completed","failed","cancelled"]))]
         status: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         usage: Option<TokenUsageEnvelope>,
+        #[schemars(extend("items" = {"type":"string","minLength":1}))]
         changed_files: Vec<String>,
     },
     Error {
+        #[schemars(extend("minLength" = 1))]
         code: String,
+        #[schemars(extend("minLength" = 1))]
         message: String,
         recoverable: bool,
     },
     MaxTurnsReached {
+        #[schemars(extend("minimum" = 1))]
         max_turns: u32,
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[schemars(deny_unknown_fields, extend("$id" = "https://vexcoder.com/schemas/runtime_request_v1.json"))]
 pub enum RuntimeRequest {
     SubmitInput {
+        #[schemars(length(min = 1))]
         request_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task_id: Option<String>,
+        #[schemars(length(min = 1))]
         input: String,
     },
     Interrupt {
+        #[schemars(length(min = 1))]
         request_id: String,
+        #[schemars(length(min = 1))]
         task_id: String,
     },
     ApproveCapability {
+        #[schemars(length(min = 1))]
         request_id: String,
+        #[schemars(length(min = 1))]
         task_id: String,
+        #[schemars(length(min = 1))]
         capability: String,
+        #[schemars(extend("enum" = ["once", "session"]))]
         scope: String,
     },
     DenyCapability {
+        #[schemars(length(min = 1))]
         request_id: String,
+        #[schemars(length(min = 1))]
         task_id: String,
+        #[schemars(length(min = 1))]
         capability: String,
     },
 }
@@ -196,15 +248,18 @@ impl RuntimeRequest {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[schemars(deny_unknown_fields)]
 pub struct ValidationOutputEnvelope {
+    #[schemars(extend("minLength" = 1))]
     pub label: String,
     pub exit_code: i32,
     pub stdout_tail: String,
     pub stderr_tail: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[schemars(deny_unknown_fields)]
 pub struct TokenUsageEnvelope {
     pub input: u64,
     pub output: u64,

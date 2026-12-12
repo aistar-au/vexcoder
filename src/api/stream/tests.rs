@@ -50,3 +50,18 @@ fn stream_parser_returns_error_on_unparseable_frame() {
         RuntimeSignal::Error { code, .. } if code == "sse_parse_error"
     ));
 }
+
+#[test]
+fn turn_without_pulse_is_ignored_by_current_protocol_fallback() {
+    let mut normalizer = crate::runtime::json_handoff::RuntimeEnvelopeNormalizer::new("legacy");
+    let mut frame = serde_json::to_value(normalizer.start_pulse(1, None)).unwrap();
+    frame["turn"] = frame.as_object_mut().unwrap().remove("pulse").unwrap();
+    let error =
+        serde_json::from_value::<crate::runtime::RuntimeEnvelope>(frame.clone()).unwrap_err();
+    assert!(error.to_string().contains("missing field `pulse`"));
+    let events = StreamParser::new()
+        .process_sse_frame("", &frame.to_string())
+        .unwrap();
+    // Contract #456 owns changing this fallback to explicit rejection.
+    assert!(events.is_empty());
+}
