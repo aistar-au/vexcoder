@@ -7,6 +7,7 @@ use crate::runtime::{
     ToolPolicy, format_command_session_cancelled, format_command_session_exit,
     format_command_session_output, format_command_session_started,
 };
+use crate::tool_evidence::{Evidence, Outcome, Source};
 use crate::tools::ToolOperator;
 use crate::tools::embed::EmbeddingConfig;
 use crate::tools::search;
@@ -73,6 +74,18 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
+        self.execute_with_evidence(&mut None, name, input, tool_timeout, stream_delta_tx)
+            .await
+    }
+
+    pub(super) async fn execute_with_evidence(
+        &self,
+        evidence: &mut Option<Box<Evidence>>,
+        name: &str,
+        input: &serde_json::Value,
+        tool_timeout: Duration,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) -> Result<String> {
         let name = normalize_shell_tool_alias(name);
 
         let policy = self.client.tool_policy();
@@ -104,7 +117,11 @@ impl ConversationManager {
         } else if name == "codebase_search" {
             execute_codebase_search_tool(&self.tool_operator, &self.search_config, input).await
         } else if name.starts_with("mcp.") {
-            execute_mcp_tool(self.mcp_registry.as_ref(), name, input, tool_timeout).await
+            let record =
+                execute_mcp_tool(self.mcp_registry.as_ref(), name, input, tool_timeout).await;
+            let result = record.as_result();
+            *evidence = Some(Box::new(record));
+            result
         } else {
             let task_name = tool_name.clone();
             let task_input = input.clone();
@@ -377,14 +394,14 @@ async fn execute_mcp_tool(
     name: &str,
     input: &serde_json::Value,
     tool_timeout: Duration,
-) -> Result<String> {
-    let registry = registry.ok_or_else(|| anyhow::anyhow!("MCP registry not loaded"))?;
-    match tokio::time::timeout(tool_timeout, registry.call_tool(name, input)).await {
-        Ok(result) => result,
-        Err(_) => Err(anyhow::anyhow!(
-            "Tool execution timed out after {}s for {name}",
-            tool_timeout.as_secs()
-        )),
+) -> Evidence {
+    let Some(registry) = registry else {
+        return Evidence::new(Source::Mcp, Outcome::Transport);
+    };
+    match tokio::time::timeout(tool_timeout, registry.call_evidence(name, input)).await {
+        Ok(Ok(record)) => record,
+        Ok(Err(_)) => Evidence::new(Source::Mcp, Outcome::Transport),
+        Err(_) => Evidence::new(Source::Mcp, Outcome::Timeout),
     }
 }
 

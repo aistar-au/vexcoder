@@ -120,6 +120,8 @@ pub enum RuntimeSignal {
         invalid_json: bool,
     },
     ToolCallCompleted {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        evidence: Option<Box<crate::tool_evidence::Evidence>>,
         #[schemars(extend("pattern" = TOOL_CALL_ID_PATTERN))]
         tool_call_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -137,6 +139,8 @@ pub enum RuntimeSignal {
         output: String,
     },
     ToolCallFailed {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        evidence: Option<Box<crate::tool_evidence::Evidence>>,
         #[schemars(extend("pattern" = TOOL_CALL_ID_PATTERN))]
         tool_call_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -365,24 +369,97 @@ impl RuntimeEnvelopeNormalizer {
         self.next_envelope(RuntimeSignal::PulseStart { input })
     }
 
+    fn provider_annotation(
+        &mut self,
+        kind: &str,
+        value: Option<serde_json::Value>,
+    ) -> RuntimeEnvelope {
+        let value =
+            value.filter(|v| v.to_string().len() <= 4096 && !crate::tool_evidence::restricted(v));
+        let omission_reason = value
+            .is_none()
+            .then(|| "restricted or over budget".to_string());
+        self.emit_signal(RuntimeSignal::ServerMetadata {
+            metadata: Box::new(StreamChunkMetadata {
+                provider_annotation: Some(vexcoder_api_types::ProviderAnnotation {
+                    kind: kind.into(),
+                    value,
+                    omission_reason,
+                }),
+                ..Default::default()
+            }),
+        })
+    }
+
+    fn provider_result(
+        &mut self,
+        id: &str,
+        content: serde_json::Value,
+        failed: bool,
+        web: bool,
+    ) -> RuntimeEnvelope {
+        use crate::tool_evidence::{Evidence, Outcome, Part, Source};
+        let failed = failed || content["type"] == "web_search_tool_result_error";
+        let mut evidence = Evidence::new(
+            if web {
+                Source::WebSearch
+            } else {
+                Source::ServerTool
+            },
+            if failed {
+                Outcome::ToolError
+            } else {
+                Outcome::Success
+            },
+        );
+        evidence.provider_id = Some(id.into());
+        if let Some(name) = self.protocol_ingress.server_names.remove(id) {
+            evidence
+                .annotations
+                .insert("server_tool".into(), name.into());
+        }
+        if let Some(text) = content.as_str() {
+            evidence.parts.push(Part::Text { text: text.into() });
+        } else if web && content.is_array() {
+            evidence.citations = content.as_array().unwrap().clone();
+        } else {
+            evidence.structured = Some(content);
+        }
+        let evidence = evidence.bound();
+        self.record_tool_result(id, evidence.projection(), failed, Some(Box::new(evidence)))
+    }
+
     pub fn normalize_content_block(&mut self, block: &ContentBlock) -> Vec<RuntimeEnvelope> {
         match block {
             ContentBlock::ToolUse {
                 id, name, input, ..
-            }
-            | ContentBlock::ServerToolUse { id, name, input } => {
+            } => {
                 let envelope = self.record_tool_call(id.clone(), name.clone(), input.clone());
                 vec![envelope]
+            }
+            ContentBlock::ServerToolUse { id, name, .. } => {
+                self.protocol_ingress
+                    .server_names
+                    .insert(id.clone(), name.clone());
+                Vec::new()
             }
             ContentBlock::ToolResult {
                 tool_use_id,
                 content,
                 is_error,
-            } => vec![self.record_tool_result(tool_use_id, content.clone(), *is_error)],
+            } => vec![self.provider_result(
+                tool_use_id,
+                serde_json::Value::String(content.clone()),
+                *is_error,
+                false,
+            )],
             ContentBlock::Text { .. }
             | ContentBlock::Thinking { .. }
-            | ContentBlock::ThinkingData { .. }
-            | ContentBlock::WebSearchToolResult { .. } => Vec::new(),
+            | ContentBlock::ThinkingData { .. } => Vec::new(),
+            ContentBlock::WebSearchToolResult {
+                tool_use_id,
+                content,
+            } => vec![self.provider_result(tool_use_id, content.clone(), false, true)],
         }
     }
 
@@ -392,10 +469,16 @@ impl RuntimeEnvelopeNormalizer {
                 id, name, input, ..
             } => vec![self.record_tool_call(id.clone(), name.clone(), input.clone())],
             StreamBlock::ToolResult {
+                evidence,
                 tool_call_id,
                 output,
                 is_error,
-            } => vec![self.record_tool_result(tool_call_id, output.clone(), *is_error)],
+            } => vec![self.record_tool_result(
+                tool_call_id,
+                output.clone(),
+                *is_error,
+                evidence.clone(),
+            )],
             StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. } => Vec::new(),
         }
     }
@@ -876,3 +959,6 @@ fn source_for_signal(signal: &RuntimeSignal) -> RuntimeEnvelopeSource {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod evidence_tests;

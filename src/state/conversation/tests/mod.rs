@@ -21,6 +21,7 @@ mod hooks;
 mod read_file_guard;
 mod setup;
 mod streaming;
+mod tool_evidence;
 mod tool_execution;
 mod undo;
 mod write_guards;

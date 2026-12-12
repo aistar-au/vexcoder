@@ -20,6 +20,8 @@ pub enum StreamBlock {
     },
 
     ToolResult {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        evidence: Option<Box<crate::tool_evidence::Evidence>>,
         #[schemars(extend("minLength" = 1))]
         tool_call_id: String,
         output: String,

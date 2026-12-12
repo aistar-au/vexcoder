@@ -37,6 +37,7 @@ fn tool_result_records_changed_files_only_on_success() {
         UiUpdate::StreamBlockStart {
             index: 1,
             block: StreamBlock::ToolResult {
+                evidence: None,
                 tool_call_id: "tool-1".to_string(),
                 output: "ok".to_string(),
                 is_error: false,
@@ -70,6 +71,7 @@ fn tool_result_records_changed_files_only_on_success() {
         UiUpdate::StreamBlockStart {
             index: 1,
             block: StreamBlock::ToolResult {
+                evidence: None,
                 tool_call_id: "tool-2".to_string(),
                 output: "permission denied".to_string(),
                 is_error: true,

@@ -117,7 +117,15 @@ impl RuntimeEnvelopeNormalizer {
         source_id: &str,
         output: String,
         is_error: bool,
+        evidence: Option<Box<crate::tool_evidence::Evidence>>,
     ) -> RuntimeEnvelope {
+        let evidence = evidence.or_else(|| {
+            Some(Box::new(crate::tool_evidence::Evidence::text(
+                crate::tool_evidence::Source::Builtin,
+                output.clone(),
+                is_error,
+            )))
+        });
         let completed_at = UtcTimestamp::now();
         let completed_at_value = completed_at.wire_millis();
         if let Some(pending) = self.pending_tool_calls.shift_remove(source_id) {
@@ -133,6 +141,7 @@ impl RuntimeEnvelopeNormalizer {
             let duration_ms = completed_at.elapsed_millis_since(pending.started_at);
             let signal = if is_error {
                 RuntimeSignal::ToolCallFailed {
+                    evidence,
                     tool_call_id: pending.runtime_id,
                     tool_name: Some(pending.name),
                     status: ToolStatus::Error,
@@ -143,6 +152,7 @@ impl RuntimeEnvelopeNormalizer {
                 }
             } else {
                 RuntimeSignal::ToolCallCompleted {
+                    evidence,
                     tool_call_id: pending.runtime_id,
                     tool_name: Some(pending.name),
                     status: ToolStatus::Complete,
@@ -155,9 +165,15 @@ impl RuntimeEnvelopeNormalizer {
             return self.next_envelope_with_context(signal, None, Some(pending.start_frame_id));
         }
 
+        let id = if source_id.starts_with("tx_") {
+            source_id.to_owned()
+        } else {
+            self.generate_tool_call_id()
+        };
         self.next_envelope(if is_error {
             RuntimeSignal::ToolCallFailed {
-                tool_call_id: source_id.to_string(),
+                evidence,
+                tool_call_id: id,
                 tool_name: None,
                 status: ToolStatus::Error,
                 started_at: None,
@@ -167,7 +183,8 @@ impl RuntimeEnvelopeNormalizer {
             }
         } else {
             RuntimeSignal::ToolCallCompleted {
-                tool_call_id: source_id.to_string(),
+                evidence,
+                tool_call_id: id,
                 tool_name: None,
                 status: ToolStatus::Complete,
                 started_at: None,

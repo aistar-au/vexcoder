@@ -331,6 +331,7 @@ impl ConversationManager {
                         self.apply_doc_delta(signal);
                     }
                     RuntimeSignal::ToolCallCompleted {
+                        evidence,
                         tool_call_id,
                         output,
                         ..
@@ -339,6 +340,7 @@ impl ConversationManager {
                         self.apply_doc_delta(signal);
                         self.push_tool_result_block(
                             StreamBlock::ToolResult {
+                                evidence,
                                 tool_call_id,
                                 output,
                                 is_error: false,
@@ -347,6 +349,7 @@ impl ConversationManager {
                         );
                     }
                     RuntimeSignal::ToolCallFailed {
+                        evidence,
                         tool_call_id,
                         output,
                         ..
@@ -355,6 +358,7 @@ impl ConversationManager {
                         self.apply_doc_delta(signal);
                         self.push_tool_result_block(
                             StreamBlock::ToolResult {
+                                evidence,
                                 tool_call_id,
                                 output,
                                 is_error: true,
@@ -622,6 +626,7 @@ impl ConversationManager {
                         .map_or_else(|e| e.to_string(), ToString::to_string);
                     self.push_tool_result_block(
                         StreamBlock::ToolResult {
+                            evidence: None,
                             tool_call_id: id.clone(),
                             output: output_for_stream,
                             is_error: result.is_err(),
@@ -671,6 +676,7 @@ impl ConversationManager {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
+                                    evidence: None,
                                     tool_call_id: id.clone(),
                                     output: clarification.clone(),
                                     is_error: true,
@@ -695,6 +701,7 @@ impl ConversationManager {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
+                                    evidence: None,
                                     tool_call_id: id.clone(),
                                     output: clarification.clone(),
                                     is_error: true,
@@ -720,6 +727,7 @@ impl ConversationManager {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
+                                    evidence: None,
                                     tool_call_id: id.clone(),
                                     output: read_only_guard.clone(),
                                     is_error: true,
@@ -745,6 +753,7 @@ impl ConversationManager {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
+                                    evidence: None,
                                     tool_call_id: id.clone(),
                                     output: test_only_guard.clone(),
                                     is_error: true,
@@ -791,6 +800,7 @@ impl ConversationManager {
                             let denial = render_tool_denied_message(&name);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
+                                    evidence: None,
                                     tool_call_id: id.clone(),
                                     output: denial.clone(),
                                     is_error: true,
@@ -812,8 +822,10 @@ impl ConversationManager {
 
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
+                        let mut evidence = None;
                         let result = self
-                            .execute_tool_with_timeout_with_updates(
+                            .execute_with_evidence(
+                                &mut evidence,
                                 &name,
                                 &input,
                                 tool_timeout,
@@ -847,6 +859,7 @@ impl ConversationManager {
                             .map_or_else(|e| e.to_string(), ToString::to_string);
                         self.push_tool_result_block(
                             StreamBlock::ToolResult {
+                                evidence,
                                 tool_call_id: id.clone(),
                                 output: output_for_stream,
                                 is_error: result.is_err(),
