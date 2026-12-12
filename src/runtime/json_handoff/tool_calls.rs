@@ -29,6 +29,12 @@ pub(super) struct PendingToolCallContext {
     pub(super) start_frame_id: String,
 }
 
+pub(super) enum ResultReference<'a> {
+    Server,
+    Provider(&'a str),
+    Runtime(&'a str),
+}
+
 impl RuntimeEnvelopeNormalizer {
     pub(super) fn normalize_grammar_tool_call(
         &mut self,
@@ -114,7 +120,7 @@ impl RuntimeEnvelopeNormalizer {
 
     pub(super) fn record_tool_result(
         &mut self,
-        source_id: &str,
+        reference: ResultReference<'_>,
         output: String,
         is_error: bool,
         evidence: Option<Box<crate::tool_evidence::Evidence>>,
@@ -128,7 +134,14 @@ impl RuntimeEnvelopeNormalizer {
         });
         let completed_at = UtcTimestamp::now();
         let completed_at_value = completed_at.wire_millis();
-        if let Some(pending) = self.pending_tool_calls.shift_remove(source_id) {
+        // A server-executed result has no local start, even when identifiers collide.
+        let pending = match reference {
+            ResultReference::Server => None,
+            ResultReference::Provider(id) | ResultReference::Runtime(id) => {
+                self.pending_tool_calls.shift_remove(id)
+            }
+        };
+        if let Some(pending) = pending {
             self.pending_tool_call_contexts.remove(&pending.runtime_id);
             self.finish_tool_accumulator(&pending.runtime_id);
             if !is_error {
@@ -165,10 +178,9 @@ impl RuntimeEnvelopeNormalizer {
             return self.next_envelope_with_context(signal, None, Some(pending.start_frame_id));
         }
 
-        let id = if source_id.starts_with("tx_") {
-            source_id.to_owned()
-        } else {
-            self.generate_tool_call_id()
+        let id = match reference {
+            ResultReference::Runtime(id) if id.starts_with("tx_") => id.to_owned(),
+            _ => self.generate_tool_call_id(),
         };
         self.next_envelope(if is_error {
             RuntimeSignal::ToolCallFailed {

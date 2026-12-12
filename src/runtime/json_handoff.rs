@@ -19,7 +19,7 @@ mod tool_calls;
 use self::derived::{DerivedTurnState, turn_tokens_from_usage};
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::ProtocolIngressState;
-use self::tool_calls::{PendingToolCall, PendingToolCallContext};
+use self::tool_calls::{PendingToolCall, PendingToolCallContext, ResultReference};
 
 const SYNTHETIC_FINAL_TEXT_BLOCK_START: usize = 1_000_000;
 
@@ -413,7 +413,13 @@ impl RuntimeEnvelopeNormalizer {
             },
         );
         evidence.provider_id = Some(id.into());
-        if let Some(name) = self.protocol_ingress.server_names.remove(id) {
+        let server_name = self.protocol_ingress.server_names.remove(id);
+        let reference = if web || server_name.is_some() {
+            ResultReference::Server
+        } else {
+            ResultReference::Provider(id)
+        };
+        if let Some(name) = server_name {
             evidence
                 .annotations
                 .insert("server_tool".into(), name.into());
@@ -426,7 +432,12 @@ impl RuntimeEnvelopeNormalizer {
             evidence.structured = Some(content);
         }
         let evidence = evidence.bound();
-        self.record_tool_result(id, evidence.projection(), failed, Some(Box::new(evidence)))
+        self.record_tool_result(
+            reference,
+            evidence.projection(),
+            failed,
+            Some(Box::new(evidence)),
+        )
     }
 
     pub fn normalize_content_block(&mut self, block: &ContentBlock) -> Vec<RuntimeEnvelope> {
@@ -474,7 +485,7 @@ impl RuntimeEnvelopeNormalizer {
                 output,
                 is_error,
             } => vec![self.record_tool_result(
-                tool_call_id,
+                ResultReference::Runtime(tool_call_id),
                 output.clone(),
                 *is_error,
                 evidence.clone(),

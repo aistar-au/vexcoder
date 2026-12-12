@@ -185,7 +185,7 @@ async fn served_envelope_matches_serialized_signals() {
     );
 }
 
-fn decode_sse(body: &str) -> Vec<Value> {
+pub(super) fn decode_sse(body: &str) -> Vec<Value> {
     body.lines()
         .filter_map(|line| line.strip_prefix("data:"))
         .map(|data| serde_json::from_str(data).unwrap())

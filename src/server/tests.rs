@@ -14,6 +14,7 @@ use tower::ServiceExt;
 
 mod approval;
 mod core;
+mod evidence;
 mod graph;
 mod phase_e;
 mod schema;
