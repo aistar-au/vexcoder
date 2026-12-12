@@ -174,21 +174,23 @@ async fn stdio_requires_compatible_credentials_and_transfers_only_by_environment
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();
     let (tools, mut scope) = fixture(cwd);
+    let ready = cwd.join("github-mcp-server.ready");
+    let marker = format!("'{}'", ready.to_str().unwrap().replace('\'', "'\\''"));
     let server = executable(
         cwd,
         "github-mcp-server",
-        r#"
+        &r#"
 test "$*" = "stdio --read-only"
 test "$GITHUB_PERSONAL_ACCESS_TOKEN" = ghp_fixtureonly
 test -z "${GH_TOKEN-}${GITHUB_TOKEN-}"
 read -r request
 echo ok > "$0.ready"
 echo '{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"fixture","version":"1"}}}'
-while read -r request; do :; done"#,
+while read -r request; do :; done"#.replace(r#""$0.ready""#, &marker),
     );
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(fs::read(&server).unwrap()).into();
-    let ready = cwd.join("github-mcp-server.ready");
+
     scope.operation = Operation::McpHandshake {
         server: server.clone(),
         sha256: digest,
@@ -217,7 +219,11 @@ while read -r request; do :; done"#,
     );
     assert!(ready.exists());
     fs::remove_file(&ready).unwrap();
-    executable(cwd, "github-mcp-server", r#"echo launched > "$0.ready""#);
+    executable(
+        cwd,
+        "github-mcp-server",
+        &format!("echo launched > {marker}"),
+    );
     let rejected = approved(&tools, cwd, &scope).await.unwrap_err();
     assert_eq!(rejected, Failure::Transport);
     assert!(

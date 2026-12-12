@@ -115,7 +115,8 @@ impl McpRegistry {
             timeout_secs: None,
         };
         timeout(Duration::from_secs(10), async {
-            let service = connect_server(&config, Some((secret, digest))).await?;
+            let verified = executable::VerifiedExecutable::prepare(path, digest).await?;
+            let service = connect_server(&config, Some((secret, &verified))).await?;
             service.cancel().await?;
             Ok(())
         })
@@ -328,7 +329,7 @@ fn spawn_shutdown_thread(servers: Arc<Vec<McpConnectedServer>>) {
 
 async fn connect_server(
     config: &McpServerConfig,
-    credential: Option<(&str, &[u8; 32])>,
+    credential: Option<(&str, &executable::VerifiedExecutable)>,
 ) -> Result<RunningService<RoleClient, ()>> {
     match config.transport {
         McpTransport::Stdio => {
@@ -337,10 +338,11 @@ async fn connect_server(
                 .as_ref()
                 .filter(|value| !value.trim().is_empty())
                 .ok_or_else(|| anyhow!("stdio MCP server '{}' requires 'command'", config.name))?;
-            if let Some((_, digest)) = credential {
-                executable::verify(command, digest).await?;
-            }
-            let builder = TokioChildProcess::builder(TokioCommand::new(command).configure(|cmd| {
+            let program = match credential {
+                Some((_, verified)) => verified.path(),
+                None => std::path::Path::new(command),
+            };
+            let builder = TokioChildProcess::builder(TokioCommand::new(program).configure(|cmd| {
                 cmd.args(&config.args);
                 for name in [
                     "GH_TOKEN",

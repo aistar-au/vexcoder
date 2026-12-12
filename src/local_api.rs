@@ -92,6 +92,7 @@ impl LocalApiTaskShared {
 }
 
 pub(crate) struct PendingApproval {
+    pub repository_scope: Option<Box<crate::git::admission::Scope>>,
     pub capability: String,
     pub scope: String,
     pub response_tx: oneshot::Sender<bool>,
@@ -164,7 +165,7 @@ impl LocalApiMode {
             return;
         }
         let signal = approval_request_signal(&request);
-        let (capability, scope) = match &signal {
+        let (capability, scope, repository_scope) = match &signal {
             RuntimeSignal::ApprovalRequest {
                 capability,
                 scope,
@@ -178,7 +179,7 @@ impl LocalApiMode {
                 {
                     return;
                 }
-                (capability.clone(), scope.clone())
+                (capability.clone(), scope.clone(), repository_scope.clone())
             }
             _ => return,
         };
@@ -186,6 +187,7 @@ impl LocalApiMode {
         shared.pending_approvals.insert(
             request_id.clone(),
             PendingApproval {
+                repository_scope,
                 capability,
                 scope,
                 response_tx: request.response_tx,
