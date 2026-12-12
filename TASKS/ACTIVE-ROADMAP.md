@@ -33,11 +33,12 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 | ADR-045 | Proposed (Batch 1 merged) | Event log, checkpoint and reducer tests pending | Partial task-document plumbing exists; executable single-result tests are required by #453 before claiming deterministic full replay. |
 | ADR-046 | Accepted (PR #378 merged) | 0 items remaining | Peer message channel: append-only JSONL sidecar per parent task, two-layer locking, facade validation, POST/GET /v1/tasks/{id}/messages routes; PeerMessagePosted RuntimeSignal stub reserved for ADR-045 follow-up |
 | ADR-048 | Proposed | Pre-implementation invariants only | Permissions-overlay mode precedence, protected-path rules, untrusted-workspace demotion, and fail-closed non-interactive behaviour remain a separate feature from current disk-access policy. |
-| ADR-051 | Accepted (Phases 1–5 merged) | #460; [#462](https://github.com/aistar-au/vexcoder/issues/462) | Preserve continuity and timestamp schema; Jiff newtype migration pending. Tool evidence remains ADR-052. |
+| ADR-051 | Accepted (Phases 1–5 merged) | #460; [#462](https://github.com/aistar-au/vexcoder/issues/462) | Preserve continuity and timestamp schema; first-party Jiff replacement pending. Tool evidence remains ADR-052. |
 | ADR-049 | Active | Cache-prefix/fork validation | Shared-prefix rendering and cache-hint fields exist; full behavioural tests remain. |
 | ADR-050 | Active | Remaining documentation follow-ups | Path inventory restored from PR #446 and exact file membership enforced in CI. |
 | ADR-052 | Active | #451 → #452 → #453 → #454 → #455 | Versioned envelope, typed evidence, single canonical reducer, evidence continuation and a required CI check. |
 | ADR-053 | Active | #449 after #455 | Independently verify Ratatui insertion, resize, cursor and native scrollback with PTY fixtures. |
+| ADR-054 | Proposed | [#472](https://github.com/aistar-au/vexcoder/issues/472) | Upstream dependency, compiler, telemetry, OS isolation and PTY admission; #462/#471 independent. |
 
 ## Implementation-Complete ADRs (moved to completed/)
 
@@ -54,7 +55,9 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 
 ## Earlier phase notes and remaining independent work
 
-Git/GitHub implementation: [#463](https://github.com/aistar-au/vexcoder/issues/463) is the ordered acceptance plan for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns timestamp/advisory retirement. The ADR-052/#450 evidence sequence is unchanged. Native worktree enforcement is being implemented under #464; acceptance and CI receipts remain pending.
+Git/GitHub contracts: [#463](https://github.com/aistar-au/vexcoder/issues/463) defines A–F prerequisites for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns first-party timestamp replacement and advisory retirement. ADR-052/#450 governs canonical evidence acceptance. #471 supplies native worktree leases. #464 A5 still requires isolation evidence under #472.
+
+[ADR-054](../adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md) defines proposed upstream OS isolation admission. #472 records dependency, compiler, telemetry, platform and PTY checklists. A5/F require admitted enforcement; #465 owns bounded native Git process invocation. #462 and #471 have no sandbox admission prerequisite.
 
 The entries below record the earlier roadmap and rollout phases. They are not an exhaustive current backlog. For the current source-integrity dependency sequence, the accepted source is [ADR-052](../adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) and [issue #450](https://github.com/aistar-au/vexcoder/issues/450).
 

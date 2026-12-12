@@ -10,9 +10,11 @@
 - All consumers receive envelopes; no consumer inspects provider-native event formats.
 - Complete; see ADR-047 amendments for subsequent envelope extensions.
 
-## Current conformance note (2026-12-11)
+## Published v1 contract
 
-The ingress cutover was completed historically, but [the published schema](../schemas/runtime_envelope_v1.json) still requires `turn` while the [Rust API](../src/runtime/json_handoff.rs) emits `pulse`. [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md), [#451](https://github.com/aistar-au/vexcoder/issues/451), and [#452](https://github.com/aistar-au/vexcoder/issues/452) govern current schema and tool-result verification. Historical completion does not establish present wire conformance.
+[`GET /v1/schema`](../src/server/http.rs) serves [request_schema](../schemas/runtime_request_v1.json) and [envelope_schema](../schemas/runtime_envelope_v1.json). The [Rust wire types](../src/runtime/json_handoff.rs) use `pulse`, `pulse_start` and `pulse_end` exclusively. Clients generated from the former schema should regenerate against this v1 bundle.
+
+Serde controls serialization and field names. Schemars generates both Draft 2020-12 artifacts. Vexcoder owns the vocabulary, constraints and [regression fixtures](../src/server/tests/schema.rs). Regenerate both files with `UPDATE_RUNTIME_SCHEMA=1 cargo test --lib runtime_schema_matches_types`. The same test without the variable checks byte equality. The [transport check](../scripts/check_runtime_envelope.py) uses an upstream validator against the served bundle. See [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) for integrated acceptance.
 
 ## Serialization references retained from the historical record
 

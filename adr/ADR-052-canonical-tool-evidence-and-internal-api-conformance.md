@@ -5,7 +5,7 @@
 
 ## Context
 
-[RuntimeEnvelope](../src/runtime/json_handoff.rs#L26-L160) emits `pulse` while its [schema](../schemas/runtime_envelope_v1.json#L7-L27) requires `turn`. [Provider ingress](../src/runtime/json_handoff/protocol_ingress.rs#L925-L1008) discards tool results and citations; [MCP](../src/mcp.rs#L341-L376) flattens structured content; [conversation processing](../src/state/conversation/send_message.rs#L332-L362) can apply completions twice.
+[ADR-025](ADR-025-runtime-json-handoff-contract.md) defines the authoritative v1 `pulse`, `pulse_start` and `pulse_end` vocabulary. Serde names the wire fields and Schemars generates both schemas served at `GET /v1/schema`. [Provider ingress](../src/runtime/json_handoff/protocol_ingress.rs#L925-L1008) discards tool results and citations; [MCP](../src/mcp.rs#L341-L376) flattens structured content; [conversation processing](../src/state/conversation/send_message.rs#L332-L362) can apply completions twice.
 
 ## Decision
 
@@ -13,4 +13,4 @@ Use one versioned, schema-validated envelope and canonical result reducer. Prese
 
 ## Verification
 
-[#451](https://github.com/aistar-au/vexcoder/issues/451)–[#455](https://github.com/aistar-au/vexcoder/issues/455) require emitted SSE to validate against `/schemas`, single-result replay, post-compaction retrieval, and a required CI status check before [#449](https://github.com/aistar-au/vexcoder/issues/449) acceptance.
+[#451](https://github.com/aistar-au/vexcoder/issues/451)–[#455](https://github.com/aistar-au/vexcoder/issues/455) require emitted SSE to validate against the `envelope_schema` from `GET /v1/schema` using an upstream Draft 2020-12 validator and repository-owned fixtures, single-result replay, post-compaction retrieval, and a required CI status check before [#449](https://github.com/aistar-au/vexcoder/issues/449) acceptance.
