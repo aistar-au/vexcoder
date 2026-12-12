@@ -170,76 +170,6 @@ async fn rejection_precedes_any_probe() {
 }
 
 #[tokio::test]
-async fn stdio_requires_compatible_credentials_and_transfers_only_by_environment() {
-    let dir = tempfile::tempdir().unwrap();
-    let cwd = dir.path();
-    let (tools, mut scope) = fixture(cwd);
-    let ready = cwd.join("github-mcp-server.ready");
-    let marker = format!("'{}'", ready.to_str().unwrap().replace('\'', "'\\''"));
-    let server = executable(
-        cwd,
-        "github-mcp-server",
-        &r#"
-test "$*" = "stdio --read-only"
-test "$GITHUB_PERSONAL_ACCESS_TOKEN" = ghp_fixtureonly
-test -z "${GH_TOKEN-}${GITHUB_TOKEN-}"
-read -r request
-echo ok > "$0.ready"
-echo '{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"fixture","version":"1"}}}'
-while read -r request; do :; done"#.replace(r#""$0.ready""#, &marker),
-    );
-    use sha2::{Digest, Sha256};
-    let digest = Sha256::digest(fs::read(&server).unwrap()).into();
-
-    scope.operation = Operation::McpHandshake {
-        server: server.clone(),
-        sha256: digest,
-        transport: McpTransport::Http,
-    };
-    assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Transport));
-    assert!(!cwd.join("calls").exists());
-    scope.operation = Operation::McpHandshake {
-        server: server.clone(),
-        sha256: digest,
-        transport: McpTransport::Stdio,
-    };
-    assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Auth));
-    fs::write(cwd.join("credential"), "unsupported").unwrap();
-    assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Transport));
-    assert!(!ready.exists());
-    fs::write(cwd.join("credential"), "ghp_fixtureonly").unwrap();
-    approved(&tools, cwd, &scope).await.unwrap();
-    let (prompt, _) = crate::state::ToolApprovalRequest::repository_preflight(&scope).unwrap();
-    let approval_signal = crate::runtime::json_handoff::approval_request_signal(&prompt);
-    assert!(!prompt.input_preview.contains("fixtureonly"));
-    assert!(
-        !serde_json::to_string(&approval_signal)
-            .unwrap()
-            .contains("fixtureonly")
-    );
-    assert!(ready.exists());
-    fs::remove_file(&ready).unwrap();
-    executable(
-        cwd,
-        "github-mcp-server",
-        &format!("echo launched > {marker}"),
-    );
-    let rejected = approved(&tools, cwd, &scope).await.unwrap_err();
-    assert_eq!(rejected, Failure::Transport);
-    assert!(
-        !serde_json::to_string(&rejected.signal("call_1".into()))
-            .unwrap()
-            .contains("fixtureonly")
-    );
-    assert!(!ready.exists());
-    assert!(
-        !fs::read_to_string(cwd.join("calls"))
-            .unwrap()
-            .contains("fixtureonly")
-    );
-}
-
-#[tokio::test]
 async fn doctor_reports_identity_of_effective_credential_without_disclosing_it() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();
@@ -277,3 +207,5 @@ async fn doctor_reports_identity_of_effective_credential_without_disclosing_it()
 }
 
 mod diagnostics;
+
+mod stdio;

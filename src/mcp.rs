@@ -353,8 +353,9 @@ async fn connect_server(
                 ] {
                     cmd.env_remove(name);
                 }
-                if let Some((secret, _)) = credential {
-                    cmd.env_clear()
+                if let Some((secret, verified)) = credential {
+                    cmd.current_dir(verified.directory())
+                        .env_clear()
                         .env("GITHUB_PERSONAL_ACCESS_TOKEN", secret)
                         .kill_on_drop(true);
                 }
