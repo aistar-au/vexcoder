@@ -57,8 +57,6 @@ async-compression = { version = "0.4", default-features = false, features = [
   "zlib",
 ] }
 jsonwebtoken = "9"
-oauth2 = { version = "4", default-features = false }
-open = "5"
 hickory-resolver = { version = "0.26", default-features = false, features = [
   "https-ring",
   "tokio",
@@ -188,8 +186,6 @@ crossterm = [
 ]
 async-compression = ["src/net/compression.rs"]
 jsonwebtoken = ["src/net/jwt.rs"]
-oauth2 = ["src/net/oauth.rs"]
-open = ["src/net/oauth.rs"]
 rmcp = ["src/mcp.rs"]
 http = [
   "src/http_facade.rs",
@@ -278,8 +274,6 @@ palette = "Semantic markdown accent derivation stays localized in src/ui/render/
 async-compression = "Compression and decompression wiring stays localized in src/net/compression.rs, including output-cap enforcement."
 hickory-resolver = "DoH resolver configuration and rustls-dependent DNS wiring stay localized in src/net/dns.rs."
 jsonwebtoken = "JWT/JWS helpers stay localized in src/net/jwt.rs; keep RFC 7519 audience parsing and expiry semantics aligned when upgrading."
-oauth2 = "Native-app PKCE generation, authorization URL assembly, and the custom async token-exchange adapter stay localized in src/net/oauth.rs."
-open = "Browser-launch helpers for RFC 8252 native-app authorization stay localized in src/net/oauth.rs."
 reqwest = "Core HTTP client seams remain in src/api/client/mod.rs, src/net/http_client.rs, and src/server/, with proxy-specific URL handling isolated in src/net/proxy.rs."
 human-panic = "The release-build panic path stays localized in src/bin/vex.rs so panic-hook ownership remains explicit alongside color-eyre's eyre hook."
 dialoguer = "Interactive credential-secret entry stays localized in src/bin/vex.rs; keep hidden TTY prompts on the CLI credential path only."
@@ -322,8 +316,6 @@ reqwest.workspace = true
 async-compression.workspace = true
 backoff.workspace = true
 jsonwebtoken.workspace = true
-oauth2.workspace = true
-open.workspace = true
 hickory-resolver.workspace = true
 rmcp.workspace = true
 rustls.workspace = true

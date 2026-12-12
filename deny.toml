@@ -43,12 +43,6 @@ reason = "instant 0.1.13 is pulled transitively by backoff 0.4.0 for the same lo
 id = "RUSTSEC-2026-0173"
 reason = "proc-macro-error2 is unmaintained; pulled transitively via tabled_derive for compile-time table macros only, with no runtime exposure. Resolution: remove when tabled switches off proc-macro-error2."
 
-[[advisories.ignore]]
-id = "RUSTSEC-2026-0543"
-expiry = "2027-02-15"
-allow = ["oauth2@4.4.2"]
-reason = "Only oauth2 4.4.2 requires chrono 0.4.44 through its public timestamp API. Review the remaining upstream edge under #462 by 2027-02-15."
-
 [bans]
 multiple-versions = "allow"
 
