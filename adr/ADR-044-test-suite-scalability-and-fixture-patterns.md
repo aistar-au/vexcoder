@@ -9,6 +9,7 @@ Test files exceeded 300 lines with duplicated setup helpers, inconsistent async 
 
 ## Decision
 
+- Require `cargo nextest run` at default concurrency in PR validation. Schedule sensitive tests individually. Report high-concurrency diagnostics separately.
 - No test file exceeds ~300 lines; split by functional boundary before reaching the ceiling.
 - Single integration-test aggregator at `tests/all.rs`; shared helpers at `tests/common/test_support.rs`.
 - Consolidate `setup_ctx*` variants into a single `MockContextBuilder` type.

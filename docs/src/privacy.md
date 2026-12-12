@@ -101,6 +101,12 @@ config and argv surfaces.
 - `VEX_KEYRING_DISABLED` disables credential-store fallback when
   environment-only token handling is required.
 
+### GitHub credential boundary (#466, pending verification)
+
+- [ ] Delegate Git transport and GitHub authentication to upstream tools.
+- [ ] Exclude GitHub tokens from Vexcoder storage, configuration, argv, model context, logs, transcripts and evidence.
+- [ ] Verify MCP transport credential compatibility before passing `gh auth token` through subprocess environment only.
+
 ## Telemetry and logs
 
 Runtime telemetry is part of the local operator surface; external telemetry

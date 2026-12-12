@@ -172,9 +172,10 @@ make deps-deny ARGS="licenses"
 
 ## Upstream capability and dependency ownership
 
-[ADR-028](../../adr/ADR-028-application-facade-and-transport-boundaries.md) requires minimum first-party code with maximum upstream Git/GitHub coverage. Native Git is authoritative; use official GitHub CLI/MCP for remote collaboration. Retain OAuth capability and existing credentials integration. Remove overlapping Git dependencies only after semantic parity and locked reverse-graph evidence ([#465](https://github.com/aistar-au/vexcoder/issues/465)). Retain measured Gix read optimizations; do not replace upstream protocols with local implementations.
+- [ ] Verify native Git parity and locked graphs under [ADR-028](../../adr/ADR-028-application-facade-and-transport-boundaries.md) and #465.
+- [ ] Delegate GitHub authentication under [ADR-042](../../adr/ADR-042-tool-registration-and-approval-layer.md); admit additional maintained upstream clients only through #468 capability-gap evidence and dependency review.
 
-[ADR-051](../../adr/ADR-051-durable-working-set-record-and-context-continuity.md) and [#462](https://github.com/aistar-au/vexcoder/issues/462) require Jiff 1.x behind a private-field `UtcTimestamp` newtype; keep Serde/schema compatibility and use standard time primitives where sufficient. Preserve the OAuth integration seam for [#466](https://github.com/aistar-au/vexcoder/issues/466).
+[ADR-051](../../adr/ADR-051-durable-working-set-record-and-context-continuity.md) and [#462](https://github.com/aistar-au/vexcoder/issues/462) require Jiff 1.x behind a private-field `UtcTimestamp` newtype; keep Serde/schema compatibility and use standard time primitives where sufficient. Remove the unused OAuth dependent under [#466](https://github.com/aistar-au/vexcoder/issues/466) after #478; verify zero Chrono before retiring the exception.
 
 Proposed [ADR-054](../../adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md) requires [#472](https://github.com/aistar-au/vexcoder/issues/472) dependency, MSRV, telemetry and platform admission receipts. Verify Chrono, native-tls/ureq feature selection, published SDK and combined target graphs before dependency admission. Preserve the existing advisory policy and compiler baseline until explicit owner review. #462 first-party Jiff replacement remains independent.
 
@@ -198,8 +199,11 @@ so future bumps start from one checklist and one reviewed file map.
   `src/net/compression.rs`.
 - `jsonwebtoken`: keep JWT claim parsing and signature helper changes
   localized to `src/net/jwt.rs`.
-- `oauth2`: keep PKCE, authorization URL wiring, and the custom async token
-  exchange adapter localized to `src/net/oauth.rs`.
+- `oauth2` / `open` (#466):
+  - [ ] Before deletion, run `git grep -nF 'open::' -- '*.rs'`; require a positive match in `src/net/oauth.rs` (`open::that`), review every hit (including longer identifiers); retain `open` if another crate consumer exists. Exit 1 means no match; exit greater than 1 blocks the check.
+  - [ ] Run `git grep -nFw open -- '*.rs' '*Cargo.toml'`; review imports, aliases, workspace members, features and dependency metadata. `File::open` and unrelated uses are expected; this is a manual inventory, not a zero-hit gate. Verify public module consumers.
+  - [ ] Remove `src/net/oauth.rs`, its export in `src/net.rs`, and unused `oauth2` / `open` declarations and upgrade metadata; regenerate `Cargo.lock`.
+  - [ ] Repeat source and locked-graph checks; verify no remaining crate consumers, run locked cargo-deny and record public-module removal in generated release notes.
 - `hickory-resolver`: keep DoH resolver and dual-stack lookup configuration
   localized to `src/net/dns.rs`.
 - `rmcp`: stays localized in `src/mcp.rs`.

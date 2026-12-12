@@ -81,6 +81,12 @@ Exit code is non-zero only when one or more checks fail. Pass
 `-m jsonl` to emit a JSON array of `{check,status,message}` objects instead
 of the default plain-text report.
 
+**GitHub checks (#466, pending):**
+
+- [ ] Report Git/gh presence, host/account and authentication without tokens.
+- [ ] Report absent gh as a prerequisite failure; name installation and `gh auth login` / `GH_TOKEN` remediation as applicable.
+- [ ] Keep login and helper setup operator-controlled.
+
 ### `vex privacy`
 
 Prints the current privacy summary for the CLI and LocalApiServer surfaces.
@@ -90,7 +96,7 @@ file, or copied into operator-workstation documentation.
 
 ### `vex credentials <set|get|delete|list>`
 
-Manages the OS credential-store entries used by the runtime token fallback.
+Manages the OS credential-store entries used by the runtime model-token fallback. GitHub credentials remain with gh and native Git under ADR-042.
 
 - `vex credentials set <account>` — acquires the secret using automatic source
   selection: (1) reads from stdin when stdin is not a TTY (pipe or redirect);
