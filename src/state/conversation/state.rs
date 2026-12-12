@@ -6,12 +6,12 @@ use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::session_task::now_millis;
 use crate::runtime::task_document::{PulseOutcome, TaskDocument, TaskDocumentCondenser, TaskInfo};
 use crate::runtime::task_state::{TaskStatus, WorkingSetRecord};
+use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
 use crate::tool_preview::ReadFileRollupCache;
 use crate::tools::ToolOperator;
 use crate::types::{ApiMessage, Content, StreamChunkMetadata};
 use crate::usage::PulseTokens;
-use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -95,7 +95,7 @@ pub struct ConversationManager {
     pub(super) condenser: TaskDocumentCondenser,
     pub(super) current_round_entry_start: usize,
     pub(super) current_round_stream_block_count: usize,
-    pub(super) tool_call_started_at: HashMap<String, DateTime<Utc>>,
+    pub(super) tool_call_started_at: HashMap<String, UtcTimestamp>,
     pub(super) last_turn_tokens: PulseTokens,
     pub(super) read_file_history_cache: ReadFileRollupCache,
     pub(super) undo_stack: Vec<UndoCheckpoint>,

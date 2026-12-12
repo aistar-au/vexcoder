@@ -6,8 +6,8 @@
 //! `as_prompt_block` is the serialized form copied onto
 //! `ApiClient::set_supplementary_system_prompt` for the next request.
 
+use crate::runtime::timestamp::UtcTimestamp;
 use anyhow::{Context, Result, anyhow};
-use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -20,7 +20,7 @@ const WORKING_SET_FILE_SUFFIX: &str = "working-set.json";
 #[serde(rename_all = "snake_case")]
 pub struct WorkingSetRecord {
     pub schema_version: u32,
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: UtcTimestamp,
     pub objective: String,
     pub constraints: Vec<String>,
     pub decisions: Vec<RecordedDecision>,
@@ -58,7 +58,7 @@ impl WorkingSetRecord {
     pub fn new(objective: impl Into<String>) -> Self {
         Self {
             schema_version: WORKING_SET_SCHEMA_VERSION,
-            updated_at: Utc::now(),
+            updated_at: UtcTimestamp::now(),
             objective: objective.into(),
             constraints: Vec::new(),
             decisions: Vec::new(),
@@ -236,13 +236,13 @@ pub fn working_set_json_schema_pretty() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+
     use tempfile::TempDir;
 
     fn sample_record() -> WorkingSetRecord {
         WorkingSetRecord {
             schema_version: WORKING_SET_SCHEMA_VERSION,
-            updated_at: Utc.timestamp_opt(1_757_289_600, 0).unwrap(),
+            updated_at: "2025-09-08T00:00:00.000Z".parse().unwrap(),
             objective: "persist the working-set record".to_string(),
             constraints: vec!["local inspectable file".to_string()],
             decisions: vec![RecordedDecision {

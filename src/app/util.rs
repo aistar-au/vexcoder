@@ -199,15 +199,16 @@ pub(super) async fn run_validation_suite_capture(
         .await
 }
 
+pub(crate) fn task_id_millis() -> i128 {
+    crate::runtime::timestamp::unix_millis(std::time::SystemTime::now())
+}
+
 pub(super) fn new_task_id() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static LAST_TASK_MS: AtomicU64 = AtomicU64::new(0);
 
-    let now_ms = chrono::Utc::now()
-        .timestamp_millis()
-        .try_into()
-        .unwrap_or(0u64);
+    let now_ms = task_id_millis().try_into().unwrap_or(0u64);
 
     let mut previous = LAST_TASK_MS.load(Ordering::SeqCst);
     let stable_ms = loop {

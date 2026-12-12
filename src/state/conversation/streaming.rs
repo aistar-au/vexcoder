@@ -2,8 +2,8 @@ use super::super::stream_block::{StreamBlock, ToolStatus};
 use super::{ConversationManager, ConversationStreamUpdate};
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::task_document::{AssistantPhase, PulseEntry};
+use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::tokio::sync::mpsc;
-use chrono::{DateTime, SecondsFormat, Utc};
 
 const MAX_INLINE_PAD_GAP: usize = 2048;
 
@@ -47,7 +47,7 @@ impl ConversationManager {
     pub(super) fn record_tool_call_started_at(
         &mut self,
         tool_call_id: &str,
-        started_at: DateTime<Utc>,
+        started_at: UtcTimestamp,
     ) {
         self.tool_call_started_at
             .insert(tool_call_id.to_string(), started_at);
@@ -56,21 +56,15 @@ impl ConversationManager {
     fn take_tool_call_timing(
         &mut self,
         tool_call_id: &str,
-        completed_at: DateTime<Utc>,
+        completed_at: UtcTimestamp,
     ) -> (Option<String>, Option<u64>) {
         let Some(started_at) = self.tool_call_started_at.remove(tool_call_id) else {
             return (None, None);
         };
 
-        let duration_ms = completed_at
-            .signed_duration_since(started_at)
-            .num_milliseconds()
-            .max(0) as u64;
+        let duration_ms = completed_at.elapsed_millis_since(started_at);
 
-        (
-            Some(started_at.to_rfc3339_opts(SecondsFormat::Millis, true)),
-            Some(duration_ms),
-        )
+        (Some(started_at.wire_millis()), Some(duration_ms))
     }
 
     pub(super) fn tool_result_signal(
@@ -79,9 +73,9 @@ impl ConversationManager {
         tool_name: Option<String>,
         output: String,
         is_error: bool,
-        completed_at: DateTime<Utc>,
+        completed_at: UtcTimestamp,
     ) -> RuntimeSignal {
-        let completed_at_value = completed_at.to_rfc3339_opts(SecondsFormat::Millis, true);
+        let completed_at_value = completed_at.wire_millis();
         let (started_at, duration_ms) = self.take_tool_call_timing(tool_call_id, completed_at);
 
         if is_error {
@@ -136,14 +130,14 @@ impl ConversationManager {
                 input,
                 status,
             } => {
-                let started_at = Utc::now();
+                let started_at = UtcTimestamp::now();
                 self.record_tool_call_started_at(id, started_at);
                 Some(RuntimeSignal::ToolCallStarted {
                     tool_call_id: id.clone(),
                     tool_name: name.clone(),
                     arguments: input.clone(),
                     status: status.clone(),
-                    started_at: started_at.to_rfc3339_opts(SecondsFormat::Millis, true),
+                    started_at: started_at.wire_millis(),
                 })
             }
             _ => None,
@@ -299,7 +293,7 @@ impl ConversationManager {
                 tool_name,
                 output.clone(),
                 is_error,
-                Utc::now(),
+                UtcTimestamp::now(),
             );
             self.apply_doc_delta(signal);
         }

@@ -1,11 +1,9 @@
 use super::derived::empty_json_object;
-use super::{
-    RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal, ToolCallId, timestamp_string,
-};
+use super::{RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal, ToolCallId};
 use crate::pulse_evidence::note_changed_files_from_tool_call;
 use crate::runtime::delta_accumulator::AccumulationError;
+use crate::runtime::timestamp::UtcTimestamp;
 use crate::state::ToolStatus;
-use chrono::{DateTime, Timelike, Utc};
 use std::sync::atomic::Ordering;
 
 pub(super) fn serialize_tool_arguments(arguments: &serde_json::Value) -> String {
@@ -22,7 +20,7 @@ pub(super) struct PendingToolCall {
     pub(super) arguments: serde_json::Value,
     pub(super) raw_arguments: String,
     pub(super) start_frame_id: String,
-    pub(super) started_at: DateTime<Utc>,
+    pub(super) started_at: UtcTimestamp,
 }
 
 #[derive(Debug, Clone)]
@@ -43,13 +41,13 @@ impl RuntimeEnvelopeNormalizer {
             .unwrap_or_else(empty_json_object);
 
         let runtime_id = self.generate_tool_call_id();
-        let started_at = Utc::now();
+        let started_at = UtcTimestamp::now();
         let envelope = self.next_envelope(RuntimeSignal::ToolCallStarted {
             tool_call_id: runtime_id.clone(),
             tool_name: name.clone(),
             arguments: arguments.clone(),
             status: ToolStatus::Pending,
-            started_at: timestamp_string(started_at),
+            started_at: started_at.wire_millis(),
         });
         self.pending_tool_calls.insert(
             runtime_id.clone(),
@@ -82,13 +80,13 @@ impl RuntimeEnvelopeNormalizer {
         arguments: serde_json::Value,
     ) -> RuntimeEnvelope {
         let runtime_id = self.generate_tool_call_id();
-        let started_at = Utc::now();
+        let started_at = UtcTimestamp::now();
         let envelope = self.next_envelope(RuntimeSignal::ToolCallStarted {
             tool_call_id: runtime_id.clone(),
             tool_name: name.clone(),
             arguments: arguments.clone(),
             status: ToolStatus::Pending,
-            started_at: timestamp_string(started_at),
+            started_at: started_at.wire_millis(),
         });
         self.pending_tool_calls.insert(
             source_id,
@@ -120,8 +118,8 @@ impl RuntimeEnvelopeNormalizer {
         output: String,
         is_error: bool,
     ) -> RuntimeEnvelope {
-        let completed_at = Utc::now();
-        let completed_at_value = timestamp_string(completed_at);
+        let completed_at = UtcTimestamp::now();
+        let completed_at_value = completed_at.wire_millis();
         if let Some(pending) = self.pending_tool_calls.shift_remove(source_id) {
             self.pending_tool_call_contexts.remove(&pending.runtime_id);
             self.finish_tool_accumulator(&pending.runtime_id);
@@ -132,16 +130,13 @@ impl RuntimeEnvelopeNormalizer {
                     &pending.arguments,
                 );
             }
-            let duration_ms = completed_at
-                .signed_duration_since(pending.started_at)
-                .num_milliseconds()
-                .max(0) as u64;
+            let duration_ms = completed_at.elapsed_millis_since(pending.started_at);
             let signal = if is_error {
                 RuntimeSignal::ToolCallFailed {
                     tool_call_id: pending.runtime_id,
                     tool_name: Some(pending.name),
                     status: ToolStatus::Error,
-                    started_at: Some(timestamp_string(pending.started_at)),
+                    started_at: Some(pending.started_at.wire_millis()),
                     completed_at: completed_at_value,
                     duration_ms: Some(duration_ms),
                     output,
@@ -151,7 +146,7 @@ impl RuntimeEnvelopeNormalizer {
                     tool_call_id: pending.runtime_id,
                     tool_name: Some(pending.name),
                     status: ToolStatus::Complete,
-                    started_at: Some(timestamp_string(pending.started_at)),
+                    started_at: Some(pending.started_at.wire_millis()),
                     completed_at: completed_at_value,
                     duration_ms: Some(duration_ms),
                     output,
@@ -307,8 +302,10 @@ impl RuntimeEnvelopeNormalizer {
     }
 
     fn generate_tool_call_id(&mut self) -> ToolCallId {
-        let now = Utc::now();
-        let entropy = ((now.nanosecond() as u128
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        let entropy = ((now.subsec_nanos() as u128
             ^ self.tool_id_counter.load(Ordering::SeqCst) as u128)
             & 0xffff) as u16;
         super::generate_tool_call_id(&self.tool_id_counter, entropy)

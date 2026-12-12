@@ -49,6 +49,10 @@ struct RetryBodyHint {
 }
 
 pub fn parse_retry_after_header(value: &str) -> Option<RetryHint> {
+    parse_retry_after_at(value, SystemTime::now())
+}
+
+fn parse_retry_after_at(value: &str, now: SystemTime) -> Option<RetryHint> {
     let trimmed = value.trim();
 
     if let Some(caps) = re_retry_after_header().captures(trimmed) {
@@ -60,9 +64,7 @@ pub fn parse_retry_after_header(value: &str) -> Option<RetryHint> {
     }
 
     let when = httpdate::parse_http_date(trimmed).ok()?;
-    let duration = when
-        .duration_since(SystemTime::now())
-        .unwrap_or(Duration::ZERO);
+    let duration = when.duration_since(now).unwrap_or(Duration::ZERO);
     Some(RetryHint {
         delay_ms: duration.as_millis().min(u64::MAX as u128) as u64,
         source: RetryHintSource::Header,
@@ -140,44 +142,30 @@ mod tests {
 
     #[test]
     fn test_parse_retry_after_header_imf_fixdate() {
-        let value = chrono::DateTime::<chrono::Utc>::from(
-            SystemTime::now() + std::time::Duration::from_secs(5),
-        )
-        .format("%a, %d %b %Y %H:%M:%S GMT")
-        .to_string();
+        let value = httpdate::fmt_http_date(SystemTime::now() + std::time::Duration::from_secs(5));
         let hint = parse_retry_after_header(&value).expect("IMF-fixdate should parse");
         assert!((1_000..=10_000).contains(&hint.delay_ms));
     }
 
     #[test]
     fn test_parse_retry_after_header_rfc850_date() {
-        let value = chrono::DateTime::<chrono::Utc>::from(
-            SystemTime::now() + std::time::Duration::from_secs(5),
-        )
-        .format("%A, %d-%b-%y %H:%M:%S GMT")
-        .to_string();
-        let hint = parse_retry_after_header(&value).expect("RFC 850 date should parse");
+        let now = httpdate::parse_http_date("Sun, 06 Nov 1994 08:49:32 GMT").unwrap();
+        let hint = parse_retry_after_at("Sunday, 06-Nov-94 08:49:37 GMT", now)
+            .expect("RFC 850 date should parse");
         assert!((1_000..=10_000).contains(&hint.delay_ms));
     }
 
     #[test]
     fn test_parse_retry_after_header_asctime_date() {
-        let value = chrono::DateTime::<chrono::Utc>::from(
-            SystemTime::now() + std::time::Duration::from_secs(5),
-        )
-        .format("%a %b %e %H:%M:%S %Y")
-        .to_string();
-        let hint = parse_retry_after_header(&value).expect("asctime date should parse");
+        let now = httpdate::parse_http_date("Sun, 06 Nov 1994 08:49:32 GMT").unwrap();
+        let hint = parse_retry_after_at("Sun Nov  6 08:49:37 1994", now)
+            .expect("asctime date should parse");
         assert!((1_000..=10_000).contains(&hint.delay_ms));
     }
 
     #[test]
     fn test_parse_retry_after_header_past_date_clamps_to_zero() {
-        let value = chrono::DateTime::<chrono::Utc>::from(
-            SystemTime::now() - std::time::Duration::from_secs(5),
-        )
-        .format("%a, %d %b %Y %H:%M:%S GMT")
-        .to_string();
+        let value = httpdate::fmt_http_date(SystemTime::now() - std::time::Duration::from_secs(5));
         let hint = parse_retry_after_header(&value).expect("past date should still parse");
         assert_eq!(hint.delay_ms, 0);
     }

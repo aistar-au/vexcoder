@@ -504,7 +504,7 @@ pub fn build_batch_runtime(
 }
 
 fn uuid_task_id() -> TaskId {
-    let ts = chrono::Utc::now().timestamp_millis();
+    let ts = crate::runtime::timestamp::unix_millis(std::time::SystemTime::now());
     format!("batch-{}", ts)
 }
 

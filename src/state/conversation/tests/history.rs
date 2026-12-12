@@ -141,16 +141,16 @@ fn tool_result_signal_uses_recorded_start_time() {
         ))),
         HashMap::new(),
     );
-    let started_at = chrono::DateTime::parse_from_rfc3339("2026-04-16T00:00:00.000Z")
-        .unwrap()
-        .with_timezone(&chrono::Utc);
+    let started_at = "2026-04-16T00:00:00.000Z"
+        .parse::<crate::runtime::timestamp::UtcTimestamp>()
+        .unwrap();
     manager.record_tool_call_started_at("toolu_01", started_at);
     let signal = manager.tool_result_signal(
         "toolu_01",
         Some("read_file".to_string()),
         "ok".to_string(),
         false,
-        started_at + chrono::Duration::milliseconds(250),
+        "2026-04-16T00:00:00.250Z".parse().unwrap(),
     );
     match signal {
         crate::runtime::json_handoff::RuntimeSignal::ToolCallCompleted {
