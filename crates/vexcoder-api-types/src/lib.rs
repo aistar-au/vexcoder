@@ -61,7 +61,8 @@ fn default_json_object() -> serde_json::Value {
     serde_json::Value::Object(serde_json::Map::new())
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[schemars(deny_unknown_fields)]
 pub struct StreamChunkMetadata {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object: Option<String>,
@@ -81,7 +82,8 @@ pub struct StreamChunkMetadata {
     pub timings: Option<StreamTimings>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[schemars(deny_unknown_fields)]
 pub struct StreamPromptProgress {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total: Option<u64>,
@@ -93,7 +95,8 @@ pub struct StreamPromptProgress {
     pub time_ms: Option<f64>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[schemars(deny_unknown_fields)]
 pub struct StreamTimings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_n: Option<u64>,

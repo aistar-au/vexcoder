@@ -1,367 +1,976 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://vexcoder.com/schemas/runtime_envelope_v1.json",
-  "title": "RuntimeEnvelope v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RuntimeEnvelope",
   "type": "object",
+  "properties": {
+    "emitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "frame_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_frame_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "pulse": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 1
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "seq": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 1
+    },
+    "signal": {
+      "$ref": "#/$defs/RuntimeSignal"
+    },
+    "source": {
+      "$ref": "#/$defs/RuntimeEnvelopeSource"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "format": "uint16",
+      "const": 1,
+      "maximum": 65535,
+      "minimum": 0
+    }
+  },
   "additionalProperties": false,
   "required": [
     "version",
     "task_id",
-    "turn",
+    "pulse",
     "seq",
     "frame_id",
     "emitted_at",
     "source",
     "signal"
   ],
-  "properties": {
-    "version": { "type": "integer", "const": 1 },
-    "task_id": { "type": "string", "minLength": 1 },
-    "turn": { "type": "integer", "minimum": 1 },
-    "seq": { "type": "integer", "minimum": 1 },
-    "frame_id": { "type": "string", "minLength": 1 },
-    "emitted_at": { "$ref": "#/$defs/timestamp" },
-    "source": { "$ref": "#/$defs/envelope_source" },
-    "request_id": { "type": ["string", "null"], "minLength": 1 },
-    "parent_frame_id": { "type": ["string", "null"], "minLength": 1 },
-    "signal": { "$ref": "#/$defs/runtime_signal" }
-  },
   "$defs": {
-    "tool_call_id": {
+    "AssistantPhase": {
       "type": "string",
-      "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
-    },
-    "tool_name": {
-      "type": "string",
-      "pattern": "^([a-z][a-z0-9_-]*|mcp\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*)$"
-    },
-    "scope": {
-      "type": "string",
-      "enum": ["once", "session"]
-    },
-    "tool_status": {
-      "type": "string",
-      "enum": ["pending", "waiting_approval", "executing", "complete", "error", "cancelled"]
-    },
-    "assistant_phase": {
-      "type": "string",
-      "enum": ["thinking", "final"]
-    },
-    "envelope_source": {
-      "type": "string",
-      "enum": ["model", "runtime", "user_request", "system"]
-    },
-    "timestamp": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "token_usage": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["input", "output"],
-      "properties": {
-        "input": { "type": "integer", "minimum": 0 },
-        "output": { "type": "integer", "minimum": 0 },
-        "estimated": { "type": "boolean", "default": false }
-      }
-    },
-    "validation_output": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["label", "exit_code", "stdout_tail", "stderr_tail"],
-      "properties": {
-        "label": { "type": "string", "minLength": 1 },
-        "exit_code": { "type": "integer" },
-        "stdout_tail": { "type": "string" },
-        "stderr_tail": { "type": "string" }
-      }
-    },
-    "stream_block": {
-      "oneOf": [
-        { "$ref": "#/$defs/stream_block_thinking" },
-        { "$ref": "#/$defs/stream_block_tool_call" },
-        { "$ref": "#/$defs/stream_block_tool_result" },
-        { "$ref": "#/$defs/stream_block_final_text" }
+      "enum": [
+        "thinking",
+        "final"
       ]
     },
-    "stream_block_thinking": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "content", "collapsed"],
-      "properties": {
-        "type": { "const": "thinking" },
-        "content": { "type": "string" },
-        "collapsed": { "type": "boolean" }
-      }
-    },
-    "stream_block_tool_call": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "id", "name", "input", "status"],
-      "properties": {
-        "type": { "const": "tool_call" },
-        "id": { "type": "string", "minLength": 1 },
-        "name": { "$ref": "#/$defs/tool_name" },
-        "input": { "type": "object" },
-        "status": { "$ref": "#/$defs/tool_status" }
-      }
-    },
-    "stream_block_tool_result": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "tool_call_id", "output", "is_error"],
-      "properties": {
-        "type": { "const": "tool_result" },
-        "tool_call_id": { "type": "string", "minLength": 1 },
-        "output": { "type": "string" },
-        "is_error": { "type": "boolean" }
-      }
-    },
-    "stream_block_final_text": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "content"],
-      "properties": {
-        "type": { "const": "final_text" },
-        "content": { "type": "string" }
-      }
-    },
-    "runtime_signal": {
-      "oneOf": [
-        { "$ref": "#/$defs/turn_start" },
-        { "$ref": "#/$defs/transcript_line" },
-        { "$ref": "#/$defs/transcript_block_start" },
-        { "$ref": "#/$defs/transcript_block_delta" },
-        { "$ref": "#/$defs/transcript_block_complete" },
-        { "$ref": "#/$defs/tool_call_status_updated" },
-        { "$ref": "#/$defs/transcript_block_phase_updated" },
-        { "$ref": "#/$defs/tool_call_started" },
-        { "$ref": "#/$defs/tool_call_arguments_delta" },
-        { "$ref": "#/$defs/tool_call_completed" },
-        { "$ref": "#/$defs/tool_call_failed" },
-        { "$ref": "#/$defs/approval_request" },
-        { "$ref": "#/$defs/approval_resolved" },
-        { "$ref": "#/$defs/validation_result" },
-        { "$ref": "#/$defs/turn_end" },
-        { "$ref": "#/$defs/error" },
-        { "$ref": "#/$defs/max_turns_reached" }
+    "RuntimeEnvelopeSource": {
+      "type": "string",
+      "enum": [
+        "model",
+        "runtime",
+        "user_request",
+        "system"
       ]
     },
-    "turn_start": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type"],
-      "properties": {
-        "type": { "const": "turn_start" },
-        "input": { "type": ["string", "null"] }
-      }
-    },
-    "transcript_line": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "line"],
-      "properties": {
-        "type": { "const": "transcript_line" },
-        "line": { "type": "string" }
-      }
-    },
-    "transcript_block_start": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "index", "block"],
-      "properties": {
-        "type": { "const": "transcript_block_start" },
-        "index": { "type": "integer", "minimum": 0 },
-        "block": { "$ref": "#/$defs/stream_block" }
-      }
-    },
-    "transcript_block_delta": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "index", "delta"],
-      "properties": {
-        "type": { "const": "transcript_block_delta" },
-        "index": { "type": "integer", "minimum": 0 },
-        "delta": { "type": "string" }
-      }
-    },
-    "transcript_block_complete": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "index"],
-      "properties": {
-        "type": { "const": "transcript_block_complete" },
-        "index": { "type": "integer", "minimum": 0 }
-      }
-    },
-    "tool_call_status_updated": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "tool_call_id", "status"],
-      "properties": {
-        "type": { "const": "tool_call_status_updated" },
-        "tool_call_id": { "$ref": "#/$defs/tool_call_id" },
-        "status": { "$ref": "#/$defs/tool_status" }
-      }
-    },
-    "transcript_block_phase_updated": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "index", "phase", "streaming"],
-      "properties": {
-        "type": { "const": "transcript_block_phase_updated" },
-        "index": { "type": "integer", "minimum": 0 },
-        "phase": { "$ref": "#/$defs/assistant_phase" },
-        "streaming": { "type": "boolean" }
-      }
-    },
-    "tool_call_started": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "tool_call_id", "tool_name", "arguments", "status", "started_at"],
-      "properties": {
-        "type": { "const": "tool_call_started" },
-        "tool_call_id": { "$ref": "#/$defs/tool_call_id" },
-        "tool_name": { "$ref": "#/$defs/tool_name" },
-        "arguments": { "type": "object" },
-        "status": { "$ref": "#/$defs/tool_status" },
-        "started_at": { "$ref": "#/$defs/timestamp" }
-      }
-    },
-    "tool_call_arguments_delta": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "tool_call_id", "delta", "status", "invalid_json"],
-      "properties": {
-        "type": { "const": "tool_call_arguments_delta" },
-        "tool_call_id": { "$ref": "#/$defs/tool_call_id" },
-        "tool_name": {
-          "oneOf": [
-            { "$ref": "#/$defs/tool_name" },
-            { "type": "null" }
+    "RuntimeSignal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "pulse_start"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
           ]
         },
-        "delta": { "type": "string" },
-        "status": { "$ref": "#/$defs/tool_status" },
-        "invalid_json": { "type": "boolean", "default": false }
-      }
-    },
-    "tool_call_completed": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "tool_call_id", "status", "completed_at", "output"],
-      "properties": {
-        "type": { "const": "tool_call_completed" },
-        "tool_call_id": { "$ref": "#/$defs/tool_call_id" },
-        "tool_name": {
-          "oneOf": [
-            { "$ref": "#/$defs/tool_name" },
-            { "type": "null" }
+        {
+          "type": "object",
+          "properties": {
+            "line": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "transcript_line"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "line"
           ]
         },
-        "status": { "const": "complete" },
-        "started_at": { "type": ["string", "null"], "format": "date-time" },
-        "completed_at": { "$ref": "#/$defs/timestamp" },
-        "duration_ms": { "type": ["integer", "null"], "minimum": 0 },
-        "output": { "type": "string" }
-      }
-    },
-    "tool_call_failed": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "tool_call_id", "status", "completed_at", "output"],
-      "properties": {
-        "type": { "const": "tool_call_failed" },
-        "tool_call_id": { "$ref": "#/$defs/tool_call_id" },
-        "tool_name": {
-          "oneOf": [
-            { "$ref": "#/$defs/tool_name" },
-            { "type": "null" }
+        {
+          "type": "object",
+          "properties": {
+            "block": {
+              "$ref": "#/$defs/StreamBlock"
+            },
+            "index": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "transcript_block_start"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "index",
+            "block"
           ]
         },
-        "status": { "const": "error" },
-        "started_at": { "type": ["string", "null"], "format": "date-time" },
-        "completed_at": { "$ref": "#/$defs/timestamp" },
-        "duration_ms": { "type": ["integer", "null"], "minimum": 0 },
-        "output": { "type": "string" }
-      }
-    },
-    "approval_request": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "capability", "scope"],
-      "properties": {
-        "type": { "const": "approval_request" },
-        "capability": { "type": "string", "minLength": 1 },
-        "scope": { "$ref": "#/$defs/scope" },
-        "tool_name": { "type": ["string", "null"] }
-      }
-    },
-    "approval_resolved": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "capability", "scope", "approved"],
-      "properties": {
-        "type": { "const": "approval_resolved" },
-        "capability": { "type": "string", "minLength": 1 },
-        "scope": { "$ref": "#/$defs/scope" },
-        "approved": { "type": "boolean" }
-      }
-    },
-    "validation_result": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "passed", "outputs"],
-      "properties": {
-        "type": { "const": "validation_result" },
-        "passed": { "type": "boolean" },
-        "outputs": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/validation_output" }
+        {
+          "type": "object",
+          "properties": {
+            "delta": {
+              "type": "string"
+            },
+            "index": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "transcript_block_delta"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "index",
+            "delta"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "transcript_block_complete"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "index"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/ToolStatus"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_call_status_updated"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tool_call_id",
+            "status"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "phase": {
+              "$ref": "#/$defs/AssistantPhase"
+            },
+            "streaming": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "transcript_block_phase_updated"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "index",
+            "phase",
+            "streaming"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "arguments": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "status": {
+              "$ref": "#/$defs/ToolStatus"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+            },
+            "tool_name": {
+              "type": "string",
+              "pattern": "^([a-z][a-z0-9_-]*|mcp\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*)$"
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_call_started"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tool_call_id",
+            "tool_name",
+            "arguments",
+            "status",
+            "started_at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "arguments": true,
+            "delta": {
+              "type": "string"
+            },
+            "invalid_json": {
+              "type": "boolean",
+              "default": false
+            },
+            "status": {
+              "$ref": "#/$defs/ToolStatus"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+            },
+            "tool_name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^([a-z][a-z0-9_-]*|mcp\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*)$"
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_call_arguments_delta"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tool_call_id",
+            "delta",
+            "status",
+            "invalid_json"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "completed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "duration_ms": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            },
+            "output": {
+              "type": "string"
+            },
+            "started_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "status": {
+              "$ref": "#/$defs/ToolStatus",
+              "const": "complete"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+            },
+            "tool_name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^([a-z][a-z0-9_-]*|mcp\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*)$"
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_call_completed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tool_call_id",
+            "status",
+            "completed_at",
+            "output"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "completed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "duration_ms": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            },
+            "output": {
+              "type": "string"
+            },
+            "started_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "status": {
+              "$ref": "#/$defs/ToolStatus",
+              "const": "error"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+            },
+            "tool_name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^([a-z][a-z0-9_-]*|mcp\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*)$"
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_call_failed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tool_call_id",
+            "status",
+            "completed_at",
+            "output"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "capability": {
+              "type": "string",
+              "minLength": 1
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "once",
+                "session"
+              ]
+            },
+            "tool_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "approval_request"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "capability",
+            "scope"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "approved": {
+              "type": "boolean"
+            },
+            "capability": {
+              "type": "string",
+              "minLength": 1
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "once",
+                "session"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "approval_resolved"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "capability",
+            "scope",
+            "approved"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ValidationOutputEnvelope"
+              }
+            },
+            "passed": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "validation_result"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "passed",
+            "outputs"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "metadata": {
+              "$ref": "#/$defs/StreamChunkMetadata"
+            },
+            "type": {
+              "type": "string",
+              "const": "server_metadata"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "metadata"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "usage_updated"
+            },
+            "usage": {
+              "$ref": "#/$defs/TokenUsageEnvelope"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "usage"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "changed_files": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "completed",
+                "failed",
+                "cancelled"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "pulse_end"
+            },
+            "usage": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TokenUsageEnvelope"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "status",
+            "changed_files"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "recoverable": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "error"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "code",
+            "message",
+            "recoverable"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "max_turns": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 1
+            },
+            "type": {
+              "type": "string",
+              "const": "max_turns_reached"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "max_turns"
+          ]
         }
-      }
+      ]
     },
-    "turn_end": {
+    "StreamBlock": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "collapsed": {
+              "type": "boolean"
+            },
+            "content": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "thinking"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "content",
+            "collapsed"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "input": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^([a-z][a-z0-9_-]*|mcp\\.[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*)$"
+            },
+            "status": {
+              "$ref": "#/$defs/ToolStatus"
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_call"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "name",
+            "input",
+            "status"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "is_error": {
+              "type": "boolean"
+            },
+            "output": {
+              "type": "string"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_result"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tool_call_id",
+            "output",
+            "is_error"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "final_text"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "content"
+          ]
+        }
+      ]
+    },
+    "StreamChunkMetadata": {
       "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "status", "changed_files"],
       "properties": {
-        "type": { "const": "turn_end" },
-        "status": {
+        "choice_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "created": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "logprobs": true,
+        "object": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt_progress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StreamPromptProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service_tier": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "system_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StreamTimings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "StreamPromptProgress": {
+      "type": "object",
+      "properties": {
+        "cache": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "processed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "time_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "StreamTimings": {
+      "type": "object",
+      "properties": {
+        "cache_n": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "predicted_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "predicted_n": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "predicted_per_second": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "predicted_per_token_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "prompt_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "prompt_n": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "prompt_per_second": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "prompt_per_token_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "TokenUsageEnvelope": {
+      "type": "object",
+      "properties": {
+        "cache_creation_input": {
+          "type": "integer",
+          "format": "uint64",
+          "default": 0,
+          "minimum": 0
+        },
+        "cache_read_input": {
+          "type": "integer",
+          "format": "uint64",
+          "default": 0,
+          "minimum": 0
+        },
+        "estimated": {
+          "type": "boolean",
+          "default": false
+        },
+        "input": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "output": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "input",
+        "output",
+        "estimated",
+        "cache_creation_input",
+        "cache_read_input"
+      ]
+    },
+    "ToolStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "waiting_approval",
+        "executing",
+        "complete",
+        "error",
+        "cancelled"
+      ]
+    },
+    "ValidationOutputEnvelope": {
+      "type": "object",
+      "properties": {
+        "exit_code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "label": {
           "type": "string",
-          "enum": ["completed", "failed", "cancelled"]
+          "minLength": 1
         },
-        "usage": {
-          "oneOf": [
-            { "$ref": "#/$defs/token_usage" },
-            { "type": "null" }
-          ]
+        "stderr_tail": {
+          "type": "string"
         },
-        "changed_files": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+        "stdout_tail": {
+          "type": "string"
         }
-      }
-    },
-    "error": {
-      "type": "object",
+      },
       "additionalProperties": false,
-      "required": ["type", "code", "message", "recoverable"],
-      "properties": {
-        "type": { "const": "error" },
-        "code": { "type": "string", "minLength": 1 },
-        "message": { "type": "string", "minLength": 1 },
-        "recoverable": { "type": "boolean" }
-      }
-    },
-    "max_turns_reached": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "max_turns"],
-      "properties": {
-        "type": { "const": "max_turns_reached" },
-        "max_turns": { "type": "integer", "minimum": 1 }
-      }
+      "required": [
+        "label",
+        "exit_code",
+        "stdout_tail",
+        "stderr_tail"
+      ]
     }
   }
 }

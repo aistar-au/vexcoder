@@ -1,61 +1,123 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://vexcoder.com/schemas/runtime_request_v1.json",
-  "title": "RuntimeRequest v1",
-  "$defs": {
-    "request_id": {
-      "type": "string",
-      "minLength": 1
-    },
-    "scope": {
-      "type": "string",
-      "enum": ["once", "session"]
-    }
-  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RuntimeRequest",
   "oneOf": [
     {
       "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "request_id", "input"],
       "properties": {
-        "type": { "const": "submit_input" },
-        "request_id": { "$ref": "#/$defs/request_id" },
-        "task_id": { "type": ["string", "null"] },
-        "input": { "type": "string", "minLength": 1 }
-      }
+        "input": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "submit_input"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "request_id",
+        "input"
+      ]
     },
     {
       "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "request_id", "task_id"],
       "properties": {
-        "type": { "const": "interrupt" },
-        "request_id": { "$ref": "#/$defs/request_id" },
-        "task_id": { "type": "string", "minLength": 1 }
-      }
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "interrupt"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "request_id",
+        "task_id"
+      ]
     },
     {
       "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "request_id", "task_id", "capability", "scope"],
       "properties": {
-        "type": { "const": "approve_capability" },
-        "request_id": { "$ref": "#/$defs/request_id" },
-        "task_id": { "type": "string", "minLength": 1 },
-        "capability": { "type": "string", "minLength": 1 },
-        "scope": { "$ref": "#/$defs/scope" }
-      }
+        "capability": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "once",
+            "session"
+          ]
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "approve_capability"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "request_id",
+        "task_id",
+        "capability",
+        "scope"
+      ]
     },
     {
       "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "request_id", "task_id", "capability"],
       "properties": {
-        "type": { "const": "deny_capability" },
-        "request_id": { "$ref": "#/$defs/request_id" },
-        "task_id": { "type": "string", "minLength": 1 },
-        "capability": { "type": "string", "minLength": 1 }
-      }
+        "capability": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "deny_capability"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "request_id",
+        "task_id",
+        "capability"
+      ]
     }
   ]
 }

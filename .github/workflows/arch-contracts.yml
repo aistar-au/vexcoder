@@ -50,3 +50,9 @@ jobs:
           python3 scripts/check_test_module_growth.py "$VEX_TEST_MODULE_BASE"
           make check-disk-policy
           make test-targets
+
+      - name: Validate served runtime schemas and SSE events
+        run: |
+          python3 -m venv "$RUNNER_TEMP/schema-validator"
+          "$RUNNER_TEMP/schema-validator/bin/pip" install jsonschema==4.25.1
+          "$RUNNER_TEMP/schema-validator/bin/python" scripts/check_runtime_envelope.py
