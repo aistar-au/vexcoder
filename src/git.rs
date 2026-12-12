@@ -128,13 +128,15 @@ pub(crate) async fn capture(
     Ok(result)
 }
 
+#[derive(Debug, thiserror::Error)]
+#[error("native Git returned {0}")]
+pub(crate) struct GitExit(pub(crate) std::process::ExitStatus);
+
 pub(crate) fn checked(output: Output) -> Result<Vec<u8>> {
     // Hook diagnostics and arguments can contain credentials.
-    ensure!(
-        output.status.success(),
-        "native Git returned {}",
-        output.status
-    );
+    if !output.status.success() {
+        return Err(GitExit(output.status).into());
+    }
     Ok(output.stdout)
 }
 
