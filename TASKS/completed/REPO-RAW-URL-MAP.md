@@ -133,7 +133,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 122 | `docs/src/commands.md` | 391 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
 | 123 | `docs/src/config-update.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
 | 124 | `docs/src/configuration.md` | 686 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
-| 125 | `docs/src/dependency-upgrades.md` | 248 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
+| 125 | `docs/src/dependency-upgrades.md` | 252 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
 | 126 | `docs/src/introduction.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/introduction.md> |
 | 127 | `docs/src/linting.md` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linting.md> |
 | 128 | `docs/src/linux.md` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linux.md> |
