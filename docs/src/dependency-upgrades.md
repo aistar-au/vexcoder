@@ -200,8 +200,8 @@ so future bumps start from one checklist and one reviewed file map.
 - `jsonwebtoken`: keep JWT claim parsing and signature helper changes
   localized to `src/net/jwt.rs`.
 - `oauth2` / `open` (#466):
-  - [ ] Before deletion, run `git grep -nE '(^|[^[:alnum:]_])open::' -- '*.rs'`; require a positive match in `src/net/oauth.rs` (`open::that`), review every hit and retain `open` if another consumer exists. Exit 1 means no match; exit greater than 1 blocks the check.
-  - [ ] Run `git grep -n -w open -- '*.rs' '*Cargo.toml'`; review imports, aliases, workspace members, features and dependency metadata. Verify public module consumers.
+  - [ ] Before deletion, run `git grep -nF 'open::' -- '*.rs'`; require a positive match in `src/net/oauth.rs` (`open::that`), review every hit (including longer identifiers); retain `open` if another crate consumer exists. Exit 1 means no match; exit greater than 1 blocks the check.
+  - [ ] Run `git grep -nFw open -- '*.rs' '*Cargo.toml'`; review imports, aliases, workspace members, features and dependency metadata. `File::open` and unrelated uses are expected; this is a manual inventory, not a zero-hit gate. Verify public module consumers.
   - [ ] Remove `src/net/oauth.rs`, its export in `src/net.rs`, and unused `oauth2` / `open` declarations and upgrade metadata; regenerate `Cargo.lock`.
   - [ ] Repeat source and locked-graph checks; verify no remaining crate consumers, run locked cargo-deny and record public-module removal in generated release notes.
 - `hickory-resolver`: keep DoH resolver and dual-stack lookup configuration
