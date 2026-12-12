@@ -70,8 +70,18 @@ class GitContractDriftTests(unittest.TestCase):
         self.write("src/runtime/worktree_lease/tests.rs", 'args(["--force"]);')
         self.assertEqual(check(self.root, self.base), [])
 
+    def test_single_git_boundary_and_signing(self):
+        for source in ('Command::new("git");', 'gix_config::File;', 'args(["--no-gpg-sign"]);'):
+            with self.subTest(source=source):
+                self.write("src/tools/operator/git_ops.rs", source)
+                self.assertTrue(check(self.root, self.base))
+        self.write("src/tools/operator/git_ops.rs", "crate::git::run(path, args)?;")
+        self.assertEqual(check(self.root, self.base), [])
+        self.write("src/runtime/worktree_lease/git.rs", 'Command::new("git");')
+        self.assertTrue(check(self.root, self.base))
+
     def test_valid_native_boundary_and_unicode_source_are_allowed(self):
-        self.write("src/runtime/worktree_lease/git.rs", 'Command::new("git"); // identité\n')
+        self.write("src/git.rs", 'Command::new("git"); // identité\n')
         self.write("src/runtime/worktree_lease.rs", 'pub struct VerifiedLease;\n')
         self.assertEqual(check(self.root, self.base), [])
 

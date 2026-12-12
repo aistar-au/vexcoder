@@ -203,14 +203,16 @@ fn fetch_source(source: &str, source_kind: InstallSourceKind, staging: &Path) ->
     match source_kind {
         InstallSourceKind::GitRepo => {
             let clone_dir = staging.join("clone");
-            let status = Command::new("git")
-                .args(["clone", "--depth=1", source])
-                .arg(&clone_dir)
-                .status()
-                .with_context(|| format!("failed to run git clone for {source}"))?;
-            if !status.success() {
-                bail!("git clone failed for {source}");
-            }
+            crate::git::run(
+                &std::env::current_dir()?,
+                [
+                    std::ffi::OsStr::new("clone"),
+                    "--depth=1".as_ref(),
+                    "--".as_ref(),
+                    source.as_ref(),
+                    clone_dir.as_os_str(),
+                ],
+            )?;
             Ok(clone_dir)
         }
         InstallSourceKind::Tarball => {

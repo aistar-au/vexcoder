@@ -12,6 +12,7 @@ pub mod doctor;
 pub mod edit_diff;
 pub mod exec;
 pub mod export;
+pub mod git;
 pub mod git_hooks;
 pub(crate) mod http_facade;
 pub mod init;

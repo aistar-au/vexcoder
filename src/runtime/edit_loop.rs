@@ -1,6 +1,5 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use tokio_util::sync::CancellationToken;
 
 use crate::runtime::ConfiguredSandbox;
@@ -176,36 +175,22 @@ impl EditLoop {
     }
 
     pub fn check_workspace_dirty(root: &Path, paths: &[PathBuf]) -> Result<bool> {
-        let mut command = Command::new("git");
-        command.current_dir(root).arg("status").arg("--porcelain");
+        let mut args = vec![
+            std::ffi::OsStr::new("status"),
+            "--porcelain".as_ref(),
+            "-z".as_ref(),
+        ];
         if !paths.is_empty() {
-            command.arg("--");
-            for path in paths {
-                command.arg(path);
-            }
+            args.push("--".as_ref());
+            args.extend(paths.iter().map(|p| p.as_os_str()));
         }
-
-        let output = match command.output() {
-            Ok(o) => o,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => {
-                return Err(error).context("failed to call git status for workspace-dirty check");
-            }
-        };
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
-            if stderr.contains("not a git repository") {
-                return Ok(false);
-            }
-            anyhow::bail!(
-                "git status failed for workspace-dirty check: {}",
-                stderr.trim()
-            );
+        let output = crate::git::output(root, args)?;
+        if !output.status.success()
+            && String::from_utf8_lossy(&output.stderr).contains("not a git repository")
+        {
+            return Ok(false);
         }
-
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        Ok(!stdout.trim().is_empty())
+        Ok(!crate::git::checked(output)?.is_empty())
     }
 
     fn last_validation_error(&self) -> Option<String> {
