@@ -45,28 +45,33 @@ pub(crate) fn collect_git_rollup(
     timeout_ms: u64,
     max_diff_lines: usize,
 ) -> Result<GitRollup> {
+    // Discovery is part of collecting status. A tight deadline can expire
+    // before status starts, especially when invoked from a separate runtime.
+    let start = std::time::Instant::now();
     if discover_git_root(&working_dir).is_none() {
         return Ok(GitRollup::default());
     }
 
-    let git_dir = git_directory(&working_dir);
-    let committer_name = configured_git_user_name(&working_dir);
-    let staged_paths = read_staged_paths(&working_dir)?;
-
     let git_status = block_on_context_task(run_git_command_with_timeout(
         working_dir.clone(),
         vec!["status".into(), "--porcelain=v1".into(), "-z".into()],
-        timeout_ms,
+        timeout_ms.saturating_sub(start.elapsed().as_millis() as u64),
     ))?;
 
     if git_status.non_git_repo {
+        return Ok(GitRollup::default());
+    }
+    if git_status.timed_out || start.elapsed() >= Duration::from_millis(timeout_ms) {
         return Ok(GitRollup {
-            git_dir,
-            committer_name,
-            staged_paths,
+            git_status_summary: Some(format!(
+                "[context: git status timed out after {timeout_ms}ms]"
+            )),
             ..GitRollup::default()
         });
     }
+    let git_dir = git_directory(&working_dir);
+    let committer_name = configured_git_user_name(&working_dir);
+    let staged_paths = read_staged_paths(&working_dir)?;
 
     let git_diff = block_on_context_task(run_git_command_with_timeout(
         working_dir,
@@ -90,13 +95,6 @@ pub(crate) fn collect_git_rollup(
     let recent_diff = git_diff
         .output
         .map(|value| limit_lines(&value, max_diff_lines));
-
-    if git_status.timed_out {
-        append_annotation(
-            &mut git_status_summary,
-            format!("[context: git status timed out after {}ms]", timeout_ms),
-        );
-    }
 
     if git_diff.timed_out {
         append_annotation(

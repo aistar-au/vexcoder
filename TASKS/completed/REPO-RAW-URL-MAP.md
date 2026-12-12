@@ -315,7 +315,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 304 | `src/runtime/edit_loop/tests.rs` | 49 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
 | 305 | `src/runtime/frontend.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/frontend.rs> |
 | 306 | `src/runtime/git_parse.rs` | 504 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_parse.rs> |
-| 307 | `src/runtime/git_rollup.rs` | 381 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |
+| 307 | `src/runtime/git_rollup.rs` | 379 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |
 | 308 | `src/runtime/json_handoff.rs` | 882 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff.rs> |
 | 309 | `src/runtime/json_handoff/derived.rs` | 107 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/derived.rs> |
 | 310 | `src/runtime/json_handoff/protocol_ingress.rs` | 1175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress.rs> |
@@ -467,7 +467,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 456 | `adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md> |
 | 457 | `tests/ingress_fidelity.rs` | 300 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity.rs> |
 | 458 | `tests/ingress_fidelity/conditions.rs` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity/conditions.rs> |
-| 459 | `src/git.rs` | 187 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git.rs> |
+| 459 | `src/git.rs` | 196 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git.rs> |
 | 460 | `src/git/sandbox.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/sandbox.rs> |
-| 461 | `src/git/tests.rs` | 209 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests.rs> |
+| 461 | `src/git/tests.rs` | 222 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests.rs> |
 | 462 | `src/runtime/git_rollup/tests/native_git.rs` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup/tests/native_git.rs> |

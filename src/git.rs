@@ -100,6 +100,10 @@ pub(crate) async fn capture(
     args: impl IntoIterator<Item = impl AsRef<OsStr>>,
     limit: Duration,
 ) -> Result<Output> {
+    let start = std::time::Instant::now();
+    if limit.is_zero() {
+        return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
+    }
     let args = args
         .into_iter()
         .map(|s| s.as_ref().to_owned())
@@ -107,7 +111,12 @@ pub(crate) async fn capture(
     let child = command(cwd, &args)?
         .spawn()
         .context("failed to execute native Git")?;
-    collect(child, limit).await
+    let result = collect(child, limit.saturating_sub(start.elapsed())).await?;
+    // The timer can wake after a ready pipe on a coarse clock.
+    if start.elapsed() >= limit {
+        return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
+    }
+    Ok(result)
 }
 
 pub(crate) fn checked(output: Output) -> Result<Vec<u8>> {

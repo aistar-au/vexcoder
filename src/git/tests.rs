@@ -159,6 +159,19 @@ fn effective_config_and_remote_names_do_not_expose_credentials() {
 }
 
 #[tokio::test]
+async fn exhausted_deadline_prevents_spawn() {
+    let tmp = tempdir().unwrap();
+    let err = capture(tmp.path(), ["init"], Duration::ZERO)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.downcast_ref::<std::io::Error>().unwrap().kind(),
+        std::io::ErrorKind::TimedOut
+    );
+    assert!(!tmp.path().join(".git").exists());
+}
+
+#[tokio::test]
 async fn bounds_streams_without_truncating_success() {
     assert_eq!(bounded(&b"abc"[..]).await.unwrap(), b"abc");
     assert!(bounded(tokio::io::repeat(1)).await.is_err());
