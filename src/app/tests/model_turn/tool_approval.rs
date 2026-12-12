@@ -79,3 +79,32 @@ async fn repository_preflight_requires_explicit_once_even_with_session_approval(
     mode.on_user_input("2".into(), &mut ctx);
     assert_eq!(rx.await, Ok(false));
 }
+
+#[test]
+fn repository_transport_failure_projects_only_a_typed_remedy() {
+    let mut mode = TuiMode::new();
+    let mut ctx = setup_ctx();
+    mode.on_user_input("check repository".into(), &mut ctx);
+    mode.on_model_update(
+        UiUpdate::StreamBlockStart {
+            index: 0,
+            block: StreamBlock::ToolCall {
+                id: "probe".into(),
+                name: "repository_preflight".into(),
+                input: serde_json::json!({}),
+                status: crate::state::ToolStatus::Executing,
+            },
+        },
+        &mut ctx,
+    );
+    let failure = crate::git::admission::Failure::Transport;
+    let signal = failure.signal("probe".into());
+    let serialized = serde_json::to_string(&signal).unwrap();
+    assert!(serialized.contains(&failure.to_string()));
+    assert!(!serialized.contains("fixtureonly"));
+    mode.task_doc_condenser
+        .apply_runtime_signal(&mut mode.task_doc, signal);
+    let transcript = mode.history_lines().join("\n");
+    assert!(transcript.contains("failed"), "{transcript}");
+    assert!(!transcript.contains("fixtureonly"));
+}

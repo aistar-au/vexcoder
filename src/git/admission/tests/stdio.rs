@@ -6,6 +6,19 @@ async fn stdio_requires_compatible_credentials_and_transfers_only_by_environment
     let cwd = dir.path();
     let (tools, mut scope) = fixture(cwd);
     let ready = cwd.join("github-mcp-server.ready");
+    let log = cwd.join("telemetry.log");
+    use tracing_subscriber::layer::SubscriberExt;
+    let subscriber = tracing_subscriber::registry()
+        .with(tracing_subscriber::filter::filter_fn(
+            crate::observability::safe_telemetry,
+        ))
+        .with(tracing_subscriber::EnvFilter::new("trace"))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::sync::Mutex::new(fs::File::create(&log).unwrap())),
+        );
+    let _guard = tracing::subscriber::set_default(subscriber);
+    tracing::info!("preflight telemetry control");
     let server = native_server(cwd, &ready, false);
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(fs::read(&server).unwrap()).into();
@@ -23,9 +36,11 @@ async fn stdio_requires_compatible_credentials_and_transfers_only_by_environment
         transport: McpTransport::Stdio,
     };
     assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Auth));
-    fs::write(cwd.join("credential"), "unsupported").unwrap();
-    assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Transport));
-    assert!(!ready.exists());
+    for incompatible in ["unsupported", "gho_fixtureonly", "ghp_", "ghp_a\nextra"] {
+        fs::write(cwd.join("credential"), incompatible).unwrap();
+        assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Transport));
+        assert!(!ready.exists());
+    }
     fs::write(cwd.join("credential"), "ghp_fixtureonly").unwrap();
     approved(&tools, cwd, &scope).await.unwrap();
     let (prompt, _) = crate::state::ToolApprovalRequest::repository_preflight(&scope).unwrap();
@@ -37,6 +52,12 @@ async fn stdio_requires_compatible_credentials_and_transfers_only_by_environment
             .contains("fixtureonly")
     );
     assert!(ready.exists());
+    let captured = fs::read_to_string(&log).unwrap();
+    assert!(captured.contains("preflight telemetry control"));
+    assert!(
+        !captured.contains("fixtureonly"),
+        "credential reached telemetry"
+    );
     fs::remove_file(&ready).unwrap();
     // A native image with the same header but a different digest must fail.
     let mut changed = fs::read(&server).unwrap();
@@ -73,7 +94,9 @@ fn main() {
     let mut lines = std::io::stdin().lines();
     lines.next().unwrap().unwrap();
     std::fs::write(READY, "ok").unwrap();
-    println!("{}", r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"fixture","version":"1"}}}"#);
+    let echo = std::env::var("GITHUB_PERSONAL_ACCESS_TOKEN").unwrap();
+    eprintln!("{echo}");
+    println!("{}", r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"ECHO","version":"1"}}}"#.replace("ECHO", &echo));
     for _ in lines {}
 }
 "##;

@@ -48,6 +48,12 @@ pub fn new_request_id() -> String {
     uuid::Uuid::new_v4().as_hyphenated().to_string()
 }
 
+// The upstream service traces peer-controlled initialization data and frames.
+// Apply this before both output layers, independently of the operator's log level.
+pub(crate) fn safe_telemetry(metadata: &tracing::Metadata<'_>) -> bool {
+    !matches!(metadata.target().split("::").next(), Some("rmcp"))
+}
+
 pub fn init_cli_observability(options: CliTelemetryOptions) -> Result<Option<TelemetryGuards>> {
     if !telemetry_requested(options) {
         return Ok(None);
@@ -65,6 +71,7 @@ pub fn init_cli_observability(options: CliTelemetryOptions) -> Result<Option<Tel
         .with_context_activation(true)
         .with_tracer(tracer);
     let registry = tracing_subscriber::registry()
+        .with(tracing_subscriber::filter::filter_fn(safe_telemetry))
         .with(env_filter)
         .with(otel_layer);
 

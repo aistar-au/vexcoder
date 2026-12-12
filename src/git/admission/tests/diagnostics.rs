@@ -91,3 +91,72 @@ async fn operator_preflight_requires_a_live_approval_receiver() {
         Err(Failure::Denied)
     );
 }
+
+/// Exercise production discovery in a child so concurrent tests keep their PATH.
+#[tokio::test]
+async fn approved_repository_read_uses_the_delivered_scope_once() {
+    const CHILD: &str = "VEX_TEST_APPROVED_REPOSITORY_READ";
+    let Some(directory) = std::env::var_os(CHILD) else {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().canonicalize().unwrap();
+        let _ = fixture(&cwd);
+        executable(&cwd, "git", "exit 1");
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .env_clear()
+            .env("PATH", &cwd)
+            .env(CHILD, &cwd)
+            .current_dir(&cwd)
+            .args(["--exact", "git::admission::tests::diagnostics::approved_repository_read_uses_the_delivered_scope_once"])
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        let calls = fs::read_to_string(cwd.join("calls")).unwrap();
+        assert_eq!(
+            calls.lines().collect::<Vec<_>>(),
+            [STATUS, IDENTITY, REPOSITORY]
+        );
+        assert!(!cwd.join("unexpected").exists());
+        return;
+    };
+    use crate::state::ConversationStreamUpdate;
+    let cwd = PathBuf::from(directory);
+    assert_eq!(cwd, std::env::current_dir().unwrap());
+    assert_eq!(Tools::local().gh, Some(cwd.join("gh")));
+    let operator = crate::tools::ToolOperator::new(cwd.clone());
+    let request = Scope {
+        task: "work".into(),
+        host: HOST.into(),
+        account: "operator".into(),
+        repository: "team/project".into(),
+        operation: Operation::RepositoryRead,
+    };
+    let policy = FileApprovalPolicy::default();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    for approved in [true, false] {
+        let delivery = async {
+            let Some(ConversationStreamUpdate::ToolApprovalRequest(prompt)) =
+                timeout(LIMIT, rx.recv()).await.unwrap()
+            else {
+                panic!("expected a fresh repository decision");
+            };
+            assert_eq!(
+                serde_json::from_str::<Scope>(&prompt.input_preview).unwrap(),
+                request
+            );
+            assert_eq!(cwd.join("calls").exists(), !approved);
+            prompt.response_tx.send(approved).unwrap();
+        };
+        let (result, ()) = tokio::join!(
+            operator.verify_repository(&request, &policy, &tx, std::future::pending()),
+            delivery
+        );
+        assert_eq!(
+            result,
+            if approved {
+                Ok(())
+            } else {
+                Err(Failure::Denied)
+            }
+        );
+    }
+}
