@@ -280,6 +280,9 @@ jobs:
   # ── 7. Windows tests (nextest) ─────────────────────────────────────
   windows-test:
     runs-on: windows-latest
+    env:
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v5
 
@@ -293,6 +296,14 @@ jobs:
         shell: pwsh
         run: |
           "$env:USERPROFILE\.cargo\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Cache Windows test dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-x86_64-pc-windows-msvc
+          env-vars: RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_PROFILE_TEST_DEBUG CARGO_PROFILE_DEV_DEBUG
+          cache-bin: false
+          cache-workspace-crates: false
 
       - name: Install cargo-nextest (prebuilt, version-pinned)
         shell: pwsh

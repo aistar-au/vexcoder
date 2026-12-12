@@ -14,7 +14,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 3 | `.github/instructions/rust.instructions.md` | 105 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/rust.instructions.md> |
 | 4 | `.github/instructions/third-party.instructions.md` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/third-party.instructions.md> |
 | 5 | `.github/workflows/arch-contracts.yml` | 59 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/arch-contracts.yml> |
-| 6 | `.github/workflows/ci.yml` | 351 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/ci.yml> |
+| 6 | `.github/workflows/ci.yml` | 362 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/ci.yml> |
 | 7 | `.github/workflows/deny.yml` | 61 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/deny.yml> |
 | 8 | `.github/workflows/doc-ref-check.yml` | 213 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/doc-ref-check.yml> |
 | 9 | `.github/workflows/docs-build-and-deploy.yml` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build-and-deploy.yml> |
@@ -133,7 +133,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 122 | `docs/src/commands.md` | 391 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
 | 123 | `docs/src/config-update.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
 | 124 | `docs/src/configuration.md` | 686 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
-| 125 | `docs/src/dependency-upgrades.md` | 252 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
+| 125 | `docs/src/dependency-upgrades.md` | 260 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
 | 126 | `docs/src/introduction.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/introduction.md> |
 | 127 | `docs/src/linting.md` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linting.md> |
 | 128 | `docs/src/linux.md` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linux.md> |

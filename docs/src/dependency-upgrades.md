@@ -122,6 +122,14 @@ the configuration in `deny.toml`.
 `cargo-semver-checks` verifies that library crate APIs remain semver-compatible
 after an upgrade and is run as part of `make deps-upgrade`.
 
+Cargo-deny checks the resolved Cargo dependency graph against the license allow
+list in `deny.toml`. The repository separately requires MIT or Apache-2.0 for
+new Rust dependencies. Review standalone CI tools as free and open-source
+software when they are neither linked into Vexcoder nor distributed with its
+release artifacts. The Windows test job pins the LGPL-3.0
+[cache action](https://github.com/Swatinem/rust-cache/tree/d1527c8f67ef9af357290475d4af4b0fab8f12e0)
+to commit `d1527c8f67ef9af357290475d4af4b0fab8f12e0` (v2.9.3).
+
 ## Standard upgrade workflow
 
 ```bash
