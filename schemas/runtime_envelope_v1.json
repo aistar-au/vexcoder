@@ -73,6 +73,101 @@
         "final"
       ]
     },
+    "CompletionTokenDetails": {
+      "type": "object",
+      "properties": {
+        "accepted_prediction_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "audio_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "reasoning_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "rejected_prediction_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "PrefixCacheStats": {
+      "type": "object",
+      "properties": {
+        "cache_creation_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cache_hit": {
+          "type": "boolean",
+          "default": false
+        },
+        "cache_read_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "prefix_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cache_hit"
+      ]
+    },
+    "PromptTokenDetails": {
+      "type": "object",
+      "properties": {
+        "audio_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cached_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
     "RuntimeEnvelopeSource": {
       "type": "string",
       "enum": [
@@ -745,7 +840,19 @@
           "format": "uint64",
           "minimum": 0
         },
+        "finish_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "logprobs": true,
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "object": {
           "type": [
             "string",
@@ -762,7 +869,31 @@
             }
           ]
         },
+        "refusal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "response_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "service_tier": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stop_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stop_sequence": {
           "type": [
             "string",
             "null"
@@ -911,6 +1042,16 @@
           "default": 0,
           "minimum": 0
         },
+        "completion_tokens_details": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompletionTokenDetails"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "estimated": {
           "type": "boolean",
           "default": false
@@ -922,6 +1063,34 @@
         },
         "output": {
           "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "prefix_cache": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrefixCacheStats"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt_tokens_details": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromptTokenDetails"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "web_search_requests": {
+          "type": [
+            "integer",
+            "null"
+          ],
           "format": "uint64",
           "minimum": 0
         }

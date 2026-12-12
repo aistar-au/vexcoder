@@ -173,7 +173,8 @@ impl ConversationManager {
             let mut tool_block_indices: HashMap<String, usize> = HashMap::new();
             let mut block_tool_call_ids: HashMap<usize, String> = HashMap::new();
             let mut completed_tool_call_ids = HashSet::new();
-            let mut saw_usage_update = false;
+            let mut stream_usage = None;
+            let mut incomplete_response = false;
             let mut saw_native_tool_call_block = false;
             while let Some(signal_outcome) = stream.next().await {
                 let signal = match signal_outcome {
@@ -362,19 +363,24 @@ impl ConversationManager {
                         );
                     }
                     RuntimeSignal::ServerMetadata { metadata } => {
+                        incomplete_response |= metadata.refusal.is_some()
+                            || metadata.finish_reason.as_deref().is_some_and(|reason| {
+                                !matches!(reason, "tool_calls" | "function_call" | "stop")
+                            })
+                            || metadata.stop_reason.as_deref().is_some_and(|reason| {
+                                !matches!(reason, "tool_use" | "end_turn" | "stop_sequence")
+                            });
                         emit_server_metadata_update(Some(metadata.as_ref()), stream_delta_tx);
                         self.apply_doc_delta(signal);
                     }
                     RuntimeSignal::UsageUpdated { usage } => {
-                        saw_usage_update = true;
-                        accumulate_usage_envelope(&mut turn_tokens, Some(&usage));
+                        stream_usage = Some(usage);
                     }
                     RuntimeSignal::PulseEnd { usage, .. } => {
-                        if !saw_usage_update {
-                            accumulate_usage_envelope(&mut turn_tokens, usage.as_ref());
-                        }
+                        stream_usage = usage.or(stream_usage);
                     }
                     RuntimeSignal::Error { code, message, .. } => {
+                        incomplete_response = true;
                         emit_stream_update(
                             stream_delta_tx,
                             ConversationStreamUpdate::StreamError(format!(
@@ -385,6 +391,7 @@ impl ConversationManager {
                 }
             }
 
+            accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
             tool_use_blocks.retain(|block| {
                 if let ContentBlock::ToolUse { id, .. } = block {
                     !completed_tool_call_ids.contains(id)
@@ -393,6 +400,16 @@ impl ConversationManager {
                 }
             });
 
+            if incomplete_response && !tool_use_blocks.is_empty() {
+                let message = "Incomplete provider response cannot authorize a tool call";
+                self.finish_turn_doc(
+                    PulseOutcome::Failed {
+                        message: message.into(),
+                    },
+                    turn_tokens,
+                );
+                anyhow::bail!(message);
+            }
             let assistant_text_for_history = assistant_text.clone();
             let use_structured_round = use_structured_tool_protocol
                 && (!self.client.is_local_endpoint() || saw_native_tool_call_block);

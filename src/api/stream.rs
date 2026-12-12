@@ -37,6 +37,7 @@ pub struct StreamParser {
     last_frame_id: Option<String>,
     reconnect_delay_ms: Option<u64>,
     output_mode: StreamOutputMode,
+    canonical_cursor: Option<(String, u32, u64)>,
     protocol_adapter: Option<IngressProtocolAdapter>,
 }
 

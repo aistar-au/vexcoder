@@ -15,6 +15,7 @@ pub fn token_usage_from_turn_tokens(tokens: PulseTokens) -> Option<TokenUsageEnv
             estimated: tokens.estimated,
             cache_creation_input: tokens.cache_creation_input_tokens,
             cache_read_input: tokens.cache_read_input_tokens,
+            ..Default::default()
         })
     }
 }

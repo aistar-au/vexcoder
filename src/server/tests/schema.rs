@@ -152,6 +152,7 @@ async fn served_envelope_matches_serialized_signals() {
         .unwrap();
     }
     let mut names = BTreeSet::new();
+    let mut parser = crate::api::stream::StreamParser::new();
     for (index, frame) in frames.iter().enumerate() {
         assert_eq!(frame["task_id"], "schema-task");
         assert_eq!(frame["pulse"], 1);
@@ -164,6 +165,8 @@ async fn served_envelope_matches_serialized_signals() {
             assert_eq!(frame["parent_frame_id"], start.frame_id);
         }
         assert!(frame["source"].is_string());
+        let parsed = parser.process_sse_frame("", &frame.to_string()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(), json!([frame]));
         names.insert(frame["signal"]["type"].as_str().unwrap());
     }
     assert_eq!(names.len(), 19);

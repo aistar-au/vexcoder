@@ -75,6 +75,7 @@ rustls = { version = "0.23", default-features = false, features = [
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+jsonschema = { version = "0.65", default-features = false }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
 thiserror = "2"
 tokio = { version = "1.54.1", features = ["full"] }
@@ -339,6 +340,7 @@ rmcp.workspace = true
 rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+jsonschema.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
