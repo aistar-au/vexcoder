@@ -1,0 +1,9 @@
+# Reserve the whole runner for each sensitive test. Other tests use default concurrency.
+[[profile.default.overrides]]
+filter = 'test(=runtime::context_assembler::tests::test_context_assembler_git_timeout_returns_none_with_annotation) | test(~coder_tool_call_with_outer_wrapper)'
+threads-required = "num-test-threads"
+
+# Keep the Git timeout isolated, but let the normalizer overlap other tests during diagnosis.
+[[profile.leak-hunt.overrides]]
+filter = 'test(~coder_tool_call_with_outer_wrapper)'
+threads-required = 1
