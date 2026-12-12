@@ -44,13 +44,7 @@ impl crate::tools::ToolOperator {
         updates: &tokio::sync::mpsc::UnboundedSender<crate::state::ConversationStreamUpdate>,
         cancel: impl Future<Output = ()>,
     ) -> Result<()> {
-        use crate::runtime::{Capability, PolicyAction};
-        if policy.evaluate(Capability::Network) == PolicyAction::Deny
-            || (matches!(scope.operation, Operation::McpHandshake { .. })
-                && policy.evaluate(Capability::McpTool) == PolicyAction::Deny)
-        {
-            return Err(Failure::Denied);
-        }
+        scope.check_policy(policy)?;
         let (request, decision) = ToolApprovalRequest::repository_preflight(scope)?;
         let binding = scope.clone();
         tokio::select! {

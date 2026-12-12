@@ -473,7 +473,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 462 | `src/runtime/timestamp.rs` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/timestamp.rs> |
 | 463 | `.config/nextest.toml` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.config/nextest.toml> |
 | 464 | `src/git/admission.rs` | 222 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission.rs> |
-| 465 | `src/git/admission/scope.rs` | 155 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/scope.rs> |
+| 465 | `src/git/admission/scope.rs` | 169 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/scope.rs> |
 | 466 | `src/git/admission/tests.rs` | 211 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests.rs> |
 | 467 | `src/mcp/evidence.rs` | 73 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence.rs> |
 | 468 | `src/mcp/evidence_tests.rs` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence_tests.rs> |
@@ -484,8 +484,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 473 | `src/state/conversation/tests/history/pruning.rs` | 170 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/pruning.rs> |
 | 474 | `src/state/conversation/tests/tool_evidence.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/tool_evidence.rs> |
 | 475 | `src/tool_evidence.rs` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tool_evidence.rs> |
-| 476 | `src/git/admission/delivery.rs` | 66 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/delivery.rs> |
-| 477 | `src/git/admission/tests/diagnostics.rs` | 162 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests/diagnostics.rs> |
+| 476 | `src/git/admission/delivery.rs` | 60 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/delivery.rs> |
+| 477 | `src/git/admission/tests/diagnostics.rs` | 209 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests/diagnostics.rs> |
 | 478 | `src/git/admission/tests/stdio.rs` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests/stdio.rs> |
 | 479 | `src/mcp/executable.rs` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/executable.rs> |
 | 480 | `src/server/tests/approval/repository.rs` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/repository.rs> |

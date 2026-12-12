@@ -32,6 +32,18 @@ pub struct Scope {
     pub operation: Operation,
 }
 
+impl Scope {
+    pub(super) fn check_policy(&self, policy: &dyn ApprovalPolicy) -> Result<()> {
+        if policy.evaluate(Capability::Network) == PolicyAction::Deny
+            || (matches!(self.operation, Operation::McpHandshake { .. })
+                && policy.evaluate(Capability::McpTool) == PolicyAction::Deny)
+        {
+            return Err(Failure::Denied);
+        }
+        Ok(())
+    }
+}
+
 impl Failure {
     pub fn signal(self, tool_call_id: String) -> RuntimeSignal {
         RuntimeSignal::ToolCallFailed {
@@ -75,9 +87,8 @@ impl Tools {
             return Err(Failure::Host);
         }
         self.host()?;
-        if scope.task.trim().is_empty()
-            || policy.evaluate(Capability::Network) == PolicyAction::Deny
-        {
+        scope.check_policy(policy)?;
+        if scope.task.trim().is_empty() {
             return Err(Failure::Denied);
         }
         let (owner, repo) = scope
@@ -94,9 +105,6 @@ impl Tools {
                 transport,
                 sha256,
             } => {
-                if policy.evaluate(Capability::McpTool) == PolicyAction::Deny {
-                    return Err(Failure::Denied);
-                }
                 if *transport != McpTransport::Stdio
                     || !server.is_absolute()
                     || server.file_name()
@@ -116,17 +124,22 @@ impl Tools {
         if bound != *scope || decision.await != Ok(true) {
             return Err(Failure::Denied);
         }
+        // Approval may arrive after an operator revokes a capability.
+        scope.check_policy(policy)?;
         if self.git.is_none() {
             return Err(Failure::Git);
         }
         let token = if server.is_some() {
-            Some(self.token(cwd).await?)
+            let token = self.token(cwd).await?;
+            scope.check_policy(policy)?;
+            Some(token)
         } else {
             None
         };
         if self.identity(cwd, token.as_ref()).await? != scope.account {
             return Err(Failure::Account);
         }
+        scope.check_policy(policy)?;
         let endpoint = format!("repos/{}", scope.repository);
         let mut cmd = self.command(
             cwd,
@@ -145,6 +158,7 @@ impl Tools {
         if probe(cmd, Failure::Repository).await?.trim() != scope.repository {
             return Err(Failure::Repository);
         }
+        scope.check_policy(policy)?;
         if let (Some((path, digest)), Some(secret)) = (server, token) {
             McpRegistry::probe_stdio(path, digest, &secret.0)
                 .await

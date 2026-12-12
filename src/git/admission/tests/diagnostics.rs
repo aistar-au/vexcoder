@@ -160,3 +160,50 @@ async fn approved_repository_read_uses_the_delivered_scope_once() {
         );
     }
 }
+
+#[rstest::rstest]
+#[case::network(crate::runtime::Capability::Network)]
+#[case::mcp(crate::runtime::Capability::McpTool)]
+#[tokio::test]
+async fn revoked_while_awaiting_approval_stops_before_credentials(
+    #[case] capability: crate::runtime::Capability,
+) {
+    use crate::runtime::{Capability, PolicyAction};
+    use std::cell::Cell;
+
+    struct Policy(Cell<Option<Capability>>);
+    impl ApprovalPolicy for Policy {
+        fn evaluate(&self, requested: Capability) -> PolicyAction {
+            if self.0.get() == Some(requested) {
+                PolicyAction::Deny
+            } else {
+                PolicyAction::Allow
+            }
+        }
+        fn load_from_file(_: &Path) -> anyhow::Result<Self> {
+            unreachable!()
+        }
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (tools, mut scope) = fixture(cwd);
+    if capability == Capability::McpTool {
+        scope.operation = Operation::McpHandshake {
+            server: executable(cwd, "github-mcp-server", "exit 1"),
+            sha256: [0; 32],
+            transport: McpTransport::Stdio,
+        };
+    }
+    let policy = Policy(Cell::new(None));
+    let (prompt, decision) =
+        crate::state::ToolApprovalRequest::repository_preflight(&scope).unwrap();
+    let check = tools.check(cwd, &scope, Some((scope.clone(), decision)), &policy);
+    tokio::pin!(check);
+    assert!(futures::poll!(&mut check).is_pending());
+    policy.0.set(Some(capability));
+    prompt.response_tx.send(true).unwrap();
+    assert_eq!(check.await, Err(Failure::Denied));
+    assert!(!cwd.join("calls").exists());
+    assert!(!cwd.join("unexpected").exists());
+}
