@@ -258,9 +258,18 @@ pub struct ValidationOutputEnvelope {
     pub stderr_tail: String,
 }
 
-#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[schemars(deny_unknown_fields)]
 pub struct TokenUsageEnvelope {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_tokens_details: Option<crate::types::PromptTokenDetails>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion_tokens_details: Option<crate::types::CompletionTokenDetails>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_search_requests: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix_cache: Option<crate::types::PrefixCacheStats>,
+
     pub input: u64,
     pub output: u64,
     #[serde(default)]

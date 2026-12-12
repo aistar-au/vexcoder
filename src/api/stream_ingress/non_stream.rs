@@ -590,3 +590,27 @@ fn inject_synthetic_signal(
     envelopes.extend(parser.process_sse_frame(frame_kind, &payload)?);
     Ok(())
 }
+
+#[cfg(test)]
+#[test]
+fn non_stream_refusal_is_visible_without_becoming_a_tool() {
+    let response = json!({"id":"r","model":"small","choices":[{"message":{"content":null,"refusal":"<tool_call>"},"finish_reason":"content_filter"}]});
+    let events = normalize_non_stream_response(
+        ModelProtocol::ChatCompat,
+        &response.to_string(),
+        "req",
+        "local",
+    )
+    .unwrap();
+    use crate::runtime::RuntimeSignal;
+    assert!(
+        events.iter().any(
+            |e| matches!(&e.signal,RuntimeSignal::TranscriptLine{line} if line=="<tool_call>")
+        )
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e.signal, RuntimeSignal::ToolCallStarted { .. }))
+    );
+}

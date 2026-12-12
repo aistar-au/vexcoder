@@ -70,7 +70,32 @@ pub(crate) async fn open_signal_stream(
 
         let mut state =
             build_signal_stream_state(response, request_url, request_id, protocol, request_start);
-        let first_frame = next_stream_item(&mut state).await?;
+        let mut first_frame = next_stream_item(&mut state).await?;
+        // A local endpoint may close after only the message header. Keep the
+        // original fallback in that case without losing identity on a live stream.
+        if matches!(protocol, ModelProtocol::MessagesV1)
+            && matches!(
+                first_frame.as_ref().map(|e| &e.signal),
+                Some(RuntimeSignal::PulseStart { .. })
+            )
+            && state.pending.len() == 1
+            && matches!(&state.pending[0].signal,RuntimeSignal::ServerMetadata{metadata} if metadata.response_id.is_some())
+        {
+            let header = state.pending.pop_front().expect("checked header");
+            match read_unobserved_item(&mut state).await? {
+                None
+                | Some(RuntimeEnvelope {
+                    signal: RuntimeSignal::PulseEnd { .. },
+                    ..
+                }) if state.terminal_outcome == Some("stream_closed") => first_frame = None,
+                next => {
+                    if let Some(frame) = next {
+                        state.pending.push_front(frame);
+                    }
+                    state.pending.push_front(header);
+                }
+            }
+        }
         (state, first_frame)
     } else {
         let response = send_streaming_request(
@@ -181,7 +206,6 @@ fn finalize_pending_signals(state: &mut SignalStreamState) -> Option<RuntimeEnve
 fn finish_stream(state: &mut SignalStreamState, outcome: &'static str) -> Option<RuntimeEnvelope> {
     state.terminal_outcome = Some(outcome);
     if let Some(envelope) = finalize_pending_signals(state) {
-        observe_envelope(state, &envelope);
         return Some(envelope);
     }
 
@@ -243,9 +267,16 @@ fn protocol_name(protocol: ModelProtocol) -> &'static str {
 }
 
 async fn next_stream_item(state: &mut SignalStreamState) -> Result<Option<RuntimeEnvelope>> {
+    let next = read_unobserved_item(state).await?;
+    if let Some(event) = &next {
+        observe_envelope(state, event);
+    }
+    Ok(next)
+}
+
+async fn read_unobserved_item(state: &mut SignalStreamState) -> Result<Option<RuntimeEnvelope>> {
     loop {
         if let Some(envelope) = state.pending.pop_front() {
-            observe_envelope(state, &envelope);
             return Ok(Some(envelope));
         }
 

@@ -1,4 +1,5 @@
-use super::derived::{empty_json_object, token_usage_from_turn_tokens};
+use super::TokenUsageEnvelope;
+use super::derived::empty_json_object;
 use super::{PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal};
 use crate::api::stream::chat_compat::{
     ChatCompatChoice, ChatCompatChunk, ChatCompatDelta, ChatCompatFunctionArguments,
@@ -8,7 +9,6 @@ use crate::api::stream::provider::{ProviderDelta, ProviderStreamItem};
 use crate::api::stream::{MAX_TOOL_CALL_INDEX, NormalisedChunk, StreamTextNormaliser};
 use crate::state::{StreamBlock, ToolStatus};
 use crate::types::{ApiUsage, StreamChunkMetadata};
-use crate::usage::PulseTokens;
 use opentelemetry::KeyValue;
 use opentelemetry_semantic_conventions::attribute as semconv;
 use serde::Deserialize;
@@ -18,7 +18,7 @@ pub(super) struct ProtocolIngressState {
     turn_started: bool,
 
     open_blocks: BTreeSet<usize>,
-    turn_tokens: PulseTokens,
+    usage: Option<TokenUsageEnvelope>,
     chat_compat_message_started: bool,
     tagged_text_normalisers: BTreeMap<usize, StreamTextNormaliser>,
     next_tagged_tool_block_index: usize,
@@ -36,7 +36,7 @@ impl Default for ProtocolIngressState {
         Self {
             turn_started: false,
             open_blocks: BTreeSet::new(),
-            turn_tokens: PulseTokens::default(),
+            usage: None,
             chat_compat_message_started: false,
             tagged_text_normalisers: BTreeMap::new(),
             next_tagged_tool_block_index: TAGGED_TOOL_BLOCK_START_INDEX,
@@ -174,7 +174,7 @@ impl RuntimeEnvelopeNormalizer {
             return Vec::new();
         }
 
-        let mut envelopes = Vec::new();
+        let mut envelopes = self.close_chat_compat_tool_blocks(None);
 
         let normalisers = std::mem::take(&mut self.protocol_ingress.tagged_text_normalisers);
         for (index, mut normaliser) in normalisers {
@@ -191,8 +191,7 @@ impl RuntimeEnvelopeNormalizer {
             );
         }
 
-        let usage =
-            token_usage_from_turn_tokens(std::mem::take(&mut self.protocol_ingress.turn_tokens));
+        let usage = self.protocol_ingress.usage.take();
         if let Some(usage) = &usage {
             crate::observability::set_span_attributes(
                 &tracing::Span::current(),
@@ -227,12 +226,13 @@ impl RuntimeEnvelopeNormalizer {
         match item {
             ProviderStreamItem::MessageStart { message } => {
                 let mut envelopes = Vec::new();
-                if let Some(metadata) = message_start_metadata(message.metadata) {
-                    envelopes.extend(self.emit_provider_metadata(metadata));
-                }
                 if let Some(usage) = message.usage {
                     envelopes.extend(self.emit_provider_usage(usage));
                 }
+                let mut metadata = message_start_metadata(message.metadata).unwrap_or_default();
+                metadata.response_id = Some(message.id);
+                metadata.model = Some(message.model);
+                envelopes.extend(self.emit_provider_metadata(metadata));
                 envelopes
             }
             ProviderStreamItem::ContentBlockStart {
@@ -272,11 +272,21 @@ impl RuntimeEnvelopeNormalizer {
             }
             ProviderStreamItem::MessageDelta { delta, usage } => {
                 let mut envelopes = Vec::new();
-                if let Some(metadata) = delta.metadata {
-                    envelopes.extend(self.emit_provider_metadata(metadata));
-                }
                 if let Some(usage) = usage {
                     envelopes.extend(self.emit_provider_usage(usage));
+                }
+                if delta.stop_sequence.is_some()
+                    && delta.stop_reason.as_deref() != Some("stop_sequence")
+                {
+                    envelopes.push(self.emit_protocol_ingress_error(
+                        "invalid_stop_sequence".into(),
+                        "Stop sequence requires a matching reason".into(),
+                    ));
+                } else if delta.metadata.is_some() || delta.stop_reason.is_some() {
+                    let mut metadata = delta.metadata.unwrap_or_default();
+                    metadata.stop_reason = delta.stop_reason;
+                    metadata.stop_sequence = delta.stop_sequence;
+                    envelopes.extend(self.emit_provider_metadata(metadata));
                 }
                 envelopes
             }
@@ -301,7 +311,7 @@ impl RuntimeEnvelopeNormalizer {
                     target: "vex::protocol",
                     "chat-compatible stream terminated with [DONE]"
                 );
-                let envelopes = self.close_chat_compat_tool_blocks();
+                let envelopes = self.close_chat_compat_tool_blocks(None);
                 self.protocol_ingress.chat_compat_message_started = false;
                 self.protocol_ingress.chat_compat_stream_terminated = true;
                 self.protocol_ingress.chat_compat_tool_lifecycles.clear();
@@ -538,12 +548,11 @@ impl RuntimeEnvelopeNormalizer {
     }
 
     fn emit_provider_usage(&mut self, usage: ApiUsage) -> Vec<RuntimeEnvelope> {
-        accumulate_turn_tokens(&mut self.protocol_ingress.turn_tokens, &usage);
-
         let mut envelopes = self.ensure_protocol_ingress_turn_started();
-        if let Some(usage) = token_usage_from_api_usage(&usage) {
-            envelopes.push(self.emit_signal(RuntimeSignal::UsageUpdated { usage }));
-        }
+        let Some(snapshot) = update_usage(&mut self.protocol_ingress.usage, usage) else {
+            return envelopes;
+        };
+        envelopes.push(self.emit_signal(RuntimeSignal::UsageUpdated { usage: snapshot }));
         envelopes
     }
 
@@ -596,6 +605,12 @@ impl RuntimeEnvelopeNormalizer {
                 "normalizing chat-compatible choice"
             );
 
+            if let Some(text) = refusal.as_ref().filter(|text| !text.is_empty()) {
+                envelopes.extend(self.ensure_protocol_ingress_turn_started());
+                // Refusal text must bypass tagged tool parsing.
+                envelopes
+                    .push(self.emit_signal(RuntimeSignal::TranscriptLine { line: text.clone() }));
+            }
             if let Some(content) = content {
                 envelopes
                     .extend(self.apply_provider_stream_delta(0, ProviderBlockDelta::Text(content)));
@@ -614,7 +629,12 @@ impl RuntimeEnvelopeNormalizer {
             }
 
             let has_logprobs = logprobs.is_some();
-            let metadata = chat_compat_metadata(&chunk, choice_index, logprobs);
+            let mut metadata = chat_compat_metadata(&chunk, choice_index, logprobs);
+            if refusal.is_some() || finish_reason.is_some() {
+                let md = metadata.get_or_insert_with(Default::default);
+                md.refusal = refusal.clone();
+                md.finish_reason = finish_reason.clone();
+            }
             let has_server_progress = metadata
                 .as_ref()
                 .is_some_and(|md| md.prompt_progress.is_some() || md.timings.is_some());
@@ -635,7 +655,9 @@ impl RuntimeEnvelopeNormalizer {
                 );
             }
             if finish_reason.is_some() {
-                envelopes.extend(self.close_chat_compat_tool_blocks());
+                envelopes.extend(
+                    self.close_chat_compat_tool_blocks(Some(choice_index.unwrap_or_default())),
+                );
             }
         }
 
@@ -663,14 +685,16 @@ impl RuntimeEnvelopeNormalizer {
             role = role.as_deref().unwrap_or("unknown"),
             "observed chat-compatible message start"
         );
+        let mut envelopes = self.ensure_protocol_ingress_turn_started();
         self.protocol_ingress.chat_compat_message_started = true;
 
         if role.is_some() {
             self.protocol_ingress.chat_compat_stream_terminated = false;
         }
-        message_start_metadata(metadata)
-            .map(|metadata| self.emit_provider_metadata(metadata))
-            .unwrap_or_default()
+        if let Some(metadata) = message_start_metadata(metadata) {
+            envelopes.extend(self.emit_provider_metadata(metadata));
+        }
+        envelopes
     }
 
     fn apply_chat_compat_tool_delta(
@@ -688,8 +712,20 @@ impl RuntimeEnvelopeNormalizer {
             return Vec::new();
         }
 
-        let raw_index = tool_call.index.unwrap_or(0).min(MAX_TOOL_CALL_INDEX);
-        let block_index = raw_index.saturating_add(1);
+        let mut envelopes = self.ensure_protocol_ingress_turn_started();
+        let raw_index = tool_call.index.unwrap_or(0);
+        let choice = choice_index.unwrap_or_default();
+        if choice > MAX_TOOL_CALL_INDEX
+            || tool_call
+                .index
+                .is_some_and(|index| index > MAX_TOOL_CALL_INDEX)
+        {
+            return vec![self.emit_protocol_ingress_error(
+                "invalid_tool_index".into(),
+                "Tool or choice index exceeds stream bounds".into(),
+            )];
+        }
+        let block_index = choice * (MAX_TOOL_CALL_INDEX + 1) + raw_index + 1;
         let has_id = tool_call.id.as_ref().is_some_and(|id| !id.is_empty());
         let has_function = tool_call.function.is_some();
         let has_name = tool_call
@@ -824,7 +860,6 @@ impl RuntimeEnvelopeNormalizer {
             "normalized chat-compatible tool delta"
         );
 
-        let mut envelopes = Vec::new();
         if let Some(content_block) = start_block {
             tracing::debug!(
                 target: "vex::protocol",
@@ -849,11 +884,14 @@ impl RuntimeEnvelopeNormalizer {
         envelopes
     }
 
-    fn close_chat_compat_tool_blocks(&mut self) -> Vec<RuntimeEnvelope> {
+    fn close_chat_compat_tool_blocks(&mut self, choice: Option<usize>) -> Vec<RuntimeEnvelope> {
         let to_close: Vec<usize> = self
             .protocol_ingress
             .chat_compat_tool_lifecycles
             .iter_mut()
+            .filter(|(index, _)| {
+                choice.is_none_or(|c| (**index - 1) / (MAX_TOOL_CALL_INDEX + 1) == c)
+            })
             .filter_map(|(index, state)| match state.lifecycle {
                 ToolCallLifecycle::Opened => {
                     state.lifecycle = ToolCallLifecycle::Closed;
@@ -869,6 +907,20 @@ impl RuntimeEnvelopeNormalizer {
 
         let mut envelopes = Vec::new();
         for index in to_close {
+            if let Some(runtime_id) = self.streaming_tool_call_blocks.get(&index)
+                && let Some(pending) = self
+                    .pending_tool_calls
+                    .values()
+                    .find(|call| &call.runtime_id == runtime_id)
+                && !pending.raw_arguments.is_empty()
+                && !serde_json::from_str::<serde_json::Value>(&pending.raw_arguments)
+                    .is_ok_and(|v| v.is_object())
+            {
+                envelopes.push(self.emit_protocol_ingress_error(
+                    "incomplete_tool_arguments".into(),
+                    "Tool arguments did not form an object".into(),
+                ));
+            }
             tracing::debug!(
                 target: "vex::protocol",
                 index,
@@ -1032,7 +1084,9 @@ fn message_start_metadata(metadata: Option<StreamChunkMetadata>) -> Option<Strea
     metadata.prompt_progress = None;
     metadata.timings = None;
 
-    (metadata.object.is_some()
+    (metadata.response_id.is_some()
+        || metadata.model.is_some()
+        || metadata.object.is_some()
         || metadata.created.is_some()
         || metadata.system_fingerprint.is_some()
         || metadata.service_tier.is_some()
@@ -1047,6 +1101,8 @@ fn chat_compat_metadata(
     logprobs: Option<serde_json::Value>,
 ) -> Option<StreamChunkMetadata> {
     let metadata = StreamChunkMetadata {
+        response_id: chunk.id.clone(),
+        model: chunk.model.clone(),
         object: chunk.object.clone(),
         created: chunk.created,
         system_fingerprint: chunk.system_fingerprint.clone(),
@@ -1055,8 +1111,11 @@ fn chat_compat_metadata(
         logprobs,
         prompt_progress: chunk.prompt_progress.clone(),
         timings: chunk.timings.clone(),
+        ..Default::default()
     };
-    (metadata.object.is_some()
+    (metadata.response_id.is_some()
+        || metadata.model.is_some()
+        || metadata.object.is_some()
         || metadata.created.is_some()
         || metadata.system_fingerprint.is_some()
         || metadata.service_tier.is_some()
@@ -1067,37 +1126,50 @@ fn chat_compat_metadata(
     .then_some(metadata)
 }
 
-fn token_usage_from_api_usage(usage: &ApiUsage) -> Option<super::TokenUsageEnvelope> {
-    let usage = super::TokenUsageEnvelope {
-        input: usage.input_tokens.unwrap_or(0),
-        output: usage.output_tokens.unwrap_or(0),
-        estimated: false,
-        cache_creation_input: usage.cache_creation_input_tokens.unwrap_or(0),
-        cache_read_input: usage.cache_read_input_tokens.unwrap_or(0),
-    };
-
-    (!usage.input.eq(&0)
-        || !usage.output.eq(&0)
-        || !usage.cache_creation_input.eq(&0)
-        || !usage.cache_read_input.eq(&0))
-    .then_some(usage)
-}
-
-fn accumulate_turn_tokens(turn_tokens: &mut PulseTokens, usage: &ApiUsage) {
-    if let Some(input) = usage.input_tokens {
-        turn_tokens.input = turn_tokens.input.saturating_add(input);
+// Streaming counters are cumulative snapshots. Missing fields retain the last observed value.
+fn update_usage(
+    previous: &mut Option<TokenUsageEnvelope>,
+    usage: ApiUsage,
+) -> Option<TokenUsageEnvelope> {
+    let searches = usage
+        .server_tool_use
+        .and_then(|value| value.web_search_requests)
+        .or(usage.web_search_requests);
+    if usage.input_tokens.is_none()
+        && usage.output_tokens.is_none()
+        && usage.cache_creation_input_tokens.is_none()
+        && usage.cache_read_input_tokens.is_none()
+        && usage.prompt_tokens_details.is_none()
+        && usage.completion_tokens_details.is_none()
+        && usage.prefix_cache.is_none()
+        && searches.is_none()
+    {
+        return None;
     }
-    if let Some(output) = usage.output_tokens {
-        turn_tokens.output = turn_tokens.output.saturating_add(output);
+    let current = previous.get_or_insert_with(Default::default);
+    if let Some(n) = usage.input_tokens {
+        current.input = n;
     }
-    if let Some(cache_creation) = usage.cache_creation_input_tokens {
-        turn_tokens.cache_creation_input_tokens = turn_tokens
-            .cache_creation_input_tokens
-            .saturating_add(cache_creation);
+    if let Some(n) = usage.output_tokens {
+        current.output = n;
     }
-    if let Some(cache_read) = usage.cache_read_input_tokens {
-        turn_tokens.cache_read_input_tokens = turn_tokens
-            .cache_read_input_tokens
-            .saturating_add(cache_read);
+    if let Some(n) = usage.cache_creation_input_tokens {
+        current.cache_creation_input = n;
     }
+    if let Some(n) = usage.cache_read_input_tokens {
+        current.cache_read_input = n;
+    }
+    if let Some(details) = usage.prompt_tokens_details {
+        current.prompt_tokens_details = Some(details);
+    }
+    if let Some(details) = usage.completion_tokens_details {
+        current.completion_tokens_details = Some(details);
+    }
+    if let Some(cache) = usage.prefix_cache {
+        current.prefix_cache = Some(cache);
+    }
+    if searches.is_some() {
+        current.web_search_requests = searches;
+    }
+    Some(current.clone())
 }

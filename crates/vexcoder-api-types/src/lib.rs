@@ -65,6 +65,19 @@ fn default_json_object() -> serde_json::Value {
 #[schemars(deny_unknown_fields)]
 pub struct StreamChunkMetadata {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_sequence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<String>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created: Option<u64>,
@@ -127,6 +140,10 @@ pub struct ToolUseMetadata {
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
+pub struct ServerToolUsage {
+    pub web_search_requests: Option<u64>,
+}
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct ApiUsage {
     #[serde(default, alias = "prompt_tokens")]
     pub input_tokens: Option<u64>,
@@ -145,6 +162,8 @@ pub struct ApiUsage {
     #[serde(default)]
     pub web_search_requests: Option<u64>,
     #[serde(default)]
+    pub server_tool_use: Option<ServerToolUsage>,
+    #[serde(default)]
     pub inference_geo: Option<String>,
     #[serde(default)]
     pub prompt_tokens_details: Option<PromptTokenDetails>,
@@ -154,7 +173,8 @@ pub struct ApiUsage {
     pub prefix_cache: Option<PrefixCacheStats>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct PrefixCacheStats {
     #[serde(default)]
     pub cache_hit: bool,
@@ -166,23 +186,25 @@ pub struct PrefixCacheStats {
     pub prefix_fingerprint: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[schemars(deny_unknown_fields)]
 pub struct PromptTokenDetails {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cached_tokens: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_tokens: Option<u64>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[schemars(deny_unknown_fields)]
 pub struct CompletionTokenDetails {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_tokens: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_tokens: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepted_prediction_tokens: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rejected_prediction_tokens: Option<u64>,
 }
 

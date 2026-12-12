@@ -3,6 +3,16 @@ use super::provider::{ProviderApiStreamError, ProviderStreamItem};
 use super::{IngressPayload, MAX_SSE_BUFFER_BYTES, StreamParser};
 use crate::runtime::RuntimeEnvelope;
 use anyhow::Result;
+use std::sync::LazyLock;
+
+static ENVELOPE_VALIDATOR: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+    let schema = serde_json::from_str(include_str!("../../../schemas/runtime_envelope_v1.json"))
+        .expect("committed v1 schema");
+    jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .build(&schema)
+        .expect("valid v1 schema")
+});
 
 impl StreamParser {
     pub fn process_sse_frame(
@@ -90,11 +100,65 @@ impl StreamParser {
             return Ok(Vec::new());
         }
 
-        if let Ok(envelope) = serde_json::from_str::<RuntimeEnvelope>(json_data) {
-            return Ok(self.enter_runtime_envelope_mode(envelope));
+        let parsed = serde_json::from_str::<serde_json::Value>(json_data);
+        if let Ok(value) = &parsed {
+            // Only top-level markers claim the envelope protocol. Tool content stays opaque.
+            if [
+                "version",
+                "task_id",
+                "pulse",
+                "turn",
+                "seq",
+                "frame_id",
+                "signal",
+                "parent_frame_id",
+                "emitted_at",
+            ]
+            .iter()
+            .any(|key| value.get(key).is_some())
+            {
+                if ENVELOPE_VALIDATOR.is_valid(value)
+                    && let Ok(envelope) = serde_json::from_str::<RuntimeEnvelope>(json_data)
+                    && self
+                        .canonical_cursor
+                        .as_ref()
+                        .is_none_or(|(task, pulse, seq)| {
+                            envelope.task_id == *task
+                                && ((envelope.pulse == *pulse && envelope.seq > *seq)
+                                    || (envelope.pulse > *pulse
+                                        && envelope.seq == 1
+                                        && matches!(
+                                            envelope.signal,
+                                            crate::runtime::RuntimeSignal::PulseStart { .. }
+                                        )))
+                        })
+                {
+                    self.canonical_cursor =
+                        Some((envelope.task_id.clone(), envelope.pulse, envelope.seq));
+                    return Ok(self.enter_runtime_envelope_mode(envelope));
+                }
+                return Ok(vec![self.protocol_stream_error_envelope(
+                    "invalid_runtime_envelope",
+                    "Invalid v1 envelope or stream correlation".into(),
+                )]);
+            }
+            if frame_kind != Some("ping")
+                && value.get("type").is_none()
+                && !["choices", "usage", "prompt_progress", "timings"]
+                    .iter()
+                    .any(|k| value.get(k).is_some())
+            {
+                return Ok(vec![self.protocol_stream_error_envelope(
+                    "sse_parse_error",
+                    "Unrecognized stream payload".into(),
+                )]);
+            }
         }
-
-        let payload = self.decode_protocol_frame(frame_kind, json_data);
+        let payload = self.decode_protocol_frame(
+            frame_kind,
+            json_data,
+            parsed.as_ref().is_ok_and(|v| v.get("type").is_some()),
+        );
         Ok(self.adapt_protocol_payload(payload))
     }
 
@@ -102,15 +166,24 @@ impl StreamParser {
         &mut self,
         frame_kind: Option<&str>,
         json_data: &str,
+        typed: bool,
     ) -> IngressPayload {
         if frame_kind == Some("ping") {
             return IngressPayload::Provider(Box::new(ProviderStreamItem::Ping));
         }
 
         match serde_json::from_str::<ProviderStreamItem>(json_data) {
+            Ok(ProviderStreamItem::Unknown) => {
+                IngressPayload::Provider(Box::new(ProviderStreamItem::Error {
+                    error: ProviderApiStreamError {
+                        error_type: "unknown_provider_event".into(),
+                        message: "Unsupported provider event".into(),
+                    },
+                }))
+            }
             Ok(evt) => IngressPayload::Provider(Box::new(evt)),
             Err(messages_v1_error) => {
-                if let Some(chat_compat_payload) = parse_chat_compat_chunk(json_data) {
+                if !typed && let Some(chat_compat_payload) = parse_chat_compat_chunk(json_data) {
                     IngressPayload::ChatCompat(chat_compat_payload)
                 } else {
                     super::super::logging::emit_sse_parse_error(
@@ -121,7 +194,7 @@ impl StreamParser {
                     IngressPayload::Provider(Box::new(ProviderStreamItem::Error {
                         error: ProviderApiStreamError {
                             error_type: "sse_parse_error".to_string(),
-                            message: messages_v1_error.to_string(),
+                            message: "Malformed provider stream frame".into(),
                         },
                     }))
                 }

@@ -52,7 +52,7 @@ fn stream_parser_returns_error_on_unparseable_frame() {
 }
 
 #[test]
-fn turn_without_pulse_is_ignored_by_current_protocol_fallback() {
+fn turn_without_pulse_is_rejected_before_protocol_fallback() {
     let mut normalizer = crate::runtime::json_handoff::RuntimeEnvelopeNormalizer::new("legacy");
     let mut frame = serde_json::to_value(normalizer.start_pulse(1, None)).unwrap();
     frame["turn"] = frame.as_object_mut().unwrap().remove("pulse").unwrap();
@@ -62,6 +62,7 @@ fn turn_without_pulse_is_ignored_by_current_protocol_fallback() {
     let events = StreamParser::new()
         .process_sse_frame("", &frame.to_string())
         .unwrap();
-    // Contract #456 owns changing this fallback to explicit rejection.
-    assert!(events.is_empty());
+    assert!(
+        matches!(&events[0].signal, RuntimeSignal::Error{code,..} if code=="invalid_runtime_envelope")
+    );
 }

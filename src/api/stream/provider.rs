@@ -34,14 +34,12 @@ pub(crate) enum ProviderStreamItem {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct ProviderMessageStartData {
-    #[serde(rename = "id")]
-    pub(crate) _id: String,
+    pub(crate) id: String,
     #[serde(rename = "type", default)]
     pub(crate) _message_type: Option<String>,
     #[serde(rename = "role")]
     pub(crate) _role: String,
-    #[serde(rename = "model")]
-    pub(crate) _model: String,
+    pub(crate) model: String,
     #[serde(default)]
     pub(crate) _content: Option<Vec<serde_json::Value>>,
     #[serde(default)]
@@ -56,10 +54,9 @@ pub(crate) struct ProviderMessageStartData {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct ProviderMessageDelta {
-    #[serde(rename = "stop_reason")]
-    pub(crate) _stop_reason: Option<String>,
+    pub(crate) stop_reason: Option<String>,
     #[serde(default)]
-    pub(crate) _stop_sequence: Option<String>,
+    pub(crate) stop_sequence: Option<String>,
     #[serde(default)]
     pub(crate) _role: Option<String>,
     #[serde(default)]

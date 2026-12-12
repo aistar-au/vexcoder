@@ -40,6 +40,14 @@ impl IngressProtocolAdapter {
 
 impl StreamParser {
     pub fn finish(&mut self) -> Vec<RuntimeEnvelope> {
+        if self.buffer.iter().any(|b| !b.is_ascii_whitespace()) {
+            self.buffer.clear();
+            self.protocol_adapter = None;
+            return vec![self.protocol_stream_error_envelope(
+                "incomplete_sse_frame",
+                "Stream ended inside an SSE frame".into(),
+            )];
+        }
         if self.output_mode != StreamOutputMode::ProtocolAdapter {
             return Vec::new();
         }
@@ -68,7 +76,7 @@ impl StreamParser {
         code: &str,
         message: String,
     ) -> RuntimeEnvelope {
-        if self.output_mode == StreamOutputMode::RuntimeEnvelope {
+        if self.output_mode != StreamOutputMode::ProtocolAdapter {
             let mut normalizer = RuntimeEnvelopeNormalizer::new(next_stream_task_id());
             let _ = normalizer.start_pulse(1, None);
             return normalizer.emit_signal(RuntimeSignal::Error {
