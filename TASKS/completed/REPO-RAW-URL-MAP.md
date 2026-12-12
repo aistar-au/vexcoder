@@ -89,7 +89,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 78 | `adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md> |
 | 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 30 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
 | 80 | `adr/ADR-043-structured-output-parser-adoption-gates.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-043-structured-output-parser-adoption-gates.md> |
-| 81 | `adr/ADR-044-test-suite-scalability-and-fixture-patterns.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-044-test-suite-scalability-and-fixture-patterns.md> |
+| 81 | `adr/ADR-044-test-suite-scalability-and-fixture-patterns.md` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-044-test-suite-scalability-and-fixture-patterns.md> |
 | 82 | `adr/ADR-045-replay-first-task-document-and-single-writer-state.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-045-replay-first-task-document-and-single-writer-state.md> |
 | 83 | `adr/ADR-046-agent-peer-message-channel.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-046-agent-peer-message-channel.md> |
 | 84 | `adr/ADR-047-amendment-2026-04-16-addendum.md` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-04-16-addendum.md> |
