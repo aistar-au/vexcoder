@@ -32,6 +32,7 @@ pub mod skills;
 pub mod startup;
 pub mod state;
 pub(crate) mod status_contract;
+pub mod tool_evidence;
 pub mod tool_preview;
 pub mod tools;
 pub mod tui_frontend;

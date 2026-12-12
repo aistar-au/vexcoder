@@ -31,6 +31,7 @@ pub struct Approval(pub Scope);
 impl Failure {
     pub fn signal(self, tool_call_id: String) -> RuntimeSignal {
         RuntimeSignal::ToolCallFailed {
+            evidence: None,
             tool_call_id,
             tool_name: Some("repository_preflight".into()),
             status: ToolStatus::Error,

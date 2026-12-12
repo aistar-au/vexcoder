@@ -84,7 +84,9 @@ pub(crate) struct ProviderDelta {
     #[serde(default)]
     pub(crate) thinking: Option<String>,
     #[serde(default)]
-    pub(crate) _signature: Option<String>,
+    pub(crate) signature: Option<String>,
+    #[serde(default)]
+    pub(crate) citation: Option<serde_json::Value>,
     #[serde(default)]
     pub(crate) _choice_index: Option<usize>,
 }

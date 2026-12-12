@@ -295,6 +295,7 @@ impl TuiMode {
                         }
                     }
                     StreamBlock::ToolResult {
+                        evidence: _,
                         tool_call_id,
                         output,
                         is_error,

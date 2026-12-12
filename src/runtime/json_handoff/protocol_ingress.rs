@@ -15,6 +15,8 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) struct ProtocolIngressState {
+    pub(super) server_names: BTreeMap<String, String>,
+    server_indices: BTreeSet<usize>,
     turn_started: bool,
 
     open_blocks: BTreeSet<usize>,
@@ -34,6 +36,8 @@ const TAGGED_TOOL_BLOCK_START_INDEX: usize = 1;
 impl Default for ProtocolIngressState {
     fn default() -> Self {
         Self {
+            server_names: Default::default(),
+            server_indices: Default::default(),
             turn_started: false,
             open_blocks: BTreeSet::new(),
             usage: None,
@@ -66,7 +70,7 @@ enum ToolCallLifecycle {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-enum ProviderContentBlockCompat {
+enum ProviderContentBlock {
     Text {
         text: String,
         #[serde(default)]
@@ -109,31 +113,6 @@ enum ProviderContentBlockCompat {
 }
 
 #[derive(Debug, Clone)]
-enum ProviderContentBlock {
-    Text {
-        text: String,
-    },
-    ToolUse {
-        id: String,
-        name: String,
-        input: serde_json::Value,
-    },
-    ToolResult,
-    Thinking {
-        thinking: String,
-    },
-    ThinkingData {
-        data: String,
-    },
-    ServerToolUse {
-        id: String,
-        name: String,
-        input: serde_json::Value,
-    },
-    WebSearchToolResult,
-}
-
-#[derive(Debug, Clone)]
 enum ProviderBlockDelta {
     Text(String),
     ToolArguments(String),
@@ -143,11 +122,11 @@ fn provider_block_kind(block: &ProviderContentBlock) -> &'static str {
     match block {
         ProviderContentBlock::Text { .. } => "text",
         ProviderContentBlock::ToolUse { .. } => "tool_use",
-        ProviderContentBlock::ToolResult => "tool_result",
+        ProviderContentBlock::ToolResult { .. } => "tool_result",
         ProviderContentBlock::Thinking { .. } => "thinking",
         ProviderContentBlock::ThinkingData { .. } => "thinking_data",
         ProviderContentBlock::ServerToolUse { .. } => "server_tool_use",
-        ProviderContentBlock::WebSearchToolResult => "web_search_tool_result",
+        ProviderContentBlock::WebSearchToolResult { .. } => "web_search_tool_result",
     }
 }
 
@@ -241,20 +220,7 @@ impl RuntimeEnvelopeNormalizer {
             } => match decode_provider_content_block(content_block.clone()) {
                 Ok(content_block) => self.open_provider_stream_block(index, content_block),
                 Err(err) => {
-                    let raw = serde_json::to_string(&content_block)
-                        .unwrap_or_else(|_| "<non-serializable>".to_string());
-                    let truncated = if raw.len() > 512 {
-                        format!("{}…({}B total)", &raw[..512], raw.len())
-                    } else {
-                        raw
-                    };
-                    tracing::warn!(
-                        target: "vex::protocol",
-                        index,
-                        error = %err,
-                        raw_payload = %truncated,
-                        "failed to decode provider content_block_start; raw payload logged for diagnosis"
-                    );
+                    tracing::warn!(target:"vex::protocol",index,"invalid provider content block");
                     vec![self.emit_signal(RuntimeSignal::Error {
                         code: "provider_content_block_start_decode".to_string(),
                         message: format!(
@@ -264,10 +230,22 @@ impl RuntimeEnvelopeNormalizer {
                     })]
                 }
             },
+            ProviderStreamItem::ContentBlockDelta { index, .. }
+                if self.protocol_ingress.server_indices.contains(&index) =>
+            {
+                Vec::new()
+            }
+            ProviderStreamItem::ContentBlockDelta { delta, .. } if delta.signature.is_some() => {
+                vec![self.provider_annotation("signature", None)]
+            }
+            ProviderStreamItem::ContentBlockDelta { delta, .. } if delta.citation.is_some() => {
+                vec![self.provider_annotation("citation", delta.citation)]
+            }
             ProviderStreamItem::ContentBlockDelta { index, delta } => provider_block_delta(&delta)
                 .map(|delta| self.apply_provider_stream_delta(index, delta))
                 .unwrap_or_default(),
             ProviderStreamItem::ContentBlockStop { index } => {
+                self.protocol_ingress.server_indices.remove(&index);
                 self.close_provider_stream_block(index)
             }
             ProviderStreamItem::MessageDelta { delta, usage } => {
@@ -354,6 +332,50 @@ impl RuntimeEnvelopeNormalizer {
         index: usize,
         content_block: ProviderContentBlock,
     ) -> Vec<RuntimeEnvelope> {
+        let mut envelopes = self.ensure_protocol_ingress_turn_started();
+        match &content_block {
+            ProviderContentBlock::ToolResult {
+                tool_use_id,
+                content,
+                is_error,
+            } => {
+                envelopes.push(self.provider_result(
+                    tool_use_id,
+                    content.clone(),
+                    *is_error,
+                    false,
+                ));
+                return envelopes;
+            }
+            ProviderContentBlock::WebSearchToolResult {
+                tool_use_id,
+                content,
+            } => {
+                envelopes.push(self.provider_result(tool_use_id, content.clone(), false, true));
+                return envelopes;
+            }
+            ProviderContentBlock::ServerToolUse { id, name, .. } => {
+                self.protocol_ingress.server_indices.insert(index);
+                self.protocol_ingress
+                    .server_names
+                    .insert(id.clone(), name.clone());
+                return envelopes;
+            }
+            ProviderContentBlock::Thinking {
+                signature: Some(_), ..
+            } => envelopes.push(self.provider_annotation("signature", None)),
+            ProviderContentBlock::Text { citations, .. } if !citations.is_empty() => envelopes
+                .push(self.provider_annotation("citations", Some(serde_json::json!(citations)))),
+            ProviderContentBlock::ToolUse {
+                metadata: Some(value),
+                id,
+                ..
+            } => envelopes.push(self.provider_annotation(
+                "tool_metadata",
+                Some(serde_json::json!({"id":id,"metadata":value})),
+            )),
+            _ => {}
+        }
         let needs_text_normaliser = matches!(
             content_block,
             ProviderContentBlock::Text { .. }
@@ -375,7 +397,6 @@ impl RuntimeEnvelopeNormalizer {
             return Vec::new();
         };
 
-        let mut envelopes = self.ensure_protocol_ingress_turn_started();
         self.protocol_ingress.open_blocks.insert(index);
         if needs_text_normaliser {
             self.protocol_ingress
@@ -530,6 +551,7 @@ impl RuntimeEnvelopeNormalizer {
         let mut envelopes = self.open_provider_stream_block(
             index,
             ProviderContentBlock::ToolUse {
+                metadata: None,
                 id: format!("toolu_tagged_{index}"),
                 name,
                 input,
@@ -826,6 +848,7 @@ impl RuntimeEnvelopeNormalizer {
                 };
                 state.lifecycle = ToolCallLifecycle::Opened;
                 ProviderContentBlock::ToolUse {
+                    metadata: None,
                     id,
                     name: state.name.clone(),
                     input: state
@@ -969,69 +992,22 @@ fn decode_provider_content_block(value: serde_json::Value) -> Result<ProviderCon
         .unwrap_or("<missing>")
         .to_string();
 
-    serde_json::from_value::<ProviderContentBlockCompat>(value)
-        .map(Into::into)
+    serde_json::from_value::<ProviderContentBlock>(value)
         .map_err(|err| format!("type={block_type}: {err}"))
-}
-
-impl From<ProviderContentBlockCompat> for ProviderContentBlock {
-    fn from(value: ProviderContentBlockCompat) -> Self {
-        match value {
-            ProviderContentBlockCompat::Text { text, citations } => {
-                let _ = citations;
-                Self::Text { text }
-            }
-            ProviderContentBlockCompat::ToolUse {
-                id,
-                name,
-                input,
-                metadata,
-            } => {
-                let _ = metadata;
-                Self::ToolUse { id, name, input }
-            }
-            ProviderContentBlockCompat::ToolResult {
-                tool_use_id,
-                content,
-                is_error,
-            } => {
-                let _ = (tool_use_id, content, is_error);
-                Self::ToolResult
-            }
-            ProviderContentBlockCompat::Thinking {
-                thinking,
-                signature,
-            } => {
-                let _ = signature;
-                Self::Thinking { thinking }
-            }
-            ProviderContentBlockCompat::ThinkingData { data } => Self::ThinkingData { data },
-            ProviderContentBlockCompat::ServerToolUse { id, name, input } => {
-                Self::ServerToolUse { id, name, input }
-            }
-            ProviderContentBlockCompat::WebSearchToolResult {
-                tool_use_id,
-                content,
-            } => {
-                let _ = (tool_use_id, content);
-                Self::WebSearchToolResult
-            }
-        }
-    }
 }
 
 fn provider_stream_block(
     content_block: &ProviderContentBlock,
 ) -> Option<(StreamBlock, Option<String>)> {
     match content_block {
-        ProviderContentBlock::Text { text } => Some((
+        ProviderContentBlock::Text { text, .. } => Some((
             StreamBlock::Thinking {
                 content: String::new(),
                 collapsed: false,
             },
             Some(text.clone()),
         )),
-        ProviderContentBlock::Thinking { thinking } => Some((
+        ProviderContentBlock::Thinking { thinking, .. } => Some((
             StreamBlock::Thinking {
                 content: String::new(),
                 collapsed: false,
@@ -1045,7 +1021,9 @@ fn provider_stream_block(
             },
             Some(data.clone()),
         )),
-        ProviderContentBlock::ToolUse { id, name, input }
+        ProviderContentBlock::ToolUse {
+            id, name, input, ..
+        }
         | ProviderContentBlock::ServerToolUse { id, name, input } => Some((
             StreamBlock::ToolCall {
                 id: id.clone(),
@@ -1055,7 +1033,8 @@ fn provider_stream_block(
             },
             None,
         )),
-        ProviderContentBlock::ToolResult | ProviderContentBlock::WebSearchToolResult => None,
+        ProviderContentBlock::ToolResult { .. }
+        | ProviderContentBlock::WebSearchToolResult { .. } => None,
     }
 }
 

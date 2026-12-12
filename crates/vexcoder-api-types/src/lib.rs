@@ -61,9 +61,18 @@ fn default_json_object() -> serde_json::Value {
     serde_json::Value::Object(serde_json::Map::new())
 }
 
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderAnnotation {
+    pub kind: String,
+    pub value: Option<serde_json::Value>,
+    pub omission_reason: Option<String>,
+}
+
 #[derive(schemars::JsonSchema, Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[schemars(deny_unknown_fields)]
 pub struct StreamChunkMetadata {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_annotation: Option<ProviderAnnotation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

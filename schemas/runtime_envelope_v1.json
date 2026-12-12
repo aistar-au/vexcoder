@@ -111,6 +111,176 @@
       },
       "additionalProperties": false
     },
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "citations": {
+          "type": "array",
+          "items": true
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Part"
+          }
+        },
+        "provider_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "structured": true
+      },
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "outcome",
+        "provider_id",
+        "parts",
+        "structured",
+        "citations",
+        "annotations"
+      ]
+    },
+    "Omission": {
+      "type": "string",
+      "enum": [
+        "binary",
+        "unsupported",
+        "budget",
+        "restricted"
+      ]
+    },
+    "Outcome": {
+      "type": "string",
+      "enum": [
+        "success",
+        "tool_error",
+        "transport",
+        "timeout",
+        "invalid_output"
+      ]
+    },
+    "Part": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "text"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "structured_fallback"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "resource"
+            },
+            "mime": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "uri": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "uri",
+            "mime",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "media"
+            },
+            "mime": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "$ref": "#/$defs/Omission"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "mime",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "omitted"
+            },
+            "reason": {
+              "$ref": "#/$defs/Omission"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "reason"
+          ]
+        }
+      ]
+    },
     "PrefixCacheStats": {
       "type": "object",
       "properties": {
@@ -167,6 +337,26 @@
         }
       },
       "additionalProperties": false
+    },
+    "ProviderAnnotation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "omission_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": true
+      },
+      "required": [
+        "kind",
+        "value",
+        "omission_reason"
+      ]
     },
     "RuntimeEnvelopeSource": {
       "type": "string",
@@ -420,6 +610,16 @@
               "format": "uint64",
               "minimum": 0
             },
+            "evidence": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Evidence"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "output": {
               "type": "string"
             },
@@ -473,6 +673,16 @@
               ],
               "format": "uint64",
               "minimum": 0
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Evidence"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "output": {
               "type": "string"
@@ -721,6 +931,15 @@
         }
       ]
     },
+    "Source": {
+      "type": "string",
+      "enum": [
+        "builtin",
+        "mcp",
+        "server_tool",
+        "web_search"
+      ]
+    },
     "StreamBlock": {
       "oneOf": [
         {
@@ -779,6 +998,16 @@
         {
           "type": "object",
           "properties": {
+            "evidence": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Evidence"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "is_error": {
               "type": "boolean"
             },
@@ -863,6 +1092,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/StreamPromptProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_annotation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProviderAnnotation"
             },
             {
               "type": "null"

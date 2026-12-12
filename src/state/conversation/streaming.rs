@@ -74,12 +74,14 @@ impl ConversationManager {
         output: String,
         is_error: bool,
         completed_at: UtcTimestamp,
+        evidence: Option<Box<crate::tool_evidence::Evidence>>,
     ) -> RuntimeSignal {
         let completed_at_value = completed_at.wire_millis();
         let (started_at, duration_ms) = self.take_tool_call_timing(tool_call_id, completed_at);
 
         if is_error {
             RuntimeSignal::ToolCallFailed {
+                evidence,
                 tool_call_id: tool_call_id.to_string(),
                 tool_name,
                 status: ToolStatus::Error,
@@ -90,6 +92,7 @@ impl ConversationManager {
             }
         } else {
             RuntimeSignal::ToolCallCompleted {
+                evidence,
                 tool_call_id: tool_call_id.to_string(),
                 tool_name,
                 status: ToolStatus::Complete,
@@ -268,6 +271,7 @@ impl ConversationManager {
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) {
         if let StreamBlock::ToolResult {
+            ref evidence,
             ref tool_call_id,
             ref output,
             is_error,
@@ -294,6 +298,7 @@ impl ConversationManager {
                 output.clone(),
                 is_error,
                 UtcTimestamp::now(),
+                evidence.clone(),
             );
             self.apply_doc_delta(signal);
         }

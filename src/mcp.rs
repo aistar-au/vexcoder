@@ -1,3 +1,5 @@
+mod evidence;
+use crate::tool_evidence::{Evidence, Outcome, Source};
 use anyhow::{Context, Result, anyhow, bail};
 use rmcp::model::{CallToolRequestParams, CallToolResult};
 use rmcp::service::RunningService;
@@ -73,6 +75,7 @@ pub struct McpRegistry {
     tool_definitions: Vec<Value>,
     servers: Arc<Vec<McpConnectedServer>>,
     tool_lookup: Arc<HashMap<String, (usize, String)>>,
+    output_schemas: Arc<HashMap<String, Value>>,
 }
 
 struct McpConnectedServer {
@@ -122,6 +125,7 @@ impl McpRegistry {
         let mut rollups = Vec::new();
         let mut servers: Vec<McpConnectedServer> = Vec::new();
         let mut tool_definitions = Vec::new();
+        let mut output_schemas = HashMap::new();
         let mut tool_lookup = HashMap::new();
 
         for (server_index, config) in configs.iter().enumerate() {
@@ -180,6 +184,9 @@ impl McpRegistry {
                     short_name: short_name.clone(),
                     description: description.clone(),
                 });
+                if let Some(schema) = tool.output_schema {
+                    output_schemas.insert(full_name.clone(), Value::Object((*schema).clone()));
+                }
                 tool_lookup.insert(full_name, (server_index, short_name));
             }
             server_tools.sort_by(|left, right| left.full_name.cmp(&right.full_name));
@@ -200,6 +207,7 @@ impl McpRegistry {
             tool_definitions,
             servers: Arc::new(servers),
             tool_lookup: Arc::new(tool_lookup),
+            output_schemas: Arc::new(output_schemas),
         })))
     }
 
@@ -240,6 +248,11 @@ impl McpRegistry {
     }
 
     pub async fn call_tool(&self, full_name: &str, input: &Value) -> Result<String> {
+        let result = self.call_evidence(full_name, input).await?;
+        result.as_result()
+    }
+
+    pub(crate) async fn call_evidence(&self, full_name: &str, input: &Value) -> Result<Evidence> {
         let (server_index, short_name) = self
             .tool_lookup
             .get(full_name)
@@ -267,14 +280,13 @@ impl McpRegistry {
         let result = match timeout(Duration::from_secs(300), runtime.peer().call_tool(params)).await
         {
             Ok(Ok(r)) => r,
-            Ok(Err(err)) => {
-                bail!("MCP tool '{full_name}' failed (server process may have exited): {err:#}");
-            }
-            Err(_) => {
-                bail!("MCP tool '{full_name}' timed out after 300s");
-            }
+            Ok(Err(_)) => return Ok(Evidence::new(Source::Mcp, Outcome::Transport)),
+            Err(_) => return Ok(Evidence::new(Source::Mcp, Outcome::Timeout)),
         };
-        format_tool_result(full_name, &result)
+        Ok(evidence::convert(
+            &result,
+            self.output_schemas.get(full_name),
+        ))
     }
 }
 
@@ -368,43 +380,6 @@ async fn connect_server(
                 .with_context(|| format!("failed to initialize MCP HTTP server '{}'", config.name))
         }
     }
-}
-
-fn format_tool_result(full_name: &str, result: &CallToolResult) -> Result<String> {
-    let mut parts = Vec::new();
-    if let Some(structured) = &result.structured_content {
-        parts.push(
-            serde_json::to_string_pretty(structured).unwrap_or_else(|_| structured.to_string()),
-        );
-    }
-    for content in &result.content {
-        if let Some(text) = content.as_text() {
-            parts.push(text.text.clone());
-            continue;
-        }
-        if let Some(resource) = content.as_resource() {
-            let resource_text = match &resource.resource {
-                rmcp::model::ResourceContents::TextResourceContents { text, .. } => text.clone(),
-                other => serde_json::to_string(other)
-                    .unwrap_or_else(|_| "[resource content omitted]".to_string()),
-            };
-            parts.push(resource_text);
-            continue;
-        }
-        parts.push(
-            serde_json::to_string(content)
-                .unwrap_or_else(|_| "[non-text MCP content omitted]".to_string()),
-        );
-    }
-    let rendered = if parts.is_empty() {
-        format!("MCP tool '{}' completed without textual output.", full_name)
-    } else {
-        parts.join("\n\n")
-    };
-    if result.is_error.unwrap_or(false) {
-        bail!("MCP tool '{}' returned an error:\n{}", full_name, rendered);
-    }
-    Ok(rendered)
 }
 
 pub fn resolve_mcp_header_env(value: &str) -> Result<String> {
@@ -525,3 +500,6 @@ mod tests {
         assert!(McpRegistry::connect_all_blocking(&configs).is_err());
     }
 }
+
+#[cfg(test)]
+mod evidence_tests;

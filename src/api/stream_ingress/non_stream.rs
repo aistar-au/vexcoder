@@ -614,3 +614,49 @@ fn non_stream_refusal_is_visible_without_becoming_a_tool() {
             .any(|e| matches!(e.signal, RuntimeSignal::ToolCallStarted { .. }))
     );
 }
+
+#[cfg(test)]
+#[test]
+fn evidence_tests_stream_and_fallback_agree_on_result() {
+    let blocks = json!([{"type":"server_tool_use","id":"svc-1","name":"web_search","input":{}},{"type":"web_search_tool_result","tool_use_id":"svc-1","content":[{"id":"cite-1","url":"https://example.org"}]}]);
+    let response = json!({"id":"m","model":"fixture","role":"assistant","content":blocks,"stop_reason":"end_turn"});
+    let fallback = normalize_non_stream_response(
+        ModelProtocol::MessagesV1,
+        &response.to_string(),
+        "req",
+        "fixture",
+    )
+    .unwrap();
+    let mut parser = StreamParser::new();
+    let mut streamed = Vec::new();
+    inject_synthetic_signal(&mut parser,&mut streamed,"message_start",json!({"type":"message_start","message":{"id":"m","model":"fixture","role":"assistant","content":[]}})).unwrap();
+    for (index, block) in blocks.as_array().unwrap().iter().enumerate() {
+        inject_synthetic_signal(
+            &mut parser,
+            &mut streamed,
+            "content_block_start",
+            json!({"type":"content_block_start","index":index,"content_block":block}),
+        )
+        .unwrap();
+        inject_synthetic_signal(
+            &mut parser,
+            &mut streamed,
+            "content_block_stop",
+            json!({"type":"content_block_stop","index":index}),
+        )
+        .unwrap();
+    }
+    let results = |events: Vec<RuntimeEnvelope>| {
+        events
+            .into_iter()
+            .filter_map(|e| {
+                let value = serde_json::to_value(e.signal).unwrap();
+                (value["type"] == "tool_call_completed").then(|| value["evidence"].clone())
+            })
+            .collect::<Vec<_>>()
+    };
+    let (left, right) = (results(streamed), results(fallback));
+    assert_eq!((left.len(), right.len()), (1, 1));
+    assert_eq!(left, right);
+    assert!(left[0].to_string().contains("cite-1"));
+}
