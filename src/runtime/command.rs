@@ -24,7 +24,7 @@ fn validate_working_dir(working_dir: &Path) -> Result<()> {
 }
 
 #[cfg(unix)]
-fn kill_process_group(pid: Option<u32>) {
+pub(crate) fn kill_process_group(pid: Option<u32>) {
     if let Some(raw_pid) = pid {
         let pgid = format!("-{raw_pid}");
         let _ = std::process::Command::new("kill")
@@ -37,7 +37,7 @@ fn kill_process_group(pid: Option<u32>) {
 }
 
 #[cfg(windows)]
-fn kill_process_group(pid: Option<u32>) {
+pub(crate) fn kill_process_group(pid: Option<u32>) {
     if let Some(raw_pid) = pid {
         let _ = std::process::Command::new("taskkill")
             .args(["/F", "/T", "/PID", &raw_pid.to_string()])
@@ -49,7 +49,7 @@ fn kill_process_group(pid: Option<u32>) {
 }
 
 #[cfg(all(not(unix), not(windows)))]
-fn kill_process_group(_pid: Option<u32>) {}
+pub(crate) fn kill_process_group(_pid: Option<u32>) {}
 
 pub struct CommandRequest {
     pub program: String,

@@ -13,7 +13,8 @@ GIT_LANE = (
     "src/app/task_facade/agents.rs", "src/app/task_facade/query.rs",
     "src/app/task_facade/schedule.rs", "src/tools/operator/git_ops.rs",
     "src/runtime/git_rollup.rs", "src/workspace.rs", "src/pr_summary.rs",
-    "src/git.rs", "src/git/",
+    "src/git.rs", "src/git/", "src/git_hooks.rs", "src/runtime/edit_loop.rs",
+    "src/app/util.rs", "src/skills.rs",
 )
 LEASE_ROOT = "src/runtime/worktree_lease"
 
@@ -33,6 +34,20 @@ def check(root, base):
     for path in sorted(paths):
         if path.startswith("adr/"):
             errors.append(f"{path}: Git implementation must enforce accepted ADRs; submit ADR changes separately")
+    for name in ("src/tools/operator/git_ops.rs", "src/runtime/git_rollup.rs",
+                 "src/pr_summary.rs", "src/git_hooks.rs", "src/runtime/edit_loop.rs",
+                 "src/app/util.rs", "src/skills.rs"):
+        path = root / name
+        if not path.is_file():
+            continue
+        source = path.read_text(encoding="utf-8").split("#[cfg(test)]\nmod tests", 1)[0]
+        for pattern, reason in (
+            (r'\bCommand::new\s*\(\s*"git"', "route through src/git.rs"),
+            (r"\b(?:git2|gix(?:_\w+)?)::", "use native Git discovery"),
+            (r'"--no-gpg-sign"', "preserve configured signing"),
+        ):
+            if re.search(pattern, source):
+                errors.append(f"{name}: {reason}")
     production = [root / f"{LEASE_ROOT}.rs"]
     production += sorted((root / LEASE_ROOT).rglob("*.rs"))
     for path in production:
@@ -51,7 +66,7 @@ def check(root, base):
             for match in re.finditer(pattern, text):
                 line = text.count("\n", 0, match.start()) + 1
                 errors.append(f"{rel}:{line}: {reason}")
-        if path.name != "git.rs" and re.search(r"\bCommand::new\s*\(", text):
+        if re.search(r"\bCommand::new\s*\(", text):
             errors.append(f"{rel}: use the admitted Git execution seam, not a second subprocess path")
     return errors
 

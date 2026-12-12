@@ -147,13 +147,6 @@ bm25 = "2"
 notify = { version = "8", default-features = false, features = [
   "macos_kqueue",
 ] }
-git2 = { version = "0.20", default-features = false, features = [
-  "vendored-libgit2",
-] }
-gix = { version = "0.81", default-features = false, features = ["sha1"] }
-gix-discover = "0.49"
-gix-config = "0.54"
-gix-index = "0.49"
 imara-diff = { version = "0.2", features = ["unified_diff"] }
 keyring = { version = "3", features = [
   "apple-native",
@@ -217,7 +210,8 @@ tokio = [
   "src/server/handlers/mod.rs",
   "src/server/handlers/session.rs",
   "src/test_support.rs",
-  "src/pr_summary.rs",
+  "src/git.rs",
+  "src/git/sandbox.rs",
   "src/batch_mode.rs",
   "src/state/conversation/streaming.rs",
   "src/app/pulse_start.rs",
@@ -225,6 +219,7 @@ tokio = [
 serde = [
   "derive and #[serde(...)] attributes stay next to their types in src/** and crates/vexcoder-api-types/src/lib.rs",
 ]
+which = ["src/git.rs"]
 arboard = ["src/clipboard.rs", "src/app/commands/session.rs"]
 pulldown-cmark = ["src/ui/render/markdown.rs"]
 palette = ["src/ui/render/markdown.rs"]
@@ -261,10 +256,6 @@ tree-sitter-rust = ["src/tools/index.rs"]
 tree-sitter-python = ["src/tools/index.rs"]
 tree-sitter-typescript = ["src/tools/index.rs"]
 tree-sitter-javascript = ["src/tools/index.rs"]
-gix = ["src/runtime/git_rollup.rs"]
-gix-discover = ["src/runtime/git_rollup.rs"]
-gix-config = ["src/runtime/git_rollup.rs"]
-gix-index = ["src/runtime/git_rollup.rs"]
 tiktoken = ["src/runtime/token_count.rs"]
 schemars = [
   "src/runtime/json_handoff.rs",
@@ -276,14 +267,12 @@ schemars = [
   "src/runtime/task_state/envelope.rs",
   "src/runtime/memory_candidates.rs",
 ]
-git2 = ["src/tools/operator/git_ops.rs"]
 
 [workspace.metadata.upgrade-notes]
 rust = "Update workspace.package.rust-version and CI toolchain declarations together; also update clippy.toml msrv field."
 serde = "Derive and field/container attributes are compile-time only; a facade does not reduce churn here."
 tokio = "Runtime helpers are localized in src/runtime/tokio.rs; attribute macros like #[tokio::test] remain direct in tests and binaries."
 tree-sitter = "All five grammar crates share the same seam (src/tools/index.rs); bump them together."
-gix = "The four gix-* sub-crates share the same seam (src/runtime/git_rollup.rs); coordinate their bumps."
 pulldown-cmark = "pulldown-cmark and syntect share src/ui/render/markdown.rs; check both when either changes."
 palette = "Semantic markdown accent derivation stays localized in src/ui/render/markdown.rs."
 async-compression = "Compression and decompression wiring stays localized in src/net/compression.rs, including output-cap enforcement."
@@ -400,11 +389,6 @@ which.workspace = true
 bm25.workspace = true
 notify.workspace = true
 
-git2.workspace = true
-gix.workspace = true
-gix-discover.workspace = true
-gix-config.workspace = true
-gix-index.workspace = true
 imara-diff.workspace = true
 xxhash-rust.workspace = true
 

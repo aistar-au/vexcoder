@@ -3,36 +3,13 @@ use std::path::{Path, PathBuf};
 
 use crate::batch_mode::{BatchResult, BatchRunOpts, OutputFormat, run_batch};
 use crate::config::Config;
+use crate::git;
 use crate::prompts::render_pr_summary_prompt;
-use crate::runtime::tokio::task::spawn_blocking;
 use crate::runtime::{ContextAssembler, TaskState};
 
 pub async fn run_git_capture(cwd: PathBuf, args: Vec<String>) -> Result<String> {
-    let command_display = format!("git {}", args.join(" "));
-    let output = spawn_blocking(move || {
-        std::process::Command::new("git")
-            .current_dir(cwd)
-            .args(&args)
-            .output()
-    })
-    .await
-    .context("git command task join failed")?
-    .with_context(|| format!("failed to run `{command_display}`"))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        let detail = if !stderr.is_empty() {
-            stderr
-        } else if !stdout.is_empty() {
-            stdout
-        } else {
-            format!("exit status {}", output.status)
-        };
-        bail!("{command_display} failed: {detail}");
-    }
-
-    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+    let stdout = git::checked(git::capture(&cwd, args, git::TIMEOUT).await?)?;
+    Ok(String::from_utf8_lossy(&stdout).into_owned())
 }
 
 pub fn truncate_lines(text: &str, max_lines: usize) -> (String, bool) {

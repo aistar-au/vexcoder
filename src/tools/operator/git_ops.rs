@@ -1,6 +1,6 @@
+use crate::git;
 use anyhow::{Context, Result, bail};
 use std::path::PathBuf;
-use std::process::Command;
 
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 
@@ -41,11 +41,24 @@ impl ToolOperator {
     pub fn git_show(&self, revision: &str) -> Result<String> {
         let revision = non_empty_trimmed(revision)
             .context("git_show requires a non-empty 'revision' field")?;
+        if revision.starts_with('-') {
+            bail!("git_show requires a revision, not an option");
+        }
+        let oid = git::text(
+            &self.working_dir,
+            &[
+                "rev-parse",
+                "--verify",
+                "--end-of-options",
+                &format!("{revision}^{{object}}"),
+            ],
+        )?;
         self.run_git(vec![
             "show".to_string(),
             "--stat".to_string(),
             "--oneline".to_string(),
-            revision.to_string(),
+            oid,
+            "--".to_string(),
         ])
     }
 
@@ -62,7 +75,6 @@ impl ToolOperator {
             "commit".to_string(),
             "-m".to_string(),
             message.to_string(),
-            "--no-gpg-sign".to_string(),
         ])
     }
 
@@ -79,20 +91,8 @@ impl ToolOperator {
     }
 
     fn run_git(&self, args: Vec<String>) -> Result<String> {
-        let output = Command::new("git")
-            .current_dir(&self.working_dir)
-            .args(&args)
-            .output()
-            .context("Failed to call git command")?;
-
-        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-
-        if !output.status.success() {
-            let details = if stderr.is_empty() { stdout } else { stderr };
-            bail!("git {} failed: {}", args.join(" "), details);
-        }
-
+        let output = git::run(&self.working_dir, args)?;
+        let stdout = String::from_utf8_lossy(&output).trim().to_owned();
         if stdout.is_empty() {
             Ok("OK".to_string())
         } else {
@@ -101,10 +101,6 @@ impl ToolOperator {
     }
 
     pub fn repo_root(&self) -> Result<PathBuf> {
-        let repo = git2::Repository::discover(&self.working_dir)
-            .context("git2: repository not found; ensure the path is inside a git repository")?;
-        repo.workdir()
-            .map(|p| p.to_path_buf())
-            .context("git2: bare repositories are not supported")
+        git::root(&self.working_dir).context("inside a non-bare Git worktree required")
     }
 }

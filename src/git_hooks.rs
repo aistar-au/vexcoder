@@ -1,5 +1,6 @@
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use std::path::{Path, PathBuf};
+#[cfg(test)]
 use std::process::Command;
 
 const HOOK_FILENAME: &str = "prepare-commit-msg";
@@ -53,35 +54,11 @@ fi
 "#;
 
 fn hook_path(working_dir: &Path) -> Result<PathBuf> {
-    let hooks_dir = git_output(
+    Ok(crate::git::directory(
         working_dir,
         &["rev-parse", "--path-format=absolute", "--git-path", "hooks"],
-    )?;
-    Ok(PathBuf::from(hooks_dir).join(HOOK_FILENAME))
-}
-
-fn git_output(working_dir: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(working_dir)
-        .args(args)
-        .output()
-        .with_context(|| format!("failed to run git {}", args.join(" ")))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        bail!(
-            "git {} failed in {}{}",
-            args.join(" "),
-            working_dir.display(),
-            if stderr.is_empty() {
-                String::new()
-            } else {
-                format!(": {stderr}")
-            }
-        );
-    }
-
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    )?
+    .join(HOOK_FILENAME))
 }
 
 pub fn install_hooks(working_dir: &Path) -> Result<()> {

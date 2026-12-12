@@ -239,14 +239,11 @@ pub(super) fn resolve_repo_label() -> String {
 }
 
 pub(super) fn resolve_git_branch() -> String {
-    std::process::Command::new("git")
-        .args(["rev-parse", "--abbrev-ref", "HEAD"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default()
+    crate::git::text(
+        std::path::Path::new("."),
+        &["rev-parse", "--abbrev-ref", "HEAD"],
+    )
+    .unwrap_or_default()
 }
 
 pub(super) fn sanitize_task_label(label: &str) -> String {

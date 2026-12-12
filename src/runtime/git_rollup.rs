@@ -1,19 +1,11 @@
+#[cfg(test)]
+use super::git_parse::parse_git_status;
+use super::git_parse::{ParsedGitStatus, StatusEntry};
+use crate::git;
 use anyhow::{Context, Result, anyhow};
-use gix;
-use gix_config;
-use gix_discover;
-use gix_index;
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::runtime::Handle;
-use tokio::task;
-use tokio::time;
-
-use super::git_parse::{ParsedGitStatus, parse_git_status};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct GitRollup {
@@ -48,43 +40,38 @@ pub(crate) struct GitCommandResult {
     pub(crate) timed_out: bool,
 }
 
-pub(crate) fn resolve_git_path() -> Result<PathBuf> {
-    which::which("git").map_err(|err| {
-        anyhow!(
-            "git executable not found on PATH: {}. \
-             Install git or add it to PATH before running vexcoder.",
-            err
-        )
-    })
-}
-
 pub(crate) fn collect_git_rollup(
     working_dir: PathBuf,
     timeout_ms: u64,
     max_diff_lines: usize,
 ) -> Result<GitRollup> {
+    // Discovery is part of collecting status. A tight deadline can expire
+    // before status starts, especially when invoked from a separate runtime.
+    let start = std::time::Instant::now();
     if discover_git_root(&working_dir).is_none() {
         return Ok(GitRollup::default());
     }
 
-    let git_dir = gix_git_dir(&working_dir);
-    let committer_name = configured_git_user_name();
-    let staged_paths = read_staged_paths(&working_dir);
-
     let git_status = block_on_context_task(run_git_command_with_timeout(
         working_dir.clone(),
-        vec!["status".to_string(), "--short".to_string()],
-        timeout_ms,
+        vec!["status".into(), "--porcelain=v1".into(), "-z".into()],
+        timeout_ms.saturating_sub(start.elapsed().as_millis() as u64),
     ))?;
 
     if git_status.non_git_repo {
+        return Ok(GitRollup::default());
+    }
+    if git_status.timed_out || start.elapsed() >= Duration::from_millis(timeout_ms) {
         return Ok(GitRollup {
-            git_dir,
-            committer_name,
-            staged_paths,
+            git_status_summary: Some(format!(
+                "[context: git status timed out after {timeout_ms}ms]"
+            )),
             ..GitRollup::default()
         });
     }
+    let git_dir = git_directory(&working_dir);
+    let committer_name = configured_git_user_name(&working_dir);
+    let staged_paths = read_staged_paths(&working_dir)?;
 
     let git_diff = block_on_context_task(run_git_command_with_timeout(
         working_dir,
@@ -92,19 +79,22 @@ pub(crate) fn collect_git_rollup(
         timeout_ms,
     ))?;
 
-    let mut git_status_summary = git_status.output;
+    let parsed_status = git_status
+        .output
+        .as_deref()
+        .map(parse_porcelain)
+        .transpose()?;
+    let mut git_status_summary = parsed_status.as_ref().map(|status| {
+        status
+            .entries
+            .iter()
+            .map(|entry| format!("{}{} {}", entry.index, entry.worktree, entry.path))
+            .collect::<Vec<_>>()
+            .join("\n")
+    });
     let recent_diff = git_diff
         .output
         .map(|value| limit_lines(&value, max_diff_lines));
-
-    let parsed_status = git_status_summary.as_deref().map(parse_git_status);
-
-    if git_status.timed_out {
-        append_annotation(
-            &mut git_status_summary,
-            format!("[context: git status timed out after {}ms]", timeout_ms),
-        );
-    }
 
     if git_diff.timed_out {
         append_annotation(
@@ -135,100 +125,54 @@ pub(crate) async fn run_git_command_with_timeout(
     args: Vec<String>,
     timeout_ms: u64,
 ) -> Result<GitCommandResult> {
-    let cancel = Arc::new(AtomicBool::new(false));
-    let cancel_for_task = Arc::clone(&cancel);
-    let mut job =
-        task::spawn_blocking(move || run_git_command_blocking(working_dir, args, cancel_for_task));
-
-    match time::timeout(Duration::from_millis(timeout_ms), &mut job).await {
-        Ok(join_result) => join_result.context("git command task join failed")?,
-        Err(_) => {
-            cancel.store(true, Ordering::SeqCst);
-            match job.await {
-                Ok(Ok(mut result)) => {
-                    result.timed_out = true;
-                    Ok(result)
-                }
-                Ok(Err(_)) => Ok(GitCommandResult {
-                    timed_out: true,
-                    ..GitCommandResult::default()
-                }),
-                Err(_) => Ok(GitCommandResult {
-                    timed_out: true,
-                    ..GitCommandResult::default()
-                }),
-            }
-        }
-    }
-}
-
-fn run_git_command_blocking(
-    working_dir: PathBuf,
-    args: Vec<String>,
-    cancel: Arc<AtomicBool>,
-) -> Result<GitCommandResult> {
-    let git_path = resolve_git_path()?;
-    let mut child = Command::new(git_path)
-        .current_dir(working_dir)
-        .args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("failed to spawn git command")?;
-
-    let mut stdout = child.stdout.take().context("missing git stdout pipe")?;
-    let mut stderr = child.stderr.take().context("missing git stderr pipe")?;
-    let stdout_thread = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = stdout.read_to_end(&mut buf);
-        buf
-    });
-    let stderr_thread = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = stderr.read_to_end(&mut buf);
-        buf
-    });
-
-    loop {
-        if cancel.load(Ordering::SeqCst) {
-            let _ = child.kill();
-            let _ = child.wait();
-            let _ = stdout_thread.join();
-            let _ = stderr_thread.join();
+    let nul = args.iter().any(|a| a == "-z");
+    let output = match git::capture(&working_dir, args, Duration::from_millis(timeout_ms)).await {
+        Ok(o) => o,
+        Err(err)
+            if err
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|e| e.kind() == std::io::ErrorKind::TimedOut) =>
+        {
             return Ok(GitCommandResult {
                 timed_out: true,
-                ..GitCommandResult::default()
+                ..Default::default()
             });
         }
-
-        if let Some(status) = child.try_wait().context("failed waiting for git command")? {
-            let stdout_bytes = stdout_thread.join().unwrap_or_default();
-            let stderr_bytes = stderr_thread.join().unwrap_or_default();
-            let stdout_buf = String::from_utf8_lossy(&stdout_bytes);
-            let stderr_buf = String::from_utf8_lossy(&stderr_bytes);
-
-            if status.success() {
-                return Ok(GitCommandResult {
-                    output: Some(stdout_buf.trim().to_string()),
-                    ..GitCommandResult::default()
-                });
+        Err(err) => return Err(err),
+    };
+    let success = output.status.success();
+    Ok(GitCommandResult {
+        output: success.then(|| {
+            let text = String::from_utf8_lossy(&output.stdout);
+            if nul {
+                text.into_owned()
+            } else {
+                text.trim().to_owned()
             }
+        }),
+        non_git_repo: !success
+            && String::from_utf8_lossy(&output.stderr).contains("not a git repository"),
+        timed_out: false,
+    })
+}
 
-            if stderr_buf
-                .to_ascii_lowercase()
-                .contains("not a git repository")
-            {
-                return Ok(GitCommandResult {
-                    non_git_repo: true,
-                    ..GitCommandResult::default()
-                });
-            }
-
-            return Ok(GitCommandResult::default());
+fn parse_porcelain(raw: &str) -> Result<ParsedGitStatus> {
+    let mut entries = Vec::new();
+    let mut fields = raw.split_terminator('\0');
+    while let Some(record) = fields.next() {
+        let path = record.get(3..).context("invalid Git porcelain entry")?;
+        let index = record.as_bytes()[0] as char;
+        let worktree = record.as_bytes()[1] as char;
+        if matches!(index, 'R' | 'C') || matches!(worktree, 'R' | 'C') {
+            fields.next().context("missing Git rename source")?;
         }
-
-        std::thread::sleep(Duration::from_millis(10));
+        entries.push(StatusEntry {
+            index,
+            worktree,
+            path: path.to_string(),
+        });
     }
+    Ok(ParsedGitStatus { entries })
 }
 
 pub(crate) fn block_on_context_task<F, T>(future: F) -> Result<T>
@@ -321,44 +265,43 @@ fn limit_lines(text: &str, max_lines: usize) -> String {
 }
 
 pub(crate) fn discover_git_root(path: &Path) -> Option<PathBuf> {
-    let (git_path, _trust) = gix_discover::upwards(path).ok()?;
-    Some(git_path.as_ref().to_path_buf())
+    git::root(path).ok()
 }
 
-pub(crate) fn configured_git_user_name() -> Option<String> {
-    let config = gix_config::File::from_globals().ok()?;
-    let name = config.string("user.name")?;
-    Some(String::from_utf8_lossy(name.as_ref()).into_owned())
+fn configured_git_user_name(path: &Path) -> Option<String> {
+    git::text(path, &["config", "--get", "user.name"]).ok()
 }
 
-pub(crate) fn gix_git_dir(path: &Path) -> Option<PathBuf> {
-    let repo = gix::open(path).ok()?;
-    Some(repo.git_dir().to_path_buf())
+fn git_directory(path: &Path) -> Option<PathBuf> {
+    git::directory(path, &["rev-parse", "--absolute-git-dir"]).ok()
 }
 
-pub(crate) fn read_staged_paths(repo_path: &Path) -> Vec<PathBuf> {
-    let repo = match gix::open(repo_path) {
-        Ok(r) => r,
-        Err(_) => return Vec::new(),
-    };
-    let index_path = repo.index_path();
-    let state =
-        match gix_index::File::at(&index_path, repo.object_hash(), false, Default::default()) {
-            Ok(f) => f,
-            Err(_) => return Vec::new(),
-        };
-    state
-        .entries()
-        .iter()
-        .filter_map(|entry: &gix_index::Entry| {
-            let raw = entry.path(&state);
-            std::str::from_utf8(raw).ok().map(PathBuf::from)
-        })
+fn read_staged_paths(path: &Path) -> Result<Vec<PathBuf>> {
+    // --cached without a tree compares against HEAD, or the empty tree
+    // on an unborn branch. Unmerged entries are not staged resolutions.
+    let mut args = vec![
+        "diff",
+        "--cached",
+        "--find-renames",
+        "--name-only",
+        "--diff-filter=ACDMRT",
+        "-z",
+    ];
+    if git::head(path).is_ok() {
+        args[0] = "diff-index";
+        args.push("HEAD");
+    }
+    args.push("--");
+    let raw = git::run(path, args)?;
+    raw.split(|b| *b == 0)
+        .filter(|b| !b.is_empty())
+        .map(git::path_from_bytes)
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
+    mod native_git;
     use super::*;
 
     #[test]
@@ -388,9 +331,9 @@ mod tests {
     }
 
     #[test]
-    fn test_gix_git_dir_returns_git_directory() {
+    fn test_git_directory_returns_git_directory() {
         let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let Some(dir) = gix_git_dir(here) else {
+        let Some(dir) = git_directory(here) else {
             return;
         };
         assert!(
@@ -402,7 +345,7 @@ mod tests {
 
     #[test]
     fn test_configured_git_user_name_does_not_panic() {
-        let _ = configured_git_user_name();
+        let _ = configured_git_user_name(Path::new("."));
     }
 
     #[test]

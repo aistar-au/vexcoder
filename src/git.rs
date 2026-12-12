@@ -1,0 +1,196 @@
+//! Native Git boundary. Local repository maintenance uses the crate-private
+//! runner. Task operations require an exact approval and an admitted sandbox.
+use crate::runtime::{block_on_context_task, command::kill_process_group};
+use anyhow::{Context, Result, ensure};
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
+use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::process::{Child, Command};
+
+mod sandbox;
+pub use sandbox::{GitApproval, GitRequest, GitSandbox, invoke};
+#[cfg(test)]
+mod tests;
+
+const OUTPUT_LIMIT: u64 = 8 * 1024 * 1024;
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(60);
+
+fn command(cwd: &Path, args: &[OsString]) -> Result<Command> {
+    let mut command = Command::new(which::which("git").context("Git executable missing")?);
+    command
+        .current_dir(cwd)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(unix)]
+    command.process_group(0);
+    // Hook environments must not redirect operations to the invoking repository.
+    for key in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_PREFIX",
+        "GIT_CONFIG",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+        "GIT_NAMESPACE",
+        "GIT_SHALLOW_FILE",
+        "GIT_IMPLICIT_WORK_TREE",
+    ] {
+        command.env_remove(key);
+    }
+
+    Ok(command)
+}
+
+struct Running(Child, Option<u32>);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        if self.1.is_some() {
+            kill_process_group(self.1);
+            let _ = self.0.start_kill();
+        }
+    }
+}
+
+async fn bounded(stream: impl AsyncRead + Unpin) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    stream
+        .take(OUTPUT_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .await?;
+    ensure!(
+        bytes.len() as u64 <= OUTPUT_LIMIT,
+        "Git output exceeds limit"
+    );
+    Ok(bytes)
+}
+
+async fn collect(child: Child, limit: Duration) -> Result<Output> {
+    let pid = child.id();
+    let mut running = Running(child, pid);
+    let stdout = running.0.stdout.take().context("Git stdout unavailable")?;
+    let stderr = running.0.stderr.take().context("Git stderr unavailable")?;
+    let result = tokio::time::timeout(limit, async {
+        tokio::try_join!(bounded(stdout), bounded(stderr), async {
+            Ok(running.0.wait().await?)
+        })
+    })
+    .await;
+    let (stdout, stderr, status) =
+        result.map_err(|_| std::io::Error::from(std::io::ErrorKind::TimedOut))??;
+    running.1 = None;
+    Ok(Output {
+        stdout,
+        stderr,
+        status,
+    })
+}
+
+pub(crate) async fn capture(
+    cwd: &Path,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    limit: Duration,
+) -> Result<Output> {
+    let start = std::time::Instant::now();
+    if limit.is_zero() {
+        return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
+    }
+    let args = args
+        .into_iter()
+        .map(|s| s.as_ref().to_owned())
+        .collect::<Vec<_>>();
+    let child = command(cwd, &args)?
+        .spawn()
+        .context("failed to execute native Git")?;
+    let result = collect(child, limit.saturating_sub(start.elapsed())).await?;
+    // The timer can wake after a ready pipe on a coarse clock.
+    if start.elapsed() >= limit {
+        return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
+    }
+    Ok(result)
+}
+
+pub(crate) fn checked(output: Output) -> Result<Vec<u8>> {
+    // Hook diagnostics and arguments can contain credentials.
+    ensure!(
+        output.status.success(),
+        "native Git returned {}",
+        output.status
+    );
+    Ok(output.stdout)
+}
+
+pub(crate) fn output(
+    cwd: &Path,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+) -> Result<Output> {
+    let cwd = cwd.to_owned();
+    let args = args
+        .into_iter()
+        .map(|s| s.as_ref().to_owned())
+        .collect::<Vec<_>>();
+    block_on_context_task(async move { capture(&cwd, args, TIMEOUT).await })
+}
+
+pub(crate) fn run(
+    cwd: &Path,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+) -> Result<Vec<u8>> {
+    checked(output(cwd, args)?)
+}
+
+pub(crate) fn root(cwd: &Path) -> Result<PathBuf> {
+    dunce::canonicalize(directory(cwd, &["rev-parse", "--show-toplevel"])?)
+        .context("invalid worktree root")
+}
+
+pub(crate) fn directory(cwd: &Path, args: &[&str]) -> Result<PathBuf> {
+    let bytes = run(cwd, args)?;
+    let line = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
+    #[cfg(windows)]
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    path_from_bytes(line)
+}
+
+pub(crate) fn text(cwd: &Path, args: &[&str]) -> Result<String> {
+    let output = run(cwd, args)?;
+    let line = output.strip_suffix(b"\n").unwrap_or(&output);
+    #[cfg(windows)]
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    Ok(std::str::from_utf8(line)
+        .context("Git returned non-UTF-8 identity")?
+        .to_owned())
+}
+
+pub(crate) fn identity(cwd: &Path) -> Result<(PathBuf, PathBuf)> {
+    let root = root(cwd)?;
+    let common = directory(
+        cwd,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )?;
+    Ok((root, dunce::canonicalize(common)?))
+}
+
+pub(crate) fn head(cwd: &Path) -> Result<String> {
+    text(cwd, &["rev-parse", "--verify", "HEAD^{commit}"])
+}
+
+#[cfg(unix)]
+pub(crate) fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    Ok(PathBuf::from(OsStr::from_bytes(bytes)))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf> {
+    Ok(PathBuf::from(std::str::from_utf8(bytes)?))
+}
