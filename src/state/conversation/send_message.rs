@@ -6,12 +6,12 @@ use super::{
 };
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
+use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{RuntimeSignal, TokenUsageEnvelope};
 use crate::tools::pulse_ledger::clear_pulse_ledger;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
 use anyhow::Result;
-use chrono::{DateTime, Utc};
 use futures::StreamExt;
 use std::collections::{HashMap, HashSet, VecDeque};
 use tokio::sync::mpsc;
@@ -939,8 +939,6 @@ fn accumulate_usage_envelope(turn_tokens: &mut PulseTokens, usage: Option<&Token
         .saturating_add(usage.cache_read_input);
 }
 
-fn parse_runtime_timestamp(value: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(value)
-        .ok()
-        .map(|timestamp| timestamp.with_timezone(&Utc))
+fn parse_runtime_timestamp(value: &str) -> Option<UtcTimestamp> {
+    value.parse().ok()
 }

@@ -95,13 +95,20 @@ cd "$ROOT"
 
 case "$MODE" in
   deny)
-    require_tool cargo-deny "cargo install cargo-deny --locked"
+    install_deny="cargo install cargo-deny --locked --version 0.22.3 --force"
+    require_tool cargo-deny "$install_deny"
+    deny_version="$(cargo deny --version)"
+    echo "$deny_version"
+    if [ "$deny_version" != "cargo-deny 0.22.3" ]; then
+      echo "Install the policy checker with $install_deny" >&2
+      exit 1
+    fi
     # Default: check all four categories. Pass explicit categories to scope
     # the check: e.g. 'bash scripts/upgrade-deps.sh deny advisories'
     if [ "$#" -eq 0 ]; then
-      cargo deny check advisories bans licenses sources
+      cargo deny --locked check advisories bans licenses sources
     else
-      cargo deny check "$@"
+      cargo deny --locked check "$@"
     fi
     ;;
   audit)

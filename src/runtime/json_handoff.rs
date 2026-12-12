@@ -2,10 +2,10 @@ use super::UiUpdate;
 use crate::pulse_evidence::{SummaryRecord, TurnEvidenceRecord, command_evidence_from_tool_result};
 use crate::runtime::AssistantPhase;
 use crate::runtime::delta_accumulator::DeltaAccumulator;
+use crate::runtime::timestamp::UtcTimestamp;
 use crate::state::{StreamBlock, ToolStatus};
 use crate::types::{ContentBlock, StreamChunkMetadata};
 use crate::usage::PulseTokens;
-use chrono::{DateTime, SecondsFormat, Utc};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -685,7 +685,7 @@ impl RuntimeEnvelopeNormalizer {
             pulse: self.pulse,
             seq,
             frame_id: format!("evt:{}:{}:{seq}", self.task_id, self.pulse),
-            emitted_at: timestamp_string(Utc::now()),
+            emitted_at: UtcTimestamp::now().wire_millis(),
             source: source.unwrap_or_else(|| source_for_signal(&signal)),
             request_id,
             parent_frame_id,
@@ -872,10 +872,6 @@ fn source_for_signal(signal: &RuntimeSignal) -> RuntimeEnvelopeSource {
         | RuntimeSignal::Error { .. }
         | RuntimeSignal::MaxTurnsReached { .. } => RuntimeEnvelopeSource::Runtime,
     }
-}
-
-fn timestamp_string(timestamp: DateTime<Utc>) -> String {
-    timestamp.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-use chrono::Utc;
+use crate::runtime::timestamp::unix_millis;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::path::PathBuf;
@@ -138,7 +138,9 @@ impl SessionTask {
 }
 
 pub fn now_millis() -> u64 {
-    Utc::now().timestamp_millis().try_into().unwrap_or(u64::MAX)
+    unix_millis(std::time::SystemTime::now())
+        .try_into()
+        .unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]

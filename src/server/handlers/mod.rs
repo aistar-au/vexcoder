@@ -1,7 +1,6 @@
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::response::IntoResponse;
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -512,7 +511,7 @@ async fn run_local_api_task(
 }
 
 pub fn new_server_task_id() -> String {
-    let millis = Utc::now().timestamp_millis();
+    let millis = crate::app::util::task_id_millis();
     format!("task-{millis}")
 }
 

@@ -126,8 +126,8 @@ globset = "0.4"
 pathdiff = "0.2"
 dunce = "1"
 base64 = "0.22"
-chrono = { version = "0.4", default-features = false, features = [
-  "clock",
+jiff = { version = "1.1.1", default-features = false, features = [
+  "std",
   "serde",
 ] }
 indexmap = { version = "2", features = ["serde"] }
@@ -174,7 +174,7 @@ rstest = "0.26"
 tiktoken = { version = "4", default-features = false, features = [
   "vocab-o200k_base",
 ] }
-schemars = { version = "1", features = ["chrono04"] }
+schemars = "1"
 
 [workspace.metadata.upgrade-seams]
 ratatui = ["src/ui/tui.rs", "src/tui_handle.rs"]
@@ -375,7 +375,7 @@ globset.workspace = true
 pathdiff.workspace = true
 dunce.workspace = true
 base64.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 tiktoken.workspace = true
 schemars.workspace = true
 

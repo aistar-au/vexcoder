@@ -16,7 +16,7 @@
 #   make help          list all targets
 #
 # Tool prerequisites:
-#   cargo-deny          cargo install cargo-deny --locked
+#   cargo-deny          cargo install cargo-deny --locked --version 0.22.3 --force
 #   cargo-upgrade       cargo install cargo-edit --locked --no-default-features --features upgrade
 #   cargo-outdated      cargo install cargo-outdated --locked
 #   cargo-machete       cargo install cargo-machete --locked
@@ -149,7 +149,7 @@ _require-cargo-deny:
 	@command -v cargo-deny >/dev/null 2>&1 || { \
 	  echo ""; \
 	  echo "MISSING TOOL: cargo deny"; \
-	  echo "  Install: cargo install cargo-deny --locked"; \
+	  echo "  Install: cargo install cargo-deny --locked --version 0.22.3 --force"; \
 	  echo ""; \
 	  exit 1; \
 	}

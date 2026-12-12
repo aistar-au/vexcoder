@@ -19,12 +19,18 @@ on:
       - "Cargo.lock"
       - "crates/**/Cargo.toml"
       - "deny.toml"
+      - ".github/workflows/deny.yml"
+      - "scripts/upgrade-deps.sh"
+      - "Makefile"
   pull_request:
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**/Cargo.toml"
       - "deny.toml"
+      - ".github/workflows/deny.yml"
+      - "scripts/upgrade-deps.sh"
+      - "Makefile"
 
 concurrency:
   group: deny-${{ github.event.pull_request.number || github.ref }}
@@ -49,7 +55,7 @@ jobs:
           git checkout --detach FETCH_HEAD
 
       - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
+        run: cargo install cargo-deny --locked --version 0.22.3
 
       - name: cargo deny check
-        run: cargo deny check advisories bans licenses sources
+        run: make deps-deny
