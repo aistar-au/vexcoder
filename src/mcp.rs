@@ -1,4 +1,5 @@
 mod evidence;
+mod executable;
 use crate::tool_evidence::{Evidence, Outcome, Source};
 use anyhow::{Context, Result, anyhow, bail};
 use rmcp::model::{CallToolRequestParams, CallToolResult};
@@ -99,7 +100,11 @@ impl McpConnectedServer {
 
 impl McpRegistry {
     /// Operator-only initialization. Do not expose returned descriptors to the model.
-    pub(crate) async fn probe_stdio(path: &std::path::Path, secret: &str) -> Result<()> {
+    pub(crate) async fn probe_stdio(
+        path: &std::path::Path,
+        digest: &[u8; 32],
+        secret: &str,
+    ) -> Result<()> {
         let config = McpServerConfig {
             name: "repository_probe".into(),
             transport: McpTransport::Stdio,
@@ -110,7 +115,8 @@ impl McpRegistry {
             timeout_secs: None,
         };
         timeout(Duration::from_secs(10), async {
-            let service = connect_server(&config, Some(secret)).await?;
+            let verified = executable::VerifiedExecutable::prepare(path, digest).await?;
+            let service = connect_server(&config, Some((secret, &verified))).await?;
             service.cancel().await?;
             Ok(())
         })
@@ -323,7 +329,7 @@ fn spawn_shutdown_thread(servers: Arc<Vec<McpConnectedServer>>) {
 
 async fn connect_server(
     config: &McpServerConfig,
-    credential: Option<&str>,
+    credential: Option<(&str, &executable::VerifiedExecutable)>,
 ) -> Result<RunningService<RoleClient, ()>> {
     match config.transport {
         McpTransport::Stdio => {
@@ -332,10 +338,24 @@ async fn connect_server(
                 .as_ref()
                 .filter(|value| !value.trim().is_empty())
                 .ok_or_else(|| anyhow!("stdio MCP server '{}' requires 'command'", config.name))?;
-            let builder = TokioChildProcess::builder(TokioCommand::new(command).configure(|cmd| {
+            let program = match credential {
+                Some((_, verified)) => verified.path(),
+                None => std::path::Path::new(command),
+            };
+            let builder = TokioChildProcess::builder(TokioCommand::new(program).configure(|cmd| {
                 cmd.args(&config.args);
-                if let Some(secret) = credential {
-                    cmd.env_clear()
+                for name in [
+                    "GH_TOKEN",
+                    "GITHUB_TOKEN",
+                    "GH_ENTERPRISE_TOKEN",
+                    "GITHUB_ENTERPRISE_TOKEN",
+                    "GITHUB_PERSONAL_ACCESS_TOKEN",
+                ] {
+                    cmd.env_remove(name);
+                }
+                if let Some((secret, verified)) = credential {
+                    cmd.current_dir(verified.directory())
+                        .env_clear()
                         .env("GITHUB_PERSONAL_ACCESS_TOKEN", secret)
                         .kill_on_drop(true);
                 }
@@ -351,6 +371,9 @@ async fn connect_server(
                 .with_context(|| format!("failed to initialize MCP stdio server '{}'", config.name))
         }
         McpTransport::Http => {
+            if credential.is_some() {
+                bail!("stdio credential cannot be used for HTTP");
+            }
             let url = config
                 .url
                 .as_ref()

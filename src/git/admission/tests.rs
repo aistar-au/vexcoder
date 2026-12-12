@@ -23,7 +23,9 @@ test "$GH_HOST" = github.com
 if read -r line; then exit 2; fi
 echo "$*" >> calls
 case "$*" in
- "auth status --active --hostname github.com") echo "configured account operator"; test ! -f expired || { echo ghp_fixtureonly >&2; exit 1; } ;;
+ "auth status --active --hostname github.com") test ! -f absent || exit 4
+ echo "configured account operator"
+ test ! -f expired || { echo ghp_fixtureonly >&2; exit 1; } ;;
  "auth token --hostname github.com") cat credential ;;
  "api --hostname github.com user --jq .login")
  case "${GH_TOKEN-}:${GITHUB_TOKEN-}" in
@@ -33,6 +35,7 @@ case "$*" in
  esac ;;
  "api --hostname github.com repos/team/project --jq "*)
  test ! -f denied || exit 1
+ test ! -f mismatch || { echo team/other; exit 0; }
  echo team/project ;;
  *) touch unexpected; exit 1 ;;
 esac"#,
@@ -55,12 +58,19 @@ esac"#,
     )
 }
 
+fn granted(scope: &Scope) -> (Scope, tokio::sync::oneshot::Receiver<bool>) {
+    let (request, approval) =
+        crate::state::ToolApprovalRequest::repository_preflight(scope).unwrap();
+    request.response_tx.send(true).unwrap();
+    (scope.clone(), approval)
+}
+
 async fn approved(tools: &Tools, cwd: &Path, scope: &Scope) -> Result<()> {
     tools
         .check(
             cwd,
             scope,
-            Some(Approval(scope.clone())),
+            Some(granted(scope)),
             &FileApprovalPolicy::default(),
         )
         .await
@@ -120,7 +130,7 @@ async fn rejection_precedes_any_probe() {
     let denied = FileApprovalPolicy::load_from_file(&path).unwrap();
     assert_eq!(
         tools
-            .check(cwd, &scope, Some(Approval(scope.clone())), &denied)
+            .check(cwd, &scope, Some(granted(&scope)), &denied)
             .await,
         Err(Failure::Denied)
     );
@@ -134,63 +144,29 @@ async fn rejection_precedes_any_probe() {
             _ => {
                 other.operation = Operation::McpHandshake {
                     server: "other".into(),
+                    sha256: [0; 32],
                     transport: McpTransport::Http,
                 }
             }
         }
         assert_eq!(
             tools
-                .check(cwd, &scope, Some(Approval(other)), &policy)
+                .check(cwd, &other, Some(granted(&scope)), &policy)
                 .await,
-            Err(Failure::Denied)
+            Err(match change {
+                0 => Failure::Host,
+                4 => Failure::Transport,
+                _ => Failure::Denied,
+            })
         );
     }
     let mut wrong = scope.clone();
     wrong.host = "other.invalid".into();
-    assert_eq!(approved(&tools, cwd, &wrong).await, Err(Failure::Host));
+    assert!(matches!(
+        crate::state::ToolApprovalRequest::repository_preflight(&wrong),
+        Err(Failure::Host)
+    ));
     assert!(!cwd.join("calls").exists());
-}
-
-#[tokio::test]
-async fn stdio_requires_compatible_credentials_and_transfers_only_by_environment() {
-    let dir = tempfile::tempdir().unwrap();
-    let cwd = dir.path();
-    let (tools, mut scope) = fixture(cwd);
-    let server = executable(
-        cwd,
-        "github-mcp-server",
-        r#"
-test "$*" = "stdio --read-only"
-test "$GITHUB_PERSONAL_ACCESS_TOKEN" = ghp_fixtureonly
-test -z "${GH_TOKEN-}${GITHUB_TOKEN-}"
-read -r request
-echo ok > "$0.ready"
-echo '{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"fixture","version":"1"}}}'
-while read -r request; do :; done"#,
-    );
-    let ready = cwd.join("github-mcp-server.ready");
-    scope.operation = Operation::McpHandshake {
-        server: server.clone(),
-        transport: McpTransport::Http,
-    };
-    assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Transport));
-    assert!(!cwd.join("calls").exists());
-    scope.operation = Operation::McpHandshake {
-        server,
-        transport: McpTransport::Stdio,
-    };
-    assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Auth));
-    fs::write(cwd.join("credential"), "unsupported").unwrap();
-    assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Transport));
-    assert!(!ready.exists());
-    fs::write(cwd.join("credential"), "ghp_fixtureonly").unwrap();
-    approved(&tools, cwd, &scope).await.unwrap();
-    assert!(ready.exists());
-    assert!(
-        !fs::read_to_string(cwd.join("calls"))
-            .unwrap()
-            .contains("fixtureonly")
-    );
 }
 
 #[tokio::test]
@@ -229,3 +205,7 @@ async fn doctor_reports_identity_of_effective_credential_without_disclosing_it()
         "secondaccount via GITHUB_TOKEN"
     );
 }
+
+mod diagnostics;
+
+mod stdio;

@@ -422,7 +422,13 @@ pub async fn approve_handler(
         return Err(conflict("no_pending_approval"));
     };
     let pending = entry.get();
-    if pending.capability != *capability || scope.is_some_and(|value| *value != pending.scope) {
+    if pending
+        .repository_scope
+        .as_ref()
+        .is_some_and(|bound| bound.task != *task_id)
+        || pending.capability != *capability
+        || scope.is_some_and(|value| *value != pending.scope)
+    {
         return Err(conflict("no_pending_approval"));
     }
     let pending = entry.remove();

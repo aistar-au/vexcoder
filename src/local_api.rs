@@ -92,6 +92,7 @@ impl LocalApiTaskShared {
 }
 
 pub(crate) struct PendingApproval {
+    pub repository_scope: Option<Box<crate::git::admission::Scope>>,
     pub capability: String,
     pub scope: String,
     pub response_tx: oneshot::Sender<bool>,
@@ -164,16 +165,29 @@ impl LocalApiMode {
             return;
         }
         let signal = approval_request_signal(&request);
-        let (capability, scope) = match &signal {
+        let (capability, scope, repository_scope) = match &signal {
             RuntimeSignal::ApprovalRequest {
-                capability, scope, ..
-            } => (capability.clone(), scope.clone()),
+                capability,
+                scope,
+                repository_scope,
+                ..
+            } => {
+                if request.tool_name == crate::state::ToolApprovalRequest::REPOSITORY
+                    && !repository_scope
+                        .as_ref()
+                        .is_some_and(|bound| shared.normalizer.owns_task(&bound.task))
+                {
+                    return;
+                }
+                (capability.clone(), scope.clone(), repository_scope.clone())
+            }
             _ => return,
         };
         let request_id = uuid::Uuid::new_v4().to_string();
         shared.pending_approvals.insert(
             request_id.clone(),
             PendingApproval {
+                repository_scope,
                 capability,
                 scope,
                 response_tx: request.response_tx,

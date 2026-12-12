@@ -88,6 +88,21 @@ impl TuiMode {
                 );
                 self.resolve_pending_approval(true, ctx);
             }
+            Some(ApprovalSelection::ApproveSession)
+                if self
+                    .overlay_state
+                    .pending_approval
+                    .as_ref()
+                    .is_some_and(|p| {
+                        p.tool_name == crate::state::ToolApprovalRequest::REPOSITORY
+                    }) =>
+            {
+                self.push_document_notice(
+                    "[repository access requires one-time approval]".into(),
+                    crate::runtime::NoticeSeverity::Info,
+                );
+                self.resolve_pending_approval(false, ctx);
+            }
             Some(ApprovalSelection::ApproveSession) => {
                 self.overlay_state.auto_approve_session = true;
                 self.push_document_notice(

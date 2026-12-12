@@ -88,31 +88,32 @@ mod tests {
 
     #[test]
     fn test_resolve_notes_path_for_read_rejects_repo_local_fallback() {
-        let _lock = crate::test_support::ENV_LOCK.blocking_lock();
-        let old_home = std::env::var("HOME").ok();
-        let old_xdg = std::env::var("XDG_CONFIG_HOME").ok();
-        let old_cwd = std::env::current_dir().unwrap();
+        const PROBE: &str = "VEX_TEST_NOTES_REPO_LOCAL";
+        if let Some(path) = std::env::var_os(PROBE) {
+            let cwd = std::env::current_dir().unwrap();
+            assert_eq!(cwd, PathBuf::from(path));
+            assert!(cwd.join(".vex-memory.md").is_file());
+            assert_eq!(resolve_notes_path_for_read(None), None);
+            std::fs::write(cwd.join("checked"), "").unwrap();
+            return;
+        }
+
         let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("home");
+        let cwd = temp.path().canonicalize().unwrap();
+        let home = cwd.join("home");
         std::fs::create_dir_all(&home).unwrap();
-        crate::test_support::test_set_var(&_lock, "HOME", &home);
-        crate::test_support::test_remove_var(&_lock, "XDG_CONFIG_HOME");
-        std::env::set_current_dir(temp.path()).unwrap();
-        std::fs::write(temp.path().join(".vex-memory.md"), "repo local note\n").unwrap();
-
-        let resolved = resolve_notes_path_for_read(None);
-
-        std::env::set_current_dir(old_cwd).unwrap();
-        match old_home {
-            Some(value) => crate::test_support::test_set_var(&_lock, "HOME", value),
-            None => crate::test_support::test_remove_var(&_lock, "HOME"),
-        }
-        match old_xdg {
-            Some(value) => crate::test_support::test_set_var(&_lock, "XDG_CONFIG_HOME", value),
-            None => crate::test_support::test_remove_var(&_lock, "XDG_CONFIG_HOME"),
-        }
-
-        assert_eq!(resolved, None);
+        std::fs::write(cwd.join(".vex-memory.md"), "repo local note\n").unwrap();
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .current_dir(&cwd)
+            .env(PROBE, &cwd)
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            .args(["--exact", "session_notes::tests::test_resolve_notes_path_for_read_rejects_repo_local_fallback"])
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        assert!(cwd.join("checked").is_file(), "{result:?}");
     }
 
     #[test]

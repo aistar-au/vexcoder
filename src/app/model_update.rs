@@ -428,7 +428,9 @@ impl TuiMode {
                     let _ = response_tx.send(false);
                     return;
                 }
-                if self.overlay_state.auto_approve_session {
+                if self.overlay_state.auto_approve_session
+                    && tool_name != ToolApprovalRequest::REPOSITORY
+                {
                     let step_id = self.pending_tool_step_id(&tool_name, &input_preview);
                     self.mark_tool_step_approved(step_id);
                     let _ = response_tx.send(true);

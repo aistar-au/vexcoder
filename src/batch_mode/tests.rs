@@ -88,3 +88,31 @@ async fn batch_mode_zero_max_turns_produces_max_turns_reached() {
     .unwrap();
     assert_eq!(result.status, TaskStatus::MaxTurnsReached);
 }
+
+#[test]
+fn repository_preflight_rejects_batch_task_grants() {
+    use crate::api::mock_client::MockApiClient;
+    let mut mode = BatchMode::new(
+        "task".into(),
+        BatchRunOpts {
+            auto_approve: Some(AutoApproveScope::Task),
+            ..Default::default()
+        },
+        None,
+        None,
+    );
+    let client = crate::api::ApiClient::new_mock(std::sync::Arc::new(MockApiClient::new(vec![])));
+    let conversation = crate::state::ConversationManager::new_mock(client, Default::default());
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
+    let (response_tx, mut response) = tokio::sync::oneshot::channel();
+    mode.on_model_update(
+        UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            tool_name: "repository_preflight".into(),
+            input_preview: "{}".into(),
+            response_tx,
+        }),
+        &mut ctx,
+    );
+    assert_eq!(response.try_recv(), Ok(false));
+}

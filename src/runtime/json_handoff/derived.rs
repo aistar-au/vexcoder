@@ -33,9 +33,20 @@ pub(super) fn turn_tokens_from_usage(usage: &TokenUsageEnvelope) -> PulseTokens 
 pub fn approval_request_signal(request: &ToolApprovalRequest) -> RuntimeSignal {
     let capability = capability_name_for_tool(&request.tool_name).unwrap_or("unknown");
     RuntimeSignal::ApprovalRequest {
+        repository_scope: if request.tool_name == ToolApprovalRequest::REPOSITORY {
+            serde_json::from_str(&request.input_preview).ok()
+        } else {
+            None
+        },
         capability: capability.to_string(),
         scope: "once".to_string(),
         tool_name: Some(request.tool_name.clone()),
+    }
+}
+
+impl super::RuntimeEnvelopeNormalizer {
+    pub(crate) fn owns_task(&self, task_id: &str) -> bool {
+        self.task_id == task_id
     }
 }
 
@@ -47,6 +58,7 @@ fn capability_name_for_tool(tool_name: &str) -> Option<&'static str> {
         "write_file" | "edit_file" | "rename_file" => Some("write-file"),
         "apply_patch" | "git_add" | "git_commit" => Some("apply-patch"),
         "run_command" => Some("run-command"),
+        ToolApprovalRequest::REPOSITORY => Some("network"),
         _ => None,
     }
 }
