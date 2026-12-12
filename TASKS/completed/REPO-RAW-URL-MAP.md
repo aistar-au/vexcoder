@@ -328,7 +328,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 317 | `src/runtime/policy.rs` | 99 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/policy.rs> |
 | 318 | `src/runtime/project_instructions.rs` | 267 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/project_instructions.rs> |
 | 319 | `src/runtime/rate_limit.rs` | 233 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/rate_limit.rs> |
-| 320 | `src/runtime/sandbox.rs` | 725 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/sandbox.rs> |
+| 320 | `src/runtime/sandbox.rs` | 730 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/sandbox.rs> |
 | 321 | `src/runtime/secrets.rs` | 252 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/secrets.rs> |
 | 322 | `src/runtime/session_task.rs` | 206 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/session_task.rs> |
 | 323 | `src/runtime/task_document.rs` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document.rs> |
