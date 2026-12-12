@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+#[cfg(not(windows))]
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -130,6 +131,12 @@ impl CommandHandle {
     pub fn is_consumed(&self) -> bool {
         self.cancel_tx.is_none()
     }
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum UnsupportedCapability {
+    #[error("Windows agent PTY is unavailable under the restricted standard-stream policy")]
+    WindowsAgentPty,
 }
 
 pub struct PtySession {
@@ -293,6 +300,13 @@ impl CommandRunner for DefaultCommandRunner {
         handle.cancel()
     }
 
+    // ADR-054 restricted matrix. Reject before allocating a console or starting a child.
+    #[cfg(windows)]
+    fn attach_pty(&self, _req: CommandRequest) -> Result<PtySession> {
+        Err(UnsupportedCapability::WindowsAgentPty.into())
+    }
+
+    #[cfg(not(windows))]
     fn attach_pty(&self, req: CommandRequest) -> Result<PtySession> {
         let pty_system = native_pty_system();
         let pair = pty_system
@@ -444,5 +458,56 @@ mod tests {
             collected.contains("hello"),
             "expected 'hello' in streamed output, got: {collected}"
         );
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_pty {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[tokio::test]
+    async fn rejects_before_launch_and_keeps_pipes_separate() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("launched");
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let request = || CommandRequest {
+            program: "powershell.exe".into(),
+            args: vec![
+                "-NoProfile".into(),
+                "-NonInteractive".into(),
+                "-Command".into(),
+                format!(
+                    "$ErrorActionPreference='Stop'; Set-Content launched yes; \
+                     $client=[System.Net.Sockets.TcpClient]::new('127.0.0.1',{port}); \
+                     $client.Dispose(); [Console]::Out.Write('out-marker'); \
+                     [Console]::Error.Write('err-marker')"
+                ),
+            ],
+            working_dir: Some(dir.path().to_owned()),
+        };
+        let runner = DefaultCommandRunner;
+        let Err(error) = runner.attach_pty(request()) else {
+            panic!("restricted PTY request returned a session")
+        };
+        assert_eq!(
+            error.downcast_ref::<UnsupportedCapability>(),
+            Some(&UnsupportedCapability::WindowsAgentPty)
+        );
+        assert!(!marker.exists());
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+
+        // The same workload through pipes must exercise both side effects.
+        let result = runner.run_one_shot(request()).await.unwrap();
+        assert_eq!(result.exit_code, 0, "{}", result.stderr);
+        assert_eq!(result.stdout, "out-marker");
+        assert_eq!(result.stderr, "err-marker");
+        assert!(marker.is_file());
+        listener.accept().unwrap();
     }
 }
