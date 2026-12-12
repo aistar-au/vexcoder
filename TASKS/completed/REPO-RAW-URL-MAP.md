@@ -68,8 +68,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 57 | `adr/ADR-023-amendment-2026-05-01.md` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-01.md> |
 | 58 | `adr/ADR-023-amendment-2026-05-03.md` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-03.md> |
 | 59 | `adr/ADR-023-deterministic-edit-loop.md` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-deterministic-edit-loop.md> |
-| 60 | `adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md> |
-| 61 | `adr/ADR-025-runtime-json-handoff-contract.md` | 19 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-025-runtime-json-handoff-contract.md> |
+| 60 | `adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md> |
+| 61 | `adr/ADR-025-runtime-json-handoff-contract.md` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-025-runtime-json-handoff-contract.md> |
 | 62 | `adr/ADR-026-localapiserver-transport-binding.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-026-localapiserver-transport-binding.md> |
 | 63 | `adr/ADR-027-full-screen-tui-command-session-capture.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-027-full-screen-tui-command-session-capture.md> |
 | 64 | `adr/ADR-028-application-facade-and-transport-boundaries.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-028-application-facade-and-transport-boundaries.md> |
@@ -87,7 +87,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 76 | `adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md` | 25 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md> |
 | 77 | `adr/ADR-040-real-time-local-pulse-telemetry.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-040-real-time-local-pulse-telemetry.md> |
 | 78 | `adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md> |
-| 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
+| 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
 | 80 | `adr/ADR-043-structured-output-parser-adoption-gates.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-043-structured-output-parser-adoption-gates.md> |
 | 81 | `adr/ADR-044-test-suite-scalability-and-fixture-patterns.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-044-test-suite-scalability-and-fixture-patterns.md> |
 | 82 | `adr/ADR-045-replay-first-task-document-and-single-writer-state.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-045-replay-first-task-document-and-single-writer-state.md> |

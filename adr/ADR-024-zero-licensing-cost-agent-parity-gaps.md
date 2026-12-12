@@ -16,6 +16,8 @@ Local coding agents require repository, remote collaboration, isolation and sess
 - Preserve MCP stdio/HTTP, model switching, file injection, shell passthrough, custom commands, tool enumeration, diff, pre/post hooks and shell completions.
 - Preserve notes, JSONL export, resume, token accounting, workspace tools, indexed search, skills discovery and release distribution.
 
+[Hook configuration](../src/config/hooks.rs) accepts `on_fail = "abort"`, `"warn"` (default) or `"ignore"` for `pre_tool` and `post_tool`. The [sandbox selector](../src/runtime/sandbox.rs) exposes `bubblewrap` (Linux `bwrap`), `container`, `macos-exec` and `passthrough`. Passthrough provides no OS isolation. Availability and admission depend on the host and policy.
+
 ## Verification
 
 [#463](https://github.com/aistar-au/vexcoder/issues/463) requires a capability inventory and executable Git/GitHub acceptance. Existing parity work remains recorded in ACTIVE-ROADMAP; PG-03 remains pending.
