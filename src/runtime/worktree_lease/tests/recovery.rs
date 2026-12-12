@@ -115,3 +115,22 @@ fn nul_porcelain_preserves_non_utf8_path_bytes() {
         git::parse_worktrees(b"worktree /repo-\xff\0HEAD abc\0branch refs/heads/main\0\0").unwrap();
     assert_eq!(records[0].path.as_os_str().as_bytes(), b"/repo-\xff");
 }
+
+#[test]
+fn missing_worktree_keeps_registration_and_metadata_until_restored() {
+    let f = Fixture::new();
+    let lease = f.lease("task-offline");
+    let path = f.manager.metadata_path(&lease.task_id);
+    let original = std::fs::read(&path).unwrap();
+    let offline = f.state.path().join("offline");
+    std::fs::rename(&lease.path, &offline).unwrap();
+    let restarted = WorktreeLeaseManager::new(f.repo.path(), f.state.path());
+    assert!(restarted.reconcile(&lease.task_id).is_err());
+    assert!(restarted.release(&lease.task_id).is_err());
+    assert!(restarted.repair(&lease.task_id, &offline).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+    assert!(git::registered(f.repo.path(), &lease.path).unwrap());
+    std::fs::rename(&offline, &lease.path).unwrap();
+    assert_eq!(restarted.reconcile(&lease.task_id).unwrap(), lease);
+    restarted.release(&lease.task_id).unwrap();
+}
