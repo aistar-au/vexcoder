@@ -1,3 +1,6 @@
+#[path = "ingress_fidelity/conditions.rs"]
+mod conditions;
+
 use serde_json::{Value, json};
 use vexcoder::api::stream::StreamParser;
 use vexcoder::runtime::RuntimeEnvelope;
