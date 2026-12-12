@@ -25,13 +25,13 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 14 | `.github/workflows/version-bump.yml` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/version-bump.yml> |
 | 15 | `.gitignore` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitignore> |
 | 16 | `AGENTS.md` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
-| 17 | `CHANGELOG.md` | 20 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CHANGELOG.md> |
+| 17 | `CHANGELOG.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CHANGELOG.md> |
 | 18 | `CONTRIBUTING.md` | 530 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CONTRIBUTING.md> |
 | 19 | `Cargo.lock` | 6938 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.lock> |
 | 20 | `Cargo.toml` | 428 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.toml> |
 | 21 | `LICENSE` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/LICENSE> |
 | 22 | `Makefile` | 393 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Makefile> |
-| 23 | `README.md` | 48 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
+| 23 | `README.md` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
 | 24 | `RELEASING.md` | 304 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/RELEASING.md> |
 | 25 | `TASKS/ACTIVE-ROADMAP.md` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
 | 26 | `TASKS/ADR-051-AGENT-GUIDE.md` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ADR-051-AGENT-GUIDE.md> |
@@ -87,7 +87,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 76 | `adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md` | 25 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md> |
 | 77 | `adr/ADR-040-real-time-local-pulse-telemetry.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-040-real-time-local-pulse-telemetry.md> |
 | 78 | `adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md> |
-| 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
+| 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
 | 80 | `adr/ADR-043-structured-output-parser-adoption-gates.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-043-structured-output-parser-adoption-gates.md> |
 | 81 | `adr/ADR-044-test-suite-scalability-and-fixture-patterns.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-044-test-suite-scalability-and-fixture-patterns.md> |
 | 82 | `adr/ADR-045-replay-first-task-document-and-single-writer-state.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-045-replay-first-task-document-and-single-writer-state.md> |
@@ -130,9 +130,9 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 119 | `crates/vexcoder-api-types/src/lib.rs` | 431 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/crates/vexcoder-api-types/src/lib.rs> |
 | 120 | `deny.toml` | 95 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/deny.toml> |
 | 121 | `docs/src/SUMMARY.md` | 6 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/SUMMARY.md> |
-| 122 | `docs/src/commands.md` | 385 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
+| 122 | `docs/src/commands.md` | 391 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
 | 123 | `docs/src/config-update.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
-| 124 | `docs/src/configuration.md` | 679 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
+| 124 | `docs/src/configuration.md` | 686 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
 | 125 | `docs/src/dependency-upgrades.md` | 248 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
 | 126 | `docs/src/introduction.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/introduction.md> |
 | 127 | `docs/src/linting.md` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linting.md> |
@@ -140,8 +140,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 129 | `docs/src/macos.md` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/macos.md> |
 | 130 | `docs/src/msrv.md` | 69 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/msrv.md> |
 | 131 | `docs/src/performance.md` | 75 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/performance.md> |
-| 132 | `docs/src/privacy.md` | 140 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/privacy.md> |
-| 133 | `docs/src/quick-start.md` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/quick-start.md> |
+| 132 | `docs/src/privacy.md` | 146 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/privacy.md> |
+| 133 | `docs/src/quick-start.md` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/quick-start.md> |
 | 134 | `docs/src/windows.md` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/windows.md> |
 | 135 | `grammars/tool_call.gbnf` | 66 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/grammars/tool_call.gbnf> |
 | 136 | `models/api-balanced.toml` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/api-balanced.toml> |

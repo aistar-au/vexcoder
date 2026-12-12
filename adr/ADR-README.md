@@ -46,7 +46,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-039](ADR-039-neutral-cli-voice-and-spatial-status-language.md) | Neutral CLI voice and spatial status language | Proposed (Batches B–D pending) |
 | [ADR-040](ADR-040-real-time-local-pulse-telemetry.md) | Real-time local pulse telemetry | Proposed |
 | [ADR-041](ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md) | Transcript renderer and compact tool paragraphs | Accepted |
-| [ADR-042](ADR-042-tool-registration-and-approval-layer.md) | Tool registration and approval layer | Active (base approval implemented; #459, [#466](https://github.com/aistar-au/vexcoder/issues/466)) |
+| [ADR-042](ADR-042-tool-registration-and-approval-layer.md) | Tool registration and approval layer | Active (amended 2026-12-12; #459, [#466](https://github.com/aistar-au/vexcoder/issues/466)) |
 | [ADR-043](ADR-043-structured-output-parser-adoption-gates.md) | Structured output parser adoption gates | Active |
 | [ADR-044](ADR-044-test-suite-scalability-and-fixture-patterns.md) | Test suite scalability and fixture patterns | Active (test-layout checks outstanding) |
 | [ADR-045](ADR-045-replay-first-task-document-and-single-writer-state.md) | Replay-first task document and single-writer state | Proposed |

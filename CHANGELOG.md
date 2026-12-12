@@ -18,3 +18,7 @@ python3 scripts/generate_release_notes.py \
 ```
 
 The published release entry is the authoritative changelog for each cut.
+
+## Pending release checklist (#466)
+
+- [ ] Record removal of public `vexcoder::net::oauth`, unused dependencies and upstream authentication prerequisites in the implementation commit/release notes; verify generated changelog before tagging.

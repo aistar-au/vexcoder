@@ -27,7 +27,7 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 | ADR-035 | Accepted | 0 items remaining | Gap 14 `/undo` rollback strategy is now specified and implemented with binary-safe checkpoints |
 | ADR-038 | Accepted (Batches D-H merged) | 0 items remaining | Phase 1: bounded context cache + opt-in auto git; Phase 1a: search lane tightening; Phase 2: disk_policy.rs + config/cache.rs; Batch C: config/load.rs -> directory module (PR #279); Batch D: operator.rs -> directory module (PR #280); Batch E/F: context_assembler split + strict disk-policy gate (PR #281); Batch G: operator policy module + disk-policy wiring (PR #282); Batch H: task-state persist extraction + WAL evaluation (PR #283) |
 | ADR-039 | Proposed (Batch A merged on main) | 3 batches (B-D) | Batch A status anchors and semantic color feedback merged in PR #292; search.exclude path-boundary normalization fix in PR #293; remaining work is broader vocabulary, active indicator, and paragraph-oriented progress stream without renaming machine statuses |
-| ADR-042 | Active (base approval in source) | Config/prompt annotation, #459, [#466](https://github.com/aistar-au/vexcoder/issues/466) | Scoped Git/GitHub authentication, approval and evidence. |
+| ADR-042 | Active (base approval in source) | Config/prompt annotation, #459, [#466](https://github.com/aistar-au/vexcoder/issues/466) | Upstream credential reuse and scoped admission (ADR-042 amended 2026-12-12). |
 | ADR-043 | Active (optional parser path) | Three adoption checks | No replacement parser becomes default before runtime routing, parity tests, and malformed-input improvement are demonstrated. |
 | ADR-044 | Active | Fixture layout, test-size limits | Required aggregator/helpers are absent; named tests exceed the approximate 300-line target. |
 | ADR-045 | Proposed (Batch 1 merged) | Event log, checkpoint and reducer tests pending | Partial task-document plumbing exists; executable single-result tests are required by #453 before claiming deterministic full replay. |
@@ -55,7 +55,7 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 
 ## Earlier phase notes and remaining independent work
 
-Git/GitHub contracts: [#463](https://github.com/aistar-au/vexcoder/issues/463) defines A–F prerequisites for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns first-party timestamp replacement and advisory retirement. ADR-052/#450 governs canonical evidence acceptance. #471 supplies native worktree leases. #464 A5 still requires isolation evidence under #472.
+Git/GitHub contracts: [#463](https://github.com/aistar-au/vexcoder/issues/463) defines A–F prerequisites for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns Jiff replacement and advisory retirement after #466 removes the unused OAuth dependent. ADR-052/#450 governs canonical evidence acceptance. #471 supplies native worktree leases. #464 A5 still requires isolation evidence under #472.
 
 [ADR-054](../adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md) defines proposed upstream OS isolation admission. #472 records dependency, compiler, telemetry, platform and PTY checklists. A5/F require admitted enforcement; #465 owns bounded native Git process invocation. #462 and #471 have no sandbox admission prerequisite.
 

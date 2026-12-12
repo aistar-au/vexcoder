@@ -12,7 +12,7 @@ Local coding agents require repository, remote collaboration, isolation and sess
 - Preserve layered enterprise/user/trusted-project/default configuration, neutral keys and project instructions.
 - Retain headless execution with status-derived exit codes, OS sandboxing and capability approval. Network admission follows ADR-042/048.
 - Expose native Git repository, history, branch, worktree, remote, integration, recovery, signing, submodule and sparse/partial checkout operations; LFS when installed. ADR-034 governs isolation.
-- Expose GitHub CLI and official GitHub MCP capabilities: repositories, issues, PRs, reviews, Actions, releases, projects, security and supported hosted workflows. Optional providers advertise supported features; load relevant schemas on demand. ADR-028/042 govern dispatch and authorization.
+- Require native Git; require authenticated `gh` for GitHub features. Admit optional MCP and evidence-gated upstream clients under ADR-028/042. Expose repositories, issues, PRs, reviews, Actions, releases, projects, security and supported hosted workflows; load available schemas on demand.
 - Preserve MCP stdio/HTTP, model switching, file injection, shell passthrough, custom commands, tool enumeration, diff, pre/post hooks and shell completions.
 - Preserve notes, JSONL export, resume, token accounting, workspace tools, indexed search, skills discovery and release distribution.
 

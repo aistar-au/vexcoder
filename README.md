@@ -17,6 +17,8 @@ cargo build --release
 
 The built binary is at `target/release/vex`.
 
+Git is required; GitHub features require authenticated `gh` (#466/#468). See [GitHub prerequisites](docs/src/quick-start.md#github-prerequisites-466468).
+
 The OS-specific guides under `docs/src/` walk through the local-server config, token rules, `vex doctor`, and the first interactive launch in detail.
 
 ## Documentation

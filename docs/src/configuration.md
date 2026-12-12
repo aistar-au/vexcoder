@@ -291,6 +291,13 @@ Store the token without placing it on argv:
 printf '%s' "$VEX_MODEL_TOKEN" | vex credentials set model-token --stdin
 ```
 
+### GitHub credentials (#466)
+
+- [ ] Configure native Git credential helpers or SSH.
+- [ ] Authenticate gh for the selected host/account; use its documented environment credentials for CI.
+- [ ] Keep model, local API and GitHub credentials separate. GitHub App installation tokens are externally provisioned.
+- [ ] Verify optional MCP transport credential compatibility; transfer tokens only through subprocess environment.
+
 ### `VEX_KEYRING_DISABLED`
 
 Disable OS credential-store reads and writes.

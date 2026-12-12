@@ -73,6 +73,13 @@ Batch mode:
 ./target/release/vex exec --task "review src/app.rs" --format jsonl
 ```
 
+## GitHub prerequisites (#466/#468)
+
+- [ ] Verify `git --version` and `gh --version`.
+- [ ] Run `gh auth status --hostname github.com`; authenticate with `gh auth login` or `GH_TOKEN`. Use the corresponding Enterprise host and token variable where applicable.
+- [ ] Configure a Git HTTPS helper (`gh auth setup-git` if using gh) or SSH. `GH_TOKEN` alone does not configure Git transport.
+- [ ] After #466, verify `vex doctor` reports prerequisite and authentication state without secrets.
+
 ## Next
 
 - [Configuration](configuration.md)
