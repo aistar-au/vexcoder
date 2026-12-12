@@ -137,6 +137,12 @@ fn effective_config_and_remote_names_do_not_expose_credentials() {
     let cwd = tmp.path();
     init_repo(cwd);
     fixture(cwd, &["config", "credential.helper", "fixture-helper"]);
+    let ssh = "ssh -o BatchMode=yes -F fixture.conf";
+    fixture(cwd, &["config", "core.sshCommand", ssh]);
+    assert_eq!(
+        text(cwd, &["config", "--get", "core.sshCommand"]).unwrap(),
+        ssh
+    );
     fixture(
         cwd,
         &[
