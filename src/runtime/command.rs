@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+#[cfg(not(windows))]
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -132,6 +133,14 @@ impl CommandHandle {
     }
 }
 
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum UnsupportedCapability {
+    #[error("Windows agent PTY is unavailable under the restricted standard-stream policy")]
+    WindowsAgentPty,
+    #[error("Agent PTY denied by the requested standard-stream policy")]
+    PolicyDenied,
+}
+
 pub struct PtySession {
     reader: Box<dyn Read + Send>,
     _pty_process: Box<dyn portable_pty::Child + Send>,
@@ -152,11 +161,33 @@ pub trait CommandRunner: Send + Sync {
     fn attach_pty(&self, req: CommandRequest) -> Result<PtySession>;
 }
 
-pub struct DefaultCommandRunner;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PtyPolicy {
+    PlatformDefault,
+    PipesOnly,
+}
+
+pub struct DefaultCommandRunner {
+    pty_policy: PtyPolicy,
+}
 
 impl DefaultCommandRunner {
     pub fn new() -> Self {
-        Self
+        Self::with_pty_policy(PtyPolicy::PlatformDefault)
+    }
+
+    pub fn with_pty_policy(pty_policy: PtyPolicy) -> Self {
+        Self { pty_policy }
+    }
+
+    fn admit_pty<T>(&self, launch: impl FnOnce() -> Result<T>) -> Result<T> {
+        if cfg!(windows) {
+            return Err(UnsupportedCapability::WindowsAgentPty.into());
+        }
+        if self.pty_policy == PtyPolicy::PipesOnly {
+            return Err(UnsupportedCapability::PolicyDenied.into());
+        }
+        launch()
     }
 }
 
@@ -294,39 +325,52 @@ impl CommandRunner for DefaultCommandRunner {
     }
 
     fn attach_pty(&self, req: CommandRequest) -> Result<PtySession> {
-        let pty_system = native_pty_system();
-        let pair = pty_system
-            .openpty(PtySize {
-                rows: 24,
-                cols: 80,
-                pixel_width: 0,
-                pixel_height: 0,
-            })
-            .context("Failed to open PTY")?;
-
-        let mut cmd = CommandBuilder::new(&req.program);
-        for arg in &req.args {
-            cmd.arg(arg);
-        }
-        if let Some(working_dir) = &req.working_dir {
-            validate_working_dir(working_dir)?;
-            cmd.cwd(working_dir);
-        }
-        let pty_process = pair
-            .slave
-            .spawn_command(cmd)
-            .context("Failed to spawn command in PTY")?;
-
-        let reader = pair
-            .master
-            .try_clone_reader()
-            .context("Failed to clone reader")?;
-
-        Ok(PtySession {
-            reader,
-            _pty_process: pty_process,
+        self.admit_pty(|| {
+            #[cfg(windows)]
+            {
+                let _ = req;
+                Err(UnsupportedCapability::WindowsAgentPty.into())
+            }
+            #[cfg(not(windows))]
+            open_native_pty(req)
         })
     }
+}
+
+#[cfg(not(windows))]
+fn open_native_pty(req: CommandRequest) -> Result<PtySession> {
+    let pty_system = native_pty_system();
+    let pair = pty_system
+        .openpty(PtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .context("Failed to open PTY")?;
+
+    let mut cmd = CommandBuilder::new(&req.program);
+    for arg in &req.args {
+        cmd.arg(arg);
+    }
+    if let Some(working_dir) = &req.working_dir {
+        validate_working_dir(working_dir)?;
+        cmd.cwd(working_dir);
+    }
+    let pty_process = pair
+        .slave
+        .spawn_command(cmd)
+        .context("Failed to spawn command in PTY")?;
+
+    let reader = pair
+        .master
+        .try_clone_reader()
+        .context("Failed to clone reader")?;
+
+    Ok(PtySession {
+        reader,
+        _pty_process: pty_process,
+    })
 }
 
 impl PtySession {
@@ -444,5 +488,97 @@ mod tests {
             collected.contains("hello"),
             "expected 'hello' in streamed output, got: {collected}"
         );
+    }
+}
+
+#[cfg(all(test, any(unix, windows)))]
+mod restricted_pty {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[tokio::test]
+    async fn rejects_before_launch_and_keeps_pipes_separate() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("launched");
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        #[cfg(windows)]
+        let request = || CommandRequest {
+            program: "powershell.exe".into(),
+            args: vec![
+                "-NoProfile".into(),
+                "-NonInteractive".into(),
+                "-Command".into(),
+                format!(
+                    "$ErrorActionPreference='Stop'; Set-Content launched yes; \
+                     $client=[System.Net.Sockets.TcpClient]::new('127.0.0.1',{port}); \
+                     $client.Dispose(); [Console]::Out.Write('out-marker'); \
+                     [Console]::Error.Write('err-marker')"
+                ),
+            ],
+            working_dir: Some(dir.path().to_owned()),
+        };
+        #[cfg(unix)]
+        let request = || CommandRequest {
+            program: "bash".into(),
+            args: vec![
+                "--noprofile".into(),
+                "--norc".into(),
+                "-ec".into(),
+                format!(
+                    "echo yes > launched; echo ping > /dev/tcp/127.0.0.1/{port}; printf out-marker; printf err-marker >&2"
+                ),
+            ],
+            working_dir: Some(dir.path().to_owned()),
+        };
+        #[cfg(unix)]
+        let (runner, reason) = (
+            DefaultCommandRunner::with_pty_policy(PtyPolicy::PipesOnly),
+            UnsupportedCapability::PolicyDenied,
+        );
+        #[cfg(windows)]
+        let (runner, reason) = (
+            DefaultCommandRunner::new(),
+            UnsupportedCapability::WindowsAgentPty,
+        );
+        let mut launches = 0;
+        let mut launch = || {
+            launches += 1;
+            Ok(())
+        };
+        let denied = runner.admit_pty(&mut launch).unwrap_err();
+        assert_eq!(
+            denied.downcast_ref::<UnsupportedCapability>(),
+            Some(&reason)
+        );
+        assert_eq!(launches, 0);
+        #[cfg(unix)]
+        {
+            DefaultCommandRunner::new()
+                .admit_pty(|| {
+                    launches += 1;
+                    Ok(())
+                })
+                .unwrap();
+            assert_eq!(launches, 1);
+        }
+        let Err(error) = runner.attach_pty(request()) else {
+            panic!("restricted PTY request returned a session")
+        };
+        assert_eq!(error.downcast_ref::<UnsupportedCapability>(), Some(&reason));
+        assert!(!marker.exists());
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+
+        // The same workload through pipes must exercise both side effects.
+        let result = runner.run_one_shot(request()).await.unwrap();
+        assert_eq!(result.exit_code, 0, "{}", result.stderr);
+        assert_eq!(result.stdout, "out-marker");
+        assert_eq!(result.stderr, "err-marker");
+        assert!(marker.is_file());
+        listener.accept().unwrap();
     }
 }
