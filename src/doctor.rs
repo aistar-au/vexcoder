@@ -396,10 +396,7 @@ mod tests {
         .expect("write config");
         crate::test_support::test_remove_var(&_env_lock, "VEX_MODEL_URL");
 
-        let old_cwd = std::env::current_dir().expect("cwd");
-        std::env::set_current_dir(workspace.path()).expect("set cwd");
         let report = doctor_with_tools(workspace.path(), Default::default()).await;
-        std::env::set_current_dir(old_cwd).expect("restore cwd");
 
         let check = report
             .checks

@@ -109,6 +109,7 @@ fn main() {
     .unwrap();
     assert!(
         std::process::Command::new("rustc")
+            .current_dir(dir)
             .arg(&source)
             .arg("-o")
             .arg(&server)
