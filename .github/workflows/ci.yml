@@ -19,6 +19,21 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
+      - name: Verify token-only gh access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_PROMPT_DISABLED: "1"
+        run: |
+          set -euo pipefail
+          export HOME="$(mktemp -d)"
+          export GH_CONFIG_DIR="$HOME/gh"
+          mkdir "$GH_CONFIG_DIR"
+          unset GH_HOST GITHUB_TOKEN DBUS_SESSION_BUS_ADDRESS
+          test -n "$GH_TOKEN"
+          gh auth status --active --hostname github.com >/dev/null 2>&1
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .id)" = "$GITHUB_REPOSITORY_ID"
+          test ! -e "$GH_CONFIG_DIR/hosts.yml"
+
       - name: Checkout repository
         env:
           REPO: ${{ github.repository }}
