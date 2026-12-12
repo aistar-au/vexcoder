@@ -95,7 +95,7 @@ jobs:
             build_tool: cargo
           - target: x86_64-pc-windows-gnu
             runner: ubuntu-24.04
-            build_tool: cross
+            build_tool: cargo
           - target: x86_64-apple-darwin
             runner: macos-15-intel
             build_tool: cargo
@@ -117,11 +117,12 @@ jobs:
         shell: bash
         run: cargo install cross --locked
 
-      - name: Install zip (Linux Windows targets)
-        if: runner.os == 'Linux' && contains(matrix.target, 'windows')
+      - name: Install MinGW and verify the synchronization import library
+        if: matrix.target == 'x86_64-pc-windows-gnu'
         run: |
           sudo apt-get update
-          sudo apt-get install -y zip
+          sudo apt-get install -y gcc-mingw-w64-x86-64 zip
+          test -f "$(x86_64-w64-mingw32-gcc -print-file-name=libsynchronization.a)"
 
       - name: Verify release tag
         if: github.ref_type == 'tag'

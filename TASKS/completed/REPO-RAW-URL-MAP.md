@@ -21,7 +21,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 10 | `.github/workflows/docs-build.yml` | 46 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build.yml> |
 | 11 | `.github/workflows/hosted-agent-setup-checks.yml` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/hosted-agent-setup-checks.yml> |
 | 12 | `.github/workflows/nightly.yml` | 78 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/nightly.yml> |
-| 13 | `.github/workflows/release.yml` | 515 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
+| 13 | `.github/workflows/release.yml` | 516 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
 | 14 | `.github/workflows/version-bump.yml` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/version-bump.yml> |
 | 15 | `.gitignore` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitignore> |
 | 16 | `AGENTS.md` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
@@ -166,7 +166,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 155 | `scripts/check_no_alternate_routing.sh` | 80 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_no_alternate_routing.sh> |
 | 156 | `scripts/generate_release_notes.py` | 197 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/generate_release_notes.py> |
 | 157 | `scripts/release.ps1` | 380 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/release.ps1> |
-| 158 | `scripts/release.sh` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/release.sh> |
+| 158 | `scripts/release.sh` | 193 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/release.sh> |
 | 159 | `scripts/taplo_safe.sh` | 72 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/taplo_safe.sh> |
 | 160 | `scripts/update_homebrew_formula.py` | 124 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/update_homebrew_formula.py> |
 | 161 | `scripts/upgrade-deps.sh` | 165 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/upgrade-deps.sh> |
