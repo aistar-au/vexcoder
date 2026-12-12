@@ -12,6 +12,7 @@ use serde_json::Value;
 use std::sync::Arc;
 use tower::ServiceExt;
 
+mod approval;
 mod core;
 mod graph;
 mod phase_e;

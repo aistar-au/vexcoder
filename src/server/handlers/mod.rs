@@ -21,7 +21,7 @@ use crate::local_api::{
     ActiveTask, FrontendCommand, LocalApiMode, LocalApiState, LocalApiTaskShared,
 };
 use crate::privacy::{PrivacyStatement, privacy_statement};
-use crate::runtime::json_handoff::{PulseEndContext, RuntimeRequest};
+use crate::runtime::json_handoff::{PulseEndContext, RuntimeRequest, RuntimeSignal};
 use crate::server::{
     SSE_CACHE_CONTROL_HEADER, SSE_PROXY_BUFFERING_DISABLED, SSE_PROXY_BUFFERING_HEADER,
 };
@@ -376,9 +376,12 @@ pub async fn interrupt_handler(
     let Some(task) = tasks.get(&task_id) else {
         return Err(not_found("task_not_found"));
     };
+    let mut shared = task.shared.lock().unwrap_or_else(|e| e.into_inner());
     task.interrupt_tx
         .send(FrontendCommand::Interrupt)
         .map_err(|_| not_found("task_not_found"))?;
+    shared.interrupted = true;
+    shared.pending_approvals.clear();
 
     Ok(Json(ControlResponse {
         ok: true,
@@ -390,41 +393,54 @@ pub async fn approve_handler(
     State(state): State<LocalApiState>,
     Json(request): Json<RuntimeRequest>,
 ) -> Result<Json<ControlResponse>, ProblemDetailsResponse> {
-    let task_id = match &request {
-        RuntimeRequest::ApproveCapability { task_id, .. }
-        | RuntimeRequest::DenyCapability { task_id, .. } => task_id.clone(),
+    let (task_id, capability, scope) = match &request {
+        RuntimeRequest::ApproveCapability {
+            task_id,
+            capability,
+            scope,
+            ..
+        } => (task_id, capability, Some(scope)),
+        RuntimeRequest::DenyCapability {
+            task_id,
+            capability,
+            ..
+        } => (task_id, capability, None),
         _ => return Err(bad_request("invalid_request_type")),
     };
-
     let tasks = state.tasks.lock().await;
-    let Some(task) = tasks.get(&task_id) else {
+    let Some(task) = tasks.get(task_id) else {
         return Err(not_found("task_not_found"));
     };
-
     let mut shared = task.shared.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(pending) = shared.pending_approval.take() else {
-        return Err(conflict("no_pending_approval"));
-    };
-
-    let capability = match &request {
-        RuntimeRequest::ApproveCapability { capability, .. }
-        | RuntimeRequest::DenyCapability { capability, .. } => capability,
-        _ => unreachable!(),
-    };
-    if pending.capability != *capability {
-        shared.pending_approval = Some(pending);
+    if shared.interrupted || !shared.turn_in_progress || shared.quit.load(Ordering::SeqCst) {
+        shared.pending_approvals.clear();
         return Err(conflict("no_pending_approval"));
     }
-
-    if let RuntimeRequest::ApproveCapability { scope, .. } = &request
-        && pending.scope != *scope
-    {
-        shared.pending_approval = Some(pending);
+    let std::collections::hash_map::Entry::Occupied(entry) = shared
+        .pending_approvals
+        .entry(request.request_id().to_owned())
+    else {
+        return Err(conflict("no_pending_approval"));
+    };
+    let pending = entry.get();
+    if pending.capability != *capability || scope.is_some_and(|value| *value != pending.scope) {
         return Err(conflict("no_pending_approval"));
     }
+    let pending = entry.remove();
 
+    // HTTP success acknowledges submission only. The receiver can still drop the decision.
     let approved = matches!(request, RuntimeRequest::ApproveCapability { .. });
-    let _ = pending.response_tx.send(approved);
+    if pending.response_tx.send(approved).is_err() {
+        const REASON: &str = "approval_consumer_unavailable";
+        let mut event = shared.normalizer.emit_signal(RuntimeSignal::Error {
+            code: REASON.into(),
+            message: "Approval receiver unavailable".into(),
+            recoverable: true,
+        });
+        event.request_id = Some(request.request_id().to_owned());
+        LocalApiMode::emit_envelopes(&mut shared, vec![event]);
+        return Err(conflict(REASON));
+    }
     let envelopes = shared.normalizer.normalize_runtime_request(&request);
     LocalApiMode::emit_envelopes(&mut shared, envelopes);
 

@@ -42,7 +42,8 @@ pub(crate) struct LocalApiTaskShared {
     pub envelope_tx: mpsc::UnboundedSender<String>,
     pub peer_update_rx: mpsc::Receiver<PeerDelta>,
     pub recent_peer_updates: VecDeque<PeerDelta>,
-    pub pending_approval: Option<PendingApproval>,
+    /// Decisions must echo the request_id issued in the approval envelope.
+    pub pending_approvals: HashMap<String, PendingApproval>,
     pub quit: Arc<AtomicBool>,
     pub turn_in_progress: bool,
     pub interrupted: bool,
@@ -71,7 +72,7 @@ impl LocalApiTaskShared {
             envelope_tx,
             peer_update_rx,
             recent_peer_updates: VecDeque::new(),
-            pending_approval: None,
+            pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
             interrupted: false,
@@ -155,6 +156,34 @@ impl LocalApiMode {
         Self { shared }
     }
 
+    pub(crate) fn request_approval(
+        shared: &mut LocalApiTaskShared,
+        request: crate::state::ToolApprovalRequest,
+    ) {
+        if shared.interrupted || !shared.turn_in_progress || shared.quit.load(Ordering::SeqCst) {
+            return;
+        }
+        let signal = approval_request_signal(&request);
+        let (capability, scope) = match &signal {
+            RuntimeSignal::ApprovalRequest {
+                capability, scope, ..
+            } => (capability.clone(), scope.clone()),
+            _ => return,
+        };
+        let request_id = uuid::Uuid::new_v4().to_string();
+        shared.pending_approvals.insert(
+            request_id.clone(),
+            PendingApproval {
+                capability,
+                scope,
+                response_tx: request.response_tx,
+            },
+        );
+        let mut envelope = shared.normalizer.emit_signal(signal);
+        envelope.request_id = Some(request_id);
+        Self::emit_envelopes(shared, vec![envelope]);
+    }
+
     pub fn emit_envelopes(shared: &mut LocalApiTaskShared, envelopes: Vec<RuntimeEnvelope>) {
         shared.drain_peer_updates();
         for envelope in envelopes {
@@ -178,6 +207,7 @@ impl LocalApiMode {
                 .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()))
         };
         shared.turn_completion_pending = false;
+        shared.pending_approvals.clear();
         shared.turn_in_progress = false;
         shared.quit.store(true, Ordering::SeqCst);
         Self::emit_envelopes(shared, envelopes);
@@ -187,6 +217,7 @@ impl LocalApiMode {
 impl RuntimeMode for LocalApiMode {
     fn on_user_input(&mut self, input: String, ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        shared.pending_approvals.clear();
         shared.turn_in_progress = true;
         shared.interrupted = false;
         shared.active_command_sessions.clear();
@@ -205,6 +236,7 @@ impl RuntimeMode for LocalApiMode {
             return;
         }
         shared.interrupted = true;
+        shared.pending_approvals.clear();
         drop(shared);
         ctx.cancel_pulse();
     }
@@ -243,20 +275,7 @@ impl RuntimeMode for LocalApiMode {
                 Self::emit_envelopes(&mut shared, envelopes);
             }
             UiUpdate::ToolApprovalRequest(request) => {
-                let signal = approval_request_signal(&request);
-                let (capability, scope) = match &signal {
-                    RuntimeSignal::ApprovalRequest {
-                        capability, scope, ..
-                    } => (capability.clone(), scope.clone()),
-                    _ => ("unknown".to_string(), "once".to_string()),
-                };
-                shared.pending_approval = Some(PendingApproval {
-                    capability,
-                    scope,
-                    response_tx: request.response_tx,
-                });
-                let envelope = shared.normalizer.emit_signal(signal);
-                Self::emit_envelopes(&mut shared, vec![envelope]);
+                Self::request_approval(&mut shared, request);
             }
             UiUpdate::ServerMetadata(_) => {}
             UiUpdate::PulseComplete => {
@@ -272,6 +291,7 @@ impl RuntimeMode for LocalApiMode {
                 );
                 shared.active_command_sessions.clear();
                 shared.turn_completion_pending = false;
+                shared.pending_approvals.clear();
                 shared.turn_in_progress = false;
                 shared.quit.store(true, Ordering::SeqCst);
                 Self::emit_envelopes(&mut shared, envelopes);
@@ -335,7 +355,7 @@ mod tests {
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
-            pending_approval: None,
+            pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
             interrupted: false,
@@ -371,7 +391,7 @@ mod tests {
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
-            pending_approval: None,
+            pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
             interrupted: false,
@@ -406,13 +426,16 @@ mod tests {
 
         {
             let mut shared = shared.lock().unwrap();
-            let pending = shared.pending_approval.take().unwrap();
+            let pending = shared
+                .pending_approvals
+                .remove(request.request_id.as_ref().unwrap())
+                .unwrap();
             let _ = pending.response_tx.send(true);
             let envelopes =
                 shared
                     .normalizer
                     .normalize_runtime_request(&RuntimeRequest::ApproveCapability {
-                        request_id: "req-approve-local-api".to_string(),
+                        request_id: request.request_id.clone().unwrap(),
                         task_id: "task-2".to_string(),
                         capability: pending.capability,
                         scope: pending.scope,
@@ -437,7 +460,7 @@ mod tests {
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
-            pending_approval: None,
+            pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
             interrupted: false,
@@ -717,7 +740,7 @@ mod tests {
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
-            pending_approval: None,
+            pending_approvals: HashMap::new(),
             quit: Arc::clone(&quit),
             turn_in_progress: false,
             interrupted: false,
@@ -784,7 +807,7 @@ mod tests {
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
-            pending_approval: None,
+            pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
             interrupted: false,
