@@ -56,7 +56,17 @@ impl DoctorReport {
 }
 
 pub async fn run_doctor(cwd: &Path) -> DoctorReport {
+    doctor_with_tools(cwd, crate::git::admission::Tools::local()).await
+}
+
+async fn doctor_with_tools(cwd: &Path, tools: crate::git::admission::Tools) -> DoctorReport {
     let mut checks = Vec::new();
+    for (name, result) in tools.discover(cwd).await {
+        checks.push(match result {
+            Ok(message) => pass_check(name, message),
+            Err(error) => fail_check(name, error.to_string()),
+        });
+    }
     let config_result = Config::load_from_cwd(cwd);
     let snapshot_result = doctor_rollup(cwd);
 
@@ -304,7 +314,7 @@ fn status_label(status: DoctorStatus) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{DoctorStatus, run_doctor};
+    use super::{DoctorStatus, doctor_with_tools};
     use crate::test_support::{ENV_LOCK, EnvRestore};
     use std::fs;
 
@@ -324,7 +334,7 @@ mod tests {
         crate::test_support::test_remove_var(&_env_lock, "VEX_MODEL_TOKEN");
         crate::test_support::test_remove_var(&_env_lock, "VEX_WORKDIR");
 
-        let report = run_doctor(workspace.path()).await;
+        let report = doctor_with_tools(workspace.path(), Default::default()).await;
         let check = report
             .checks
             .iter()
@@ -347,10 +357,16 @@ mod tests {
         crate::test_support::test_set_var(&_env_lock, "XDG_CONFIG_HOME", &xdg);
         crate::test_support::test_set_var(&_env_lock, "VEX_MODEL_URL", "http://127.0.0.1:9/v1");
 
-        let report = run_doctor(workspace.path()).await;
+        let report = doctor_with_tools(workspace.path(), Default::default()).await;
         let rendered = report.render_json().expect("json");
         let parsed: serde_json::Value = serde_json::from_str(&rendered).expect("valid json");
         assert!(parsed.is_array());
+        for name in ["Git version", "gh version", "gh host", "gh authentication"] {
+            assert!(
+                report.checks.iter().any(|check| check.check == name),
+                "missing {name}"
+            );
+        }
         assert!(
             parsed
                 .as_array()
@@ -382,7 +398,7 @@ mod tests {
 
         let old_cwd = std::env::current_dir().expect("cwd");
         std::env::set_current_dir(workspace.path()).expect("set cwd");
-        let report = run_doctor(workspace.path()).await;
+        let report = doctor_with_tools(workspace.path(), Default::default()).await;
         std::env::set_current_dir(old_cwd).expect("restore cwd");
 
         let check = report

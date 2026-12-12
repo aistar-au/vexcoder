@@ -95,6 +95,25 @@ impl McpConnectedServer {
 }
 
 impl McpRegistry {
+    /// Operator-only initialization. Do not expose returned descriptors to the model.
+    pub(crate) async fn probe_stdio(path: &std::path::Path, secret: &str) -> Result<()> {
+        let config = McpServerConfig {
+            name: "repository_probe".into(),
+            transport: McpTransport::Stdio,
+            command: Some(path.to_str().context("invalid executable path")?.into()),
+            args: vec!["stdio".into(), "--read-only".into()],
+            url: None,
+            headers: Default::default(),
+            timeout_secs: None,
+        };
+        timeout(Duration::from_secs(10), async {
+            let service = connect_server(&config, Some(secret)).await?;
+            service.cancel().await?;
+            Ok(())
+        })
+        .await?
+    }
+
     pub async fn connect_all(configs: &[McpServerConfig]) -> Result<Option<Arc<Self>>> {
         if configs.is_empty() {
             return Ok(None);
@@ -107,7 +126,7 @@ impl McpRegistry {
 
         for (server_index, config) in configs.iter().enumerate() {
             let connect_timeout = resolve_mcp_timeout(config.timeout_secs);
-            let connect_result = timeout(connect_timeout, connect_server(config))
+            let connect_result = timeout(connect_timeout, connect_server(config, None))
                 .await
                 .map_err(|_| {
                     anyhow!(
@@ -290,7 +309,10 @@ fn spawn_shutdown_thread(servers: Arc<Vec<McpConnectedServer>>) {
         });
 }
 
-async fn connect_server(config: &McpServerConfig) -> Result<RunningService<RoleClient, ()>> {
+async fn connect_server(
+    config: &McpServerConfig,
+    credential: Option<&str>,
+) -> Result<RunningService<RoleClient, ()>> {
     match config.transport {
         McpTransport::Stdio => {
             let command = config
@@ -298,9 +320,19 @@ async fn connect_server(config: &McpServerConfig) -> Result<RunningService<RoleC
                 .as_ref()
                 .filter(|value| !value.trim().is_empty())
                 .ok_or_else(|| anyhow!("stdio MCP server '{}' requires 'command'", config.name))?;
-            let transport = TokioChildProcess::new(TokioCommand::new(command).configure(|cmd| {
+            let builder = TokioChildProcess::builder(TokioCommand::new(command).configure(|cmd| {
                 cmd.args(&config.args);
-            }))
+                if let Some(secret) = credential {
+                    cmd.env_clear()
+                        .env("GITHUB_PERSONAL_ACCESS_TOKEN", secret)
+                        .kill_on_drop(true);
+                }
+            }));
+            let (transport, _) = if credential.is_some() {
+                builder.stderr(std::process::Stdio::null()).spawn()
+            } else {
+                builder.spawn()
+            }
             .with_context(|| format!("failed to spawn MCP stdio server '{}'", config.name))?;
             ().serve(transport)
                 .await
