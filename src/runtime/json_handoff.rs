@@ -1,22 +1,23 @@
 use super::UiUpdate;
-use crate::pulse_evidence::{SummaryRecord, TurnEvidenceRecord, command_evidence_from_tool_result};
+use crate::pulse_evidence::{SummaryRecord, TurnEvidenceRecord};
 use crate::runtime::AssistantPhase;
 use crate::runtime::delta_accumulator::DeltaAccumulator;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::state::{StreamBlock, ToolStatus};
 use crate::types::{ContentBlock, StreamChunkMetadata};
-use crate::usage::PulseTokens;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+mod batch;
 mod derived;
 mod protocol_ingress;
 mod tool_calls;
 
-use self::derived::{DerivedTurnState, turn_tokens_from_usage};
+pub(crate) use self::batch::BatchProjection;
+pub use self::batch::derive_batch_records;
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::ProtocolIngressState;
 use self::tool_calls::{PendingToolCall, PendingToolCallContext};
@@ -798,129 +799,6 @@ pub fn approval_resolution_signal(request: &RuntimeRequest) -> Option<RuntimeSig
             })
         }
         RuntimeRequest::SubmitInput { .. } | RuntimeRequest::Interrupt { .. } => None,
-    }
-}
-
-pub fn derive_batch_records(
-    envelopes: &[RuntimeEnvelope],
-    instructions_path: Option<String>,
-) -> DerivedBatchRecords {
-    let mut pulses = Vec::new();
-    let mut current_turn: Option<DerivedTurnState> = None;
-    let mut task_id = None;
-    let mut last_status = None;
-    let mut all_changed_files = BTreeSet::new();
-    let mut max_turns_reached = false;
-
-    for envelope in envelopes {
-        task_id.get_or_insert_with(|| envelope.task_id.clone());
-        match &envelope.signal {
-            RuntimeSignal::PulseStart { input } => {
-                if let Some(state) = current_turn.take() {
-                    pulses.push(state.into_record(instructions_path.clone()));
-                }
-                current_turn = Some(DerivedTurnState {
-                    pulse: envelope.pulse as usize,
-                    input: input.clone().unwrap_or_default(),
-                    ..DerivedTurnState::default()
-                });
-            }
-            RuntimeSignal::TranscriptBlockStart { index, block } => {
-                if let Some(state) = current_turn.as_mut()
-                    && let StreamBlock::FinalText { content } = block
-                {
-                    state.start_final_text_block(*index, content.clone());
-                }
-            }
-            RuntimeSignal::TranscriptBlockDelta { index, delta } => {
-                if let Some(state) = current_turn.as_mut() {
-                    state.append_final_text_delta(*index, delta);
-                }
-            }
-            RuntimeSignal::TranscriptBlockComplete { index } => {
-                if let Some(state) = current_turn.as_mut() {
-                    state.complete_final_text_block(*index);
-                }
-            }
-            RuntimeSignal::ToolCallCompleted {
-                tool_name, status, ..
-            } => {
-                if let Some(state) = current_turn.as_mut()
-                    && let Some(name) = tool_name
-                    && let Some(evidence) =
-                        command_evidence_from_tool_result(name, *status == ToolStatus::Error)
-                {
-                    state.command_history.push(evidence);
-                }
-            }
-            RuntimeSignal::ToolCallFailed {
-                tool_name, status, ..
-            } => {
-                if let Some(state) = current_turn.as_mut()
-                    && let Some(name) = tool_name
-                    && let Some(evidence) =
-                        command_evidence_from_tool_result(name, *status == ToolStatus::Error)
-                {
-                    state.command_history.push(evidence);
-                }
-            }
-            RuntimeSignal::PulseEnd {
-                status,
-                usage,
-                changed_files,
-            } => {
-                if let Some(mut state) = current_turn.take() {
-                    state.changed_files = changed_files.clone();
-                    state.tokens = usage
-                        .as_ref()
-                        .map_or_else(PulseTokens::default, turn_tokens_from_usage);
-                    for path in &state.changed_files {
-                        all_changed_files.insert(path.clone());
-                    }
-                    last_status = Some(status.clone());
-                    pulses.push(state.into_record(instructions_path.clone()));
-                }
-            }
-            RuntimeSignal::MaxTurnsReached { .. } => {
-                max_turns_reached = true;
-            }
-            RuntimeSignal::TranscriptLine { .. }
-            | RuntimeSignal::ToolCallStarted { .. }
-            | RuntimeSignal::ToolCallArgumentsDelta { .. }
-            | RuntimeSignal::ToolCallStatusUpdated { .. }
-            | RuntimeSignal::TranscriptBlockPhaseUpdated { .. }
-            | RuntimeSignal::ServerMetadata { .. }
-            | RuntimeSignal::UsageUpdated { .. }
-            | RuntimeSignal::ApprovalRequest { .. }
-            | RuntimeSignal::ApprovalResolved { .. }
-            | RuntimeSignal::ValidationResult { .. }
-            | RuntimeSignal::Error { .. } => {}
-        }
-    }
-
-    if let Some(state) = current_turn.take() {
-        for path in &state.changed_files {
-            all_changed_files.insert(path.clone());
-        }
-        pulses.push(state.into_record(instructions_path.clone()));
-    }
-
-    let summary = task_id.and_then(|task_id| {
-        last_status.map(|status| SummaryRecord {
-            summary: true,
-            status,
-            task_id,
-            total_turns: pulses.len(),
-            instructions_path,
-            changed_files: all_changed_files.into_iter().collect(),
-            session_tasks: Vec::new(),
-        })
-    });
-
-    DerivedBatchRecords {
-        pulses,
-        summary,
-        max_turns_reached,
     }
 }
 

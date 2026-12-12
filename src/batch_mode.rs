@@ -1,13 +1,12 @@
 use crate::runtime::tokio::sync::mpsc;
 use anyhow::Result;
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::VecDeque;
 use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
 use crate::mcp::McpRegistry;
-use crate::pulse_evidence::{
-    SummaryRecord, TurnEvidenceRecord, command_evidence_from_tool_result,
-    note_changed_files_from_tool_call,
+use crate::runtime::json_handoff::{
+    BatchProjection, PulseEndContext, RuntimeEnvelopeNormalizer, token_usage_from_turn_tokens,
 };
 use crate::runtime::{
     TaskState, UiUpdate,
@@ -17,10 +16,10 @@ use crate::runtime::{
     mode::RuntimeMode,
     project_instructions::load_instructions_for_workspace,
     resolve_configured_sandbox,
-    task_state::{CommandEvidence, TaskId, TaskStatus},
+    task_state::{TaskId, TaskStatus},
 };
 use crate::session_notes::{build_api_client_with_notes, clear_notes_file};
-use crate::state::{ConversationManager, StreamBlock, ToolApprovalRequest};
+use crate::state::{ConversationManager, ToolApprovalRequest};
 use crate::tools::ToolOperator;
 use crate::usage::PulseTokens;
 use opentelemetry::KeyValue;
@@ -75,22 +74,10 @@ pub struct BatchMode {
     format: OutputFormat,
     notes_path: Option<PathBuf>,
     instructions_path: Option<String>,
-    current_response: String,
+    normalizer: RuntimeEnvelopeNormalizer,
+    projection: BatchProjection,
     current_turn: usize,
-    current_turn_input: String,
-    current_turn_changed_files: BTreeSet<String>,
-    current_turn_text_block_indices: BTreeSet<usize>,
-    task_changed_files: BTreeSet<String>,
-    current_turn_command_history: Vec<CommandEvidence>,
-    current_turn_tokens: PulseTokens,
-    pending_tool_calls: HashMap<String, PendingToolCall>,
     output_lines: Vec<String>,
-}
-
-#[derive(Clone)]
-struct PendingToolCall {
-    name: String,
-    input: serde_json::Value,
 }
 
 impl BatchMode {
@@ -101,6 +88,7 @@ impl BatchMode {
         instructions_path: Option<String>,
     ) -> Self {
         Self {
+            normalizer: RuntimeEnvelopeNormalizer::new(task_id.clone()),
             task_id,
             status: TaskStatus::Ready,
             turn_in_progress: false,
@@ -109,16 +97,9 @@ impl BatchMode {
             auto_approve: opts.auto_approve,
             format: opts.format,
             notes_path,
+            projection: BatchProjection::new(instructions_path.clone()),
             instructions_path,
-            current_response: String::new(),
             current_turn: 0,
-            current_turn_input: String::new(),
-            current_turn_changed_files: BTreeSet::new(),
-            current_turn_text_block_indices: BTreeSet::new(),
-            task_changed_files: BTreeSet::new(),
-            current_turn_command_history: Vec::new(),
-            current_turn_tokens: PulseTokens::default(),
-            pending_tool_calls: HashMap::new(),
             output_lines: Vec::new(),
         }
     }
@@ -139,110 +120,76 @@ impl BatchMode {
         tool_name != ToolApprovalRequest::REPOSITORY && self.auto_approve.is_some()
     }
 
-    fn reset_current_turn_state(&mut self) {
-        self.current_response.clear();
-        self.current_turn_input.clear();
-        self.current_turn_changed_files.clear();
-        self.current_turn_text_block_indices.clear();
-        self.current_turn_command_history.clear();
-        self.current_turn_tokens = PulseTokens::default();
-        self.pending_tool_calls.clear();
+    fn begin(&mut self, input: &str) {
+        self.status = TaskStatus::Running;
+        self.turn_in_progress = true;
+        self.projection
+            .apply(&self.normalizer.start_pulse(1, Some(input.to_owned())));
     }
 
     fn mark_max_turns_reached(&mut self) {
+        // A zero budget rejects the task before any pulse or SSE event exists.
         self.status = TaskStatus::MaxTurnsReached;
-        self.append_summary();
-        self.done = true;
-        self.turn_in_progress = false;
-    }
-
-    fn finish_turn(&mut self, tokens: PulseTokens) {
-        self.current_turn += 1;
-        self.current_turn_tokens = tokens;
-
-        let response = std::mem::take(&mut self.current_response);
-        let input_text = std::mem::take(&mut self.current_turn_input);
-        let changed_files = self
-            .current_turn_changed_files
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>();
-        self.task_changed_files
-            .extend(changed_files.iter().cloned());
-        let command_history = std::mem::take(&mut self.current_turn_command_history);
-        match self.format {
-            OutputFormat::Jsonl => {
-                let record = TurnEvidenceRecord {
-                    pulse: self.current_turn,
-                    input: input_text,
-                    response,
-                    instructions_path: self.instructions_path.clone(),
-                    changed_files,
-                    command_history,
-                    tokens: self.current_turn_tokens,
-                };
-                let line = serde_json::to_string(&record)
-                    .expect("batch JSONL pulse record serialization must succeed");
-                self.output_lines.push(line);
-            }
-            OutputFormat::Text => {
-                if self.current_turn > 1 {
-                    self.output_lines.push(String::new());
-                }
-                self.output_lines.push(response);
-            }
-        }
-
-        self.turn_in_progress = false;
-        self.current_turn_tokens = PulseTokens::default();
-        self.current_turn_text_block_indices.clear();
-        self.pending_tool_calls.clear();
-    }
-
-    fn append_summary(&mut self) {
         if self.format == OutputFormat::Jsonl {
-            let status_str = format!("{:?}", self.status);
-            let record = SummaryRecord {
+            let summary = crate::pulse_evidence::SummaryRecord {
                 summary: true,
-                status: status_str,
+                status: format!("{:?}", self.status),
                 task_id: self.task_id.clone(),
-                total_turns: self.current_turn,
+                total_turns: 0,
                 instructions_path: self.instructions_path.clone(),
-                changed_files: self.task_changed_files.iter().cloned().collect(),
-                session_tasks: Vec::new(),
+                changed_files: vec![],
+                session_tasks: vec![],
             };
-            let line = serde_json::to_string(&record)
-                .expect("batch JSONL summary record serialization must succeed");
-            self.output_lines.push(line);
+            self.output_lines
+                .push(serde_json::to_string(&summary).expect("batch summary"));
+        }
+        self.done = true;
+    }
+
+    fn consume(&mut self, update: &UiUpdate, tokens: PulseTokens) {
+        if self.done || !self.turn_in_progress {
+            return;
+        }
+        let end = matches!(update, UiUpdate::PulseComplete | UiUpdate::Error(_)).then(|| {
+            PulseEndContext {
+                usage: token_usage_from_turn_tokens(tokens),
+                ..Default::default()
+            }
+        });
+        for frame in self.normalizer.normalize_ui_update(update, end) {
+            self.projection.apply(&frame);
+        }
+        let Some(status) = self.projection.status() else {
+            return;
+        };
+        let records = std::mem::take(&mut self.projection).finish();
+        self.status = status;
+        self.current_turn = records.pulses.len();
+        self.turn_in_progress = false;
+        self.done = true;
+        for record in records.pulses {
+            self.output_lines.push(match self.format {
+                OutputFormat::Jsonl => serde_json::to_string(&record).expect("batch pulse"),
+                OutputFormat::Text => record.response,
+            });
+        }
+        if self.format == OutputFormat::Jsonl
+            && let Some(summary) = records.summary
+        {
+            self.output_lines
+                .push(serde_json::to_string(&summary).expect("batch summary"));
         }
     }
 
     fn complete_without_model(&mut self, input: &str, message: String) {
-        self.reset_current_turn_state();
-        self.status = TaskStatus::Running;
-        self.turn_in_progress = true;
-        self.current_turn_input = input.to_string();
-        self.current_response = message;
-        self.finish_turn(PulseTokens::default());
-        if !self.done {
-            self.status = TaskStatus::Completed;
-            self.append_summary();
-            self.done = true;
-        }
+        self.begin(input);
+        self.consume(&UiUpdate::StreamDelta(message), PulseTokens::default());
+        self.consume(&UiUpdate::PulseComplete, PulseTokens::default());
     }
 
     fn fail_without_model(&mut self, input: &str, message: String) {
-        self.reset_current_turn_state();
-        self.status = TaskStatus::Running;
-        self.turn_in_progress = true;
-        self.current_turn_input = input.to_string();
-        self.current_response = message;
-        self.finish_turn(PulseTokens::default());
-        if !self.done {
-            self.status = TaskStatus::Failed;
-            self.append_summary();
-            self.done = true;
-        }
+        self.begin(input);
+        self.consume(&UiUpdate::Error(message), PulseTokens::default());
     }
 
     fn try_handle_batch_memory_clear(&mut self, input: &str) -> bool {
@@ -264,18 +211,6 @@ impl BatchMode {
         }
         true
     }
-
-    fn note_changed_files_from_tool_call(&mut self, name: &str, input: &serde_json::Value) {
-        note_changed_files_from_tool_call(&mut self.current_turn_changed_files, name, input);
-    }
-
-    fn note_command_history_from_tool_result(&mut self, name: &str, is_error: bool) {
-        if let Some(evidence) = command_evidence_from_tool_result(name, is_error) {
-            self.current_turn_command_history.push(evidence);
-        }
-    }
-
-    fn sanitize_buffered_response_for_tool_call(&mut self) {}
 }
 
 fn resolve_batch_project_instructions(config: &Config) -> (Option<String>, Option<String>) {
@@ -303,86 +238,27 @@ impl RuntimeMode for BatchMode {
         if self.try_handle_batch_memory_clear(&input) {
             return;
         }
-        self.reset_current_turn_state();
-        self.status = TaskStatus::Running;
-        self.turn_in_progress = true;
-        self.current_turn_input = input.clone();
+        self.begin(&input);
         ctx.start_pulse(input);
     }
 
     fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         match update {
-            UiUpdate::TranscriptLine(_) => {}
-            UiUpdate::StreamDelta(text) => {
-                self.current_response.push_str(&text);
-            }
-            UiUpdate::PulseComplete => {
-                self.finish_turn(ctx.session_tokens_rollup().last_pulse());
-                if !self.done {
-                    self.status = TaskStatus::Completed;
-                    self.append_summary();
-                    self.done = true;
-                }
-            }
-            UiUpdate::Error(msg) => {
-                self.current_response.push_str(&msg);
-                self.finish_turn(PulseTokens::default());
-                if !self.done {
-                    self.status = TaskStatus::Failed;
-                    self.append_summary();
-                    self.done = true;
-                }
-            }
-            UiUpdate::StreamBlockStart { index, block } => match block {
-                StreamBlock::Thinking { content, .. } | StreamBlock::FinalText { content } => {
-                    self.current_turn_text_block_indices.insert(index);
-                    if !content.is_empty() {
-                        self.current_response.push_str(&content);
-                    }
-                }
-                StreamBlock::ToolCall {
-                    id, name, input, ..
-                } => {
-                    self.sanitize_buffered_response_for_tool_call();
-                    self.pending_tool_calls
-                        .insert(id, PendingToolCall { name, input });
-                }
-                StreamBlock::ToolResult {
-                    tool_call_id,
-                    is_error,
-                    ..
-                } => {
-                    if let Some(pending) = self.pending_tool_calls.remove(&tool_call_id) {
-                        if !is_error {
-                            self.note_changed_files_from_tool_call(&pending.name, &pending.input);
-                        }
-                        self.note_command_history_from_tool_result(&pending.name, is_error);
-                    }
-                }
-            },
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                if self.current_turn_text_block_indices.contains(&index) {
-                    self.current_response.push_str(&delta);
-                }
-            }
-            UiUpdate::ToolCallArgumentsUpdated { .. } => {}
-            UiUpdate::StreamBlockComplete { index } => {
-                self.current_turn_text_block_indices.remove(&index);
-            }
             UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
                 tool_name,
                 response_tx,
                 ..
             }) => {
-                let approved = self.approval_decision(&tool_name);
-                let _ = response_tx.send(approved);
+                let _ = response_tx.send(self.approval_decision(&tool_name));
             }
-            UiUpdate::ServerMetadata(_) => {}
-            UiUpdate::CommandSessionStarted { .. } => {}
-            UiUpdate::CommandSessionAttached { .. } => {}
-            UiUpdate::CommandSessionFinished { .. } => {}
-            UiUpdate::EditLoopComplete { .. } => {}
-            UiUpdate::ContextCompacted { .. } => {}
+            update => {
+                let tokens = if matches!(update, UiUpdate::PulseComplete) {
+                    ctx.session_tokens_rollup().last_pulse()
+                } else {
+                    PulseTokens::default()
+                };
+                self.consume(&update, tokens);
+            }
         }
     }
 
