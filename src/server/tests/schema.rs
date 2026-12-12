@@ -15,7 +15,7 @@ async fn served_envelope_matches_serialized_signals() {
     config.working_dir = workspace.path().into();
     config.model_url = format!("{url}/model");
     config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
-    let router = build_router(config).route("/model/v1/chat/completions", axum::routing::post(|| async {
+    let router = build_router(config.clone()).route("/model/v1/chat/completions", axum::routing::post(|| async {
         ([(CONTENT_TYPE, "text/event-stream")],
          "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
     }));
@@ -72,7 +72,34 @@ async fn served_envelope_matches_serialized_signals() {
         .unwrap();
     assert_eq!(response.headers()[CONTENT_TYPE], "text/event-stream");
     let live = decode_sse(&response.text().await.unwrap());
+    let batch = crate::batch_mode::run_batch(
+        "hello".into(),
+        crate::batch_mode::BatchRunOpts {
+            resume_state: Some(crate::runtime::TaskState::new("live-task".into())),
+            ..Default::default()
+        },
+        &config,
+    )
+    .await
+    .unwrap();
     server.abort();
+    let envelopes: Vec<RuntimeEnvelope> = live
+        .iter()
+        .cloned()
+        .map(|frame| serde_json::from_value(frame).unwrap())
+        .collect();
+    let replay = crate::runtime::json_handoff::derive_batch_records(&envelopes, None);
+    let records: Vec<Value> = batch
+        .output_lines
+        .iter()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(replay.pulses.len(), 1);
+    assert_eq!(replay.pulses[0].response, "ok");
+    assert_eq!(
+        records,
+        [json!(replay.pulses[0]), json!(replay.summary.unwrap())]
+    );
     assert_eq!(live[0]["signal"]["type"], "pulse_start");
     assert_eq!(
         live.last().unwrap()["signal"]["type"],

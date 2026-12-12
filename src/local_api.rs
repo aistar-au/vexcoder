@@ -208,17 +208,23 @@ impl LocalApiMode {
         shared.drain_peer_updates();
     }
 
-    fn complete_turn_if_idle(shared: &mut LocalApiTaskShared) {
+    fn complete_turn_if_idle(shared: &mut LocalApiTaskShared, ctx: &RuntimeContext) {
         if !shared.turn_completion_pending || !shared.active_command_sessions.is_empty() {
             return;
         }
 
+        let end = PulseEndContext {
+            usage: crate::runtime::json_handoff::token_usage_from_turn_tokens(
+                ctx.session_tokens_rollup().last_pulse(),
+            ),
+            ..Default::default()
+        };
         let envelopes = if shared.interrupted {
-            shared.normalizer.emit_cancelled(PulseEndContext::default())
+            shared.normalizer.emit_cancelled(end)
         } else {
             shared
                 .normalizer
-                .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()))
+                .normalize_ui_update(&UiUpdate::PulseComplete, Some(end))
         };
         shared.turn_completion_pending = false;
         shared.pending_approvals.clear();
@@ -255,7 +261,7 @@ impl RuntimeMode for LocalApiMode {
         ctx.cancel_pulse();
     }
 
-    fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
+    fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         match update {
             UiUpdate::TranscriptLine(line) => {
@@ -294,7 +300,7 @@ impl RuntimeMode for LocalApiMode {
             UiUpdate::ServerMetadata(_) => {}
             UiUpdate::PulseComplete => {
                 shared.turn_completion_pending = true;
-                Self::complete_turn_if_idle(&mut shared);
+                Self::complete_turn_if_idle(&mut shared, ctx);
             }
             UiUpdate::Error(message) => {
                 let envelopes = shared.normalizer.emit_error(
@@ -319,7 +325,7 @@ impl RuntimeMode for LocalApiMode {
             | UiUpdate::ContextCompacted { .. } => {}
             UiUpdate::CommandSessionFinished { session_id } => {
                 shared.active_command_sessions.remove(&session_id);
-                Self::complete_turn_if_idle(&mut shared);
+                Self::complete_turn_if_idle(&mut shared, ctx);
             }
         }
     }

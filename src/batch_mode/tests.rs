@@ -28,7 +28,7 @@ fn batch_mode_ignores_non_task_ui_updates() {
         &mut ctx,
     );
 
-    assert!(mode.current_response.is_empty());
+    assert!(!mode.is_pulse_in_progress());
     assert!(mode.output_lines.is_empty());
     assert_eq!(mode.status, TaskStatus::Ready);
 }
@@ -116,3 +116,5 @@ fn repository_preflight_rejects_batch_task_grants() {
     );
     assert_eq!(response.try_recv(), Ok(false));
 }
+
+mod replay;
