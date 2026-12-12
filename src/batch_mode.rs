@@ -135,8 +135,8 @@ impl BatchMode {
         &self.output_lines
     }
 
-    fn approval_decision(&self) -> bool {
-        self.auto_approve.is_some()
+    fn approval_decision(&self, tool_name: &str) -> bool {
+        tool_name != ToolApprovalRequest::REPOSITORY && self.auto_approve.is_some()
     }
 
     fn reset_current_turn_state(&mut self) {
@@ -369,8 +369,12 @@ impl RuntimeMode for BatchMode {
             UiUpdate::StreamBlockComplete { index } => {
                 self.current_turn_text_block_indices.remove(&index);
             }
-            UiUpdate::ToolApprovalRequest(ToolApprovalRequest { response_tx, .. }) => {
-                let approved = self.approval_decision();
+            UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+                tool_name,
+                response_tx,
+                ..
+            }) => {
+                let approved = self.approval_decision(&tool_name);
                 let _ = response_tx.send(approved);
             }
             UiUpdate::ServerMetadata(_) => {}

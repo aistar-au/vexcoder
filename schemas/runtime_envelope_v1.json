@@ -153,6 +153,13 @@
         "annotations"
       ]
     },
+    "McpTransport": {
+      "type": "string",
+      "enum": [
+        "stdio",
+        "http"
+      ]
+    },
     "Omission": {
       "type": "string",
       "enum": [
@@ -160,6 +167,54 @@
         "unsupported",
         "budget",
         "restricted"
+      ]
+    },
+    "Operation": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "repository_read"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mcp_handshake": {
+              "type": "object",
+              "properties": {
+                "server": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "description": "SHA-256 supplied by the trusted operator independently of workspace configuration.",
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "uint8",
+                    "maximum": 255,
+                    "minimum": 0
+                  },
+                  "maxItems": 32,
+                  "minItems": 32
+                },
+                "transport": {
+                  "$ref": "#/$defs/McpTransport"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "server",
+                "sha256",
+                "transport"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "mcp_handshake"
+          ]
+        }
       ]
     },
     "Outcome": {
@@ -730,6 +785,16 @@
               "type": "string",
               "minLength": 1
             },
+            "repository_scope": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Scope"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "scope": {
               "type": "string",
               "enum": [
@@ -929,6 +994,34 @@
             "max_turns"
           ]
         }
+      ]
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "task",
+        "host",
+        "account",
+        "repository",
+        "operation"
       ]
     },
     "Source": {

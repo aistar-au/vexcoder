@@ -267,6 +267,7 @@ impl TaskDocumentCondenser {
                 capability,
                 scope,
                 tool_name,
+                ..
             } => {
                 if let Some(active) = doc.active_pulse.as_mut()
                     && let (Ok(capability), Ok(scope)) = (

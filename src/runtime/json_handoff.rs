@@ -158,6 +158,8 @@ pub enum RuntimeSignal {
         output: String,
     },
     ApprovalRequest {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repository_scope: Option<Box<crate::git::admission::Scope>>,
         #[schemars(extend("minLength" = 1))]
         capability: String,
         #[schemars(extend("enum" = ["once", "session"]))]

@@ -5,6 +5,8 @@ use crate::state::ToolApprovalRequest;
 use serde_json::json;
 use std::sync::{Mutex, atomic::AtomicBool};
 
+mod repository;
+
 struct Fixture {
     task_id: &'static str,
     state: LocalApiState,

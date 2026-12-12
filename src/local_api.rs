@@ -166,8 +166,20 @@ impl LocalApiMode {
         let signal = approval_request_signal(&request);
         let (capability, scope) = match &signal {
             RuntimeSignal::ApprovalRequest {
-                capability, scope, ..
-            } => (capability.clone(), scope.clone()),
+                capability,
+                scope,
+                repository_scope,
+                ..
+            } => {
+                if request.tool_name == crate::state::ToolApprovalRequest::REPOSITORY
+                    && !repository_scope
+                        .as_ref()
+                        .is_some_and(|bound| shared.normalizer.owns_task(&bound.task))
+                {
+                    return;
+                }
+                (capability.clone(), scope.clone())
+            }
             _ => return,
         };
         let request_id = uuid::Uuid::new_v4().to_string();

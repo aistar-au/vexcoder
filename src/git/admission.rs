@@ -7,8 +7,11 @@ use std::{
 };
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
+mod delivery;
 mod scope;
-pub use scope::{Approval, Operation, Scope, verify};
+
+pub(crate) use scope::verify;
+pub use scope::{Operation, Scope};
 #[cfg(all(test, unix))]
 mod tests;
 

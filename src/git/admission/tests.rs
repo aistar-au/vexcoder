@@ -58,12 +58,19 @@ esac"#,
     )
 }
 
+fn granted(scope: &Scope) -> (Scope, tokio::sync::oneshot::Receiver<bool>) {
+    let (request, approval) =
+        crate::state::ToolApprovalRequest::repository_preflight(scope).unwrap();
+    request.response_tx.send(true).unwrap();
+    (scope.clone(), approval)
+}
+
 async fn approved(tools: &Tools, cwd: &Path, scope: &Scope) -> Result<()> {
     tools
         .check(
             cwd,
             scope,
-            Some(Approval(scope.clone())),
+            Some(granted(scope)),
             &FileApprovalPolicy::default(),
         )
         .await
@@ -123,7 +130,7 @@ async fn rejection_precedes_any_probe() {
     let denied = FileApprovalPolicy::load_from_file(&path).unwrap();
     assert_eq!(
         tools
-            .check(cwd, &scope, Some(Approval(scope.clone())), &denied)
+            .check(cwd, &scope, Some(granted(&scope)), &denied)
             .await,
         Err(Failure::Denied)
     );
@@ -137,20 +144,28 @@ async fn rejection_precedes_any_probe() {
             _ => {
                 other.operation = Operation::McpHandshake {
                     server: "other".into(),
+                    sha256: [0; 32],
                     transport: McpTransport::Http,
                 }
             }
         }
         assert_eq!(
             tools
-                .check(cwd, &scope, Some(Approval(other)), &policy)
+                .check(cwd, &other, Some(granted(&scope)), &policy)
                 .await,
-            Err(Failure::Denied)
+            Err(match change {
+                0 => Failure::Host,
+                4 => Failure::Transport,
+                _ => Failure::Denied,
+            })
         );
     }
     let mut wrong = scope.clone();
     wrong.host = "other.invalid".into();
-    assert_eq!(approved(&tools, cwd, &wrong).await, Err(Failure::Host));
+    assert!(matches!(
+        crate::state::ToolApprovalRequest::repository_preflight(&wrong),
+        Err(Failure::Host)
+    ));
     assert!(!cwd.join("calls").exists());
 }
 
@@ -171,15 +186,19 @@ echo ok > "$0.ready"
 echo '{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"fixture","version":"1"}}}'
 while read -r request; do :; done"#,
     );
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(fs::read(&server).unwrap()).into();
     let ready = cwd.join("github-mcp-server.ready");
     scope.operation = Operation::McpHandshake {
         server: server.clone(),
+        sha256: digest,
         transport: McpTransport::Http,
     };
     assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Transport));
     assert!(!cwd.join("calls").exists());
     scope.operation = Operation::McpHandshake {
-        server,
+        server: server.clone(),
+        sha256: digest,
         transport: McpTransport::Stdio,
     };
     assert_eq!(approved(&tools, cwd, &scope).await, Err(Failure::Auth));
@@ -188,7 +207,25 @@ while read -r request; do :; done"#,
     assert!(!ready.exists());
     fs::write(cwd.join("credential"), "ghp_fixtureonly").unwrap();
     approved(&tools, cwd, &scope).await.unwrap();
+    let (prompt, _) = crate::state::ToolApprovalRequest::repository_preflight(&scope).unwrap();
+    let approval_signal = crate::runtime::json_handoff::approval_request_signal(&prompt);
+    assert!(!prompt.input_preview.contains("fixtureonly"));
+    assert!(
+        !serde_json::to_string(&approval_signal)
+            .unwrap()
+            .contains("fixtureonly")
+    );
     assert!(ready.exists());
+    fs::remove_file(&ready).unwrap();
+    executable(cwd, "github-mcp-server", r#"echo launched > "$0.ready""#);
+    let rejected = approved(&tools, cwd, &scope).await.unwrap_err();
+    assert_eq!(rejected, Failure::Transport);
+    assert!(
+        !serde_json::to_string(&rejected.signal("call_1".into()))
+            .unwrap()
+            .contains("fixtureonly")
+    );
+    assert!(!ready.exists());
     assert!(
         !fs::read_to_string(cwd.join("calls"))
             .unwrap()

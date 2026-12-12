@@ -57,3 +57,25 @@ async fn tool_approval_accept_deny_and_session_grant_auto_approve() {
         "session grant must auto-approve"
     );
 }
+
+#[tokio::test]
+async fn repository_preflight_requires_explicit_once_even_with_session_approval() {
+    let mut ctx = setup_ctx();
+    let mut mode = TuiMode::new();
+    mode.overlay_state.auto_approve_session = true;
+    let (tx, mut rx) = tokio::sync::oneshot::channel();
+    mode.on_model_update(
+        UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            tool_name: "repository_preflight".into(),
+            input_preview: "{}".into(),
+            response_tx: tx,
+        }),
+        &mut ctx,
+    );
+    assert_eq!(
+        rx.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    );
+    mode.on_user_input("2".into(), &mut ctx);
+    assert_eq!(rx.await, Ok(false));
+}

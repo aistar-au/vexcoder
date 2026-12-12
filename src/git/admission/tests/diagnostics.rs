@@ -54,3 +54,40 @@ async fn preflight_rejects_without_mutation(
         assert_eq!(actual.lines().collect::<Vec<_>>(), permitted);
     }
 }
+
+#[tokio::test]
+async fn operator_preflight_requires_a_live_approval_receiver() {
+    use crate::state::ConversationStreamUpdate;
+    use crate::tools::ToolOperator;
+    let dir = tempfile::tempdir().unwrap();
+    let operator = ToolOperator::new(dir.path().into());
+    let policy = FileApprovalPolicy::default();
+    let (_, request) = fixture(dir.path());
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+
+    let delivery = async {
+        let Some(ConversationStreamUpdate::ToolApprovalRequest(prompt)) = rx.recv().await else {
+            panic!("expected repository approval request");
+        };
+        prompt.response_tx.send(false).unwrap();
+    };
+    let (result, ()) = tokio::join!(
+        operator.verify_repository(&request, &policy, &tx, std::future::pending()),
+        delivery
+    );
+    assert_eq!(result, Err(Failure::Denied));
+    assert_eq!(
+        operator
+            .verify_repository(&request, &policy, &tx, std::future::ready(()))
+            .await,
+        Err(Failure::Cancelled)
+    );
+    assert!(rx.try_recv().is_err());
+    drop(rx);
+    assert_eq!(
+        operator
+            .verify_repository(&request, &policy, &tx, std::future::pending())
+            .await,
+        Err(Failure::Denied)
+    );
+}

@@ -21,7 +21,7 @@ mod tests;
 const DEFAULT_LOCAL_API_HOST: &str = "127.0.0.1";
 const DEFAULT_LOCAL_API_PORT: u16 = 6274;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum McpTransport {
     Stdio,

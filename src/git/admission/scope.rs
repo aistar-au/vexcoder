@@ -6,16 +6,24 @@ use crate::{
     state::ToolStatus,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(
+    Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub enum Operation {
     RepositoryRead,
     McpHandshake {
         server: PathBuf,
+        /// SHA-256 supplied by the trusted operator independently of workspace configuration.
+        sha256: [u8; 32],
         transport: McpTransport,
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(
+    Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct Scope {
     pub task: String,
     pub host: String,
@@ -23,10 +31,6 @@ pub struct Scope {
     pub repository: String,
     pub operation: Operation,
 }
-
-/// Consumed once. The approval owner supplies the exact trusted server path,
-/// independently of project MCP settings. Never construct from tool input.
-pub struct Approval(pub Scope);
 
 impl Failure {
     pub fn signal(self, tool_call_id: String) -> RuntimeSignal {
@@ -44,10 +48,10 @@ impl Failure {
 }
 
 /// Operator preflight only. This never authorizes a task mutation or registers a tool.
-pub async fn verify(
+pub(crate) async fn verify(
     cwd: &Path,
     scope: &Scope,
-    approval: Option<Approval>,
+    approval: Option<(Scope, tokio::sync::oneshot::Receiver<bool>)>,
     policy: &dyn ApprovalPolicy,
     cancel: impl Future<Output = ()>,
 ) -> Result<()> {
@@ -64,7 +68,7 @@ impl Tools {
         &self,
         cwd: &Path,
         scope: &Scope,
-        approval: Option<Approval>,
+        approval: Option<(Scope, tokio::sync::oneshot::Receiver<bool>)>,
         policy: &dyn ApprovalPolicy,
     ) -> Result<()> {
         if scope.host != HOST {
@@ -72,7 +76,6 @@ impl Tools {
         }
         self.host()?;
         if scope.task.trim().is_empty()
-            || approval.as_ref().map(|a| &a.0) != Some(scope)
             || policy.evaluate(Capability::Network) == PolicyAction::Deny
         {
             return Err(Failure::Denied);
@@ -86,7 +89,11 @@ impl Tools {
         }
         let server = match &scope.operation {
             Operation::RepositoryRead => None,
-            Operation::McpHandshake { server, transport } => {
+            Operation::McpHandshake {
+                server,
+                transport,
+                sha256,
+            } => {
                 if policy.evaluate(Capability::McpTool) == PolicyAction::Deny {
                     return Err(Failure::Denied);
                 }
@@ -102,9 +109,13 @@ impl Tools {
                 {
                     return Err(Failure::Transport);
                 }
-                Some(server)
+                Some((server, sha256))
             }
         };
+        let (bound, decision) = approval.ok_or(Failure::Denied)?;
+        if bound != *scope || decision.await != Ok(true) {
+            return Err(Failure::Denied);
+        }
         if self.git.is_none() {
             return Err(Failure::Git);
         }
@@ -134,8 +145,8 @@ impl Tools {
         if probe(cmd, Failure::Repository).await?.trim() != scope.repository {
             return Err(Failure::Repository);
         }
-        if let (Some(path), Some(secret)) = (server, token) {
-            McpRegistry::probe_stdio(path, &secret.0)
+        if let (Some((path, digest)), Some(secret)) = (server, token) {
+            McpRegistry::probe_stdio(path, digest, &secret.0)
                 .await
                 .map_err(|_| Failure::Transport)?;
         }
