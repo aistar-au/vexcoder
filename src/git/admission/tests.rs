@@ -23,7 +23,9 @@ test "$GH_HOST" = github.com
 if read -r line; then exit 2; fi
 echo "$*" >> calls
 case "$*" in
- "auth status --active --hostname github.com") echo "configured account operator"; test ! -f expired || { echo ghp_fixtureonly >&2; exit 1; } ;;
+ "auth status --active --hostname github.com") test ! -f absent || exit 4
+ echo "configured account operator"
+ test ! -f expired || { echo ghp_fixtureonly >&2; exit 1; } ;;
  "auth token --hostname github.com") cat credential ;;
  "api --hostname github.com user --jq .login")
  case "${GH_TOKEN-}:${GITHUB_TOKEN-}" in
@@ -33,6 +35,7 @@ case "$*" in
  esac ;;
  "api --hostname github.com repos/team/project --jq "*)
  test ! -f denied || exit 1
+ test ! -f mismatch || { echo team/other; exit 0; }
  echo team/project ;;
  *) touch unexpected; exit 1 ;;
 esac"#,
@@ -229,3 +232,5 @@ async fn doctor_reports_identity_of_effective_credential_without_disclosing_it()
         "secondaccount via GITHUB_TOKEN"
     );
 }
+
+mod diagnostics;
