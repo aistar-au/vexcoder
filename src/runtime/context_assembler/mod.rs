@@ -527,7 +527,7 @@ mod tests {
         init_git_repo(workspace.path());
 
         let file_path = workspace.path().join("slow.txt");
-        let original = "a line that will change\n".repeat(80_000);
+        let original = "before\n";
         fs::write(&file_path, original).expect("write original");
         run_git(workspace.path(), &["add", "."]);
         run_git(
@@ -542,10 +542,11 @@ mod tests {
                 "init",
             ],
         );
-        let changed = "different line to force large diff\n".repeat(80_000);
+        let changed = "after\n";
         fs::write(&file_path, changed).expect("write changed");
 
-        crate::test_support::test_set_var(&_lock, "VEX_CONTEXT_GIT_TIMEOUT_MS", "1");
+        // An expired budget tests the timeout path without racing Git against a clock.
+        crate::test_support::test_set_var(&_lock, "VEX_CONTEXT_GIT_TIMEOUT_MS", "0");
         let operator = ToolOperator::new(workspace.path().to_path_buf());
         let assembler = ContextAssembler::default().with_git_context(true);
         let ctx = assembler
@@ -556,11 +557,7 @@ mod tests {
 
         assert!(ctx.recent_diff.is_none());
         assert!(
-            rendered.contains("timed out"),
-            "render output must include timeout annotation: {rendered}"
-        );
-        assert!(
-            rendered.contains("git status timed out"),
+            rendered.contains("git status timed out after 0ms"),
             "render output must include status timeout annotation: {rendered}"
         );
     }

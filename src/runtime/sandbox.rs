@@ -679,30 +679,35 @@ mod tests {
 
     #[test]
     fn bubblewrap_mounts_common_toolchain_roots_and_path_entries() {
-        let _lock = crate::test_support::ENV_LOCK.blocking_lock();
-        let _path = crate::test_support::EnvRestore::capture(&_lock, "PATH");
-        let _cargo_home = crate::test_support::EnvRestore::capture(&_lock, "CARGO_HOME");
-        let _rustup_home = crate::test_support::EnvRestore::capture(&_lock, "RUSTUP_HOME");
+        const CHILD_ROOT: &str = "VEX_TEST_BWRAP_ROOT";
+        let Some(root) = std::env::var_os(CHILD_ROOT) else {
+            let temp = tempfile::tempdir().expect("tempdir");
+            let root = temp.path();
+            let path = std::env::join_paths([root.join("cargo-home/bin"), root.join("custom-bin")])
+                .expect("fixture PATH");
+            // libtest shares the parent environment with concurrent Git lookups.
+            let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+                .arg("bubblewrap_mounts_common_toolchain_roots_and_path_entries")
+                .env(CHILD_ROOT, root)
+                .env("CARGO_HOME", root.join("cargo-home"))
+                .env("RUSTUP_HOME", root.join("rustup-home"))
+                .env("PATH", path)
+                .output()
+                .expect("run isolated mount test");
+            assert!(output.status.success(), "{output:?}");
+            assert!(root.join("custom-bin").is_dir(), "child test did not run");
+            return;
+        };
 
-        let temp = tempfile::tempdir().expect("tempdir");
-        let workspace = temp.path().join("workspace");
-        let cargo_home = temp.path().join("cargo-home");
-        let cargo_bin = cargo_home.join("bin");
-        let rustup_home = temp.path().join("rustup-home");
-        let custom_bin = temp.path().join("custom-bin");
-
+        let root = PathBuf::from(root);
+        let workspace = root.join("workspace");
+        let cargo_home = root.join("cargo-home");
+        let rustup_home = root.join("rustup-home");
+        let custom_bin = root.join("custom-bin");
         fs::create_dir_all(&workspace).expect("workspace");
-        fs::create_dir_all(&cargo_bin).expect("cargo bin");
+        fs::create_dir_all(cargo_home.join("bin")).expect("cargo bin");
         fs::create_dir_all(&rustup_home).expect("rustup home");
         fs::create_dir_all(&custom_bin).expect("custom bin");
-
-        crate::test_support::test_set_var(&_lock, "CARGO_HOME", &cargo_home);
-        crate::test_support::test_set_var(&_lock, "RUSTUP_HOME", &rustup_home);
-        crate::test_support::test_set_var(
-            &_lock,
-            "PATH",
-            std::env::join_paths([cargo_bin.as_path(), custom_bin.as_path()]).expect("PATH"),
-        );
 
         let wrapped = super::BubblewrapSandbox::new(None)
             .wrap(CommandRequest {
