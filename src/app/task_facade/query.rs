@@ -69,29 +69,34 @@ pub fn facade_update_session_task_status(
 
     let state_dir = TaskState::state_dir_from(working_dir);
 
-    let Some((mut parent_state, existing)) =
-        TaskState::find_session_task_in_saved_states(working_dir, session_task_id)?
-    else {
-        return Err(SessionTaskStatusError::NotFound);
-    };
+    super::with_delegate_lock(&state_dir, || {
+        let Some((mut parent_state, existing)) =
+            TaskState::find_session_task_in_saved_states(working_dir, session_task_id)?
+        else {
+            return Err(SessionTaskStatusError::NotFound);
+        };
 
-    if !existing.lifecycle_state.is_live() {
-        return Err(SessionTaskStatusError::TransitionNotAllowed);
-    }
+        if !existing.lifecycle_state.is_live() {
+            return Err(SessionTaskStatusError::TransitionNotAllowed);
+        }
 
-    parent_state.update_session_task_status(session_task_id, new_status);
-    parent_state.save(&state_dir)?;
+        if new_status == SessionTaskStatus::Completed {
+            super::agents::verify_worktree_disposition(working_dir, &existing)?;
+        }
+        parent_state.update_session_task_status(session_task_id, new_status);
+        parent_state.save(&state_dir)?;
 
-    let updated = parent_state
-        .session_task(session_task_id)
-        .cloned()
-        .ok_or_else(|| anyhow::anyhow!("session task missing after save"))?;
+        let updated = parent_state
+            .session_task(session_task_id)
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("session task missing after save"))?;
 
-    let snapshot = session_task_to_rollup(updated);
-    if let Err(e) = write_projection_rollup(working_dir) {
-        tracing::warn!(error = ?e, "failed to write projection rollup after status update");
-    }
-    Ok(snapshot)
+        let snapshot = session_task_to_rollup(updated);
+        if let Err(e) = write_projection_rollup(working_dir) {
+            tracing::warn!(error = ?e, "failed to write projection rollup after status update");
+        }
+        Ok(snapshot)
+    })
 }
 
 #[tracing::instrument(skip(working_dir), fields(working_dir = %working_dir.display()))]

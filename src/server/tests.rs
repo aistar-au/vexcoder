@@ -19,3 +19,5 @@ mod phase_e;
 mod schema;
 mod teams;
 mod watch;
+
+mod fixtures;

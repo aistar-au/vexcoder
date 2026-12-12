@@ -1,3 +1,6 @@
+#[cfg(test)]
+pub(crate) mod git;
+
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, MutexGuard as AsyncMutexGuard};
 use std::sync::{Arc, Mutex};
 

@@ -54,7 +54,7 @@ Last reviewed: 2026-12-11 ([PR #447](https://github.com/aistar-au/vexcoder/pull/
 
 ## Earlier phase notes and remaining independent work
 
-Git/GitHub implementation: [#463](https://github.com/aistar-au/vexcoder/issues/463) is the ordered acceptance plan for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns timestamp/advisory retirement. The ADR-052/#450 evidence sequence is unchanged. Implementation and CI receipts remain pending.
+Git/GitHub implementation: [#463](https://github.com/aistar-au/vexcoder/issues/463) is the ordered acceptance plan for ADR-024/028/034/042. [#462](https://github.com/aistar-au/vexcoder/issues/462) owns timestamp/advisory retirement. The ADR-052/#450 evidence sequence is unchanged. Native worktree enforcement is being implemented under #464; acceptance and CI receipts remain pending.
 
 The entries below record the earlier roadmap and rollout phases. They are not an exhaustive current backlog. For the current source-integrity dependency sequence, the accepted source is [ADR-052](../adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) and [issue #450](https://github.com/aistar-au/vexcoder/issues/450).
 

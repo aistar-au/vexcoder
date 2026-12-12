@@ -218,3 +218,5 @@ fn facade_working_set_returns_envelope_without_caller_opening_sidecars() {
     );
     assert!(facade_working_set(dir.path(), "missing").unwrap().is_none());
 }
+
+mod worktree;

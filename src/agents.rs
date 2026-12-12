@@ -107,7 +107,7 @@ const WINDOWS_RESERVED_DEVICE_NAMES: &[&str] = &[
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
-fn is_filesystem_safe(name: &str) -> bool {
+pub(crate) fn is_filesystem_safe(name: &str) -> bool {
     if name.is_empty() || name == "." || name == ".." || name.ends_with([' ', '.']) {
         return false;
     }

@@ -15,6 +15,7 @@ members = ["reviewer"]
 }
 
 fn setup_team_router(temp: &std::path::Path) -> axum::Router {
+    crate::test_support::git::init_repo(temp);
     std::fs::create_dir_all(temp.join(".vex")).unwrap();
     std::fs::write(temp.join(".vex/agents.toml"), agents_toml_with_team()).unwrap();
     let mut config = Config::default_for_tui();

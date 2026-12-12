@@ -21,7 +21,7 @@ fn make_team(name: &str, members: &[&str], scheduler: TeamScheduler) -> TeamDefi
 
 fn setup_orchestrator() -> (tempfile::TempDir, SubtaskOrchestrator) {
     let dir = tempfile::tempdir().unwrap();
-    let orchestrator = SubtaskOrchestrator::new(dir.path());
+    let orchestrator = SubtaskOrchestrator::new(dir.path(), dir.path());
     (dir, orchestrator)
 }
 

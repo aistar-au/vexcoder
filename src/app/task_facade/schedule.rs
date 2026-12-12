@@ -64,7 +64,7 @@ pub fn facade_schedule_team(
 
         run_delegate_race_hook();
 
-        let orchestrator = SubtaskOrchestrator::new(&state_dir);
+        let orchestrator = SubtaskOrchestrator::new(working_dir, &state_dir);
         let decomp =
             orchestrator.schedule_team(parent_task_id, team, &config.agent_profiles, prompt)?;
 
@@ -86,7 +86,7 @@ pub fn facade_poll_join(
     parent_task_id: &str,
 ) -> Result<Option<FacadeJoinOutcome>> {
     let state_dir = TaskState::state_dir_from(working_dir);
-    let orchestrator = SubtaskOrchestrator::new(&state_dir);
+    let orchestrator = SubtaskOrchestrator::new(working_dir, &state_dir);
     let Some(outcome) = orchestrator.poll_fan_out_join(parent_task_id)? else {
         return Ok(None);
     };
