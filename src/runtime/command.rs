@@ -137,6 +137,8 @@ impl CommandHandle {
 pub enum UnsupportedCapability {
     #[error("Windows agent PTY is unavailable under the restricted standard-stream policy")]
     WindowsAgentPty,
+    #[error("Agent PTY denied by the requested standard-stream policy")]
+    PolicyDenied,
 }
 
 pub struct PtySession {
@@ -159,11 +161,33 @@ pub trait CommandRunner: Send + Sync {
     fn attach_pty(&self, req: CommandRequest) -> Result<PtySession>;
 }
 
-pub struct DefaultCommandRunner;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PtyPolicy {
+    PlatformDefault,
+    PipesOnly,
+}
+
+pub struct DefaultCommandRunner {
+    pty_policy: PtyPolicy,
+}
 
 impl DefaultCommandRunner {
     pub fn new() -> Self {
-        Self
+        Self::with_pty_policy(PtyPolicy::PlatformDefault)
+    }
+
+    pub fn with_pty_policy(pty_policy: PtyPolicy) -> Self {
+        Self { pty_policy }
+    }
+
+    fn admit_pty<T>(&self, launch: impl FnOnce() -> Result<T>) -> Result<T> {
+        if cfg!(windows) {
+            return Err(UnsupportedCapability::WindowsAgentPty.into());
+        }
+        if self.pty_policy == PtyPolicy::PipesOnly {
+            return Err(UnsupportedCapability::PolicyDenied.into());
+        }
+        launch()
     }
 }
 
@@ -300,47 +324,53 @@ impl CommandRunner for DefaultCommandRunner {
         handle.cancel()
     }
 
-    // ADR-054 restricted matrix. Reject before allocating a console or starting a child.
-    #[cfg(windows)]
-    fn attach_pty(&self, _req: CommandRequest) -> Result<PtySession> {
-        Err(UnsupportedCapability::WindowsAgentPty.into())
-    }
-
-    #[cfg(not(windows))]
     fn attach_pty(&self, req: CommandRequest) -> Result<PtySession> {
-        let pty_system = native_pty_system();
-        let pair = pty_system
-            .openpty(PtySize {
-                rows: 24,
-                cols: 80,
-                pixel_width: 0,
-                pixel_height: 0,
-            })
-            .context("Failed to open PTY")?;
-
-        let mut cmd = CommandBuilder::new(&req.program);
-        for arg in &req.args {
-            cmd.arg(arg);
-        }
-        if let Some(working_dir) = &req.working_dir {
-            validate_working_dir(working_dir)?;
-            cmd.cwd(working_dir);
-        }
-        let pty_process = pair
-            .slave
-            .spawn_command(cmd)
-            .context("Failed to spawn command in PTY")?;
-
-        let reader = pair
-            .master
-            .try_clone_reader()
-            .context("Failed to clone reader")?;
-
-        Ok(PtySession {
-            reader,
-            _pty_process: pty_process,
+        self.admit_pty(|| {
+            #[cfg(windows)]
+            {
+                let _ = req;
+                Err(UnsupportedCapability::WindowsAgentPty.into())
+            }
+            #[cfg(not(windows))]
+            open_native_pty(req)
         })
     }
+}
+
+#[cfg(not(windows))]
+fn open_native_pty(req: CommandRequest) -> Result<PtySession> {
+    let pty_system = native_pty_system();
+    let pair = pty_system
+        .openpty(PtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .context("Failed to open PTY")?;
+
+    let mut cmd = CommandBuilder::new(&req.program);
+    for arg in &req.args {
+        cmd.arg(arg);
+    }
+    if let Some(working_dir) = &req.working_dir {
+        validate_working_dir(working_dir)?;
+        cmd.cwd(working_dir);
+    }
+    let pty_process = pair
+        .slave
+        .spawn_command(cmd)
+        .context("Failed to spawn command in PTY")?;
+
+    let reader = pair
+        .master
+        .try_clone_reader()
+        .context("Failed to clone reader")?;
+
+    Ok(PtySession {
+        reader,
+        _pty_process: pty_process,
+    })
 }
 
 impl PtySession {
@@ -461,8 +491,8 @@ mod tests {
     }
 }
 
-#[cfg(all(test, windows))]
-mod windows_pty {
+#[cfg(all(test, any(unix, windows)))]
+mod restricted_pty {
     use super::*;
     use std::net::TcpListener;
 
@@ -473,6 +503,7 @@ mod windows_pty {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let port = listener.local_addr().unwrap().port();
+        #[cfg(windows)]
         let request = || CommandRequest {
             program: "powershell.exe".into(),
             args: vec![
@@ -488,14 +519,54 @@ mod windows_pty {
             ],
             working_dir: Some(dir.path().to_owned()),
         };
-        let runner = DefaultCommandRunner;
+        #[cfg(unix)]
+        let request = || CommandRequest {
+            program: "bash".into(),
+            args: vec![
+                "--noprofile".into(),
+                "--norc".into(),
+                "-ec".into(),
+                format!(
+                    "echo yes > launched; echo ping > /dev/tcp/127.0.0.1/{port}; printf out-marker; printf err-marker >&2"
+                ),
+            ],
+            working_dir: Some(dir.path().to_owned()),
+        };
+        #[cfg(unix)]
+        let (runner, reason) = (
+            DefaultCommandRunner::with_pty_policy(PtyPolicy::PipesOnly),
+            UnsupportedCapability::PolicyDenied,
+        );
+        #[cfg(windows)]
+        let (runner, reason) = (
+            DefaultCommandRunner::new(),
+            UnsupportedCapability::WindowsAgentPty,
+        );
+        let mut launches = 0;
+        let mut launch = || {
+            launches += 1;
+            Ok(())
+        };
+        let denied = runner.admit_pty(&mut launch).unwrap_err();
+        assert_eq!(
+            denied.downcast_ref::<UnsupportedCapability>(),
+            Some(&reason)
+        );
+        assert_eq!(launches, 0);
+        #[cfg(unix)]
+        {
+            DefaultCommandRunner::new()
+                .admit_pty(|| {
+                    launches += 1;
+                    Ok(())
+                })
+                .unwrap();
+            assert_eq!(launches, 1);
+        }
         let Err(error) = runner.attach_pty(request()) else {
             panic!("restricted PTY request returned a session")
         };
-        assert_eq!(
-            error.downcast_ref::<UnsupportedCapability>(),
-            Some(&UnsupportedCapability::WindowsAgentPty)
-        );
+        assert_eq!(error.downcast_ref::<UnsupportedCapability>(), Some(&reason));
         assert!(!marker.exists());
         assert_eq!(
             listener.accept().unwrap_err().kind(),
