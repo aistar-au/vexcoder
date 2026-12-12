@@ -104,7 +104,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 411 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
 | 94 | `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
 | 95 | `adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md> |
-| 96 | `adr/ADR-README.md` | 99 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
+| 96 | `adr/ADR-README.md` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
 | 97 | `adr/completed/ADR-001-tdm-agentic-checklist-strategy.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-001-tdm-agentic-checklist-strategy.md> |
 | 98 | `adr/completed/ADR-002-lexical-path-normalization.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-002-lexical-path-normalization.md> |
 | 99 | `adr/completed/ADR-003-dual-protocol-api-auto-detection.md` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-003-dual-protocol-api-auto-detection.md> |

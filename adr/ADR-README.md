@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+Amended ADRs target ≤250 words counted across the whole file (wc -w, including headings, metadata and references).
+
 ADR files follow the format: `ADR-XXX-<slug>.md`. Records under active maintenance live in `adr/`. Implementation-complete ADRs may remain in `adr/` until archival is finished; archived completed records live in `adr/completed/`. A numbered decision has exactly one primary file across both directories. Separately named `ADR-XXX-amendment-*.md` files may accompany that decision.
 
 Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For the current internal API and Ratatui acceptance requirements, follow [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) / [#450](https://github.com/aistar-au/vexcoder/issues/450) and [ADR-053](ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md) / [#449](https://github.com/aistar-au/vexcoder/issues/449). These records are active until their executable acceptance checks pass.
