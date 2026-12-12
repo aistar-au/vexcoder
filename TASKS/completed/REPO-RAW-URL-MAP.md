@@ -21,7 +21,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 10 | `.github/workflows/docs-build.yml` | 46 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build.yml> |
 | 11 | `.github/workflows/hosted-agent-setup-checks.yml` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/hosted-agent-setup-checks.yml> |
 | 12 | `.github/workflows/nightly.yml` | 78 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/nightly.yml> |
-| 13 | `.github/workflows/release.yml` | 512 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
+| 13 | `.github/workflows/release.yml` | 515 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
 | 14 | `.github/workflows/version-bump.yml` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/version-bump.yml> |
 | 15 | `.gitignore` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitignore> |
 | 16 | `AGENTS.md` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
