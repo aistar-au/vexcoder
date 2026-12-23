@@ -4,7 +4,7 @@
 
 Source links are pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). Contract sections refer to REF-04 at [34653600674ab74b950e0e006300710dc1881bac](https://github.com/aistar-au/vexcoder/blob/34653600674ab74b950e0e006300710dc1881bac/TASKS/REF-04-runtime-contract.md). The props server is pinned to `b73db588ec6e54fec6a08850c596d951e0731901`.
 
-REF-04 covers hosts with 16 to 32 GB. This file sets the smaller target: one host with 16 GB that runs the model server, Vexcoder, an editor and the project's builds, with no internet inference. It wins over REF-04 only for the rows in section 2. Everything else in REF-04 stands.
+REF-04 covers hosts with 16 to 32 GB. This file sets the smaller target: one host with 16 GB that runs the model server, Vexcoder, an editor and the project's builds, with no internet inference. It wins over REF-04 only for the rows in section 2. Everything else in REF-04 stands. 16 GB is the floor. On larger hosts Vexcoder scales up by itself, as section 3.4 describes.
 
 - **Source**: read at the pin. **Run**: executed for this review. **Report**: stated by users or maintainers upstream. **Planning value**: chosen here and not measured.
 - No model was run for this file. Section 8 lists the receipts that are still needed.
@@ -27,7 +27,7 @@ The direction of REF-04 holds: one ingress, one owner per task, a fixed prompt s
 
 ## 2. Decisions
 
-D1, D5, D6 and D7 are corrections. **D2, D3 and D4 change what users see and extend the 20 choices of REF-04 section 3. They are proposed.** Merging this file accepts them. If the owner rejects one, delete its row and its test. No other row depends on it.
+D1, D5, D6 and D7 are corrections. **D2, D3, D4 and D8 change what users see. D8 also changes C8 above 16 GB. They extend the 20 choices of REF-04 section 3. They are proposed.** Merging this file accepts them. If the owner rejects one, delete its row and its test. No other row depends on it.
 
 | ID | Decision | Replaces | Patch | Test |
 | --- | --- | --- | --- | --- |
@@ -38,10 +38,11 @@ D1, D5, D6 and D7 are corrections. **D2, D3 and D4 change what users see and ext
 | D5 | `is_local_endpoint_url` matches on `Url::host()` and not on `host_str()`. IPv6 loopback, link-local and unique-local addresses become local | Nothing. New | P08a | `plan_08_ipv6_loopback` |
 | D6 | A refused prompt is a typed error, `ContextExceeded`, read from the whole body | 4.1, "Overflow answer", how it is read | P08a | `plan_08_budget` |
 | D7 | `VEX_CONTEXT_TOKENS` is the window when the server reports none. When the server reports one, the smaller wins | 4.1, "Unknown window" | P08a | `plan_08_budget` |
+| D8 | Without `VEX_CONTEXT_TOKENS`, the ceiling follows the memory of the host: 16,384 at 16 GB, 32,768 from 24 GB, 65,536 from 48 GB. Section 3.4 | C8, the fixed default ceiling | P08a | `plan_08_host_scale` |
 
 **Unchanged, checked for this host**
 
-- The default ceiling stays 16,384 (C8) and the minimum 2,048 (C9). A lower ceiling frees no memory.
+- At 16 GB the default ceiling stays 16,384 (C8) and the minimum 2,048 (C9). A lower ceiling frees no memory.
 - The local read timeout stays [600 seconds](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/net/http_client.rs#L6). It counts silence and not total time. Chat-compat requests already ask for progress events, which end the silence during a long prompt.
 - Exact token count routes stay unused. The ratio corrects itself from the first response.
 - No quantized cache, disk cache or context shift is required or assumed.
@@ -99,18 +100,82 @@ Add `total_slots: u32` to `LocalServerProps` and `ServerInfo` in [mod.rs](https:
 | `total_slots > 1` | `The model server has 4 slots. Vexcoder uses one. On a 16 GB host start it with --parallel 1.` |
 | No window reported and no setting | `The model server reports no context size. Using 4096. Set VEX_CONTEXT_TOKENS to the size it was started with.` |
 | Reported window above the ceiling, no setting | `The model server has 32768 tokens. Using 16384. A smaller --ctx-size frees memory.` |
+| Reported window below half the ceiling, server on this host, 22 GiB or more | `This host has 31 GiB. The model server may have room for --ctx-size 32768.` |
+| Host memory below 14 GiB | `This host has 7 GiB. Vexcoder is tuned for 16 GB or more.` |
 
 `--cache-ram` is not visible in `/props`, so only the document covers it.
 
+### 3.4 Scaling up from the floor (D8)
+
+At startup Vexcoder reads the memory of the host once and picks the ceiling. The user sets nothing. The effective window is the smaller of this ceiling and the window the server reports, so a larger host never sends more than the server accepts.
+
+| Host | Memory read | Ceiling | Kept for the rest | Suggested `--ctx-size` | Largest weights at that size |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| **16 GB, the floor** | Below 22 GiB, or unknown | 16,384 | 5 GiB | 8,192 | 8.8 GiB |
+| 24 GB | 22 to 44 GiB | 32,768 | 6 GiB | 32,768 | 12.5 GiB |
+| 32 GB | 22 to 44 GiB | 32,768 | 8 GiB | 32,768 | 18.5 GiB |
+| 48 GB | 44 GiB or more | 65,536 | 12 GiB | 65,536 | 26.0 GiB |
+| 64 GB or more | 44 GiB or more | 65,536 | 16 GiB | 65,536 | 38.0 GiB |
+
+The weights use the formula and the example cache of 3.1, with 0.25 GiB for Vexcoder. All limits here are planning values. The model server's share stays at or below 75 percent of the host in every row.
+
+**Follows by itself** from the window, with no further setting:
+
+| Part | At 8,192 | At 16,384 | At 32,768 and above |
+| --- | --- | --- | --- |
+| Prompt, output and cut size | Section 4 | Section 4 | Section 4 |
+| One tool result | 704 to 832 | 1,408 to 1,792 | 2,048, the maximum |
+| Advertised tools and system text | Six tools, short text | All, full text | All, full text |
+| Project instructions and notes | One eighth of the prompt | Same | Same |
+
+**Does not follow**
+
+- The server's own window. Vexcoder does not start or restart the server. It prints the suggestion of 3.3, and the user changes `--ctx-size`.
+- Parallel requests. One permit at every size (D1), because memory for a second window is better spent on the first.
+- The process limits of REF-04 4.6.
+
+**Rules**
+
+1. `VEX_CONTEXT_TOKENS` always replaces the ceiling, up or down. Above 65,536 it is the only way.
+2. Use the host's memory only when the model endpoint is loopback. For any other address, private networks included, the ceiling is 16,384, because the memory belongs to another machine.
+3. Read memory with `sysinfo` 0.38.4 (MIT), `default-features = false`, feature `system`. It is already in `Cargo.lock` through `human-panic`, so it adds a direct dependency and no new package. Declare it in `[workspace.dependencies]` and inherit it. Use the container's limit when it is lower.
+4. Read it once per process. Nothing changes size during a task because free memory changed, since a new window or tool set would lose the reused prompt start.
+
+`plan_08_host_scale` passes memory values as arguments and covers: every row, unknown memory, a private network address on a 64 GB host, a server window below the ceiling, and a setting above and below it.
+
 ## 4. Budget module
 
-This replaces `src/runtime/model_budget.rs` in the prototype, which has no ceiling, minimum, ratio or typed refusal. **Run**: it compiles as shown and its tests pass for the values in this section. The tests move with it.
+This replaces `src/runtime/model_budget.rs` in the prototype, which has no ceiling, host scale, minimum, ratio or typed refusal. **Run**: it compiles as shown and its tests pass for the values in this section. The tests move with it.
 
 ```rust
 pub(crate) const ASSUMED_WINDOW: usize = 4_096;
 pub(crate) const MINIMUM_WINDOW: usize = 2_048;
 pub(crate) const COMPACT_WINDOW: usize = 8_192;
-pub(crate) const DEFAULT_CEILING: usize = 16_384;
+/// The floor of the scale: hosts with 16 GB, and servers on another machine.
+pub(crate) const BASE_CEILING: usize = 16_384;
+
+/// Default ceiling for a model server on this host. `total_mib` is 0 when it is unknown.
+pub(crate) fn host_ceiling(total_mib: u64) -> usize {
+    match total_mib / 1024 {
+        0..22 => BASE_CEILING,
+        22..44 => 32_768,
+        _ => 65_536,
+    }
+}
+
+/// Physical memory, or the container's limit when that is lower.
+pub(crate) fn host_memory_mib() -> u64 {
+    let mut system = sysinfo::System::new();
+    system.refresh_memory();
+    let physical = system.total_memory();
+    let limit = system.cgroup_limits().map_or(physical, |c| c.total_memory);
+    let bytes = if limit == 0 {
+        physical
+    } else {
+        physical.min(limit)
+    };
+    bytes / (1024 * 1024)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ModelBudget {
@@ -126,14 +191,16 @@ pub(crate) struct WindowTooSmall(pub usize);
 
 impl ModelBudget {
     /// `reported` is 0 when the server names no window. `setting` is `VEX_CONTEXT_TOKENS`.
+    /// `ceiling` is `host_ceiling`, or `BASE_CEILING` when the server is not on this host.
     pub(crate) fn resolve(
         reported: usize,
         setting: Option<usize>,
+        ceiling: usize,
         requested_output: usize,
     ) -> Result<Self, WindowTooSmall> {
         let window = match reported {
             0 => setting.unwrap_or(ASSUMED_WINDOW),
-            known => known.min(setting.unwrap_or(DEFAULT_CEILING)),
+            known => known.min(setting.unwrap_or(ceiling)),
         };
         if window < MINIMUM_WINDOW {
             return Err(WindowTooSmall(window));
@@ -207,12 +274,15 @@ impl ContextExceeded {
 | 8,192 | 4,096 | 2,048 | 5,632 | 3,942 | 704 |
 | 16,384 | 1,024 | 1,024 | 14,336 | 10,035 | 1,792 |
 | 16,384 | 4,096 | 4,096 | 11,264 | 7,884 | 1,408 |
+| 32,768 | 4,096 | 4,096 | 26,624 | 18,636 | 2,048 |
+| 65,536 | 4,096 | 4,096 | 57,344 | 40,140 | 2,048 |
 
 **Where each value lives**
 
 | Value | Owner | Changes |
 | --- | --- | --- |
 | Reported window, slots | `ApiClient::server_info` | Discovery, a refused prompt |
+| Ceiling | `ApiClient`, set in its constructor | Never |
 | `ModelBudget` | Computed by `ApiClient::budget()`. Not stored | With the window |
 | Tool set and system text | `ApiClient`, chosen with `budget().compact()` | Only when the window crosses 8,192 |
 | `TokenRatio` | `ConversationManager`, one per task | After each response with usage. Reset when the model name changes |
@@ -266,7 +336,7 @@ One pull request, seven commits, in this order. Each compiles and passes the gat
 | # | Files | Do | Done when |
 | ---: | --- | --- | --- |
 | 1 | `src/util.rs`, `models/local-*.toml` | D5 and D3 | `plan_08_ipv6_loopback`: `http://[::1]:8080/v1`, `http://[fe80::1]:8080` and `http://[fd00::1]:8080` are local, `http://[2001:db8::1]:8080` is not. `plan_08_local_profiles`: both files load with no stop text |
-| 2 | `src/runtime/model_budget.rs`, `src/runtime.rs`, `src/config.rs`, `src/config/load/` | Section 4, `context_tokens` and `VEX_CONTEXT_TOKENS` (2,048 or more, else a configuration error) | The unit tests of section 4 pass |
+| 2 | `src/runtime/model_budget.rs`, `src/runtime.rs`, `src/config.rs`, `src/config/load/`, `Cargo.toml` | Sections 3.4 and 4, `context_tokens` and `VEX_CONTEXT_TOKENS` (2,048 or more, else a configuration error) | The unit tests of section 4 and `plan_08_host_scale` pass |
 | 3 | `src/api/client/mod.rs`, `src/api/client/tools.rs`, `src/api/logging.rs` | `budget()`*, `advertised_for_local`*, `COMPACT_SYSTEM_PROMPT`*, section 5 fields, `ContextExceeded`, `total_slots` | `plan_08_reasoning_limit` reads the JSON body for 0, 512 and 4,096 in both protocols. A non-local body is the same bytes as before |
 | 4 | `src/runtime/context.rs`, `src/app/facade.rs`, `src/batch_mode.rs` | Discovery before the first request on all three surfaces, startup notes, index on first use | One `/props` request per process and surface. The API uses the reported window (S4) |
 | 5 | `src/state/conversation/results.rs`*, `state.rs`, `history.rs` | `ResultStore`*, `local_result`*, `request_messages`* | Result cases of REF-04 4.9 |
@@ -297,6 +367,8 @@ These need hardware and a model, so an implementer cannot replace them with a mo
 | 5 | Row 1 with the server's default options | Same as rows 1 and 2 | None. It shows what 3.2 saves |
 
 The limit of 1,500 in row 1 is a planning value: one result of at most 832 tokens, the call and the template text. Use a model with ordinary attention for it. A model with sliding-window or recurrent layers can reuse a changed prompt only from a server checkpoint, so record such a model separately.
+
+Row 1 on a host with 32 GB or more checks D8. It is wanted, and it does not block P08a.
 
 Write to each receipt: machine, system version, server revision, model file with size and SHA-256, full start command, and Vexcoder commit. If row 1 or 2 fails, change the window in 3.2 first and not the formulas in section 4.
 
