@@ -1,4 +1,4 @@
-use crate::runtime::{EditLoop, UiUpdate};
+use crate::runtime::{EditLoop, PulseOutcome, UiUpdate};
 use crate::state::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, StreamBlock};
 use crate::types::{Content, ContentBlock};
 use crate::usage::{PulseTokens, SessionTokens, estimate_tokens};
@@ -105,13 +105,11 @@ impl RuntimeContext {
             let mut textual_block_by_index =
                 std::collections::HashMap::<usize, crate::api::stream::StreamTextNormaliser>::new();
             let mut normaliser = crate::api::stream::StreamTextNormaliser::new();
-            let mut cancelled = false;
 
             loop {
                 tokio::select! {
                     _ = turn_cancel.cancelled() => {
                         send_handle.abort();
-                        cancelled = true;
                         break;
                     }
                     update = delta_rx.recv() => {
@@ -123,27 +121,38 @@ impl RuntimeContext {
                 }
             }
 
-            if !cancelled {
+            // An abort can race a worker that has already committed its answer.
+            // The join result decides which outcome and usage to publish.
+            let send_result = send_handle.await;
+            if send_result.is_ok() {
+                while let Ok(update) = delta_rx.try_recv() {
+                    forward_conversation_update(
+                        update,
+                        &mut textual_block_by_index,
+                        &mut normaliser,
+                        &tx,
+                    );
+                }
                 for (index, mut normaliser) in textual_block_by_index.drain() {
                     emit_normalised_chunks(normaliser.finish(), Some(index), &tx);
                     let _ = tx.send(UiUpdate::StreamBlockComplete { index });
                 }
             }
 
-            let send_result = if cancelled {
-                None
-            } else {
-                Some(send_handle.await)
-            };
+            if let Err(error) = &send_result {
+                let outcome = if error.is_cancelled() {
+                    PulseOutcome::Cancelled
+                } else {
+                    PulseOutcome::Failed {
+                        message: error.to_string(),
+                    }
+                };
+                conversation.lock().await.abandon_pulse(outcome);
+            }
 
             set_runtime_prompt(&conversation, None).await;
 
-            if cancelled {
-                let _ = tx.send(UiUpdate::PulseComplete);
-                return;
-            }
-
-            match send_result.expect("non-cancelled pulse must await send_handle") {
+            match send_result {
                 Ok((Ok(response_text), turn_tokens)) => {
                     let recorded =
                         normalize_turn_tokens(&input_for_estimate, &response_text, turn_tokens);
