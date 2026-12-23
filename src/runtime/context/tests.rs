@@ -8,6 +8,8 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+mod early_stop;
+
 #[tokio::test]
 async fn start_pulse_dispatches_stream_delta_and_completion() {
     let (tx, mut rx) = mpsc::unbounded_channel();

@@ -10,7 +10,7 @@ use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
 use crate::tool_preview::ReadFileRollupCache;
 use crate::tools::ToolOperator;
-use crate::types::{ApiMessage, Content, StreamChunkMetadata};
+use crate::types::{ApiMessage, Content, ContentBlock, StreamChunkMetadata};
 use crate::usage::PulseTokens;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -385,6 +385,35 @@ impl ConversationManager {
             self.condenser.finish_turn(doc, outcome, tokens, now);
         }
         self.tool_call_started_at.clear();
+    }
+
+    /// Closes a pulse whose worker stopped before it could finish. The worker
+    /// adds the results of a round together, so its calls are all unanswered
+    /// when the last message still holds them.
+    pub(crate) fn abandon_pulse(&mut self, outcome: PulseOutcome) {
+        self.finish_turn_doc(outcome, PulseTokens::default());
+        let Some(Content::Blocks(blocks)) = self.api_messages.last().map(|last| &last.content)
+        else {
+            return;
+        };
+        let answers: Vec<_> = blocks
+            .iter()
+            .filter_map(|block| match block {
+                ContentBlock::ToolUse { id, .. } => Some(ContentBlock::ToolResult {
+                    tool_use_id: id.clone(),
+                    content: "Cancelled before a result was recorded".to_string(),
+                    is_error: true,
+                }),
+                _ => None,
+            })
+            .collect();
+        if !answers.is_empty() {
+            self.api_messages.push(ApiMessage {
+                role: "user".to_string(),
+                content: Content::Blocks(answers),
+                cache_hint: None,
+            });
+        }
     }
 
     pub(super) fn apply_doc_delta(&mut self, signal: RuntimeSignal) -> TaskMutationSummary {
