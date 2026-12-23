@@ -2,14 +2,14 @@
 
 **Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Checklist](REF-02-runtime-implementation-checklist.md) · [Probe receipts](../tests/fixtures/runtime_audit/README.md) · [Upstream decisions](REF-03-upstream.md) · [Acceptance](#acceptance)
 
-[0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) is the implementation base for every source link unless a candidate SHA appears. Each link covers the named function or declaration. All signatures, limits, tests and removals below are proposals. **Measured** means a recorded run. **Source** means inspection at the pin. **Hypothesis** identifies an effect requiring a new experiment.
+[0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) is the implementation base for every source link unless a candidate SHA appears. Each link covers the named function or declaration. All signatures, limits, tests and removals below are proposals. [REF-04](REF-04-runtime-contract.md) settles what this plan left open and wins wherever the two differ. Lines marked **Amended** name each case. **Measured** means a recorded run. **Source** means inspection at the pin. **Hypothesis** identifies an effect requiring a new experiment.
 
 ## Step 1. Freeze the inputs
 
 - [ ] Check [all Rust paths](../tests/fixtures/runtime_spec/production.tsv), [resolved dependencies](../tests/fixtures/runtime_spec/dependencies.tsv), [compiler call sites](../tests/fixtures/runtime_spec/calls.tsv) and [coverage limits](REF-03-upstream.md#coverage). Record changed owners on a new base before applying this plan.
 - [ ] Use [the verified clean checkout](../tests/fixtures/runtime_audit/README.md#3-reproduce-from-the-remote) as the failing control. Preserve its six historical probes. Port assertions into the tests below without renaming existing tests.
 - [ ] Integrate #490 identity changes before P03 and #492 native status before P13. Use #493 preflight before P11 and #494 projection before P07. Apply #494 relative to `1882d12c` after refreshing against #493. Regenerate the inventory once. #491 can remain separate. Use these as source prerequisites only. Keep #493’s v1 shape changes off the integration branch. Port the scope and preflight implementation and publish the scope only through P11. Apply #494’s projection changes without the separate batch normalizer.
-- [ ] Apply P01–P18 in order, then P19 and P20. Keep unqualified operations unavailable. Every patch includes its test and removes the replaced write in the same change. On divergence, keep the prior release active, retain the first mismatching frame and revert the full patch on the feature branch. Never rerun a mutation to compare two implementations.
+- [ ] Follow [the landing order](REF-04-runtime-contract.md#15-landing-order), which replaces the numeric order. Keep unqualified operations unavailable. Every patch includes its test and removes the replaced write in the same change. On divergence, keep the prior release active, retain the first mismatching frame and revert the full patch on the feature branch. Never rerun a mutation to compare two implementations.
 
 ## Current production paths
 
@@ -26,6 +26,8 @@
 
 ### P01. Scope read anchors to the active pulse
 
+**Amended** · [REF-04 section 12](REF-04-runtime-contract.md#12-remaining-patches) fixes the ledger limits and drops the length and time fingerprint.
+
 **Measured** · #463 #469 · [shared read assertion](../tests/fixtures/runtime_audit/results.txt#L15-L19) · [Upstream ownership](REF-03-upstream.md#ownership)
 
 - [ ] Replace [global_pulse_ledger · src/tools/pulse_ledger.rs:27–30](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/pulse_ledger.rs#L27-L30) and the global clear at [send_message_with_policy · src/state/conversation/send_message.rs:20–908](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L20-L908) with a fresh `Arc<Mutex<PulseLedger>>` in [ToolOperator · src/tools/operator/mod.rs:13–16](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/mod.rs#L13-L16) for each accepted pulse. Implement `ToolOperator::for_pulse(&self) -> Self` using the existing roots and a new empty ledger. Worker clones share only that pulse. A late worker retains its old handle.
@@ -33,6 +35,8 @@
 - [ ] **Test** `plan_01_anchors` in `src/state/conversation/tests/edit_location_probe.rs`. Barrier two operators over the same three-match file. B must fail both before and after A reads. Reset B before any write and verify A’s anchor still resolves. Only B’s own read enables its edit. After B writes equal-length replacement bytes, A’s stale selection must fail.
 
 ### P02. Remove the second completion write
+
+**Amended** · Not needed once P04 lands. [REF-04 section 12](REF-04-runtime-contract.md#12-remaining-patches).
 
 **Measured** · #453 · [two entries for one input](../tests/fixtures/runtime_audit/results.txt#L27-L32) · [Upstream ownership](REF-03-upstream.md#ownership)
 
@@ -44,6 +48,8 @@
 
 ### P03. Correlate operations and validate wire input
 
+**Amended** · [REF-04 section 5](REF-04-runtime-contract.md#5-one-api-from-two-protocols-p03-p05) fixes where strict JSON applies.
+
 **Measured** · #451 #452 #456 · [pulse 2](../tests/fixtures/runtime_audit/results.txt#L21-L26) · [schema mismatch](../tests/fixtures/runtime_audit/schemas.txt) · [Upstream wire](REF-03-upstream.md#wire)
 
 - [ ] Keep [RuntimeEnvelope · src/runtime/json_handoff.rs:29–50](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff.rs#L29-L50) and [RuntimeRequest · src/runtime/json_handoff.rs:209–242](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff.rs#L209-L242) as the v1 boundary. In [start_pulse · src/runtime/json_handoff.rs:357–370](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff.rs#L357-L370) reset `next_seq = 1` at each new pulse. Replace the saturating increment in [next_envelope_with_source · src/runtime/json_handoff.rs:757–779](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff.rs#L757-L779) with a checked counter. Return `Result<RuntimeEnvelope, OrderError>` from the allocator. Propagate `?` through emitters and their callers, mapping exhaustion to `OrderError::Exhausted` before reuse. Reserve the last two available sequence numbers for failure and end. Match task and expected next sequence in [decode_frame_payload · src/api/stream/sse_framing.rs:94–163](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/stream/sse_framing.rs#L94-L163). The [gap probe](../tests/fixtures/runtime_spec/baseline.txt#L22-L24) accepted sequence 3 immediately after 1. Require `PulseStart` at sequence 1 for each new stream. After an end accept only the next pulse’s start. Resume initializes the cursor explicitly. Enforce unique frame IDs and previously accepted parents in the same pulse.
@@ -53,6 +59,8 @@
 - [ ] **Test** `plan_03_wire` in `src/server/tests/schema.rs`. Serialize every signal and request variant through the served schema. Compare Rust and Python decisions on valid dates, bad dates, duplicates, gaps, future parents, mixed tasks, a second pulse and provider data containing nested protocol names. Two calls with equal bytes and reverse completions must preserve start order and identity. Verify an external ID that looks local never consumes a pending call.
 
 ### P04. Make one task the writer
+
+**Amended** · [REF-04 sections 6](REF-04-runtime-contract.md#6-order-of-events-p04) and [7](REF-04-runtime-contract.md#7-the-pulse-worker-p04-p06) replace the interface, log size, frame reserve and disk segments below.
 
 **Source** · #450 #453 #495 · [ConversationManager · src/state/conversation/state.rs:85–108](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/state.rs#L85-L108) owns an optional document. [apply_runtime_signal · src/runtime/task_document/condenser.rs:79–380](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/task_document/condenser.rs#L79-L380) currently leaves starts, validation, usage and argument deltas incomplete. [PulseEntry · src/runtime/task_document/model.rs:80–122](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/task_document/model.rs#L80-L122) drops typed result evidence. [Upstream ownership](REF-03-upstream.md#ownership)
 
@@ -74,6 +82,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 
 ### P05. Separate provisional text from private data
 
+**Amended** · [REF-04 section 5](REF-04-runtime-contract.md#5-one-api-from-two-protocols-p03-p05) drops reasoning at the ingress and replaces the `Visibility` enum. The finding was then measured: main publishes reasoning as answer text. The same section locks the ingress boundary with two guards and a control, removes the second parser in `src/runtime/context.rs`, and adds calls and reasoning written as text and what the model sees of an MCP result.
+
 **Source** · #452 #466 #495 · [promote_thinking_blocks_to_final_text · src/state/conversation/streaming.rs:326–370](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/streaming.rs#L326-L370) selects uncollapsed thinking blocks by phase. [send_message_with_policy · src/state/conversation/send_message.rs:20–908](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L20-L908) invokes it on finalization. **Hypothesis** · A private block reaching that path could be promoted. No disclosure was measured. [Upstream privacy](REF-03-upstream.md#privacy)
 
 - [ ] Classify provider text before [emit_normalised_provider_chunks · src/runtime/json_handoff/protocol_ingress.rs:509–529](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/protocol_ingress.rs#L509-L529) and in [normalize_non_stream_response · src/api/stream_ingress/non_stream.rs:137–308](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/stream_ingress/non_stream.rs#L137-L308) with `enum Visibility { Private, Provisional, Final }`. Assign from typed source fields. Reasoning and unknown private extensions are private. Normal answer deltas buffered ahead of tool selection are provisional. UI collapse is presentation only.
@@ -85,6 +95,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 
 ### P06. Consolidate bootstrap and completion
 
+**Amended** · [REF-04 section 7](REF-04-runtime-contract.md#7-the-pulse-worker-p04-p06) fixes the worker, its exits and cancellation.
+
 **Source** · #458 #495 · The [batch constructor inside run_batch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L511-L630) uses `new_with_hooks`. [build_facade_runtime · src/app/facade.rs:44–79](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79) supplies HTTP hooks and undo settings too. [start_pulse_with_system_prompt_and_policy · src/runtime/context.rs:62–167](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L62-L167) aborts on cancellation and emits the ordinary completion notification. [Upstream delivery](REF-03-upstream.md#delivery)
 
 - [ ] Extract `build_task_context(config: &Config, task_id: TaskId, profile: ExecutionProfile) -> AppResult<(RuntimeContext, Receiver<UiUpdate>, FacadeBootstrap)>` in `src/app/facade.rs`. Reuse the existing facade client, sandbox, configured index, MCP, notes, instructions, compaction and tool policy. Give `ExecutionProfile::{Interactive,Api,Batch}` explicit behavior. Batch keeps HTTP hooks and undo disabled as on the existing command path. A configured mandatory hook that cannot run must refuse admission. Never silently enable a new external hook.
@@ -93,6 +105,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 - [ ] **Test** `plan_06_bootstrap` in `tests/runtime_integration.rs`. Exercise exec, print, resumed TUI state, API and edit mode with equivalent deterministic settings. Count bootstrap and shutdown, compare model-visible instructions and tool schemas, assert explicit profile differences, cancel during a tool and start a new pulse. No prior completion may end the new pulse.
 
 ### P07. Deliver the same accepted sequence to three views
+
+**Amended** · The queue carries `Arc<AcceptedFrame>`, serialized once. [REF-04 section 7.6](REF-04-runtime-contract.md#76-uiupdate) lists every update.
 
 **Measured** · #495 · [The combined fixture counted two model requests](../tests/fixtures/runtime_audit/results.txt#L80-L84). [Upstream ownership](REF-03-upstream.md#ownership)
 
@@ -106,6 +120,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 
 ### P08. Keep evidence separate from excerpts
 
+**Amended** · [REF-04 section 4](REF-04-runtime-contract.md#4-context-and-memory-budget-p08a) replaces the prompt-size rule. An unknown window is assumed to be 4,096 tokens and is not refused. [Section 4.5](REF-04-runtime-contract.md#45-results-stay-readable) replaces `read_evidence` and the opaque ID with numbered results that the model reads through `read_file`. Disk limits become 1 MiB per result and 16 MiB per task.
+
 **Measured** · #454 · [cache control](../tests/fixtures/runtime_spec/baseline.txt#L12-L16) returned old bytes after a same-size rewrite with restored modification time. **Source** · [file_fingerprint · src/runtime/context_cache.rs:116–127](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context_cache.rs#L116-L127) compares length and time. [bound · src/tool_evidence.rs:114–135](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tool_evidence.rs#L114-L135) replaces budget overflow and restricted content with omissions. [condense_old_tool_results · src/state/conversation/history.rs:326–366](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L326-L366) shortens older messages. [Upstream storage](REF-03-upstream.md#storage)
 
 - [ ] Call `prepare_evidence(task: &TaskInfo, pulse: u32, call: &str, raw: Evidence) -> Result<PreparedEvidence, EvidenceError>` before bounding in the provider, builtin and MCP adapters. First classify and remove restricted material. Retain [decompress_with_limit · src/net/compression.rs:56–97](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/net/compression.rs#L56-L97) at the bounded decode boundary. Keep [build_client · src/net/proxy.rs:42–48](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/net/proxy.rs#L42-L48) and [resolve · src/net/dns.rs:55–65](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/net/dns.rs#L55-L65) outside task mutation. Persist only authorized typed content. Restricted results get an omission reason and no path, preview or retrievable bytes. Keep the wire limits of 16,384 bytes and 64 parts.
@@ -116,6 +132,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 - [ ] **Test** `plan_08_budget` in `src/runtime/task_document/tests.rs`. Exercise 64/65 parts, 16,384/16,385 bytes, multibyte truncation, a repeated same-metadata edit, 40 numbered lines and 100 repeated reads. Assert per-request budgets, retrieve line 39 after compaction and restart with zero tool calls, deny wrong-task and expired IDs and confirm no secret survives. Test disk denied and one byte over each quota.
 
 ### P09. Publish a coherent checkpoint
+
+**Amended** · [REF-04 section 11](REF-04-runtime-contract.md#11-checkpoint-restart-and-numbering-p09) moves the commit point from the task JSON to a pointer file, keeps no log segments and names the four states of a working set.
 
 **Measured** · #454 #460 · [cancelled pulse restored as completed](../tests/fixtures/runtime_audit/results.txt#L7-L13). **Source** · [commit_completed_turn · src/app/pulse.rs:224–280](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L224-L280) ignores a sidecar outcome. [handle_compact_command · src/app/commands/session.rs:296–329](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/commands/session.rs#L296-L329) checks it. [write_bytes_safe · src/util.rs:14–47](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/util.rs#L14-L47) uses a fixed temporary name. [Upstream storage](REF-03-upstream.md#storage)
 
@@ -130,6 +148,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 
 ### P10. Separate task completion from delivery
 
+**Amended** · [REF-04 section 8](REF-04-runtime-contract.md#8-delivery-p10) lowers the limits to 256 KiB per queue and 128 KiB per frame, adds event IDs, refuses a reconnect in v1 and defines what happens when the screen goes away.
+
 **Source** · #457 #458 · [turns_handler · src/server/handlers/mod.rs:315–364](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/mod.rs#L315-L364) allocates unbounded senders. [emit_envelopes · src/local_api.rs:187–195](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/local_api.rs#L187-L195) discards failures. [watch_session_task_handler · src/server/handlers/session.rs:166–240](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/session.rs#L166-L240) continues after lag. [emit_stream_update · src/state/conversation/streaming.rs:373–380](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/streaming.rs#L373-L380) ignores send errors. [Upstream delivery](REF-03-upstream.md#delivery)
 
 - [ ] For the in-process worker and UI use `mpsc::channel(128)` with 1 MiB aggregate pending payload and a maximum 256 KiB frame. Account serialized bytes with owned semaphore permits released on consume or drop. Split oversized text at character boundaries before allocating frame IDs. Omit oversized typed parts through P08. Reject oversize unsplittable controls before dispatch.
@@ -139,6 +159,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 - [ ] **Test** `plan_10_delivery` in `src/server/tests/schema.rs`. Use capacity one, a stopped reader, closed receivers before and after result, injected encoder failure, a lagged watcher and equal-time final update. Assert byte and item bounds, zero repeated dispatch, unchanged canonical outcome, exactly one diagnostic per failed subscription and no pending writer.
 
 ### P11. Bind every required decision to one live operation
+
+**Amended** · [REF-04 section 9](REF-04-runtime-contract.md#9-approvals-p11) fixes the order of frames, the binding, the scope and expiry. The local screen has no expiry.
 
 **Measured** · #459 #466 · [helper tests](../tests/fixtures/runtime_spec/baseline.txt#L7-L20) show that [approval_decision · src/batch_mode.rs:138–140](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L138-L140) accepts twice for `Once` and [request_tool_approval · src/state/conversation/tools/mod.rs:43–68](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/mod.rs#L43-L68) approves a missing sender. These are direct helper results. The probes did not execute a privileged operation. [Upstream approval](REF-03-upstream.md#approval)
 
@@ -152,6 +174,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 
 ### P12. Separate execution from timeout and drain child streams
 
+**Amended** · [REF-04 section 10](REF-04-runtime-contract.md#10-commands-and-other-effects-p12) fixes the stop sequence and the effects journal.
+
 **Source** · #465 #472 · [execute_with_evidence · src/state/conversation/tools/mod.rs:81–180](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/mod.rs#L81-L180) calls `abort` on a timed-out blocking task. [run_one_shot · src/runtime/command.rs:201–223](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/command.rs#L201-L223) collects output in memory. [run_streaming · src/runtime/command.rs:225–321](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/command.rs#L225-L321) reads lines and ignores reader join results. **Hypothesis** · A started mutation can finish after timeout. No surviving process was measured. [Upstream process](REF-03-upstream.md#process)
 
 - [ ] Retain `CommandRunner` and [CommandHandle · src/runtime/command.rs:103–107](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/command.rs#L103-L107). Add `limits: OutputLimits`, an explicit environment and cancellation token to [CommandRequest · src/runtime/command.rs:55–59](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/command.rs#L55-L59). Use `async fn supervise(req: CommandRequest, tx: Option<Sender<OutputChunk>>) -> Result<CommandResult>` behind both runner methods. Resolve the program before clearing inherited variables. Set the verified directory, null unused stdin, pipe both streams, register the containment handle before releasing the workload and close unused handles.
@@ -162,6 +186,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 
 ### P13. Route task Git through admission
 
+**Amended** · [REF-04 section 12](REF-04-runtime-contract.md#12-remaining-patches) fixes the order of reviews and what small windows advertise.
+
 **Source** · #463 #465 #467 · [call_tool_routing_with_config · src/state/conversation/tools/routing.rs:61–325](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/routing.rs#L61-L325) calls the six operator methods. [run_git · src/tools/operator/git_ops.rs:93–101](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/git_ops.rs#L93-L101) calls [run · src/git.rs:153–158](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/git.rs#L153-L158) directly. [invoke · src/git/sandbox.rs:28–58](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/git/sandbox.rs#L28-L58) separately checks lease, matching approval and containment. This is a routing discrepancy. No out-of-scope write has been demonstrated. [Upstream git](REF-03-upstream.md#git)
 
 - [ ] Keep [collect · src/git.rs:86–105](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/git.rs#L86-L105) limits, native bytes, timeout and simultaneous pipe drains. Port [#492 6d861898 · checked · src/git.rs:135–141](https://github.com/aistar-au/vexcoder/blob/6d8618981ec37544873bf753089c49143fcfd9fc/src/git.rs#L135-L141) and preserve native exit status. Use `enum GitOutcome { Success(Vec<u8>), Different, NotAncestor, Conflict, Rejected }`. Map exit 1 only for `diff --exit-code` and `merge-base --is-ancestor` in their respective commands. Confirm conflict using the index and rejection using porcelain output. Unknown failures retain native status and bounded sanitized stderr.
@@ -171,6 +197,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 - [ ] **Test** `plan_13_git_dispatch` in `src/git/tests.rs`. Use a temporary bare remote and two linked worktrees. Invoke the actual registry for every exposed operation, context summary and dirty check. Test empty diff, changed diff, ancestry true, false and invalid object, binary paths, conflict, non-fast-forward refusal, changed executable, changed argv, denied helpers and cancellation. Assert zero host fallback spawns and one canonical result per operation.
 
 ### P14. Preserve ownership through release and join
+
+**Amended** · Release keeps the task branch. [REF-04 section 12](REF-04-runtime-contract.md#12-remaining-patches) withdraws the compare-and-delete step and adds owned stale registrations.
 
 **Source** · #464 #469 · [lease_for_task · src/runtime/worktree_lease.rs:66–152](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/worktree_lease.rs#L66-L152) records a base and locks a branch. [require_clean · src/runtime/worktree_lease/lifecycle.rs:70–86](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/worktree_lease/lifecycle.rs#L70-L86) includes ignored paths. [require_integrated · src/runtime/worktree_lease/lifecycle.rs:88–109](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/worktree_lease/lifecycle.rs#L88-L109) checks ancestry. [facade_delegate_session_task · src/app/task_facade/agents.rs:59–138](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/task_facade/agents.rs#L59-L138) compensates after a failed parent save. **Hypothesis** · Concurrent release or a restarted join can act on stale ownership. [Upstream git](REF-03-upstream.md#git)
 
@@ -189,6 +217,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 - [ ] **Test** `plan_15_provider` in `src/git/admission/tests/diagnostics.rs` after #493. Use mocked CLI and MCP transcripts for pagination, rate limit, incomplete page, changed credential, handshake failure, duplicate call IDs, wrapper descendants and ambiguous writes. Enforce one call, no credential in diagnostics, no second mutation and matching evidence across surfaces. Real network mutations require separate authorization.
 
 ### P16. Enforce platform admission before enabling concurrency
+
+**Amended** · Only the refusing `admit` lands. [REF-04 section 12](REF-04-runtime-contract.md#12-remaining-patches).
 
 **Source** · #472 #485 · [resolve_configured_sandbox · src/runtime/sandbox.rs:409–450](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/sandbox.rs#L409-L450) selects wrappers. [admit_pty · src/runtime/command.rs:183–191](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/command.rs#L183-L191) refuses Windows agent PTY. [GitSandbox · src/git/sandbox.rs:22–25](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/git/sandbox.rs#L22-L25) checks process-tree support. There is no OS qualification receipt in this audit. [Upstream isolation](REF-03-upstream.md#isolation)
 
@@ -209,6 +239,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 
 ### P18. Give the contract its own status
 
+**Amended** · [REF-04 section 12](REF-04-runtime-contract.md#12-remaining-patches) names the job. [Section 16](REF-04-runtime-contract.md#16-open-issues) maps #455 to tests and every open issue to a patch.
+
 **Source** · #455 #474 · [arch-check](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/.github/workflows/arch-contracts.yml#L1-L59) runs the schema script. [The rules snapshot](../tests/fixtures/runtime_audit/inventory.json) contains ten required statuses including the architecture check. The proposed status is absent. [Upstream wire](REF-03-upstream.md#wire)
 
 - [ ] Keep the existing job. Add a separate `tool-evidence-contract` job on the same PR and main triggers without path exclusions, optional failure or PR-specific skips. Use the same Rust toolchain, locked graph and pinned validator. Run the acceptance script below through P18 and the live schema script. Retain Rust and Python outputs separately. Do not require hardware-specific success from a host that cannot supply the capability.
@@ -218,6 +250,8 @@ fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>
 ## Step 9. Qualify native history after P18
 
 ### P19. Acknowledge finalized entries once
+
+**Amended** · [REF-04 section 6.3](REF-04-runtime-contract.md#63-identity-of-a-row-on-screen) fixes the row key.
 
 **Source** · #449 · [maybe_insert_task_scrollback · src/tui_frontend.rs:71–92](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tui_frontend.rs#L71-L92) advances after ignoring insertion failure. [render · src/tui_frontend.rs:544–644](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tui_frontend.rs#L544-L644) ignores draw errors. [inline_rows_to_insert · src/tui_frontend.rs:680–703](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tui_frontend.rs#L680-L703) skips geometry changes. [restore · src/tui_handle.rs:117–132](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tui_handle.rs#L117-L132) suppresses multiple errors. [Upstream display](REF-03-upstream.md#display)
 

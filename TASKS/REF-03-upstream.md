@@ -1,5 +1,7 @@
 # Runtime decisions and upstream evidence
 
+Sources for local servers, context size and delivery were added in [REF-04 section 14](REF-04-runtime-contract.md#14-upstream-grounding).
+
 [Patch checklist](REF-03-runtime-implementation.md) · [Baseline](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) · [Candidate revisions and experiments](../tests/fixtures/runtime_audit/README.md)
 
 ## Coverage

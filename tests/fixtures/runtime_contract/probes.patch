@@ -1,0 +1,1227 @@
+diff --git a/src/api/client/mod.rs b/src/api/client/mod.rs
+index de451323..0520bffd 100644
+--- a/src/api/client/mod.rs
++++ b/src/api/client/mod.rs
+@@ -586,6 +586,12 @@ impl ApiClient {
+         self.effective_system_prompt()
+     }
+ 
++    #[cfg(test)]
++    pub(crate) fn tool_descriptors_for_probe(&self) -> Vec<Value> {
++        let all = tool_definitions_chat_compat_for_policy(self.tool_policy, &[]);
++        all.as_array().cloned().unwrap_or_default()
++    }
++
+     #[cfg(test)]
+     pub fn test_system_prompt(&self) -> String {
+         self.system_prompt()
+diff --git a/src/runtime/context.rs b/src/runtime/context.rs
+index d79a4975..c5ed4811 100644
+--- a/src/runtime/context.rs
++++ b/src/runtime/context.rs
+@@ -295,6 +295,15 @@ impl RuntimeContext {
+         }
+     }
+ 
++    /// Probe only: drops the stuck document so the next request can be observed.
++    #[cfg(test)]
++    pub(crate) async fn clear_active_document_for_probe(&self) {
++        self.conversation
++            .lock()
++            .await
++            .drop_active_document_for_probe();
++    }
++
+     pub fn cancel_pulse(&mut self) {
+         self.cancel.cancel();
+         self.cancel = CancellationToken::new();
+diff --git a/src/server/tests.rs b/src/server/tests.rs
+index 468413a4..33c5f9fb 100644
+--- a/src/server/tests.rs
++++ b/src/server/tests.rs
+@@ -13,8 +13,12 @@ use std::sync::Arc;
+ use tower::ServiceExt;
+ 
+ mod approval;
++mod contract_probe;
++mod contract_probe_budget;
++mod contract_probe_recall;
+ mod core;
+ mod graph;
++mod one_ingress;
+ mod phase_e;
+ mod schema;
+ mod teams;
+diff --git a/src/server/tests/contract_probe.rs b/src/server/tests/contract_probe.rs
+new file mode 100644
+index 00000000..78c70d0f
+--- /dev/null
++++ b/src/server/tests/contract_probe.rs
+@@ -0,0 +1,310 @@
++use super::*;
++use crate::app::runtime_tokio::{net::TcpListener, spawn, sync::mpsc};
++use serde_json::json;
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++const TOOL_A: &str = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Looking. \"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n";
++const TOOL_B: &str = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Again. \"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"b.txt\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n";
++const FINAL: &str = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
++
++async fn fixture(
++    rounds: &'static [&'static str],
++) -> (String, tempfile::TempDir, Config, impl Drop) {
++    struct Abort(::tokio::task::JoinHandle<()>);
++    impl Drop for Abort {
++        fn drop(&mut self) {
++            self.0.abort();
++        }
++    }
++    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
++    let url = format!("http://{}", listener.local_addr().unwrap());
++    let workspace = tempfile::tempdir().unwrap();
++    std::fs::write(workspace.path().join("a.txt"), "alpha\n").unwrap();
++    std::fs::write(workspace.path().join("b.txt"), "bravo\n").unwrap();
++    let mut config = Config::default_for_tui();
++    config.working_dir = workspace.path().into();
++    config.model_url = format!("{url}/model");
++    config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
++    let count = Arc::new(AtomicUsize::new(0));
++    let router = build_router(config.clone()).route(
++        "/model/v1/chat/completions",
++        axum::routing::post(move || {
++            let count = Arc::clone(&count);
++            async move {
++                let n = count.fetch_add(1, Ordering::SeqCst) % rounds.len();
++                ([(CONTENT_TYPE, "text/event-stream")], rounds[n])
++            }
++        }),
++    );
++    let server = spawn(async move { axum::serve(listener, router).await.unwrap() });
++    (url, workspace, config, Abort(server))
++}
++
++fn row(f: &Value) -> String {
++    let s = &f["signal"];
++    format!(
++        "pulse={} seq={} type={} index={} id={} status={} text={}",
++        f["pulse"],
++        f["seq"],
++        s["type"].as_str().unwrap(),
++        s["index"],
++        mask(s["tool_call_id"].as_str().unwrap_or("-")),
++        s["status"].as_str().unwrap_or("-"),
++        s["delta"]
++            .as_str()
++            .or(s["block"]["type"].as_str())
++            .or(s["output"].as_str())
++            .unwrap_or("-")
++            .replace('\n', "\\n")
++    )
++}
++
++/// Hides the random suffix of a call ID.
++fn mask(id: &str) -> &str {
++    if id.starts_with("tx_") {
++        &id[..id.len() - 5]
++    } else {
++        id
++    }
++}
++
++/// Batch records without clocks and generated IDs.
++async fn batch(config: &Config) {
++    let out = crate::batch_mode::run_batch("hello".into(), Default::default(), config)
++        .await
++        .unwrap();
++    for line in out.output_lines {
++        let v: Value = serde_json::from_str(&line).unwrap();
++        println!("batch response={} status={}", v["response"], v["status"]);
++    }
++}
++
++pub(super) async fn post(url: &str, task: &str) -> Vec<Value> {
++    let client = crate::net::http_client::default_client_builder(false)
++        .no_proxy()
++        .timeout(std::time::Duration::from_secs(15))
++        .build()
++        .unwrap();
++    let body = client
++        .post(format!("{url}/v1/pulses"))
++        .json(&json!({"type":"submit_input","request_id":"r","task_id":task,"input":"hello"}))
++        .send()
++        .await
++        .unwrap()
++        .error_for_status()
++        .unwrap()
++        .text()
++        .await
++        .unwrap();
++    super::schema::decode_sse(&body)
++}
++
++#[tokio::test]
++async fn contract_probe_rounds() {
++    let (url, _w, config, _s) = fixture(&[TOOL_A, TOOL_B, FINAL]).await;
++    println!("== api, three model rounds, two read_file calls");
++    for f in post(&url, "probe").await {
++        println!("{}", row(&f));
++    }
++    println!("== batch over the same script");
++    batch(&config).await;
++}
++
++#[tokio::test]
++async fn contract_probe_reused_task() {
++    let (url, _w, _c, _s) = fixture(&[FINAL]).await;
++    let a = post(&url, "same").await;
++    ::tokio::time::sleep(std::time::Duration::from_millis(50)).await;
++    let b = post(&url, "same").await;
++    println!("first {} / second {}", a[0]["frame_id"], b[0]["frame_id"]);
++}
++
++#[tokio::test]
++async fn contract_probe_cancel_then_submit() {
++    use crate::api::ApiClient;
++    use crate::state::ConversationManager;
++    type Update = crate::runtime::UiUpdate;
++    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
++    let url = format!("http://{}", listener.local_addr().unwrap());
++    // a model that never answers
++    let router = axum::Router::new().route(
++        "/v1/chat/completions",
++        axum::routing::post(|| async {
++            ::tokio::time::sleep(std::time::Duration::from_secs(30)).await;
++            ""
++        }),
++    );
++    let _server = spawn(async move { axum::serve(listener, router).await.unwrap() });
++    let mut config = Config::default_for_tui();
++    config.model_url = url;
++    config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
++    let client = ApiClient::new(&config).unwrap();
++    let (tx, mut rx) = mpsc::unbounded_channel();
++    let mut ctx = crate::runtime::context::RuntimeContext::new(
++        ConversationManager::new(
++            client,
++            crate::tools::ToolOperator::new(std::env::temp_dir()),
++        ),
++        tx,
++        tokio_util::sync::CancellationToken::new(),
++    );
++    ctx.start_pulse("one".into());
++    ::tokio::time::sleep(std::time::Duration::from_millis(200)).await;
++    ctx.cancel_pulse();
++    let first = rx.recv().await;
++    println!(
++        "after cancel: {}",
++        matches!(first, Some(Update::PulseComplete))
++    );
++    ctx.start_pulse("two".into());
++    match ::tokio::time::timeout(std::time::Duration::from_secs(3), rx.recv()).await {
++        Ok(Some(Update::Error(e))) => {
++            println!("second pulse: {}", e.split("message ").last().unwrap())
++        }
++        Ok(Some(_)) => println!("second pulse: other update"),
++        Ok(None) => println!("closed"),
++        Err(_) => println!("second pulse: still waiting on the model (no failure)"),
++    }
++}
++
++const REASON_CHAT: &str = "data: {\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"PRIVATE-REASONING \"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
++const MIDSTREAM: &str = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"par\"},\"finish_reason\":null}]}\n\ndata: {\"unexpected\":true}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"tial\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
++
++#[tokio::test]
++async fn contract_probe_reasoning_and_errors() {
++    for (name, rounds) in [
++        ("reasoning", &[REASON_CHAT] as &'static [&'static str]),
++        ("midstream", &[MIDSTREAM]),
++    ] {
++        let (url, _w, config, _s) = fixture(rounds).await;
++        println!("== {name} api");
++        for f in post(&url, name).await {
++            println!("{}", row(&f));
++        }
++        batch(&config).await;
++    }
++}
++
++#[tokio::test]
++async fn contract_probe_messages_reasoning() {
++    use crate::api::stream::StreamParser;
++    let mut p = StreamParser::new();
++    let mut out = vec![];
++    for f in [
++        json!({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"x","content":[]}}),
++        json!({"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"PRIVATE-REASONING"}}),
++        json!({"type":"content_block_stop","index":0}),
++        json!({"type":"content_block_start","index":1,"content_block":{"type":"text","text":"ok"}}),
++        json!({"type":"content_block_stop","index":1}),
++    ] {
++        out.extend(p.process(format!("data: {f}\n\n").as_bytes()).unwrap());
++    }
++    println!("== messages-v1 block kinds after ingress");
++    for f in out {
++        println!("{}", row(&serde_json::to_value(f).unwrap()));
++    }
++}
++
++#[tokio::test]
++async fn contract_probe_limit() {
++    // one tool call repeated with changing arguments never ends; the round budget does
++    let _env = crate::test_support::ENV_LOCK.lock().await;
++    unsafe { std::env::set_var("VEX_MAX_TOOL_ROUNDS", "2") };
++    let script: &'static [&'static str] = Box::leak(
++        (0..6)
++            .map(|i| {
++                &*Box::leak(
++                    TOOL_A
++                        .replace("a.txt", &format!("n{i}.txt"))
++                        .into_boxed_str(),
++                )
++            })
++            .collect::<Vec<_>>()
++            .into_boxed_slice(),
++    );
++    let (url, _w, config, _s) = fixture(script).await;
++    let frames = post(&url, "limit").await;
++    unsafe { std::env::remove_var("VEX_MAX_TOOL_ROUNDS") };
++    println!("== limit: last frames");
++    for f in frames.iter().rev().take(2).rev() {
++        println!("{} line={}", row(f), f["signal"]["line"]);
++    }
++    batch(&config).await;
++    println!(
++        "limit frames: {}",
++        frames
++            .iter()
++            .filter(|f| f["signal"]["type"] == "max_turns_reached")
++            .count()
++    );
++}
++
++/// Cancels while a command runs, then reads the next request the model receives.
++#[tokio::test]
++async fn contract_probe_cancel_mid_tool() {
++    use crate::api::ApiClient;
++    use crate::state::ConversationManager;
++    let bodies = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
++    let seen = Arc::clone(&bodies);
++    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
++    let url = format!("http://{}", listener.local_addr().unwrap());
++    let router = axum::Router::new().route(
++        "/v1/chat/completions",
++        axum::routing::post(move |axum::Json(body): axum::Json<Value>| {
++            let seen = Arc::clone(&seen);
++            async move {
++                let mut seen = seen.lock().unwrap();
++                seen.push(body);
++                let call = TOOL_A
++                    .replace("read_file", "run_command")
++                    .replace("a.txt", "sleep 5")
++                    .replace("\\\"path\\\"", "\\\"command\\\"");
++                (
++                    [(CONTENT_TYPE, "text/event-stream")],
++                    if seen.len() == 1 {
++                        call
++                    } else {
++                        FINAL.to_owned()
++                    },
++                )
++            }
++        }),
++    );
++    let _server = spawn(async move { axum::serve(listener, router).await.unwrap() });
++    let mut config = Config::default_for_tui();
++    config.model_url = url;
++    config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
++    let (tx, mut rx) = mpsc::unbounded_channel();
++    let manager = ConversationManager::new(
++        ApiClient::new(&config).unwrap(),
++        crate::tools::ToolOperator::new(std::env::temp_dir()),
++    );
++    let mut ctx = crate::runtime::context::RuntimeContext::new(
++        manager,
++        tx,
++        tokio_util::sync::CancellationToken::new(),
++    );
++    ctx.start_pulse("one".into());
++    ::tokio::time::sleep(std::time::Duration::from_millis(700)).await;
++    ctx.cancel_pulse();
++    ::tokio::time::sleep(std::time::Duration::from_millis(200)).await;
++    ctx.clear_active_document_for_probe().await;
++    ctx.start_pulse("two".into());
++    ::tokio::time::sleep(std::time::Duration::from_millis(700)).await;
++    while rx.try_recv().is_ok() {}
++    let bodies = bodies.lock().unwrap();
++    println!("== cancel mid tool: {} requests", bodies.len());
++    for message in bodies.last().unwrap()["messages"].as_array().unwrap() {
++        println!(
++            "{} calls={} answers={} text={}",
++            message["role"],
++            mask(message["tool_calls"][0]["id"].as_str().unwrap_or("-")),
++            mask(message["tool_call_id"].as_str().unwrap_or("-")),
++            message["content"]
++                .to_string()
++                .chars()
++                .take(60)
++                .collect::<String>()
++        );
++    }
++}
+diff --git a/src/server/tests/contract_probe_budget.rs b/src/server/tests/contract_probe_budget.rs
+new file mode 100644
+index 00000000..356842c6
+--- /dev/null
++++ b/src/server/tests/contract_probe_budget.rs
+@@ -0,0 +1,165 @@
++//! What a local model receives during one read-heavy request. Call IDs are random, so counts are rounded.
++use super::*;
++use crate::app::runtime_tokio::{net::TcpListener, spawn};
++use serde_json::json;
++
++fn tokens(text: &str) -> usize {
++    let count = crate::runtime::token_count::token_count;
++    count(text)
++}
++
++fn call(n: usize) -> String {
++    let args = json!({"path": format!("f{n}.rs")}).to_string();
++    let call = json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":format!("c{n}"),"type":"function","function":{"name":"read_file","arguments":args}}]},"finish_reason":null}]});
++    let end = json!({"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]});
++    format!("data: {call}\n\ndata: {end}\n\ndata: [DONE]\n\n")
++}
++
++const FINAL: &str = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
++
++#[tokio::test]
++async fn contract_probe_local_budget() {
++    for window in [8192, 4096] {
++        run_window(window).await;
++    }
++}
++
++async fn run_window(window: u64) {
++    let bodies = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
++    let seen = Arc::clone(&bodies);
++    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
++    let url = format!("http://{}", listener.local_addr().unwrap());
++    let workspace = tempfile::tempdir().unwrap();
++    for n in 0..10 {
++        let text: String = (0..400)
++            .map(|line| format!("    let value_{n}_{line} = compute({line});\n"))
++            .collect();
++        std::fs::write(workspace.path().join(format!("f{n}.rs")), text).unwrap();
++    }
++    let router = axum::Router::new()
++        .route(
++            "/props",
++            axum::routing::get(move || async move {
++                axum::Json(json!({"default_generation_settings":{"n_ctx":window},"total_slots":1}))
++            }),
++        )
++        .route(
++            "/v1/chat/completions",
++            axum::routing::post(move |axum::Json(body): axum::Json<Value>| {
++                let seen = Arc::clone(&seen);
++                async move {
++                    let mut seen = seen.lock().unwrap();
++                    let n = seen.len();
++                    seen.push(body);
++                    let text = if n < 10 { call(n) } else { FINAL.to_owned() };
++                    ([(CONTENT_TYPE, "text/event-stream")], text)
++                }
++            }),
++        );
++    let _server = spawn(async move { axum::serve(listener, router).await.unwrap() });
++    let mut config = Config::default_for_tui();
++    config.working_dir = workspace.path().into();
++    config.model_url = url;
++    config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
++    crate::batch_mode::run_batch(
++        "read the files and summarize them".into(),
++        Default::default(),
++        &config,
++    )
++    .await
++    .unwrap();
++    let bodies = bodies.lock().unwrap();
++    let (mut peak, mut processed, mut over) = (0, 0, 0);
++    let mut before: Vec<Value> = Vec::new();
++    for (n, body) in bodies.iter().enumerate() {
++        let messages = body["messages"].as_array().unwrap();
++        let cost = |message: &Value| tokens(&message.to_string());
++        let tools = tokens(&body["tools"].to_string());
++        let system = cost(&messages[0]);
++        let history: usize = messages[1..].iter().map(cost).sum();
++        let kept: usize = messages
++            .iter()
++            .zip(&before)
++            .skip(1)
++            .take_while(|(now, old)| now == old)
++            .map(|(now, _)| cost(now))
++            .sum();
++        let total = tools + system + history + body["max_tokens"].as_u64().unwrap() as usize;
++        peak = peak.max(total);
++        over += usize::from(total as u64 > window);
++        processed += history - kept + if n == 0 { tools + system } else { 0 };
++        before = messages.clone();
++    }
++    println!(
++        "window={window} requests={} over_window={over} peak~{} prompt_tokens_to_process~{}",
++        bodies.len(),
++        (peak + 50) / 100 * 100,
++        (processed + 500) / 1000 * 1000
++    );
++}
++
++fn rss_kib() -> u64 {
++    std::fs::read_to_string("/proc/self/status")
++        .unwrap_or_default()
++        .lines()
++        .find_map(|line| line.strip_prefix("VmRSS:"))
++        .and_then(|value| value.split_whitespace().next()?.parse().ok())
++        .unwrap_or(0)
++}
++
++/// Host-dependent, so the numbers are recorded in the README and not in the receipt.
++#[test]
++#[ignore = "prints host-dependent memory figures"]
++fn footprint_probe() {
++    let start = rss_kib();
++    let _ = tokens("x");
++    let tokenizer = rss_kib();
++    println!("tokenizer +{} KiB", tokenizer - start);
++    let config = Config {
++        working_dir: std::env::current_dir().unwrap(),
++        ..Config::default_for_tui()
++    };
++    crate::state::warm_codebase_index_with_config(&config.working_dir, &config.search);
++    std::thread::sleep(std::time::Duration::from_secs(8));
++    println!(
++        "index +{} KiB (total {} KiB)",
++        rss_kib() - tokenizer,
++        rss_kib()
++    );
++}
++
++/// Cost of the advertised tools, as the chat-compatible payload sends them.
++#[test]
++fn contract_probe_tool_set_cost() {
++    let config = Config::default_for_tui();
++    let client = crate::api::ApiClient::new(&config).unwrap();
++    let all: Vec<_> = client.tool_descriptors_for_probe();
++    let cost = |keep: &dyn Fn(&str) -> bool| {
++        let set: Vec<&Value> = all
++            .iter()
++            .filter(|t| keep(t["function"]["name"].as_str().unwrap()))
++            .collect();
++        (set.len(), tokens(&serde_json::to_string(&set).unwrap()))
++    };
++    let alias = [
++        "list_directory",
++        "list_dir",
++        "search",
++        "search_content",
++        "find_files",
++    ];
++    let small = [
++        "read_file",
++        "list_files",
++        "search_files",
++        "edit_file",
++        "write_file",
++        "run_command",
++    ];
++    println!(
++        "all={:?} without_aliases={:?} small={:?}",
++        cost(&|_| true),
++        cost(&|n| !alias.contains(&n)),
++        cost(&|n| small.contains(&n))
++    );
++}
+diff --git a/src/server/tests/contract_probe_recall.rs b/src/server/tests/contract_probe_recall.rs
+new file mode 100644
+index 00000000..222953f1
+--- /dev/null
++++ b/src/server/tests/contract_probe_recall.rs
+@@ -0,0 +1,267 @@
++//! Whether a model can get back what was cut, and what happens to a call written as text.
++use super::*;
++use crate::app::runtime_tokio::{net::TcpListener, spawn};
++use serde_json::json;
++
++fn call(n: usize, name: &str, args: Value) -> String {
++    let call = json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":format!("c{n}"),"type":"function","function":{"name":name,"arguments":args.to_string()}}]},"finish_reason":null}]});
++    let end = json!({"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]});
++    format!("data: {call}\n\ndata: {end}\n\ndata: [DONE]\n\n")
++}
++
++fn say(text: &str) -> String {
++    say_parts(&[text.into()])
++}
++
++fn say_parts(parts: &[String]) -> String {
++    let mut out = String::new();
++    for text in parts {
++        let part = json!({"choices":[{"index":0,"delta":{"content":text},"finish_reason":null}]});
++        out.push_str(&format!("data: {part}\n\n"));
++    }
++    let end = json!({"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]});
++    format!("{out}data: {end}\n\ndata: [DONE]\n\n")
++}
++
++/// Runs one headless request against a scripted 4,096 token server. Returns what it received.
++async fn run(script: Vec<String>) -> (Vec<Vec<Value>>, Vec<Value>) {
++    let bodies = Arc::new(std::sync::Mutex::new(Vec::<Vec<Value>>::new()));
++    let seen = Arc::clone(&bodies);
++    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
++    let url = format!("http://{}", listener.local_addr().unwrap());
++    let workspace = tempfile::tempdir().unwrap();
++    let write = |name: &str, line: &dyn Fn(usize) -> String| {
++        let text: String = (1..=40).map(line).collect();
++        std::fs::write(workspace.path().join(name), text).unwrap();
++    };
++    write("marks.txt", &|n| {
++        format!("needle number {n} of forty, with some words after it\n")
++    });
++    for file in 0..7 {
++        write(&format!("f{file}.rs"), &|n| {
++            format!("    let value_{file}_{n} = compute(input, {n});\n")
++        });
++    }
++    let router = axum::Router::new()
++        .route(
++            "/props",
++            axum::routing::get(|| async {
++                axum::Json(json!({"default_generation_settings":{"n_ctx":4096},"total_slots":1}))
++            }),
++        )
++        .route(
++            "/v1/chat/completions",
++            axum::routing::post(move |axum::Json(body): axum::Json<Value>| {
++                let seen = Arc::clone(&seen);
++                let script = script.clone();
++                async move {
++                    let mut seen = seen.lock().unwrap();
++                    let text = script
++                        .get(seen.len())
++                        .unwrap_or(script.last().unwrap())
++                        .clone();
++                    seen.push(body["messages"].as_array().unwrap().clone());
++                    ([(CONTENT_TYPE, "text/event-stream")], text)
++                }
++            }),
++        );
++    let _server = spawn(async move { axum::serve(listener, router).await.unwrap() });
++    let mut config = Config::default_for_tui();
++    config.working_dir = workspace.path().into();
++    config.model_url = url;
++    config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
++    let out =
++        crate::batch_mode::run_batch("look into it".into(), Default::default(), &config).await;
++    let lines = out.map(|out| out.output_lines).unwrap_or_default();
++    let records = lines
++        .iter()
++        .map(|line| serde_json::from_str(line).unwrap())
++        .collect();
++    let bodies = bodies.lock().unwrap().clone();
++    (bodies, records)
++}
++
++fn read(n: usize) -> String {
++    call(n, "read_file", json!({"path": format!("f{n}.rs")}))
++}
++
++fn holds(messages: &[Value], text: &str) -> bool {
++    messages
++        .iter()
++        .any(|m| m["content"].as_str().is_some_and(|c| c.contains(text)))
++}
++
++/// A 40-line search result, six file reads, then a request for line 39 of the first result.
++#[tokio::test]
++async fn contract_probe_line_39() {
++    let mut script = vec![call(
++        0,
++        "search_files",
++        json!({"query":"needle","max_results":40}),
++    )];
++    script.extend((0..6).map(read));
++    script.push(call(
++        9,
++        "read_file",
++        json!({"path":"result:1","offset":39,"limit":1}),
++    ));
++    script.push(say("ok"));
++    let (bodies, _) = run(script).await;
++    let fact = "needle number 39 ";
++    let with: Vec<usize> = (0..bodies.len())
++        .filter(|n| holds(&bodies[*n], fact))
++        .collect();
++    let last = bodies.last().unwrap();
++    let answer = last.last().unwrap()["content"].as_str().unwrap_or_default();
++    println!(
++        "requests={} with_line_39={with:?} last_answer={:?}",
++        bodies.len(),
++        answer.chars().take(110).collect::<String>()
++    );
++}
++
++/// The first file is read again after it left the context, first with the same call and then
++/// with an explicit limit.
++#[tokio::test]
++async fn contract_probe_read_again() {
++    for again in [json!({"path":"f0.rs"}), json!({"path":"f0.rs","limit":50})] {
++        let mut script: Vec<String> = (0..7).map(read).collect();
++        script.push(call(9, "read_file", again.clone()));
++        script.push(say("ok"));
++        let (bodies, _) = run(script).await;
++        let last = bodies.last().unwrap();
++        let answer = last.last().unwrap()["content"].as_str().unwrap_or_default();
++        println!(
++            "again={again} content_in_last_request={} last_message={:?}",
++            holds(last, "value_0_1 "),
++            answer.chars().take(60).collect::<String>()
++        );
++    }
++}
++
++/// Calls that the model writes into its answer: complete, streamed in small parts, quoted in a
++/// code block, and broken.
++#[tokio::test]
++async fn contract_probe_call_in_text() {
++    let good = "{\"name\":\"read_file\",\"arguments\":{\"path\":\"f0.rs\"}}";
++    let bad = &good[..good.len() - 1];
++    let one = |text: String| vec![text];
++    for (case, parts) in [
++        (
++            "complete",
++            one(format!("Looking.\n<tool_call>\n{good}\n</tool_call>")),
++        ),
++        (
++            "streamed",
++            [
++                "Looking.\n",
++                "<tool_call>",
++                "\n",
++                good,
++                "\n",
++                "</tool_call>",
++            ]
++            .map(String::from)
++            .into(),
++        ),
++        (
++            "quoted",
++            one(format!(
++                "The form is\n```\n<tool_call>{good}</tool_call>\n```"
++            )),
++        ),
++        (
++            "broken",
++            one(format!("Looking.\n<tool_call>{bad}</tool_call>")),
++        ),
++    ] {
++        let (bodies, records) = run(vec![say_parts(&parts), say("done")]).await;
++        let last = bodies.last().unwrap();
++        let end = |key: &str| records.iter().map(|r| &r[key]).find(|v| !v.is_null());
++        println!(
++            "{case}: requests={} tool_ran={} status={} response={}",
++            bodies.len(),
++            holds(last, "value_0_1 "),
++            end("status").unwrap(),
++            end("response").unwrap()
++        );
++    }
++}
++
++/// One answer that holds a call as text and then a native call, as some servers send it. The
++/// second case has two different calls, so each of them can be counted.
++#[tokio::test]
++async fn contract_probe_text_then_native() {
++    let text = "<tool_call>{\"name\":\"read_file\",\"arguments\":{\"path\":\"f0.rs\"}}</tool_call>";
++    for (case, native) in [("same call", read(0)), ("another call", read(1))] {
++        let part = json!({"choices":[{"index":0,"delta":{"content":text},"finish_reason":null}]});
++        let (bodies, records) = run(vec![format!("data: {part}\n\n{native}"), say("done")]).await;
++        let last = bodies.last().unwrap();
++        let text = last.iter().map(Value::to_string).collect::<String>();
++        let ran = |n: usize| text.matches(&format!("value_{n}_1 ")).count();
++        println!(
++            "{case}: requests={} text_call_ran={} native_call_ran={} roles={:?} status={}",
++            bodies.len(),
++            if case == "same call" {
++                "?".into()
++            } else {
++                ran(0).to_string()
++            },
++            ran(usize::from(case != "same call")),
++            last.iter()
++                .skip(1)
++                .map(|m| m["role"].as_str().unwrap())
++                .collect::<Vec<_>>(),
++            records
++                .iter()
++                .map(|r| &r["status"])
++                .find(|v| !v.is_null())
++                .unwrap()
++        );
++    }
++}
++
++/// Seven file reads by a model that writes its calls as text. Its history is plain text too.
++#[tokio::test]
++async fn contract_probe_text_rounds() {
++    let read = |n: usize| {
++        say(&format!(
++            "<function=read_file>\n<parameter=path>\nf{n}.rs\n</parameter>\n</function>"
++        ))
++    };
++    let mut script: Vec<String> = (0..7).map(read).collect();
++    script.push(say("ok"));
++    let (bodies, _) = run(script).await;
++    let count = crate::runtime::token_count::token_count;
++    let size = |body: &Vec<Value>| {
++        let text: String = body.iter().map(Value::to_string).collect();
++        count(&text) / 100 * 100
++    };
++    let last = bodies.last().unwrap();
++    println!(
++        "requests={} largest_history={} files_in_last_request={}",
++        bodies.len(),
++        bodies.iter().map(size).max().unwrap(),
++        (0..7)
++            .filter(|n| holds(last, &format!("value_{n}_1 ")))
++            .count()
++    );
++}
++
++/// What the model gets from an MCP tool that fails, and from one with 20,000 bytes of text.
++#[test]
++fn contract_probe_mcp_text() {
++    use crate::tool_evidence::{Evidence, Source};
++    let failed = Evidence::text(Source::Mcp, "unknown column: price".into(), true);
++    let long = Evidence::text(Source::Mcp, "a row\n".repeat(3334), false);
++    println!(
++        "failed={:?} long={} bytes, {:?}",
++        failed.as_result().unwrap_err().to_string(),
++        long.as_result().unwrap().len(),
++        long.as_result()
++            .unwrap()
++            .chars()
++            .take(20)
++            .collect::<String>()
++    );
++}
+diff --git a/src/server/tests/one_ingress.rs b/src/server/tests/one_ingress.rs
+new file mode 100644
+index 00000000..e17ddd7a
+--- /dev/null
++++ b/src/server/tests/one_ingress.rs
+@@ -0,0 +1,283 @@
++//! ADR-047: the same call in every form a model server can send. No consumer can tell them apart.
++use super::*;
++use crate::api::ApiClient;
++use crate::app::runtime_tokio::{net::TcpListener, spawn, sync::mpsc};
++use crate::app::{TuiMode, UiUpdate};
++use crate::state::ConversationManager;
++use serde_json::json;
++
++type Protocol = crate::runtime::ModelProtocol;
++type Context = crate::runtime::context::RuntimeContext;
++
++/// What the file holds. It looks like a call, and no consumer may run or remove it.
++const IN_FILE: &str =
++    "<tool_call>{\"name\":\"read_file\",\"arguments\":{\"path\":\"b.txt\"}}</tool_call>";
++const ANSWER: &str = "The file shows\n```\n<function=read_file><parameter=path>b.txt</parameter></function>\n```\nand no more.";
++const JSON_CALL: &str =
++    "<tool_call>\n{\"name\":\"read_file\",\"arguments\":{\"path\":\"a.txt\"}}\n</tool_call>";
++const XML_CALL: &str = "<function=read_file>\n<parameter=path>\na.txt\n</parameter>\n</function>";
++
++fn frames(items: &[Value]) -> String {
++    items
++        .iter()
++        .map(|item| format!("data: {item}\n\n"))
++        .collect()
++}
++
++fn chat(parts: &[&str], native: bool) -> String {
++    let choice = |delta: Value, end: Value| json!({"choices":[{"index":0,"delta":delta,"finish_reason":end}]});
++    let mut items: Vec<Value> = parts
++        .iter()
++        .map(|text| choice(json!({"content":text}), Value::Null))
++        .collect();
++    if native {
++        items.push(choice(json!({"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"read_file","arguments":"{\"path\":\"a.txt\"}"}}]}), Value::Null));
++    }
++    items.push(choice(
++        json!({}),
++        json!(if native { "tool_calls" } else { "stop" }),
++    ));
++    frames(&items) + "data: [DONE]\n\n"
++}
++
++fn messages(parts: &[&str], native: bool) -> String {
++    let mut items = vec![
++        json!({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"x","content":[]}}),
++    ];
++    if !parts.is_empty() {
++        items.push(json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}));
++        for text in parts {
++            items.push(json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":text}}));
++        }
++        items.push(json!({"type":"content_block_stop","index":0}));
++    }
++    if native {
++        items.push(json!({"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call_1","name":"read_file","input":{"path":"a.txt"}}}));
++        items.push(json!({"type":"content_block_stop","index":1}));
++    }
++    let reason = if native { "tool_use" } else { "end_turn" };
++    items.push(json!({"type":"message_delta","delta":{"stop_reason":reason}}));
++    items.push(json!({"type":"message_stop"}));
++    frames(&items)
++}
++
++/// Every form, as the first answer of a run. The second answer is the same text for all.
++fn forms() -> Vec<(&'static str, Protocol, [String; 2])> {
++    let wrapped: &'static str =
++        Box::leak(format!("<tool_call>\n{XML_CALL}\n</tool_call>").into_boxed_str());
++    let (chat_api, messages_api) = (Protocol::ChatCompat, Protocol::MessagesV1);
++    let split = |text: &'static str| {
++        let (a, rest) = text.split_at(7);
++        let (b, c) = rest.split_at(rest.len() - 9);
++        ["Looking.\n", a, b, c]
++    };
++    let mut forms = Vec::new();
++    for (name, parts, native) in [
++        ("native", vec!["Looking.\n"], true),
++        ("JSON", vec!["Looking.\n", JSON_CALL], false),
++        ("JSON in parts", split(JSON_CALL).to_vec(), false),
++        ("parameters", vec!["Looking.\n", XML_CALL], false),
++        ("parameters in parts", split(XML_CALL).to_vec(), false),
++        ("wrapped", vec!["Looking.\n", wrapped], false),
++        ("written, then native", vec!["Looking.\n", JSON_CALL], true),
++    ] {
++        forms.push((
++            name,
++            chat_api,
++            [chat(&parts, native), chat(&[ANSWER], false)],
++        ));
++        forms.push((
++            name,
++            messages_api,
++            [messages(&parts, native), messages(&[ANSWER], false)],
++        ));
++    }
++    forms
++}
++
++struct Setup {
++    url: String,
++    config: Config,
++    _workspace: tempfile::TempDir,
++    server: ::tokio::task::JoinHandle<()>,
++}
++
++impl Drop for Setup {
++    fn drop(&mut self) {
++        self.server.abort();
++    }
++}
++
++async fn setup(protocol: Protocol, script: [String; 2]) -> Setup {
++    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
++    let url = format!("http://{}", listener.local_addr().unwrap());
++    let workspace = tempfile::tempdir().unwrap();
++    std::fs::write(workspace.path().join("a.txt"), format!("{IN_FILE}\n")).unwrap();
++    std::fs::write(workspace.path().join("b.txt"), "never read\n").unwrap();
++    let mut config = Config::default_for_tui();
++    config.working_dir = workspace.path().into();
++    config.model_url = format!("{url}/model");
++    config.model_protocol = protocol;
++    let answer = move |axum::Json(body): axum::Json<Value>| {
++        // The first request has no earlier answer in it.
++        let first = !body["messages"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .any(|m| m["role"] == "assistant");
++        let text = script[usize::from(!first)].clone();
++        async move { ([(CONTENT_TYPE, "text/event-stream")], text) }
++    };
++    let router = build_router(config.clone())
++        .route(
++            "/model/v1/chat/completions",
++            axum::routing::post(answer.clone()),
++        )
++        .route("/model/v1/messages", axum::routing::post(answer));
++    let server = spawn(async move { axum::serve(listener, router).await.unwrap() });
++    Setup {
++        url,
++        config,
++        _workspace: workspace,
++        server,
++    }
++}
++
++/// What a client can build from the frames: text, each call with its arguments and output, and
++/// the end. The number of frames may differ, because a server can stream arguments in parts.
++fn api_view(frames: &[Value]) -> Value {
++    let (mut text, mut calls, mut arguments, mut end) =
++        (String::new(), vec![], String::new(), json!(null));
++    let mut call_blocks = std::collections::HashSet::new();
++    for signal in frames.iter().map(|frame| &frame["signal"]) {
++        let index = signal["index"].as_u64();
++        match signal["type"].as_str().unwrap() {
++            "transcript_block_start" => match signal["block"]["type"].as_str() {
++                Some("tool_call") => {
++                    call_blocks.insert(index);
++                }
++                _ => {
++                    call_blocks.remove(&index);
++                }
++            },
++            "transcript_block_delta" if call_blocks.contains(&index) => {
++                arguments.push_str(signal["delta"].as_str().unwrap());
++            }
++            "transcript_block_delta" => text.push_str(signal["delta"].as_str().unwrap()),
++            "tool_call_started" => {
++                calls.push(json!({"name":signal["tool_name"],"arguments":signal["arguments"]}));
++            }
++            "tool_call_completed" => calls.push(json!({"output":signal["output"]})),
++            "pulse_end" => end = signal["status"].clone(),
++            _ => {}
++        }
++    }
++    if let (Ok(streamed), Some(call)) =
++        (serde_json::from_str::<Value>(&arguments), calls.first_mut())
++    {
++        call["arguments"] = streamed;
++    }
++    json!({"text":text,"calls":calls,"end":end})
++}
++
++async fn exec_view(config: &Config) -> Value {
++    let out = crate::batch_mode::run_batch("hello".into(), Default::default(), config)
++        .await
++        .unwrap();
++    let mut lines: Vec<Value> = out
++        .output_lines
++        .iter()
++        .map(|line| serde_json::from_str(line).unwrap())
++        .collect();
++    for line in &mut lines {
++        for own in ["task_id", "tokens"] {
++            line.as_object_mut().unwrap().remove(own);
++        }
++    }
++    json!(lines)
++}
++
++/// Runs one pulse in a mode, as the event loop does.
++async fn drive<M: crate::runtime::mode::RuntimeMode>(mode: &mut M, config: &Config) {
++    let (tx, mut rx) = mpsc::unbounded_channel();
++    let manager = ConversationManager::new(
++        ApiClient::new(config).unwrap(),
++        crate::tools::ToolOperator::new(config.working_dir.clone()),
++    );
++    let mut ctx = Context::new(manager, tx, tokio_util::sync::CancellationToken::new());
++    mode.on_user_input("hello".into(), &mut ctx);
++    while let Some(update) = rx.recv().await {
++        let last = matches!(update, UiUpdate::PulseComplete | UiUpdate::Error(_));
++        mode.on_model_update(update, &mut ctx);
++        if last {
++            break;
++        }
++    }
++}
++
++/// Every row that the screen shows after the run, without the clock.
++async fn screen_view(config: &Config) -> Vec<String> {
++    let mut mode = TuiMode::new();
++    drive(&mut mode, config).await;
++    let mut rows = mode.history_lines();
++    rows.retain(|row| !row.starts_with("[ttft"));
++    rows
++}
++
++async fn views(config: &Config, url: &str) -> (Value, Value, Vec<String>) {
++    let api = api_view(&super::contract_probe::post(url, "one").await);
++    (api, exec_view(config).await, screen_view(config).await)
++}
++
++/// Compares every form with the native call. Records what it finds and asserts nothing.
++#[tokio::test]
++async fn contract_probe_forms() {
++    let mut native = None;
++    for (name, protocol, script) in forms() {
++        let setup = setup(protocol, script).await;
++        let view = views(&setup.config, &setup.url).await;
++        let native = native.get_or_insert(view.clone());
++        println!(
++            "{protocol:?}, {name}: same api={} exec={} screen={} calls_run={}",
++            view.0 == native.0,
++            view.1 == native.1,
++            view.2 == native.2,
++            view.0["calls"].as_array().unwrap().len() / 2
++        );
++    }
++}
++
++#[tokio::test]
++async fn plan_00_one_call_three_consumers() {
++    let mut native = None;
++    for (name, protocol, script) in forms() {
++        let setup = setup(protocol, script).await;
++        let view = views(&setup.config, &setup.url).await;
++        let (api, exec, screen) = &view;
++        // Text that looks like a call reaches every consumer unchanged, and only one call runs.
++        assert_eq!(
++            api["text"],
++            format!("Looking.\n{ANSWER}"),
++            "{name} {protocol:?}"
++        );
++        assert_eq!(
++            api["calls"].as_array().unwrap().len(),
++            2,
++            "{name} {protocol:?}"
++        );
++        assert!(
++            api["calls"][1]["output"]
++                .as_str()
++                .unwrap()
++                .contains(IN_FILE)
++        );
++        assert!(exec[0]["response"].as_str().unwrap().ends_with(ANSWER));
++        let quoted = ANSWER.lines().nth(2).unwrap();
++        assert!(screen.iter().any(|row| row.contains(quoted)), "{screen:#?}");
++        assert_eq!(
++            &view,
++            native.get_or_insert(view.clone()),
++            "{name} {protocol:?}"
++        );
++    }
++}
+diff --git a/src/server/tests/schema.rs b/src/server/tests/schema.rs
+index ef2deb03..3ebf1977 100644
+--- a/src/server/tests/schema.rs
++++ b/src/server/tests/schema.rs
+@@ -185,7 +185,7 @@ async fn served_envelope_matches_serialized_signals() {
+     );
+ }
+ 
+-fn decode_sse(body: &str) -> Vec<Value> {
++pub(super) fn decode_sse(body: &str) -> Vec<Value> {
+     body.lines()
+         .filter_map(|line| line.strip_prefix("data:"))
+         .map(|data| serde_json::from_str(data).unwrap())
+diff --git a/src/state/conversation/state.rs b/src/state/conversation/state.rs
+index 47b0ce7e..e10aacf0 100644
+--- a/src/state/conversation/state.rs
++++ b/src/state/conversation/state.rs
+@@ -332,6 +332,11 @@ impl ConversationManager {
+         })
+     }
+ 
++    #[cfg(test)]
++    pub(crate) fn drop_active_document_for_probe(&mut self) {
++        self.task_doc = None;
++    }
++
+     pub fn task_doc(&self) -> Option<&TaskDocument> {
+         self.task_doc.as_ref()
+     }
+diff --git a/tests/ingress_boundary_tests.rs b/tests/ingress_boundary_tests.rs
+new file mode 100644
+index 00000000..a05f73ba
+--- /dev/null
++++ b/tests/ingress_boundary_tests.rs
+@@ -0,0 +1,89 @@
++//! ADR-047: only the ingress reads what a model server sends. Everything else reads
++//! `RuntimeEnvelope`. A second parser, or a branch on provider words, fails here.
++use std::fs;
++use std::path::{Path, PathBuf};
++
++const INGRESS: [&str; 2] = ["src/api/", "src/runtime/json_handoff/protocol_ingress.rs"];
++/// The protocol is a setting. These files read and store it.
++const PROTOCOL_SETTING: [&str; 2] = ["src/config.rs", "src/config/"];
++const PROVIDER_WORDS: [&str; 17] = [
++    "<tool_call",
++    "</tool_call",
++    "<function=",
++    "<parameter=",
++    "<think",
++    "</think",
++    "toolu_tagged_",
++    "reasoning_content",
++    "finish_reason",
++    "stop_reason",
++    "\"tool_calls\"",
++    "\"function_call\"",
++    "\"tool_use\"",
++    "StreamTextNormaliser",
++    "ProviderContentBlock",
++    "ChatCompatChunk",
++    "ModelProtocol::",
++];
++
++fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
++    for entry in fs::read_dir(dir).expect("read dir") {
++        let path = entry.expect("dir entry").path();
++        if path.is_dir() {
++            rust_files(&path, out);
++        } else if path.extension().is_some_and(|ext| ext == "rs") {
++            out.push(path);
++        }
++    }
++}
++
++/// Lines outside the ingress that hold a provider word. Tests may hold them.
++fn violations(path: &str, source: &str) -> Vec<String> {
++    let is_test = path.contains("/tests/") || path.ends_with("tests.rs");
++    if is_test || INGRESS.iter().any(|allowed| path.starts_with(allowed)) {
++        return Vec::new();
++    }
++    let production = source.split("#[cfg(test)]\nmod ").next().unwrap_or(source);
++    let setting = PROTOCOL_SETTING.iter().any(|file| path.starts_with(file));
++    let mut found = Vec::new();
++    for (index, line) in production.lines().enumerate() {
++        for word in PROVIDER_WORDS {
++            if line.contains(word) && !(setting && word == "ModelProtocol::") {
++                found.push(format!("{path}:{}: {word}", index + 1));
++            }
++        }
++    }
++    found
++}
++
++#[test]
++fn plan_00_no_downstream_parser() {
++    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
++    let mut files = Vec::new();
++    rust_files(&root.join("src"), &mut files);
++    assert!(files.len() > 200, "the scan must see the whole source tree");
++    let mut found = Vec::new();
++    for file in files {
++        let path = file.strip_prefix(root).unwrap().to_string_lossy();
++        let path = path.replace('\\', "/");
++        found.extend(violations(&path, &fs::read_to_string(&file).unwrap()));
++    }
++    found.sort();
++    assert!(
++        found.is_empty(),
++        "Only the ingress may read provider formats. Move this into src/api/stream:\n{}",
++        found.join("\n")
++    );
++}
++
++#[test]
++fn plan_00_scan_finds_a_planted_parser() {
++    let parser = "fn f(t: &str) {\n    t.find(\"<tool_call>\");\n}\n";
++    assert_eq!(
++        violations("src/app/render.rs", parser),
++        ["src/app/render.rs:2: <tool_call"]
++    );
++    assert!(violations("src/api/stream/text_normaliser.rs", parser).is_empty());
++    let in_test = format!("fn g() {{}}\n#[cfg(test)]\nmod tests {{\n{parser}}}\n");
++    assert!(violations("src/app/render.rs", &in_test).is_empty());
++}

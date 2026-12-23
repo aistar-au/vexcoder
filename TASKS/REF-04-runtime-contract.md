@@ -1,0 +1,760 @@
+# Runtime contract for local inference
+
+**Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Patch plan](REF-03-runtime-implementation.md) · [Upstream decisions](REF-03-upstream.md) · [Receipts and prototype](../tests/fixtures/runtime_contract/README.md) · [ADR-055](../adr/ADR-055-runtime-result-ownership.md)
+
+Every source link is pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). This file settles the design questions that [REF-03](REF-03-runtime-implementation.md) left to the implementer. Where the two differ, this file wins. REF-03 keeps the patch numbers, the acceptance tests and everything not named here.
+
+- **Measured** means a run recorded in [the receipt bundle](../tests/fixtures/runtime_contract/README.md).
+- **Source** means read at the pin and not run.
+- **Prototype** means the behavior exists in [prototype.patch](../tests/fixtures/runtime_contract/prototype.patch) and its tests pass.
+
+## 1. Target
+
+Vexcoder is built for local inference on hosts with 16 to 32 GB of memory. The model takes most of that memory, so context tokens, file excerpts and the process itself are all budgeted. Clients see one API. Both wire protocols, chat-compat and messages-v1, are translated at the ingress and never reach a client. The API sends `RuntimeEnvelope` JSON over SSE, headless output writes JSON lines, and the TUI reads the same events in process.
+
+| Server | Status here | Window comes from | Prompt over the window | Protocols |
+| --- | --- | --- | --- | --- |
+| **Props server** (`GET /props`) | Built in P08a | `default_generation_settings.n_ctx`, per slot | Refused with `exceed_context_size_error`, `n_prompt_tokens` and `n_ctx` | Both |
+| **Running-models server** (`GET /api/ps`) | Designed, build deferred (P21) | `models[].context_length` of the loaded model | Oldest messages removed without an error. System text and the last message stay | Both |
+| **mlx-lm** (`GET /health`, `GET /v1/models`) | Designed, build deferred (P21) | Not reported | No check. The cache grows with the prompt | Chat-compat |
+| **Loaded-instances server** (`GET /api/v1/models`) | Designed, build deferred (P21) | `loaded_instances[].config.context_length` | Policy of the server. Not verified | Both |
+
+Internet inference is out of scope, design included. Existing code for non-local endpoints keeps its present behavior and gets no new limits. Two ingress rules in section 5 reach it as well, because the code is shared: reasoning is dropped, and calls written as text are read by one parser.
+
+[Section 14](#14-upstream-grounding) records the revisions behind this table. [Section 16](#16-open-issues) maps every open issue to a patch.
+
+## 2. What main does today
+
+| ID | Finding | Evidence | Closed by |
+| --- | --- | --- | --- |
+| R1 | A cancelled pulse stays open. The next request fails with `begin_turn called while an active pulse is already open` | **Measured** · [start_pulse_with_system_prompt_and_policy](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L62-L167) | P00 |
+| R2 | Cancelling during a command leaves a tool call with no result in the next model request | **Measured** · [send_message_with_policy](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L20-L908) | P00 |
+| R3 | Ten 400-line reads exceed an 8,192 token window in 5 of 11 requests and a 4,096 token window in 10 of 11 | **Measured** · [prune_message_history_preserving](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L60-L109) | P08a |
+| R4 | From the eighth request the history start changes every round, so its cached part is lost. The server processes about 35,000 prompt tokens for that run | **Measured** · same function | P08a |
+| R5 | Tool definitions cost 1,555 tokens and the system text 749. Five of the 21 tools repeat another tool | **Measured** · [tool_definitions](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/tools.rs#L29-L281) | P08a |
+| R6 | The tool round limit ends as `completed` with no `max_turns_reached` frame | **Measured** · [round limit exit](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L91-L113) | P04 |
+| R7 | Provider reasoning is published as answer text by the API and headless output | **Measured** · [reasoning_content handling](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/protocol_ingress.rs#L608-L643) | P05 |
+| R8 | One `read_file` call produces three `tool_call_started` frames with three IDs | **Measured** · [StreamBlockStart branch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff.rs#L529-L560) | P04 |
+| R9 | Block indexes restart at 0 in every model round and collide with document positions | **Measured** · [upsert_turn_block](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/streaming.rs#L107-L153) | P04 |
+| R10 | An unrecognized provider frame gives `pulse_end` failed, more deltas, then `pulse_end` completed | **Measured** · [provider error branch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L386-L395) | P04 |
+| R11 | A second request with the same API task ID repeats `evt:same:1:1` | **Measured** · [on_user_input](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/local_api.rs#L218-L231) always starts pulse 1 | P09 |
+| R12 | Headless `response` joins the text of all rounds. The API promotes only the last | **Measured** · [finish_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L159-L200) | P07 |
+| R13 | A file read that was cut from the history can never be read again. The same call gets a loop-guard text. The call with another `limit` gets `No changes since last read of f0.rs (1861 chars, 40 lines).` | **Measured** · [repeat check](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L428-L436) [summarize](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tool_preview.rs#L43-L73) | P08a |
+| R14 | The model gets five lines of at most 160 characters of any longer result. Line 39 of a 40-line search result reached 0 of 9 requests | **Measured** · [format_generic_tool_result_for_model_context](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L652-L669) [preview_tool_output](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L740-L761) | P08a |
+| R15 | Calls written as text ([ADR-047 amendment](../adr/ADR-047-amendment-2026-05-01.md)): one streamed in small parts is lost and the run completes. A broken one vanishes and the run completes. One quoted in a code block runs. One followed by a native call in the same answer runs too, so a call sent both ways runs twice | **Measured** · [normalise](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/stream/text_normaliser.rs#L20-L92) | P05 |
+| R16 | An MCP tool's error message reaches the model as `Tool outcome ToolError`. An MCP result over 16 KiB reaches it as `[content omitted]` | **Measured** · [bound](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tool_evidence.rs#L114-L135) [as_result](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tool_evidence.rs#L148-L154) | P05 |
+| R17 | A second parser runs after the ingress. PR #429 removed the one in `send_message.rs`. [forward_conversation_update](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L528-L644) still parses the same answer text on its way to the screen and the API, and [emit_normalised_chunks](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L663-L684) drops every call it finds | **Measured** · created at [start_pulse](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L106-L107) and [drive_edit_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L228-L229) | P05 |
+| S1 | Three loop-guard stops are recorded as completed | **Source** · [send_message.rs:440](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L440-L456) [send_message.rs:473](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L473-L491) [send_message.rs:569](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L569-L581) | P04 |
+| S2 | The repeated-round nudge stores tool calls and then a user text without answering them | **Source** · [nudge branch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L543-L552) | P08a |
+| S3 | A second request that needs tool evidence always rewrites the history, even when it fits | **Source** · [should_force_local_handoff_compaction](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L251-L256) | P08a |
+| S4 | The API never asks the server for its window. Only the TUI and headless runs do | **Source** · [execute_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L81-L94) compared with [run_tui_session](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L96-L112) | P08a |
+| S5 | An edit loop cannot cancel a model turn that is running | **Source** · [drive_edit_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L213-L243) takes no token | P06 |
+| S6 | A failing post-tool hook replaces a successful tool result | **Source** · [execute_with_evidence](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/mod.rs#L81-L180) | P12 |
+| S7 | A cancelled TUI pulse is stored as completed and every restored pulse is completed | **Source** · [commit_completed_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L224-L280) [restore_from_snapshot](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/task_document/task_state_bridge.rs#L69-L122) | P04, P09 |
+| S8 | A final session-task update with an equal timestamp is not sent to a watcher | **Source** · [watch_session_task_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/session.rs#L166-L240) | P10 |
+| S9 | Reading another part of the same file tells the model that the file changed, because the check compares by path only | **Source** · [summarize](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tool_preview.rs#L43-L73) | P08a |
+| S10 | A failed working-set write is printed to stderr and its result is dropped. `/resume` then loads the older file without saying so | **Source** · [write_working_set_sidecar](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L72-L84) [commit_completed_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L224-L280) | P09 |
+
+## 3. Choices that change what users see
+
+Each row is a decision for the owner. Rejecting one changes only the sections named.
+
+| ID | Before | After | Section |
+| --- | --- | --- | --- |
+| C1 | A run that hits its tool round limit reports success | It reports `failed` with `max_turns_reached`. `vex exec` exits nonzero | 7 |
+| C2 | A loop-guard stop reports success | It reports `failed` with code `loop_guard`. The guard message still shows | 7 |
+| C3 | Model reasoning appears as thinking text or inside the answer | It appears nowhere. A reply with reasoning only fails with `empty_answer` | 5 |
+| C4 | Headless `response` holds the text of every round | It holds the final answer. Earlier text stays in the frames | 5 |
+| C5 | At or below 8,192 tokens the model gets 21 tools | It gets six. All 21 names still work when called | 4 |
+| C6 | Tool results in model context are cut in the middle of a line | They end on a whole line and name the next offset | 4 |
+| C7 | A request that does not fit is sent anyway | Old results are removed first. If the request still does not fit, it fails with `context_too_small` | 4 |
+| C8 | A window over 16,384 tokens is used in full | 16,384 is the default ceiling. `VEX_CONTEXT_TOKENS` raises or lowers it | 4 |
+| C9 | A window under 2,048 tokens is accepted | Startup refuses it and names the server setting | 4 |
+| C10 | An API approval waits without limit | It expires after 60 seconds. An approval on the local screen does not expire | 9 |
+| C11 | A slow API reader is buffered without limit | Its stream is closed and the run continues | 8 |
+| C12 | An API task ID can be reused and starts again at pulse 1 | It continues at the next pulse. Model context still starts empty | 11 |
+| C13 | Unknown request fields are ignored | They are rejected, as the served schema already states | 5 |
+| C14 | A run stopped by a crash is restored as completed | It is restored as failed, with the effects it had started | 10, 11 |
+| C15 | Up to 4,096 tokens of project instructions and 2,048 of notes are always sent | On local servers they share one eighth of the prompt budget, 704 tokens at 8,192. A startup line says what was cut | 4 |
+| C16 | A call that a model writes as text runs even when it is quoted in a code block | A quoted call stays text. Any other complete one runs, however the stream splits it, unless the same answer holds a native call | 5 |
+| C17 | A broken written call vanishes and the run reports success | The model is told once and may send it again. A second one ends the pulse as `failed` with `tool_call_in_text` | 5 |
+| C18 | The model sees five cut lines of a long result | It sees whole lines up to its budget, and reads the rest with `read_file` and the path `result:7` | 4 |
+| C19 | The model does not see why an MCP tool failed | It sees the server's message. The public record keeps its present limits | 5 |
+| C20 | `/resume` loads any working set it finds | It says whether the working set is current, older, damaged or missing | 11 |
+
+## 4. Context and memory budget (P08a)
+
+### 4.1 Request budget
+
+**Prototype** · `src/runtime/model_budget.rs`. All values are tokens. `W` is the effective window.
+
+```text
+W        = min(reported window, VEX_CONTEXT_TOKENS or 16384)
+output   = clamp(min(profile max_tokens, W / 4), 256, ..)
+margin   = W / 16
+prompt   = W - output - margin          system text + tools + history
+after_cut= prompt * 7 / 10              where one cut stops
+result   = clamp(prompt / 8, 256, 2048) one tool result
+```
+
+| W | output | margin | prompt | after_cut | result | Tools and system |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2,048 (minimum) | 512 | 128 | 1,408 | 985 | 256 | 774 |
+| 4,096 | 1,024 | 256 | 2,816 | 1,971 | 352 | 774 |
+| 8,192 | 2,048 | 512 | 5,632 | 3,942 | 704 | 774 |
+| 16,384 (ceiling) | 4,096 | 1,024 | 11,264 | 7,884 | 1,408 | about 2,000 |
+
+The rows use `max_tokens = 4096` from `models/local-balanced.toml`. `VEX_MAX_TOKENS` still lowers `output`.
+
+- **Unknown window.** Assume 4,096. For mlx-lm assume 8,192, because it enforces no window and Vexcoder must supply one.
+- **Discovery.** Move [populate_local_server_info](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L412-L418) into `build_task_context`, so all three surfaces ask once before the first request. Ask again after `exceed_context_size_error` and when the model name changes.
+- **Output.** Replace the three-quarter ceiling in [resolve_max_tokens](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L1056-L1077) with `output` for local endpoints. Correct the matching text in `docs/src/configuration.md`.
+- **Counting.** Use [token_count](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/token_count.rs#L30-L32) on the serialized message. Store the count beside each message and count a message once. The vocabulary differs from the model's, so keep `ratio: f32` per model, starting at 1.0. After each response set `ratio = clamp(max(ratio, reported / counted), 1.0, 2.0)`. Compare `counted * ratio` with `prompt`. `reported` is the whole prompt: `usage.prompt_tokens` in chat-compat, and `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` in messages-v1, because the props server leaves reused tokens out of `input_tokens`. Send `stream_options.include_usage = true` in [apply_local_chat_compat_stream_flags](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L1276-L1281).
+- **Truncation check.** If `reported < counted / 2` on the first response of a pulse, the server removed input. End the pulse with `context_truncated` and name the server's window setting.
+- **Overflow answer.** On `exceed_context_size_error` take `n_ctx` and `n_prompt_tokens` from the body, correct `W` and `ratio`, cut once and send once more. A second refusal ends the pulse. This replaces the three-step retry at [create_stream error branch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L116-L169).
+
+### 4.2 One history, cut rarely
+
+A local server reuses the longest unchanged start of a prompt. Every rewrite near the front makes it process the rest again.
+
+**Prototype** · `ConversationManager::fit_history(anchor)` runs before each request. It returns without changes while the prompt fits. Otherwise it makes one cut down to `after_cut`, in this order:
+
+1. Remove earlier pulses, oldest first.
+2. Replace results of this pulse with one line that says how to read them again (4.5), oldest first. Keep the last two rounds.
+3. Remove whole old rounds of this pulse. A round is one assistant message and the message that answers it.
+4. If the prompt is still over `prompt`, fail with `context_too_small` and both numbers. Send nothing.
+
+System text, tools, the current user message and unanswered calls are never removed. A call and its answer always leave together. The cut aims `prompt / 16` below `after_cut`, which leaves room for a note.
+
+**After a cut. Prototype.**
+
+- **Note.** The first message starts with a note between `[earlier work in this task, cut to save context]` and `[end of earlier work]`. It lists the last 3 requests (160 characters each), 10 changed files, 5 failed calls and 5 results that can still be read, in at most `prompt / 16` tokens. The next cut replaces it. This replaces [build_heuristic_summary](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L780-L845) for local endpoints.
+- **No tool text in the note.** It sits in a user message, and tool output there would gain the user's role. The note names tools, paths and result numbers only.
+- **The model may ask again (R13).** Clear `seen_read_only_signatures` and `read_file_history_cache`. The unchanged-read check compares path, offset and limit (S9).
+
+**Rounds written as text. Prototype.** ADR-047 sends the rounds of a model that writes its calls as text back as text. Store them like every other round, as call and result blocks, and keep their call IDs in `written_calls`. `request_messages()` renders them as text when the request is built. The cut, the note and the result numbers then work for both kinds. On main these rounds are stored as text, and seven file reads grow the history to 6,600 tokens in a 4,096 token window. The prototype stays at 1,800.
+
+For local endpoints delete the calls to [prune_message_history_preserving](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L60-L109), [condense_old_tool_results](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L326-L366) and [run_proactive_compaction](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L303-L324). `VEX_MAX_API_MESSAGES` and `VEX_HISTORY_KEEP_TURNS` then apply to non-local endpoints only.
+
+Keep the front of the prompt fixed for the life of a task:
+
+- The system text holds base text, project instructions and notes. Move the per-pulse prompt and the working-set block that [set_runtime_prompt](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L421-L433) adds to the start of the current user message.
+- Tools are chosen once per window and always serialize in definition order.
+- The nudge branch (S2) first adds one error result for each call, with text `Not run. The same call was already answered.`, and then the nudge.
+
+| Run of ten 400-line reads | Requests over the window | Largest request | Prompt tokens to process |
+| --- | --- | --- | --- |
+| main, 8,192 | 5 of 11 | 10,100 | 35,000 |
+| prototype, 8,192 | 0 of 11 | 7,400 | 14,000 |
+| main, 4,096 | 10 of 11 | 10,100 | 35,000 |
+| prototype, 4,096 | 0 of 11 | 3,600 | 6,000 |
+
+Requests are counted locally and include the output limit, which is 1,024 in this run. With the shipped profile main asks for 4,096 and goes over sooner. Values are rounded, because call IDs are random.
+
+### 4.3 Tools and system text
+
+| Window | Advertised tools | Tokens |
+| --- | --- | --- |
+| Up to 8,192 | `read_file`, `list_files`, `search_files`, `edit_file`, `write_file`, `run_command` | 591 |
+| Above 8,192 | All except the aliases `list_directory`, `list_dir`, `search`, `search_content`, `find_files` | 1,254 |
+
+Dispatch accepts every name it accepts today. Configured MCP tools are always added after the built-in ones. If system text, tools and two results (`2 × result`) do not fit in `prompt`, startup fails and lists each MCP server with its token count.
+
+At or below 8,192 use `COMPACT_SYSTEM_PROMPT` from the prototype (183 tokens). Above it, generate the line that starts `Available tools are exactly` in [BASE_SYSTEM_PROMPT](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L251-L276) from the advertised set.
+
+Project instructions may take 4,096 tokens and notes 2,048 today ([default limits](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/config.rs#L437-L438)), more than a small window holds. For local endpoints they share `extra = min(prompt / 8, prompt - tools - base text - 2 × result)`: two thirds for instructions, one third for notes. Cut each at a line end, and show one startup line with the kept and full token counts. An explicit `VEX_MAX_PROJECT_INSTRUCTIONS_TOKENS` or `VEX_MAX_MEMORY_TOKENS` replaces its share and is still subject to the startup check.
+
+### 4.4 File reads and command output
+
+- [read_file_range](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/file_ops.rs#L23-L57) stops loading whole files. Read through a 64 KiB `BufReader`, skip to `offset`, and stop after the last whole line that fits `result` tokens. Count remaining lines without keeping them. A line longer than 2,000 characters is cut and marked.
+- A partial read starts with `(showing lines 1-62 of 400, next offset 63)`. The model reads that first, and an edit anchor covers only the lines shown.
+- An explicit `limit` can lower the count and never raises it above `result`. `VEX_READ_FILE_MAX_LINES` stays an upper bound when it is set. The default of 50 lines that [read_file_max_lines](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/config.rs#L10-L24) derives no longer applies to local endpoints.
+- The document keeps at most 16 KiB of a command's output, and [max_command_output_bytes](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/config.rs#L3-L8) stays the cap on what is held while the command runs.
+- Local endpoints stop using [truncate_for_history](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L541-L571), which cuts inside a line, and [format_generic_tool_result_for_model_context](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L652-L669), which keeps five lines (R14).
+
+### 4.5 Results stay readable
+
+**Prototype** · `src/state/conversation/results.rs`. `ResultStore` belongs to the conversation of one task. Nothing is run again to show an old result.
+
+| Rule | Decision |
+| --- | --- |
+| Number | 1, 2, 3 … for the life of the task. The model sees `result:7`. Call ID, byte count and SHA-256 stay out of the prompt and go into the checkpoint |
+| Kept text | Every result except a file read. A file read keeps its path and offset, because the file is the full result and may have changed |
+| Limits | 1 MiB per result: the first quarter and the last three quarters, with `[n bytes not kept]` between them. 4 MiB per task, oldest dropped first. A line over 600 bytes is stored as several lines, so `offset` reaches all of it |
+| First view | Everything if it fits in `result`. Otherwise whole lines: listings and searches from the start, all other output one quarter from the start and the rest from the end. Between them `[lines 12-488 of 500 not shown. read_file path "result:7" offset 12 shows them]` |
+| Reading | `read_file` with path `result:7`, `offset` and `limit`. The answer starts with `(showing lines 39-39 of 500, next offset 40)`. This needs no new tool and no schema tokens. A real file with that name is `./result:7` |
+| After a cut | `[500 lines cut to save context. read_file path "result:7" shows them]`, or for a file `[cut to save context. read_file path "src/a.rs" offset 5 shows it]` |
+| Errors | `result_unknown`: no such number. `result_expired`: dropped by the limit, run the tool again. `result_not_kept`: a file read, with its path |
+| Access | The store has no lookup by task, so another task's results cannot be named. The policy check of `read_file` runs first. The text goes to no log, frame or telemetry |
+| Restart | P08a loses the text with the process. P08b writes it to `<task>.run/evidence/` behind the same interface. A missing file answers `result_expired` |
+
+Each part of a result has one owner:
+
+| Form | Owner | Kept until |
+| --- | --- | --- |
+| Full text | `ResultStore`, on disk from P08b | The task closes or a limit drops it |
+| Model view | Message history | The next cut |
+| Note and one-line replacements | Message history and checkpoint | The next cut |
+| Public record | `TaskDocument` | 4 KiB per output after the pulse ends |
+
+P08b adds `results: Vec<ResultRef>` to [StateEnvelope](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/task_state/envelope.rs#L36-L46) with a serde default, skipped when empty. `ResultRef` holds number, call ID, tool, bytes, lines, SHA-256 and whether the text is still kept. V1 has no route that returns the text. Vexcoder does not decide which findings are verified. It keeps the results readable instead.
+
+### 4.6 Memory of the Vexcoder process
+
+| Holder | Today | Limit |
+| --- | --- | --- |
+| Frame log per task | None | 1,024 frames and 512 KiB |
+| One frame | Unbounded | 128 KiB |
+| UI queue, and each API stream | Unbounded | 128 items and 256 KiB |
+| Partial tool arguments per API task | 256 MiB | 1 MiB. Change `delta_accumulator_memory_watermark_mb` to 1 |
+| Kept tool results per task | None | 1 MiB each and 4 MiB together (4.5) |
+| Read anchors per pulse | 64 entries | 64 entries and 1 MiB, 64 KiB each |
+| File cache, per process | 2 MiB | 2 MiB |
+| Undo snapshots per task | Count only | Count and 4 MiB. A file over 1 MiB gets no snapshot and the result says so |
+| Task document | Unbounded | 8 MiB. At pulse end cut each stored output to 4 KiB. Over the limit fold the oldest pulses into one notice |
+| Captured Git output | 8 MiB | 1 MiB |
+| Evidence on disk | None | 1 MiB per result, 16 MiB per task (REF-03 proposed 8 and 64) |
+
+Two fixed costs remain, measured in a debug build on x86_64 Linux: about 29 MiB for the token vocabulary and about 10 MiB for the search index of this repository. Build the index once per workspace and process. Today [build_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79) rebuilds it for every API request through [warm_codebase_index_with_config](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/index.rs#L79-L92).
+
+### 4.7 One model, one queue
+
+A local server has few slots, and two tasks that alternate in one slot remove each other's cached prompt. Hold a process-wide `ModelSlots(Semaphore)` with `total_slots` permits, or one when the server does not report them. The worker takes a permit before a request and keeps it through that round's tools. It releases the permit before it waits for an approval and at pulse end. Waiting tasks are served in order.
+
+### 4.8 Settings and documents
+
+| File | Edit |
+| --- | --- |
+| `src/config.rs`, `src/config/load/` | Add `context_tokens` and `VEX_CONTEXT_TOKENS`: 2,048 or more. The reported window still wins when it is smaller. Change the accumulator default |
+| `docs/src/configuration.md` | `VEX_MAX_TOKENS` (three-quarter rule), `VEX_READ_FILE_MAX_LINES` (its table), `VEX_HISTORY_KEEP_TURNS` (non-local only), the instruction and notes limits, the accumulator, and the new setting |
+| `src/api/client/mod.rs` | [context_window_tokens](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L434-L439) falls back to 4,096 and not 8,192 |
+
+### 4.9 Test
+
+`plan_08_budget` gains these cases: windows 2,047, 2,048, 4,096, 8,192, 16,384 and 131,072; the ten-file run above; a 300 MiB file read at line 5; a refused prompt with corrected numbers; a reported count under half the local count; a nudge round in which every call has an answer; 4,096 tokens of project instructions at each window; a messages-v1 usage record with reused tokens; line 39 of a 40-line result read back after a cut; the same file read again after a cut; 500 lines read in pages; each of the three result errors; a result over 1 MiB; ten rounds written as text; tool output that contains a user message, which must not reach the note. Two existing tests change. `local_summary.rs` has one test with a 1,024 token window, which becomes 2,048 (C9). `local_endpoint_normalizes_tagged_text_tool_calls` reads the request and not the stored history.
+
+## 5. One API from two protocols (P03, P05)
+
+### 5.1 The ingress boundary
+
+**Locked rule.** Only the ingress reads what a model server sends: native calls, tagged calls, JSON written as text, reasoning and stop reasons. It turns all of it into `RuntimeEnvelope`. Everything after it is a consumer: the TUI, headless output, export, the API and its SSE clients. No consumer branches on a provider format, parses call markup or learns how the model wrote a call. ADR-047 and REF-01 already say this. It is not one of the choices in section 3, and no patch may weaken it.
+
+The ingress is `src/api/` and `src/runtime/json_handoff/protocol_ingress.rs`. Text passes `StreamParser`, `StreamTextNormaliser`, `protocol_ingress` and `RuntimeEnvelopeNormalizer`, once and in this order.
+
+| Path | Format | Rule |
+| --- | --- | --- |
+| Model server to Vexcoder | SSE in chat-compat or messages-v1. A call is native or written in the text | Only the ingress reads it. Each call becomes one `tool_call_started` |
+| Vexcoder to consumers | `RuntimeEnvelope` JSON: SSE on the API, JSON lines headless, in process for the TUI | No sign of the form the model used |
+| Vexcoder back to the model | The next request | Each round goes back in the form the model used: native rounds as structured calls and results, written rounds as text (4.2). A model that only writes text repeats itself when it gets structured rounds |
+
+**Where main breaks it.** The source test finds 18 lines in three files:
+
+| File | What it does | Prototype |
+| --- | --- | --- |
+| `src/runtime/context.rs` | Parses answer text a second time (R17) | Text passes unchanged |
+| `src/state/conversation/send_message.rs` | Compares the stop reasons of both protocols and the prefix of call IDs | Asks `RoundFacts` |
+| `src/state/conversation/tools/formatting.rs` | Builds call markup that no request uses | Deleted, with the empty `scrub_materialized_tool_markup` in `src/app/model_update.rs` |
+
+**What the worker may know. Prototype** · `src/api/stream/round_facts.rs`. The worker passes each signal of a round to `RoundFacts` and gets three answers: `native_call`, `incomplete` and `broken_call`. It uses the first only to choose the form of the return trip, for that round and never for the whole task. A round is native if one of its call IDs lacks the prefix `toolu_tagged_`, which the ingress gives to written calls. ADR-047 spells that prefix `toulu_tagged_`. The code is right, and the new amendment (5.2) corrects the ADR.
+
+**Guards. Prototype.** They land in P05 with the removals, because both fail on main. `nextest` and `test-all-targets` run them, and `main` already requires both checks. Every later patch keeps them passing.
+
+| Test | What fails it |
+| --- | --- |
+| `plan_00_no_downstream_parser` in `tests/ingress_boundary_tests.rs` | One of 17 provider words or parser types in any file of `src/` outside the ingress, for example `<tool_call`, `finish_reason`, `toolu_tagged_` or `StreamTextNormaliser`. Tests may hold them. `src/config` may name the protocol, because it is a setting |
+| `plan_00_one_call_three_consumers` in `src/server/tests/one_ingress.rs` | Any difference in the 42 cells below. Also any change to call-shaped text in a file or in a quoted answer |
+
+The 42 cells are seven forms of one `read_file` call, in chat-compat and messages-v1, seen by the API, headless output and the screen:
+
+| Form | What the model server sends |
+| --- | --- |
+| Native | The protocol's own call |
+| JSON | `<tool_call>` with `name` and `arguments`, in one delta |
+| JSON in parts | The same, split inside both tags |
+| Parameters | `<function=read_file>` with `<parameter=path>`, in one delta |
+| Parameters in parts | The same, split inside both tags |
+| Wrapped | The parameter form inside `<tool_call>` |
+| Written and native | The JSON form, then the native call with the same arguments |
+
+- **Control, required for P05.** `run.sh control` plants a second parser in `src/batch_mode.rs` that avoids every word of the first test. The first test passes and the second must fail. A patch that changes either test runs this control again.
+- Consumers get equal text, calls, arguments, outputs and results. The number of frames may differ, because a server can stream arguments in parts. After P04 the second test compares `TaskDocument` values.
+- A new written form needs a parser rule and one row in `forms()`. Nothing after the ingress changes.
+- A new entry in the list of allowed files needs an amendment to ADR-047.
+
+**Other ingress rules**
+
+- Chat-compat and messages-v1 streams both become [RuntimeSignal](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff.rs#L64-L205) values in [protocol_ingress.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/protocol_ingress.rs#L154-L330). Nothing after the ingress knows which protocol was used. Clients keep `/v1/pulses` and the v1 envelope of ADR-025.
+- **Parity.** `plan_04_protocol_parity` adds reasoning, usage and errors to the 42 cells: sent in both protocols, they give equal frames after times and IDs are removed.
+- **Reasoning. Prototype.** Drop it at the ingress: thinking blocks, `delta.thinking`, `reasoning_content` and `reasoning`. The last name is what mlx-lm sends. No visibility type is needed, which replaces the enum in REF-03 P05. Nothing is lost for the next request: the history stores [text and tool calls only](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L515-L541), so main never sends thinking or its signature back.
+- **Empty answer. Prototype.** If a round had reasoning, no visible text and no tool call, the ingress emits `error` with code `empty_answer`.
+- **Provider errors** end the pulse. The worker ignores the provider's `recoverable` flag and stops reading at the first error.
+- **Strict JSON. Prototype.** `src/api/stream/strict_json.rs` rejects a repeated key at any depth. Use it for Vexcoder envelopes, request bodies and tool arguments. Provider transport frames stay lenient. Invalid tool arguments become an error result, and the call does not run.
+- `RuntimeRequest` gets serde `deny_unknown_fields`. The served schema already says so, and its bytes do not change.
+- **Vexcoder envelopes on input** keep the `invalid_runtime_envelope` error and the usage details that #456 closed. Strict JSON runs before that check and adds only the repeated-key case.
+
+### 5.2 Calls written as text
+
+**Prototype** · `src/api/stream/text_normaliser.rs`. Some local models have no native call format, or their server does not recognize it. ADR-047 (amendment of 2026-05-01) turns such text into ordinary calls at the ingress. That stays. Clients see `tool_call_started` and no markup. These rules close R15:
+
+| Case | Decision |
+| --- | --- |
+| Forms | `<tool_call>` with a JSON object that has `name` and `arguments`; `<function=name>` with `<parameter=key>` elements or a JSON body; one or more functions inside one `<tool_call>`. No other form |
+| Streaming | Hold text from an opening tag to its closing tag, at most 1 MiB. Also hold an ending that may be the start of a tag. The calls found do not depend on where the stream was split |
+| Quotation | A call in inline code or in a code block stays text. An answer that only quotes a call ends normally |
+| Broken | A call that is never closed or cannot be parsed stays text, unchanged. `arguments` given as a string that is not valid JSON makes the call broken. Today it runs with `{}` |
+| Round without a call | `RoundFacts::broken_call` decides. The first time in a pulse, store the answer, add `That tool call was incomplete or not valid, so it did not run. Send it again.` and ask again. The second time, end with `Failed`, `tool_call_in_text`, and name the server's chat template in the message |
+| Native call in the same answer | It wins, and written calls are ignored wherever they stand. Hold written calls until the round ends, then decide. On main the flag for this is set only at [one place in the chat-compat path](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/protocol_ingress.rs#L886-L894). So chat-compat ignores only a written call that comes second, messages-v1 ignores none, and the same call runs twice. Set the flag for native calls of both protocols |
+| Authority | A written call passes the same policy, approval and limits as a native one. Tool output never passes through this parser, so call-shaped text in a file or an MCP result cannot run |
+| One place | Only the ingress parses (5.1) |
+
+`docs/src/configuration.md` lists two accepted call shapes. Add the written forms and these rules. P05 and P08a record these rules and the stored form of such rounds (4.2) in one new amendment to ADR-047. One test in `text_normaliser.rs` changes: a function inside `<tool_call>` no longer leaves two empty lines.
+
+### 5.3 Reasoning written as text
+
+Not in the prototype. A server without a parser for the model's template sends reasoning inside the answer. Many templates put the opening tag into the prompt, so only the closing tag arrives. These rules run before 5.2, so a call inside reasoning never runs. They share its `Quote` state.
+
+| In the answer text of one round | Decision |
+| --- | --- |
+| `<think>` as the first text | Hold everything up to `</think>` and drop it with both tags. It counts as reasoning for `empty_answer` |
+| `<think>` first and never closed | The round had no answer: `empty_answer` |
+| `</think>` without an opening tag, outside a quotation | Complete the current text block and start a new one. Only the text after the tag goes into the history and can become the final answer. Frames already sent stay as earlier text that is not final |
+| These tags anywhere else, and any other tag | Text |
+
+### 5.4 Tool results for the model and for clients
+
+**Prototype** for the model side. The public `Evidence` record keeps its limits of 16,384 bytes and 64 parts and its omission reasons. The model needs more than that record: the 2025-11-25 MCP specification says clients should give tool execution errors to the model.
+
+| Part of the result | Model | Public record |
+| --- | --- | --- |
+| Error text of an MCP tool | The server's text, then the rules of 4.5 | Same text within the limit |
+| Text or structured data over the limit | In full, then the rules of 4.5 | `omitted`, reason `budget` |
+| A string value under a secret name such as `password` or `api_key` | `[not shown]` for that value only | `omitted`, reason `restricted`, as today |
+| An unbroken string over 4,096 bytes in structured data, or a `data:` value | `[n bytes not shown]` | `omitted` |
+| Image, audio, binary resource | `[content omitted]` | Media type and reason `binary` |
+| Citations and provider result ID | Not in the prompt | Kept |
+| MCP `_meta` and `result_type`, provider signatures | Not kept. Neither the model nor a client uses them, and `_meta` can hold server internals | Not kept |
+
+`Evidence` gets `full_text: Option<String>`, which serde and the schema skip. `as_result()` returns it and keeps `Outcome` as the root cause of an error. Frames, the document and headless output use `projection()`, so the longer text reaches no client. A test compares the served schema before and after.
+
+`plan_05_evidence` covers the ten cases of #452 B5 with field-level assertions:
+
+| Case | Outcome | Assert |
+| --- | --- | --- |
+| 1 MCP plain text | `success` | One text part, same text for the model |
+| 2 Structured only | `success` | `structured` equal to the input, compact JSON for the model |
+| 3 Structured and the same data as text | `success` | One `structured_fallback` part, the data once in the prompt |
+| 4 Text resource | `success` | URI without query, MIME type, text |
+| 5 Image | `success` | MIME type, reason `binary`, no bytes anywhere |
+| 6 `isError: true` | `tool_error` | The server's text for the model, status `error` for clients |
+| 7 Timeout, and a closed transport | `timeout`, `transport` | A fixed text, no exception text |
+| 8 Web search with citations | `success` | Citations in order, provider ID kept, no local run |
+| 9 Tool run by the provider | `success` | Source `server_tool`, zero local runs, one result |
+| 10 The same result streamed and not streamed | Same | Equal evidence and equal frames after times are removed |
+
+## 6. Order of events (P04)
+
+**Prototype** · `src/runtime/task_run/order.rs`
+
+| Rule | Decision |
+| --- | --- |
+| Position | `Position { pulse: u32, seq: u64 }`. `seq` starts at 1 in each pulse and has no gaps. Nothing is reserved, because `u64` cannot run out here |
+| Frame ID | `evt:{task}:{pulse}:{seq}`, checked on every accepted frame |
+| Parent | Absent, or an earlier frame of the same pulse. Status, arguments and results point to their `tool_call_started` |
+| Call ID | `tx_{n}_{pulse as 4 hex digits}`. `n` counts for the whole task and is restored from the checkpoint |
+| Blocks | Text only. One index sequence per pulse, from 0. Tool calls and results use `tool_call_*` frames and never a block |
+| Final answer | `transcript_block_phase_updated` with phase `final` for text blocks of the last round only. Remove the synthetic index 1,000,000 and padding blocks |
+| Provider limits | A provider cannot send an approval, a status, a limit, validation or a pulse end. Those return `OrderError::Reserved` and end the pulse with `provider_protocol` |
+
+A call moves `pending` → `waiting_approval` or `executing` or `cancelled`; `waiting_approval` → `executing` or `cancelled`; `executing` → `cancelled`. A result finishes any open call. Anything after that is `OrderError::Call`.
+
+A wrong or late result never changes the document:
+
+| Result | What happens |
+| --- | --- |
+| The same result twice, or a second and different result | `OrderError::Call`. The first one stays. One warning in the log with task, call ID and pulse |
+| For an unknown call ID, from a provider | The pulse ends with `provider_protocol` |
+| For an unknown call ID, from the worker | The pulse ends with `internal_order`. It is a bug, and a test covers it |
+| After `pulse_end` | `OrderError::Phase`. One warning. A tool that finishes late is recorded in the journal (section 10) and not in the document |
+| Two calls with equal text and different IDs | Two results |
+
+`TaskRun::finish` always writes in this order: complete open blocks, promote the final round, cancel open calls, write the error or limit frame, write one `pulse_end`. A second `finish` writes nothing, so the first outcome wins.
+
+### 6.1 Frame limits
+
+A frame over 128 KiB is shortened before it gets a position. Input, notices and outputs keep 12 KiB from the start and 4 KiB from the end. Text is split into deltas of 16 KiB at character boundaries. Arguments become `{"omitted_bytes": n}`, `arguments_omitted(id)` returns true and the call fails without running. Any other oversized signal is refused and the position does not move. Only the frame is shortened. The model and the tool get their own input.
+
+### 6.2 What each signal does to the document
+
+`TaskDocumentCondenser::apply_frame` replaces direct writes. Time comes from the frame and never from the clock.
+
+| Signal | Sent by | Effect on the document |
+| --- | --- | --- |
+| `pulse_start` | Owner | Open the pulse, clear `last_error` |
+| `transcript_line` | Owner | Add a notice |
+| `transcript_block_start`, `_delta`, `_complete` | Provider, translated | Add or extend a text entry. The first delta sets `ttft_ms` |
+| `transcript_block_phase_updated` | Owner | Mark the entry final |
+| `tool_call_started` | Provider, translated | Add the call with its arguments |
+| `tool_call_arguments_delta` | Provider, translated | Replace the arguments when a complete value is present |
+| `tool_call_status_updated` | Owner | Set the status |
+| `tool_call_completed`, `tool_call_failed` | Owner, or provider for its own tools | Finish the call. Store output, evidence and duration once |
+| `approval_request`, `approval_resolved` | Owner | Show the request and the decision. Never write `active_grants` |
+| `validation_result` | Owner | Store the validation evidence |
+| `server_metadata` | Provider | Store progress and timings |
+| `usage_updated` | Owner | Replace the pulse usage |
+| `error` | Owner | Set `last_error` |
+| `max_turns_reached` | Owner | Set the status |
+| `pulse_end` | Owner | Move the pulse to history with its outcome |
+
+`server_metadata` and `tool_call_arguments_delta` become visible to API clients. The v1 schema already defines both.
+
+### 6.3 Identity of a row on screen
+
+P07 builds screen rows from the document with this key, and P19 uses it for the scrollback:
+
+```rust
+struct RowKey { step: Position, call: Option<String>, revision: u32, row: u32, finalized: bool }
+```
+
+`step` is the position of the frame that opened the entry. `call` is the tool call ID. `revision` counts the frames applied to the entry. `row` is the line after wrapping. `finalized` turns true with the entry's complete frame and never turns back. Only finalized rows go to the scrollback, once for each `(step, row)`. These are `logical_step_id`, `tool_call_id`, `content_revision`, `visual_row_index` and `finalized` in #453 and #455.
+
+## 7. The pulse worker (P04, P06)
+
+### 7.1 Types
+
+```rust
+// src/runtime/task_run.rs, prototype
+impl TaskRun {
+    fn new(info: TaskInfo) -> Self;
+    fn restore(doc: TaskDocument, cursor: Position, next_call: u32) -> Self;
+    fn begin(&mut self, input: String) -> Result<Arc<AcceptedFrame>, OrderError>;
+    fn ingest(&mut self, round: u32, signal: RuntimeSignal) -> Result<Ingested, OrderError>;
+    fn submit(&mut self, signal: RuntimeSignal, request_id: Option<String>)
+        -> Result<Arc<AcceptedFrame>, OrderError>;
+    fn finish(&mut self, end: End, final_round: u32, usage: Option<TokenUsageEnvelope>)
+        -> Result<Vec<Arc<AcceptedFrame>>, OrderError>;
+    fn replay(&mut self, frame: &RuntimeEnvelope) -> Result<Applied, OrderError>;
+}
+enum End { Completed, Failed { code: String, message: String }, Cancelled, LimitReached { max_turns: u32 } }
+```
+
+`AcceptedFrame` holds the envelope and its JSON. It is serialized once, and the API stream and headless output reuse those bytes. This replaces `Arc<RuntimeEnvelope>` in REF-03 P07.
+
+`TaskHandle` (`task_run/handle.rs`, prototype) is what callers hold. It has the same methods as `async fn` and publishes in accepted order. `RuntimeContext` owns one. The conversation manager receives a clone and loses its own document, condenser and `begin_turn_doc` family.
+
+Production additions to the prototype handle:
+
+```rust
+fn with_document<R>(&self, read: impl FnOnce(&TaskDocument) -> R) -> R; // no I/O inside
+async fn control(&self, update: UiUpdate);                              // same queue, same order
+fn edit(&self, edit: DocEdit) -> Result<(), OrderError>;                // refused during a pulse, except Notice and CommandSession
+enum DocEdit { Notice, SessionNote, ClearSessionNotes, Grant, Compacted, Instructions, SessionTasks, CommandSession, Status }
+```
+
+`DocEdit` lists every direct write the TUI makes to `task_doc` today. `/new`, `/resume` and `/fork` replace the whole handle and are refused while a pulse is open. The TUI reads through `with_document` and keeps no copy.
+
+### 7.2 Locks
+
+Take them in this order and never in reverse: conversation (async, held by the worker for the pulse), publish gate (async), `TaskRun` (std, never across an await). The approval table and `server.tasks` are separate and are never held while taking one of these. Do not hold `server.tasks` across an await on a handle: clone the handle first.
+
+### 7.3 One worker, one end
+
+Split [send_message_with_policy](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L20-L908) into `run_rounds(&mut self, io: &PulseIo, input, policy) -> RoundExit`. It opens and closes nothing. `struct PulseIo { task: TaskHandle, cancel: CancellationToken, budget: ModelBudget }` and `struct RoundExit { end: End, final_round: u32, usage: Option<TokenUsageEnvelope> }`. The worker in `src/runtime/pulse_worker.rs` calls `begin`, `run_rounds`, `finish`, the checkpoint, and then sends `UiUpdate::PulseClosed`.
+
+| Exit in `send_message.rs` | Today | `End` |
+| --- | --- | --- |
+| [Built-in reply](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L34-L43) | Completed | `Completed`, round 0. The reply is one text block |
+| [Round limit](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L91-L113) | Ok | `LimitReached`, after the one final-answer round that exists today |
+| [Request failed](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L159-L168) | Failed | `Failed`, `provider_request` |
+| [Stream failed](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L182-L193) | Failed | `Failed`, `provider_stream` |
+| [Provider error signal](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L386-L395) | Reading continues | `Failed` with the provider's code, at once |
+| [Incomplete reply with calls](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L407-L416) | Failed | `Failed`, `incomplete_response` |
+| Incomplete reply without calls | Completed | `Completed`. `server_metadata` shows the reason |
+| [Repeated edits](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L440-L456) | Completed | `Failed`, `loop_guard` |
+| [Repeated reads](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L473-L491) | Completed | `Failed`, `loop_guard` |
+| [No tool evidence](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L569-L581) | Completed | `Failed`, `loop_guard` |
+| [Normal end](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L582-L586) | Completed | `Completed`, last round |
+| Second broken written call | Completed | `Failed`, `tool_call_in_text` (5.2) |
+| Prompt does not fit | Sent anyway | `Failed`, `context_too_small` |
+| Cancelled at any await | Task aborted | `Cancelled` |
+| Checkpoint or journal cannot be written | Logged | `Failed`, `storage`, before the next effect |
+| Worker panic | Error text | `Failed`, `worker_panic`, from the join result |
+
+Error messages are limited to 8 KiB and carry no URL credentials, headers or request bodies.
+
+### 7.4 Edit loop
+
+One user input is one pulse, including an edit loop. Each attempt calls `run_rounds` with the same `PulseIo`. Rounds keep counting. The tool round limit applies to each attempt. Each validation run writes one `validation_result`.
+
+| `EditLoopOutcome` | `End` |
+| --- | --- |
+| `Success` | `Completed` |
+| `MaxTurnsReached` | `LimitReached` with the loop's own limit |
+| `ApprovalDenied` | `Failed`, `approval_denied` |
+| `Cancelled` | `Cancelled` |
+
+### 7.5 Cancellation
+
+Pass `cancel` to every await: taking a model slot, opening the request, each stream item, an approval, a tool, a validation run. On cancel the worker stops the child process (section 10), answers every open call in model history with `Cancelled before a result was recorded` and calls `finish(Cancelled)`. No code aborts the worker task. P00 lands first and keeps the present abort, but awaits it and then calls `abandon_pulse`, which closes the document and answers open calls. **Prototype.**
+
+### 7.6 `UiUpdate`
+
+| Variant today | After P07 |
+| --- | --- |
+| New `Accepted(Arc<AcceptedFrame>)` | The only carrier of results |
+| New `PulseClosed(Result<CommitReceipt, PersistError>)` | Replaces `PulseComplete`. Sent after the checkpoint |
+| `TranscriptLine`, `StreamDelta`, `StreamBlockStart`, `StreamBlockDelta`, `StreamBlockComplete` | Removed. Frames |
+| `ToolCallArgumentsUpdated`, `ServerMetadata` | Removed. Frames |
+| `ToolApprovalRequest` | Removed. The `approval_request` frame opens the overlay. All surfaces answer through `decide` |
+| `EditLoopComplete` | Removed. `validation_result` and `pulse_end` |
+| `CommandSessionStarted`, `Attached`, `Finished` | Kept as control updates |
+| `ContextCompacted` | Kept as a control update |
+| `Error` | Kept for failures outside a pulse |
+
+`ConversationStreamUpdate` is deleted. Control updates pass through `TaskHandle::control`, so their order against frames is fixed.
+
+## 8. Delivery (P10)
+
+**Prototype** · `src/runtime/delivery.rs`
+
+- `publish` waits for a slot and then for bytes. The item moves only when both are held. The worker uses it for the UI queue, so a slow screen slows the run and loses nothing.
+- `offer` never waits. The API adapter uses it for each stream. On `Full`, `Closed` or `TooLarge` it detaches that stream, logs the last position once and lets the run continue.
+- The handle checks that each frame directly follows the last one it sent. A gap is `DeliveryError::Missed` and ends delivery, never the run.
+- One POST has one stream, and there is no replay in v1. Each SSE event gets `id: {pulse}:{seq}`. A POST to `/v1/pulses` with a `Last-Event-ID` header is a reconnect and not a new request: answer 409 with reason `resume_unavailable` and start nothing. The client then reads the task through the existing task routes.
+- [turns_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/mod.rs#L315-L364) and [runtime_sse_response](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/sse.rs#L10-L22) take the bounded receiver. [emit_envelopes](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/local_api.rs#L187-L195) is deleted, and `on_accepted` offers `frame.json`.
+- The session-task watcher sends a final update whose timestamp equals the last one (S8). After `Lagged` it reads the current state, sends it and continues. The buffer of 64 stays. No watcher at all is normal and is not reported.
+- A frame that cannot be serialized is refused before it gets a position (`OrderError::Encode`), so a sent sequence has no silent gap. The pulse ends with `internal_order`. A test serializes every signal variant.
+- A tool never runs again because a client missed its result.
+
+**When the screen goes away (#458).**
+
+| Case | Run | Approvals | Report |
+| --- | --- | --- | --- |
+| The user quits | Cancelled as in 7.5 | Denied | None |
+| The queue closes without a quit | Continues to its end and commits | Denied, because nobody can answer | One warning with task ID and the number of dropped updates per kind. No content |
+| An API stream closes | Continues | Stay open until answered or expired | One log line with the last position |
+
+The stored document of a run whose screen closed must equal the document of a connected run. The send modules deny `clippy::let_underscore_must_use`, so a dropped send result fails the lint. All sends go through `publish`, `offer` or `control`.
+
+## 9. Approvals (P11)
+
+**Prototype** · `src/runtime/task_run/approvals.rs`
+
+1. The worker opens a table entry with a random request ID and a `Binding`: pulse, call ID, tool, exact arguments, wire capability name and policy generation.
+2. It submits `approval_request` with that ID, releases its model slot and waits.
+3. `decide` compares capability and scope and removes the entry. A mismatch leaves it pending. An unknown, repeated or expired ID returns 409 with reason `no_pending_approval` from [approve_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/mod.rs#L391-L450). An unknown task stays 404.
+4. The worker alone writes `approval_resolved`, then the status, and only then redeems the grant.
+5. `redeem` consumes the grant and compares the binding with the call that is about to run. A changed argument or policy denies it.
+
+- Expiry is 60 seconds on a monotonic clock for the API. The TUI passes `None`. Headless runs decide at once from their flag.
+- Interrupt, pulse end, a policy change and a closed controller revoke every entry. A missing controller denies: [request_tool_approval](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/mod.rs#L43-L68) returns true today when no sender exists. **Prototype** returns false, and no existing test depended on the old value.
+- A closed controller is a screen that went away. A closed API stream is not one, because `POST /v1/approve` still works. An approval that nobody answers expires.
+- `--approve once` consumes itself on the first eligible call. `task` stays valid for that task and never covers repository credentials.
+- **Worker gone.** Main already reports this as an `error` frame at [approve_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/mod.rs#L432-L441), and P11 keeps it. If the decision cannot be delivered, the handler returns 409 with reason `approval_consumer_unavailable` and submits one `error` frame with that code, `recoverable: true` and the request ID. It is the only frame a handler submits. It goes through the task handle, which gives it a position. After the pulse has ended there is no frame, only the 409. `src/server/tests/approval.rs` lines 114 to 131 keep their assertions.
+- **Repository scope.** P11 carries the one-use `Scope` of #493 inside `Binding`, and checks host, account, repository and operation again in `redeem`. Task-wide grants never cover it.
+- **Production path (#466 C2, C4).** One test sends an admitted operation through the real registry and the real handler with a counted tool: one run for one approval, none after denial, repeat, cancel, expiry or a changed scope.
+
+## 10. Commands and other effects (P12)
+
+- One `supervise` function runs every child: streaming and one-shot commands, validation, hooks and Git. It starts a process group on Unix and a job on Windows.
+- **Stop:** ask the group to stop, wait 5 seconds, force it, then wait up to 5 seconds for output. Today cancellation forces it at once and drops the readers at [run_streaming](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/command.rs#L225-L321).
+- **Exit with an open pipe:** a descendant can hold the output pipe after the child exits. Wait 5 seconds, close the pipe and mark the result incomplete.
+- Readers take 8 KiB chunks, keep the last bytes up to the cap and count the rest. They never wait for a display queue. Decode at the end, so a split character stays whole.
+- A post-tool hook failure adds a notice. It never replaces the tool result (S6).
+- **Blocking tools:** on timeout wait 5 more seconds for the thread. If it still runs, record `unknown`, end the pulse with `effect_unknown` and refuse the next pulse until it returns.
+
+**Journal.** `<task>.run/effects` is an append-only file of JSON lines. The first line of a pulse is `{"open": pulse}`. Before a mutating tool runs, append and sync `{"call", "tool", "digest", "state": "dispatched"}`. Afterwards append `succeeded`, `failed` or `unknown`. Read-only tools are not recorded. `write_file`, `edit_file`, `apply_patch`, `rename_file`, `git_add`, `git_commit`, `run_command` and every MCP tool are mutating. On restart `dispatched` becomes `unknown`. Nothing is ever run again automatically. The checkpoint of a pulse empties the file.
+
+No frames are written to disk. The checkpoint holds the reduced document and the journal holds what a restart must know. This replaces the frame segments in REF-03 P04 and P09, and it saves disk writes, in line with ADR-038.
+
+## 11. Checkpoint, restart and numbering (P09)
+
+**Prototype** · `src/runtime/task_run/checkpoint.rs`
+
+```text
+<state>/<task>.json                 summary for listings, unchanged format
+<state>/<task>.run/lock             exclusive file lock
+<state>/<task>.run/current          {"generation", "previous"}; its rename is the commit point
+<state>/<task>.run/checkpoint-<20 digits>
+<state>/<task>.run/effects
+<state>/<task>.run/evidence/<uuid>
+```
+
+- `<task>.json` has four writers, so it cannot be the commit point REF-03 P09 proposed. The `.run` suffix keeps the folder out of [visit_state_files_in_dir](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/task_state/persist.rs#L72-L108).
+- Commit at pulse end, after `finish`, outside every lock. Order: evidence, checkpoint file, folder sync, pointer, folder sync, then the summary.
+- Two generations are kept. If the current one is damaged, load the previous one and show a degraded notice. A writer with a stale generation is refused.
+- Durability is `Synced` on Linux and `Unverified` elsewhere. Never claim power-loss safety for the second.
+- A failed commit keeps the run's outcome, shows a warning and does not offer resume.
+- **Restart.** Load the checkpoint. If the journal has an open pulse, add it to history as failed, with its effects, and start at the next number. Clear `active_grants`.
+
+| Surface | Task ID | Pulse | Model context |
+| --- | --- | --- | --- |
+| TUI, new | Generated | 1, then +1 | Continues |
+| TUI, `/resume` | Restored | Checkpoint + 1 | Working set, as today |
+| Headless | Generated, or restored by `--resume` | 1 or checkpoint + 1 | As today |
+| API | From the request, or generated | 1 or checkpoint + 1 | Empty. History is not sent in v1 |
+
+**Working set (#460).** A finished pulse does not prove that its working set was written. The checkpoint stores the working set's SHA-256 and pulse. `/resume`, `/compact` and `GET /v1/tasks/{id}/working-set` use one function, `load_working_set(dir, task) -> WorkingSetState`:
+
+| State | When | `/resume` | API |
+| --- | --- | --- | --- |
+| `current` | File and checkpoint agree | Used | Record |
+| `stale` | The file is valid and belongs to an earlier pulse | Used, with `Working set is from pulse 4 of 6` | Record with `state: "stale"` |
+| `damaged` | It cannot be parsed | Previous generation if valid, otherwise an empty context, with one line that says so | `state: "damaged"`, no record |
+| `missing` | No file | Empty context, one line | `state: "missing"` |
+
+`state` is an optional field of `StateEnvelope` with a serde default. [write_working_set_sidecar](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L72-L84) returns `Result<(), PersistError>` and [commit_completed_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L224-L280) no longer drops it. A failed write leaves the last valid file in place, because [write_bytes_safe](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/util.rs#L14-L47) syncs a temporary file and renames it. The user sees one warning for each failed commit. The run keeps its outcome and does not claim that it can be resumed.
+
+An older task without a `.run` folder starts at the number of its stored pulses plus one. Its past outcomes show as unknown.
+
+## 12. Remaining patches
+
+Only the points REF-03 left open.
+
+| Patch | Closed decision |
+| --- | --- |
+| P00 | New. The cancel fix in 7.5, alone and first. Tests: R1 and R2 as assertions in `src/runtime/context.rs` |
+| P01 | `ToolOperator::for_pulse()` returns a clone with an empty ledger. Entries hold the selected bytes and compare them with the file. The length and time fingerprint is removed. A poisoned lock is a miss |
+| P02 | Obsolete once P04 lands, because results have one path. Land it only if P04 is delayed. Its test `plan_02_single_result` lands with P04 in either case |
+| P06 | `build_task_context(config, task_id, profile)` replaces three constructors: [build_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79), [build_batch_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L457-L504) and the copy inside [run_batch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L511-L630). Headless keeps HTTP hooks and undo off. All three discover the window |
+| P05 | Also carries the boundary of 5.1 with both guards and the control, and 5.2, 5.3 and 5.4. The guards, the parser, `RoundFacts` and the evidence text are in the prototype |
+| P08b | The disk part of 4.5: `<task>.run/evidence/`, 1 MiB per result and 16 MiB per task. The prompt-size rule in REF-03 P08 is replaced by section 4. An unknown window is assumed and never refused |
+| P13 | Three reviews in the order REF-03 lists. The first covers the six existing operations with the argument lists in [git_ops.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/git_ops.rs#L8-L91). Its results obey `result`. At or below 8,192 tokens the Git tools stay unadvertised, and `run_command` covers Git there. Every admitted name still works when called, and `/tools` lists all of them (#467 D5) |
+| P14 | Release keeps the task branch. [verify_released](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/worktree_lease/lifecycle.rs#L176-L202) and its tests require it, so REF-03's compare-and-delete step is withdrawn. Two items of #464 are added. `prune_owned(task)` removes a stale registration only when lease file, owner, path and common directory all match, and a test keeps an unrelated, a locked and an offline one. The lease stores `result_oid` and `integration_oid`, and the working set names both |
+| P15 | Both stdio branches clear the environment and pass `PATH`, `HOME`, `USERPROFILE`, `SYSTEMROOT`, `TMPDIR`, `TEMP`, `TMP`, `LANG`, `LC_ALL` and the names configured for that server. At most 1 MiB per result |
+| P16 | Only the refusing `admit` lands. No new sandbox dependency. Parallel tasks stay off, which also suits one model slot |
+| P17 | As REF-03. Lookup order: environment, CLI account, then the old launcher account on macOS |
+| P18 | Job name `tool-evidence-contract`. It runs the tests named for #455 E1 to E7 and E11 to E15 (section 16) and `run.sh prototype` until P04 lands. The Python validator moves to a requirements file with hashes: `jsonschema==4.26.0` and `rfc3339-validator==0.1.4`, as #455 asks. The job runs `dependency_direction_tests`, which finds forbidden imports in server tests that `make check-arch` misses (#465). Main already guards the all-zero base SHA and counts `*_tests.rs`. Making the job required needs a repository administrator |
+| P19 | As REF-03, after P18, with the row key in 6.3. The upstream resize fix was not in a release when #449 was written, so test the locked version first. Needs a physical host |
+| P20 | `tests/runtime_integration.rs` is a new file. Add the two-protocol parity run, the ten-file budget run and the acceptance case of #495: one model request read by all three surfaces, two calls with equal output and different IDs, and a synthetic credential in an MCP diagnostic that reaches no output |
+| P21 | Deferred. Discovery for the other three local servers, section 13 |
+
+## 13. Deferred design: other local servers (P21)
+
+Ask in this order with a 2 second limit each and stop at the first match. A match fixes the server kind for the process.
+
+1. `GET /props` with `n_ctx > 0`: props server. Slots from `total_slots`.
+2. `GET /api/v1/models` with `loaded_instances`: loaded-instances server. Window from the instance whose `id` is the configured model, slots from `config.parallel`. Never use `max_context_length`, which is the model's ceiling.
+3. `GET /api/ps` with `models`: running-models server. Window from the entry whose `name` is the configured model. If it is not loaded, `POST /api/show` and use `serving_context_length` when present. Otherwise assume 4,096, the server's default below 23 GiB of video memory, and ask `/api/ps` again after the first response.
+4. `GET /health` and `GET /v1/models` only: mlx-lm. Window 8,192 unless `VEX_CONTEXT_TOKENS` is set.
+
+```rust
+struct ModelLimits { window: u32, slots: usize, source: LimitSource, overflow: Overflow }
+enum LimitSource { Props, LoadedInstance, RunningModel, Assumed }
+enum Overflow { Refused, SilentCut, Unchecked, Unknown }
+```
+
+- **Running-models server.** Its compatible endpoints accept no window field and cut old messages without an error, so the budget and the truncation check in 4.1 are the only protection. When the window is 4,096, show one line at startup that names the server's own context setting. Using its native chat route to request a window is a separate proposal.
+- **mlx-lm.** The cache grows with the prompt, and users report system crashes on Macs with long contexts. Never send more than `W`, whatever the model supports. Its messages use `reasoning` for reasoning text.
+- **Test** `plan_21_discovery`: four recorded server fixtures, a model that is not loaded, a changed window and a server that answers nothing.
+
+## 14. Upstream grounding
+
+The naming gate excludes two project names and their links. For those, this table gives the revision and file, and the pull request body gives the links.
+
+| Decision | Source |
+| --- | --- |
+| Refusal with `n_prompt_tokens` and `n_ctx`; reuse of the longest common prefix; `/props` fields | Props server at `b73db588ec6e54fec6a08850c596d951e0731901`: `tools/server/server-task.cpp` L1640-1648, `tools/server/server-context.cpp` L4416-4442 and L6100-6119 |
+| Exact token counts exist at `/v1/chat/completions/input_tokens` and `/v1/messages/count_tokens`. Not used, because one more request per round costs more than the ratio | Same revision, `tools/server/server.cpp` L236-240 |
+| Oldest messages are removed while system text and the last message stay | Running-models server at `4594b8afa0b82a8ba7eccb87d53c16a7a65ef0af`: `server/prompt.go` L32-90 |
+| Default window 4,096 below 23 GiB of video memory; no window field in the compatible request; `serving_context_length` | Same revision, `server/routes.go` L2640-2648 and L1886-1901, and `type ChatCompletionRequest` L120-142 in the compatible API package |
+| mlx-lm reports no window, checks no length and names the field `reasoning` | [server.py L1786-1796](https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L1786-L1796), [L1530-1538](https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L1530-L1538) |
+| Long contexts can stop a Mac. Reports cover 24, 64 and 96 GB machines. The cause is under discussion and no limit was confirmed as merged | [mlx-lm issue 883](https://github.com/ml-explore/mlx-lm/issues/883) |
+| A server picks its call parser by matching the chat template. Without a match no call is parsed | [mlx-lm issue 1293](https://github.com/ml-explore/mlx-lm/issues/1293) |
+| Without a known template the server treats all output as answer text. A template that ends with the opening reasoning tag then sends reasoning with only the closing tag | Props server, issue 17832, maintainer comments |
+| Clients should give tool execution errors to the model, so it can correct the call | [MCP 2025-11-25, tools, error handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling) |
+| Models use a way back to cut output. With a local 27B model, 26 of 35 runs asked for cut material 37 times, and 29 of those requests were for exact tool output. Runs that asked kept their direction more often (20 of 26 against 4 of 9). The authors call this exploratory | [Context compaction and task continuity](https://arxiv.org/pdf/2611.38421) |
+| `Last-Event-ID` reports the last event a client received when it reconnects | [SSE specification](https://html.spec.whatwg.org/multipage/server-sent-events.html) |
+| Loaded context differs from the model's ceiling | [Models endpoint](https://lmstudio.ai/docs/developer/rest/list) |
+| Clearing old tool results on every turn lowered prefix reuse from 95.2% to 70.0% in one agent. Batched cuts keep most of it | [Residency Is Not Enough](https://arxiv.org/pdf/2612.11419) |
+| Changing values in the system text and changing tools break prefix reuse | [Evaluation of prompt caching](https://arxiv.org/html/2601.06007v2). Its measurements use hosted models |
+| Cache size is `2 × layers × KV heads × head size × bytes × tokens`. An 8B example needs 144 KiB per token: 1.1 GiB at 8,192 tokens, 2.3 GiB at 16,384 and 4.5 GiB at 32,768 | [Worked example](https://sebastianraschka.com/faq/docs/kv-cache-long-context-bottleneck.html). The first two values are computed from its figure |
+| A standard mutex suits short state changes; an async one is for guards held across an await | [Tokio 1.54.1](https://github.com/tokio-rs/tokio/blob/b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8/tokio/src/sync/mutex.rs#L24-L50), [forum answer](https://users.rust-lang.org/t/sync-mutex-in-async-program/66118) |
+| Reserve before moving; weigh a queue by bytes | [reserve](https://github.com/tokio-rs/tokio/blob/b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8/tokio/src/sync/mpsc/bounded.rs#L1087-L1125), [acquire_many_owned](https://github.com/tokio-rs/tokio/blob/b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8/tokio/src/sync/semaphore.rs#L945) |
+| Abort does not stop a blocking closure that has started | [JoinHandle::abort](https://github.com/tokio-rs/tokio/blob/b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8/tokio/src/runtime/task/join.rs#L201-L232) |
+| An unanswered tool call breaks the next request | [Report in another agent SDK](https://github.com/strands-agents/sdk-python/issues/1069) |
+| A descendant can hold the output pipe after its parent exits. Bound that wait | [Problem report](https://github.com/golang/go/issues/23019), [bounded-wait proposal](https://github.com/golang/go/issues/50436) |
+| Folder sync after rename; no documented equivalent for folders on macOS | [Discussion of rename and sync](https://lwn.net/Articles/667800/), [developer forum thread](https://developer.apple.com/forums/thread/849633) |
+
+## 15. Landing order
+
+The owner confirmed this order on December 23, 2026. Each row is one pull request. The gate is REF-03's acceptance block plus the named tests.
+
+| Step | Patches | Why here |
+| --- | --- | --- |
+| 1 | P00 | Small fix for a bug users can hit now |
+| 2 | P08a | The largest gain on small hosts. Independent of the owner change. Includes `ResultStore` and rounds written as text |
+| 3 | P05 with strict JSON from P03 | The ingress, its guards and evidence text. The second parser goes here |
+| 4 | P01 | Independent |
+| 5 | #490, then P04 with P10 | New modules first, not yet called. Then the worker switch |
+| 6 | P06, P07 | One constructor, then the three surfaces together. Port #494 here |
+| 7 | P11, P12, P09 | Approvals, then effects, then checkpoints |
+| 8 | #492, #493, P13, P14, P15, P17 | Git and providers |
+| 9 | P18, P08b, P20 | Contract job, evidence on disk, integration |
+| 10 | P19, P21, P16 | Need hosts or a separate decision |
+
+Steps 1 to 4 can be reviewed in any order. `prototype.patch` is a reference, not a merge candidate: its `task_run/tests.rs` exceeds the 300-line limit, Clippy reports code that is not called yet, and the worker, modes and API still use the old paths.
+
+State of the open pull requests on December 23, 2026. #490 to #493 are based on the pinned commit. #494 is stacked on an earlier head of #493.
+
+| PR | State | Use |
+| --- | --- | --- |
+| #490 | All checks pass | Step 5. Steps 1 to 4 do not need it |
+| #491 | All checks pass | Documents only. Land at any time |
+| #492 | All checks pass | Step 8, before P13 |
+| #493 | `windows-test` fails on a path test for session notes, so 293 of 901 tests did not run there | Step 8, after that test is fixed |
+| #494 | `arch-check` fails on a Git test that #493 fixes at `57bb514e`, and it conflicts with #493 | Port into P07. Do not merge as it is |
+
+## 16. Open issues
+
+Every open issue was read in full on December 23, 2026, with its comments. "Left open" names what this plan does not close.
+
+| Issue | Patches and sections | Left open |
+| --- | --- | --- |
+| #449 Inline display and scrollback | P19 after P18, row key in 6.3 | Receipts from physical hosts. A release with the upstream resize fix |
+| #450 Parent of #451 to #460 | The ten rows below | Closes with #455 |
+| #451 Published schema | Done on main. P03 and P18 keep it | Its last item is the job of #455 |
+| #452 Typed tool evidence | P05, 5.4 with the ten cases. #490 | None |
+| #453 One result for each call | P04, 6 and 6.3 | None |
+| #454 Evidence after a cut | P08a, 4.2 and 4.5. P08b for restart. P09 for D8 to D10 | V1 has no route that returns a full result |
+| #455 Contract job | P18, table below | An administrator must require the job (E9) |
+| #456 Strict input envelope | Done on main except F7, which is P18 | None |
+| #457 SSE delivery | P10, 8 | No replay in v1. It is refused and not hidden |
+| #458 Screen delivery | P07 and P10, 7.6 and 8 | None |
+| #459 Approval delivery | P11, 9. The receipt I8 comes from P18 | None |
+| #460 Working-set writes | P09, 11 | None |
+| #463 Parent of the Git work | #464 to #469 below | Closes last |
+| #464 Worktree leases | P14, 12 | A5 needs an admitted sandbox (#472) |
+| #465 One Git executor | P13. P18 for the import check | B6 needs #472. The handle warning on macOS has no known cause |
+| #466 Credentials and admission | #493, P11, P15, P17 | The trust boundary of the staging folder needs #472. Release notes are compared before a tag |
+| #467 Native Git operations | P13 | Bisect, submodules, sparse and partial checkout and LFS (D2) have no design here |
+| #468 GitHub CLI and MCP tools | P15 | The toolset inventory (E2) and hosted receipts |
+| #469 Parallel integration | None. P16 keeps parallel tasks off | All of it, until #472 |
+| #472 Sandbox | P16 refuses what is not admitted | All admission work. ADR-054 stays proposed |
+| #474 Tracking list | None | Follows the others |
+| #484 Generated file map | P20 checks the map locally | The public copy, a separate documents proposal |
+| #485 PTY for agents on Windows | None. Pipes only | All of it |
+| #489 Test files over 300 lines | P20 splits the four files | Checker coverage for inline tests |
+| #495 Shared result logic | P04, P07, and P20 for its acceptance case | None |
+
+The contract job of #455 runs these tests:
+
+| Check | Test |
+| --- | --- |
+| E1 Schema and transport, E11 strict input | `plan_03_wire` |
+| E2 Typed results | `plan_05_evidence` |
+| E3 One logical result | `plan_02_single_result`, `plan_04_replay` |
+| E4 Context and cuts | `plan_08_budget` |
+| E5 Equal views on three surfaces | `plan_07_three_views` |
+| E6 Injection | `plan_05_visibility`, `plan_00_one_call_three_consumers`, `a_call_inside_a_tool_result_never_runs` |
+| E7 Fixtures and diagnostics | `plan_18_contract` |
+| E12 SSE delivery, E13 screen delivery | `plan_10_delivery` |
+| E14 Approvals | `plan_11_approval` |
+| E15 Working set | `plan_09_restart` |
+
+## 17. Limits of this work
+
+- The prototype passes 885 library tests and 67 binary and integration tests on x86_64 Linux with Rust 1.97. Three existing tests changed: `local_summary.rs` (window 1,024 to 2,048), `local_endpoint_normalizes_tagged_text_tool_calls` (reads the request) and `normalise_qwen3_coder_tool_call_with_outer_wrapper` (no empty lines). One Git signing test was left out. It fails on unmodified main in the same container.
+- No real model server was used. Server behavior comes from their source and documents. Before P08a merges, run the ten-file case against a props server and record the reused and processed token counts it reports. Before P05 merges, record one real stream of a model that writes its calls as text.
+- Not in the prototype: the 16,384 ceiling, the ratio, the truncation check, streaming file reads, model slots, 5.3, the journal, the working-set states, `control`, `edit`, and the switch of the three surfaces.
+- Not run on macOS or Windows. Folder sync, job objects and process groups there need native receipts.
+- Token counts use the bundled vocabulary. A model's own count can be higher, which the margin and the ratio cover.
