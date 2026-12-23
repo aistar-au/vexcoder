@@ -15,6 +15,8 @@ use axum::{Json, Router, routing::post};
 use serde_json::{Value, json};
 use std::sync::Mutex;
 
+mod round;
+
 const PROTOCOLS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];
 
 fn events(frames: &[Value]) -> String {
@@ -37,32 +39,36 @@ fn answer(protocol: ModelProtocol) -> String {
     }
 }
 
-/// One reply with two calls of a command that runs for 30 seconds.
-fn two_slow_commands(protocol: ModelProtocol) -> String {
-    let input = if cfg!(windows) {
+fn slow_command() -> Value {
+    if cfg!(windows) {
         json!({"command":"ping","args":["-n","30","127.0.0.1"]})
     } else {
         json!({"command":"sleep","args":["30"]})
     }
-    .to_string();
-    let ids = ["call_a", "call_b"];
+}
+
+fn tool_round(protocol: ModelProtocol, calls: &[(&str, Value)]) -> String {
     let mut frames = Vec::new();
     match protocol {
         ModelProtocol::ChatCompat => {
-            for (index, id) in ids.iter().enumerate() {
+            for (index, (name, args)) in calls.iter().enumerate() {
+                let id = format!("call_{index}");
+                let input = args.to_string();
                 frames.push(
                     json!({"choices":[{"index":0,"finish_reason":null,"delta":{"tool_calls":[
                     {"index":index,"id":id,"type":"function",
-                     "function":{"name":"run_command","arguments":input}}]}}]}),
+                     "function":{"name":name,"arguments":input}}]}}]}),
                 );
             }
             frames.push(json!({"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}));
         }
         ModelProtocol::MessagesV1 => {
-            for (index, id) in ids.iter().enumerate() {
+            for (index, (name, args)) in calls.iter().enumerate() {
+                let id = format!("call_{index}");
+                let input = args.to_string();
                 frames.push(
                     json!({"type":"content_block_start","index":index,"content_block":
-                    {"type":"tool_use","id":id,"name":"run_command","input":{}}}),
+                    {"type":"tool_use","id":id,"name":name,"input":{}}}),
                 );
                 frames.push(json!({"type":"content_block_delta","index":index,"delta":
                     {"type":"input_json_delta","partial_json":input}}));
@@ -79,6 +85,8 @@ struct Session {
     ctx: RuntimeContext,
     updates: mpsc::UnboundedReceiver<UiUpdate>,
     requests: RequestLog,
+    workspace: tempfile::TempDir,
+    protocol: ModelProtocol,
     server: tokio::task::JoinHandle<()>,
 }
 
@@ -112,14 +120,17 @@ impl Session {
         config.model_url = format!("http://{addr}");
         config.model_protocol = protocol;
         let (tx, updates) = mpsc::unbounded_channel();
+        let workspace = tempfile::tempdir().unwrap();
         let manager = ConversationManager::new(
             ApiClient::new(&config).unwrap(),
-            ToolOperator::new(std::env::temp_dir()),
+            ToolOperator::new(workspace.path().to_path_buf()),
         );
         Self {
             ctx: RuntimeContext::new(manager, tx, CancellationToken::new()),
             updates,
             requests,
+            workspace,
+            protocol,
             server,
         }
     }
@@ -139,16 +150,23 @@ impl Session {
             .expect("the model server got no request");
     }
 
-    async fn cancel_then_ask_again(mut self) -> (Value, Vec<PulseOutcome>) {
+    async fn cancel_then_ask_again(mut self, child: Option<u32>) -> (Value, Vec<PulseOutcome>) {
         self.ctx.cancel_pulse();
         self.until(is_complete).await;
+        if let Some(pid) = child {
+            round::assert_stopped(pid).await;
+        }
         self.ctx.start_pulse("second question".to_string());
         self.until(is_complete).await;
         self.server.abort();
         let outcomes = outcomes(&self.ctx).await;
-        let requests = self.requests.lock().unwrap();
-        assert_eq!(requests.len(), 2, "one request for each pulse");
-        (requests[1].clone(), outcomes)
+        let request = {
+            let requests = self.requests.lock().unwrap();
+            assert_eq!(requests.len(), 2, "one request for each pulse");
+            requests[1].clone()
+        };
+        round::check_native_server(self.protocol, &request).await;
+        (request, outcomes)
     }
 }
 
@@ -158,7 +176,7 @@ fn is_complete(update: &UiUpdate) -> bool {
 
 async fn wait_for(
     updates: &mut mpsc::UnboundedReceiver<UiUpdate>,
-    stop: impl Fn(&UiUpdate) -> bool,
+    mut stop: impl FnMut(&UiUpdate) -> bool,
 ) {
     loop {
         let update = tokio::time::timeout(Duration::from_secs(10), updates.recv())
@@ -188,28 +206,6 @@ async fn outcomes(ctx: &RuntimeContext) -> Vec<PulseOutcome> {
         .collect()
 }
 
-/// Tool calls and tool answers in the order the model server sees them.
-fn calls_and_answers(request: &Value) -> Vec<(&'static str, String)> {
-    let mut found = Vec::new();
-    let mut add = |kind, id: &Value| found.push((kind, id.as_str().unwrap().to_string()));
-    for message in request["messages"].as_array().unwrap() {
-        for call in message["tool_calls"].as_array().into_iter().flatten() {
-            add("call", &call["id"]);
-        }
-        if message["role"] == "tool" {
-            add("answer", &message["tool_call_id"]);
-        }
-        for block in message["content"].as_array().into_iter().flatten() {
-            match block["type"].as_str() {
-                Some("tool_use") => add("call", &block["id"]),
-                Some("tool_result") => add("answer", &block["tool_use_id"]),
-                _ => {}
-            }
-        }
-    }
-    found
-}
-
 #[tokio::test]
 async fn plan_00_cancelled_pulse_lets_the_next_one_start() {
     for protocol in PROTOCOLS {
@@ -217,27 +213,35 @@ async fn plan_00_cancelled_pulse_lets_the_next_one_start() {
         session.ctx.start_pulse("first question".to_string());
         session.until_requested().await;
 
-        let (request, outcomes) = session.cancel_then_ask_again().await;
+        let (request, outcomes) = session.cancel_then_ask_again(None).await;
 
         assert_eq!(outcomes, [PulseOutcome::Cancelled, PulseOutcome::Completed]);
-        let last = request["messages"].as_array().unwrap().last().unwrap();
-        assert!(last.to_string().contains("second question"), "{last}");
+        let messages = request["messages"].as_array().unwrap();
+        let [first, second] = &messages[messages.len() - 2..] else {
+            unreachable!()
+        };
+        assert_eq!(first["role"], "user");
+        assert_eq!(second["role"], "user");
+        assert!(first.to_string().contains("first question"));
+        assert!(second.to_string().contains("second question"));
     }
 }
 
 #[tokio::test]
 async fn plan_00_cancelled_command_is_answered() {
     for protocol in PROTOCOLS {
-        let mut session = Session::new(protocol, Some(two_slow_commands(protocol))).await;
+        let calls = [
+            ("run_command", slow_command()),
+            ("run_command", slow_command()),
+        ];
+        let mut session = Session::new(protocol, Some(tool_round(protocol, &calls))).await;
         session.ctx.start_pulse("first question".to_string());
-        session
-            .until(|update| matches!(update, UiUpdate::CommandSessionAttached { .. }))
-            .await;
+        let pid = round::attached_pid(&mut session).await;
 
-        let (request, outcomes) = session.cancel_then_ask_again().await;
+        let (request, outcomes) = session.cancel_then_ask_again(Some(pid)).await;
 
         assert_eq!(outcomes, [PulseOutcome::Cancelled, PulseOutcome::Completed]);
-        let seen = calls_and_answers(&request);
+        let seen = round::calls_and_answers(&request);
         let (calls, answers) = seen.split_at(seen.len() / 2);
         assert_eq!(calls.len(), 2, "{protocol:?}: {seen:?}");
         for (call, answer) in calls.iter().zip(answers) {
@@ -248,12 +252,12 @@ async fn plan_00_cancelled_command_is_answered() {
             );
             assert_eq!(call.1, answer.1, "{protocol:?}: {seen:?}");
         }
+        let body = request.to_string();
+        assert_eq!(body.matches("outcome unknown").count(), 1, "{protocol:?}");
         assert_eq!(
-            request
-                .to_string()
-                .matches("Cancelled before a result was recorded")
-                .count(),
-            2
+            body.matches("Cancelled before execution").count(),
+            1,
+            "{protocol:?}"
         );
     }
 }

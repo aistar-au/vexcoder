@@ -14,6 +14,7 @@ pub(super) use tempfile::TempDir;
 #[cfg(not(windows))]
 pub(super) use tokio::sync::mpsc;
 
+mod abandon;
 mod approval;
 mod edit_location_probe;
 mod history;

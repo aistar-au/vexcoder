@@ -387,26 +387,66 @@ impl ConversationManager {
         self.tool_call_started_at.clear();
     }
 
-    /// Closes a pulse whose worker stopped before it could finish. The worker
-    /// adds the results of a round together, so its calls are all unanswered
-    /// when the last message still holds them.
+    /// Recover the unfinished round before moving its entries to completed turns.
     pub(crate) fn abandon_pulse(&mut self, outcome: PulseOutcome) {
-        self.finish_turn_doc(outcome, PulseTokens::default());
-        let Some(Content::Blocks(blocks)) = self.api_messages.last().map(|last| &last.content)
+        use super::history::{resolve_history_limits, truncate_for_history};
+        use crate::runtime::task_document::PulseEntry;
+        use crate::state::ToolStatus;
+
+        let Some(active) = self
+            .task_doc
+            .as_ref()
+            .and_then(|doc| doc.active_pulse.as_ref())
         else {
             return;
         };
-        let answers: Vec<_> = blocks
-            .iter()
-            .filter_map(|block| match block {
-                ContentBlock::ToolUse { id, .. } => Some(ContentBlock::ToolResult {
+        let reason = if matches!(outcome, PulseOutcome::Cancelled) {
+            "Cancelled"
+        } else {
+            "Worker failed"
+        };
+        let mut answers = Vec::new();
+        if let Some(ApiMessage {
+            role,
+            content: Content::Blocks(blocks),
+            ..
+        }) = self.api_messages.last()
+            && role == "assistant"
+        {
+            let limit = resolve_history_limits(self.client.is_local_endpoint())
+                .max_tool_result_history_chars;
+            for block in blocks {
+                let ContentBlock::ToolUse { id, .. } = block else {
+                    continue;
+                };
+                // Stop at this call's start. An earlier round can reuse an ID.
+                let latest = active.entries.iter().rev().find(|entry| match entry {
+                    PulseEntry::ToolResult { tool_call_id, .. } => tool_call_id == id,
+                    PulseEntry::ToolCall { id: call_id, .. } => call_id == id,
+                    _ => false,
+                });
+                let (content, is_error) = match latest {
+                    Some(PulseEntry::ToolResult {
+                        output, is_error, ..
+                    }) => (truncate_for_history(output, limit), *is_error),
+                    Some(PulseEntry::ToolCall {
+                        status: ToolStatus::Pending | ToolStatus::WaitingApproval,
+                        ..
+                    }) => (format!("{reason} before execution"), true),
+                    _ => (
+                        format!(
+                            "{reason} during execution, outcome unknown. Verify effects before retrying."
+                        ),
+                        true,
+                    ),
+                };
+                answers.push(ContentBlock::ToolResult {
                     tool_use_id: id.clone(),
-                    content: "Cancelled before a result was recorded".to_string(),
-                    is_error: true,
-                }),
-                _ => None,
-            })
-            .collect();
+                    content,
+                    is_error,
+                });
+            }
+        }
         if !answers.is_empty() {
             self.api_messages.push(ApiMessage {
                 role: "user".to_string(),
@@ -414,6 +454,7 @@ impl ConversationManager {
                 cache_hint: None,
             });
         }
+        self.finish_turn_doc(outcome, PulseTokens::default());
     }
 
     pub(super) fn apply_doc_delta(&mut self, signal: RuntimeSignal) -> TaskMutationSummary {
