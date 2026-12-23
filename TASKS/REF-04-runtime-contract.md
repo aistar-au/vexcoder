@@ -57,30 +57,34 @@ Internet inference is out of scope, design included. Existing code for non-local
 
 ## 3. Choices that change what users see
 
-Each row is a decision for the owner. Rejecting one changes only the sections named.
+**Accepted.** The owner accepted all 20 on December 23, 2026. A patch that changes one needs a new decision.
 
-| ID | Before | After | Section |
-| --- | --- | --- | --- |
-| C1 | A run that hits its tool round limit reports success | It reports `failed` with `max_turns_reached`. `vex exec` exits nonzero | 7 |
-| C2 | A loop-guard stop reports success | It reports `failed` with code `loop_guard`. The guard message still shows | 7 |
-| C3 | Model reasoning appears as thinking text or inside the answer | It appears nowhere. A reply with reasoning only fails with `empty_answer` | 5 |
-| C4 | Headless `response` holds the text of every round | It holds the final answer. Earlier text stays in the frames | 5 |
-| C5 | At or below 8,192 tokens the model gets 21 tools | It gets six. All 21 names still work when called | 4 |
-| C6 | Tool results in model context are cut in the middle of a line | They end on a whole line and name the next offset | 4 |
-| C7 | A request that does not fit is sent anyway | Old results are removed first. If the request still does not fit, it fails with `context_too_small` | 4 |
-| C8 | A window over 16,384 tokens is used in full | 16,384 is the default ceiling. `VEX_CONTEXT_TOKENS` raises or lowers it | 4 |
-| C9 | A window under 2,048 tokens is accepted | Startup refuses it and names the server setting | 4 |
-| C10 | An API approval waits without limit | It expires after 60 seconds. An approval on the local screen does not expire | 9 |
-| C11 | A slow API reader is buffered without limit | Its stream is closed and the run continues | 8 |
-| C12 | An API task ID can be reused and starts again at pulse 1 | It continues at the next pulse. Model context still starts empty | 11 |
-| C13 | Unknown request fields are ignored | They are rejected, as the served schema already states | 5 |
-| C14 | A run stopped by a crash is restored as completed | It is restored as failed, with the effects it had started | 10, 11 |
-| C15 | Up to 4,096 tokens of project instructions and 2,048 of notes are always sent | On local servers they share one eighth of the prompt budget, 704 tokens at 8,192. A startup line says what was cut | 4 |
-| C16 | A call that a model writes as text runs even when it is quoted in a code block | A quoted call stays text. Any other complete one runs, however the stream splits it, unless the same answer holds a native call | 5 |
-| C17 | A broken written call vanishes and the run reports success | The model is told once and may send it again. A second one ends the pulse as `failed` with `tool_call_in_text` | 5 |
-| C18 | The model sees five cut lines of a long result | It sees whole lines up to its budget, and reads the rest with `read_file` and the path `result:7` | 4 |
-| C19 | The model does not see why an MCP tool failed | It sees the server's message. The public record keeps its present limits | 5 |
-| C20 | `/resume` loads any working set it finds | It says whether the working set is current, older, damaged or missing | 11 |
+- **Provisional numbers.** C8 (16,384 tokens) and C10 (60 seconds) are accepted in principle. Neither number was measured. Each stays one constant, so a measurement can change it alone.
+- **Prototype** says what was run. **Yes**: works through the real request path. **Module**: the part exists with unit tests, and the three surfaces do not use it yet. **No**: designed only.
+- **Test before merge** runs on the integration head of the patch. It asserts the After column, and the patch does not merge without it. For every row marked Module or No this is the first proof.
+
+| ID | Before | After | Section | Prototype | Test before merge |
+| --- | --- | --- | --- | --- | --- |
+| C1 | A run that hits its tool round limit reports success | It reports `failed` with `max_turns_reached`. `vex exec` exits nonzero | 7 | Module | `plan_04_replay` |
+| C2 | A loop-guard stop reports success | It reports `failed` with code `loop_guard`. The guard message still shows | 7 | No | `plan_04_replay` |
+| C3 | Model reasoning appears as thinking text or inside the answer | It appears nowhere. A reply with reasoning only fails with `empty_answer` | 5 | Yes | `plan_05_visibility` |
+| C4 | Headless `response` holds the text of every round | It holds the final answer. Earlier text stays in the frames | 5 | Module | `plan_07_three_views` |
+| C5 | At or below 8,192 tokens the model gets 21 tools | It gets six. All 21 names still work when called | 4 | Yes | `plan_08_budget` |
+| C6 | Tool results in model context are cut in the middle of a line | They end on a whole line and name the next offset | 4 | Yes | `plan_08_budget` |
+| C7 | A request that does not fit is sent anyway | Old results are removed first. If the request still does not fit, it fails with `context_too_small` | 4 | Yes | `plan_08_budget` |
+| C8 | A window over 16,384 tokens is used in full | 16,384 is the default ceiling. `VEX_CONTEXT_TOKENS` raises or lowers it | 4 | No | `plan_08_budget` |
+| C9 | A window under 2,048 tokens is accepted | Startup refuses it and names the server setting | 4 | No | `plan_08_budget` |
+| C10 | An API approval waits without limit | It expires after 60 seconds. An approval on the local screen does not expire | 9 | Module | `plan_11_approval` |
+| C11 | A slow API reader is buffered without limit | Its stream is closed and the run continues | 8 | Module | `plan_10_delivery` |
+| C12 | An API task ID can be reused and starts again at pulse 1 | It continues at the next pulse. Model context still starts empty | 11 | Module | `plan_09_restart` |
+| C13 | Unknown request fields are ignored | They are rejected, as the served schema already states | 5 | Yes | `plan_03_wire` |
+| C14 | A run stopped by a crash is restored as completed | It is restored as failed, with the effects it had started | 10, 11 | No | `plan_09_restart` |
+| C15 | Up to 4,096 tokens of project instructions and 2,048 of notes are always sent | On local servers they share one eighth of the prompt budget, 704 tokens at 8,192. A startup line says what was cut | 4 | No | `plan_08_budget` |
+| C16 | A call that a model writes as text runs even when it is quoted in a code block | A quoted call stays text. Any other complete one runs, however the stream splits it, unless the same answer holds a native call | 5 | Yes | `plan_00_one_call_three_consumers` |
+| C17 | A broken written call vanishes and the run reports success | The model is told once and may send it again. A second one ends the pulse as `failed` with `tool_call_in_text` | 5 | Yes | `a_broken_call_is_corrected_once_and_then_fails_the_pulse` |
+| C18 | The model sees five cut lines of a long result | It sees whole lines up to its budget, and reads the rest with `read_file` and the path `result:7` | 4 | Yes | `plan_08_budget` |
+| C19 | The model does not see why an MCP tool failed | It sees the server's message. The public record keeps its present limits | 5 | Yes | `plan_05_evidence` |
+| C20 | `/resume` loads any working set it finds | It says whether the working set is current, older, damaged or missing | 11 | No | `plan_09_restart` |
 
 ## 4. Context and memory budget (P08a)
 
@@ -755,6 +759,6 @@ The contract job of #455 runs these tests:
 
 - The prototype passes 885 library tests and 67 binary and integration tests on x86_64 Linux with Rust 1.97. Three existing tests changed: `local_summary.rs` (window 1,024 to 2,048), `local_endpoint_normalizes_tagged_text_tool_calls` (reads the request) and `normalise_qwen3_coder_tool_call_with_outer_wrapper` (no empty lines). One Git signing test was left out. It fails on unmodified main in the same container.
 - No real model server was used. Server behavior comes from their source and documents. Before P08a merges, run the ten-file case against a props server and record the reused and processed token counts it reports. Before P05 merges, record one real stream of a model that writes its calls as text.
-- Not in the prototype: the 16,384 ceiling, the ratio, the truncation check, streaming file reads, model slots, 5.3, the journal, the working-set states, `control`, `edit`, and the switch of the three surfaces.
+- Not in the prototype: `loop_guard` ends (C2), the 16,384 ceiling (C8), the minimum window (C9), the shares for instructions and notes (C15), the ratio, the truncation check, streaming file reads, model slots, 5.3, the journal, the working-set states, `control`, `edit`, and the switch of the three surfaces.
 - Not run on macOS or Windows. Folder sync, job objects and process groups there need native receipts.
 - Token counts use the bundled vocabulary. A model's own count can be higher, which the margin and the ratio cover.
