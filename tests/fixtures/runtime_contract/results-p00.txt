@@ -68,3 +68,78 @@ test runtime::context::tests::early_stop::round::plan_00_completion_and_cancel_r
 test state::conversation::tests::abandon::plan_00_worker_failure_preserves_only_current_round_results ... ok
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 887 filtered out; finished in 0.41s
 P00 passed on the prototype
+
+Text call verification on macOS arm64
+Before d7a176c768d0c3898f78d51c595c96444adfad01
+Two orders of the same JSON write fixture, each stopping at its first failure
+ChatCompat: the finished write is missing from the next request
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 846 filtered out; finished in 0.06s
+MessagesV1: the finished write is missing from the next request
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 846 filtered out; finished in 0.06s
+
+After 7e90e02ab3af3d242d9cc39484b76e88329d3c41
+Native CPU server 1.2.0 build 13368 revision 7b923e60a, loopback port 19587
+Model SHA-256 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
+VEX_P00_LOOPBACK_PORT=19587 cargo test --locked --lib plan_00_ -- --nocapture --test-threads=1
+Scripted first response, actual captured second request to the native server. No generated calls executed.
+test runtime::context::tests::early_stop::plan_00_cancelled_command_is_answered ... native /v1/chat/completions 200 OK data: [DONE]
+native /v1/messages 200 OK message_stop
+test runtime::context::tests::early_stop::plan_00_cancelled_pulse_lets_the_next_one_start ... native /v1/chat/completions 200 OK data: [DONE]
+native /v1/messages 200 OK message_stop
+test runtime::context::tests::early_stop::round::plan_00_completed_write_survives_cancel ... native /v1/chat/completions 200 OK data: [DONE]
+native /v1/messages 200 OK message_stop
+test runtime::context::tests::early_stop::round::plan_00_text_form_write_survives_cancel ... native /v1/chat/completions 200 OK data: [DONE]
+native /v1/messages 200 OK message_stop
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 840 filtered out; finished in 22.48s
+
+Native server completion records for those eight requests
+0.17.906.283 I slot      release: id  0 | task 0 | stop processing: n_tokens = 2934, truncated = 0
+0.18.874.346 I slot      release: id  0 | task 60 | stop processing: n_tokens = 2903, truncated = 0
+0.19.835.695 I slot      release: id  0 | task 88 | stop processing: n_tokens = 2818, truncated = 0
+0.20.301.398 I slot      release: id  0 | task 127 | stop processing: n_tokens = 2801, truncated = 0
+0.22.234.135 I slot      release: id  0 | task 149 | stop processing: n_tokens = 2934, truncated = 0
+0.23.512.813 I slot      release: id  0 | task 198 | stop processing: n_tokens = 2942, truncated = 0
+0.25.771.992 I slot      release: id  0 | task 255 | stop processing: n_tokens = 2943, truncated = 0
+0.27.244.032 I slot      release: id  0 | task 315 | stop processing: n_tokens = 2943, truncated = 0
+
+Implementation gates
+     Summary [   7.385s] 913 tests run: 913 passed, 0 skipped
+gate-fast: passed
+     Summary [   7.647s] 913 tests run: 913 passed, 0 skipped
+cargo test --locked --all-targets
+test result: ok. 848 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.50s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+100 separate runs with four workers, eight tests per run, 800 passes.
+Each isolated mutation produced one failing test and zero passes.
+skip-answer plan_00_cancelled_command_is_answered caught
+open-turn plan_00_cancelled_pulse_lets_the_next_one_start caught
+wrong-outcome plan_00_crashed_pulse_lets_the_next_one_start caught
+discard-result plan_00_completed_write_survives_cancel caught
+wrong-cause plan_00_worker_failure_preserves_only_current_round_results caught
+discard-usage plan_00_completion_and_cancel_record_once caught
+skip-text plan_00_text_form_write_survives_cancel caught
+old-round plan_00_text_recovery_uses_only_current_round_starts caught
+
+P00 on the reference prototype
+test runtime::context::tests::early_stop::plan_00_cancelled_command_is_answered ... ok
+test runtime::context::tests::early_stop::plan_00_cancelled_pulse_lets_the_next_one_start ... ok
+test runtime::context::tests::early_stop::plan_00_crashed_pulse_lets_the_next_one_start ... ok
+test runtime::context::tests::early_stop::round::plan_00_completed_write_survives_cancel ... ok
+test runtime::context::tests::early_stop::round::plan_00_completion_and_cancel_record_once ... ok
+test runtime::context::tests::early_stop::round::plan_00_text_form_write_survives_cancel ... ok
+test state::conversation::tests::abandon::plan_00_text_recovery_uses_only_current_round_starts ... ok
+test state::conversation::tests::abandon::plan_00_worker_failure_preserves_only_current_round_results ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 887 filtered out; finished in 0.42s
+P00 passed on the prototype

@@ -24,23 +24,23 @@ for patch in "${patches[@]}"; do git apply "$here/$patch"; done
 
 if [ "$1" = p00 ]; then
   # Reuse the exact production regressions with the prototype's separate ingress.
-  fix=d7a176c768d0c3898f78d51c595c96444adfad01
+  fix=7e90e02ab3af3d242d9cc39484b76e88329d3c41
   git cat-file -e "$fix^{commit}" || { echo "Fetch the P00 commit $fix first" >&2; exit 1; }
   git archive "$fix" src/runtime/context/tests/early_stop.rs \
     src/runtime/context/tests/early_stop/round.rs src/state/conversation/tests/abandon.rs | tar -xf -
   # The prototype extends the result variant. Supply its two absent optional
-  # fields on the two constructed records without changing any assertions.
+  # fields on the three constructed records without changing any assertions.
   fixture=src/state/conversation/tests/abandon.rs
-  awk '{ print } /entries.push\(PulseEntry::ToolResult \{/ {
+  awk '{ print } /PulseEntry::ToolResult \{/ {
       print "        evidence: None, duration_ms: None,"
       n++
-  } END { if (n != 2) exit 1 }' "$fixture" > "$work/abandon.rs"
+  } END { if (n != 3) exit 1 }' "$fixture" > "$work/abandon.rs"
   mv "$work/abandon.rs" "$fixture"
   printf '\nmod early_stop;\n' >> src/runtime/context/tests.rs
   printf '\nmod abandon;\n' >> src/state/conversation/tests/mod.rs
   cargo test --locked --lib -- runtime::context::tests::early_stop:: \
     state::conversation::tests::abandon:: --test-threads=1 --show-output | tee "$work/p00.log"
-  grep -q '^test result: ok\. 6 passed; 0 failed; 0 ignored;' "$work/p00.log"
+  grep -q '^test result: ok\. 8 passed; 0 failed; 0 ignored;' "$work/p00.log"
   echo "P00 passed on the prototype"
   exit 0
 fi

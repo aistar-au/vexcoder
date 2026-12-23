@@ -23,13 +23,13 @@ git fetch origin main
 CARGO_TARGET_DIR="$PWD/target/contract-baseline" tests/fixtures/runtime_contract/run.sh baseline
 CARGO_TARGET_DIR="$PWD/target/contract-prototype" tests/fixtures/runtime_contract/run.sh prototype
 CARGO_TARGET_DIR="$PWD/target/contract-prototype" tests/fixtures/runtime_contract/run.sh control
-git fetch --no-tags origin d7a176c768d0c3898f78d51c595c96444adfad01
+git fetch --no-tags origin 7e90e02ab3af3d242d9cc39484b76e88329d3c41
 CARGO_TARGET_DIR="$PWD/target/contract-prototype" tests/fixtures/runtime_contract/run.sh p00
 ```
 
 Success ends with `baseline receipt matches`, `prototype receipt matches` `control passed` or `P00 passed on the prototype`. Random call IDs are masked and token counts are rounded.
 
-Only `p00` requires the extra fetch. It overlays the three test files from the pinned pulse worker on the prototype. Its two constructed results need `evidence: None` and `duration_ms: None`. The assertions stay unchanged. The runner requires exactly six passes. Native replay is opt-in on the implementation. See [P00](P00.md#repeat-on-the-implementation).
+Only `p00` requires the extra fetch. It overlays the three test files from the pinned pulse worker on the prototype. Its three constructed results need `evidence: None` and `duration_ms: None`. The assertions stay unchanged. The runner requires exactly eight passes. Native replay is opt-in on the implementation. See [P00](P00.md#repeat-on-the-implementation).
 
 ## Prompt size per request
 
@@ -105,10 +105,10 @@ cargo test --lib footprint_probe -- --ignored --nocapture
 
 ## Whole suite
 
-Revised `prototype.patch` on macOS arm64, Rust 1.93.1, before adding the separate six-test overlay
+Revised `prototype.patch` on macOS arm64, Rust 1.93.1, before adding the separate eight-test overlay
 
-- [x] Apply the reference patch to the pinned base. Run `cargo test --locked --all-targets --no-fail-fast -- --test-threads=1`. 886 library and 67 other tests passed. Only `footprint_probe` was ignored.
-- [ ] Investigate a parallel failure in [test_emit_log_value_writes_single_ndjson_record_per_line](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/logging.rs#L282-L304). One run saw six lines where two were expected. The single test and the full serial run passed. Shared logging is a possible cause. Repeat with the default thread count.
+- [x] Apply the reference patch to the pinned base. Run `cargo test --locked --all-targets --no-fail-fast -- --test-threads=1`. 886 library and 67 other tests passed. Only `footprint_probe` was ignored. The same command without `-- --test-threads=1` passed on the revised patch.
+- [ ] Investigate a parallel failure in [test_emit_log_value_writes_single_ndjson_record_per_line](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/logging.rs#L282-L304). One run saw six lines where two were expected. The single test and the full serial run passed. Shared logging is a possible cause. A subsequent run with the default thread count passed. The cause remains unconfirmed.
 
 [Earlier prototype](https://github.com/aistar-au/vexcoder/commit/0f51c8e39a4781797a98e37d281a9595b6a3c1f4), `cargo test --locked --tests` on x86_64 Linux with Rust 1.97
 
