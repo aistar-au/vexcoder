@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 478
+- Total tracked files: 489
 
 | # | Path | Lines | Raw URL |
 | ---: | :--- | ---: | :--- |
@@ -56,7 +56,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 45 | `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
 | 46 | `TASKS/TASKS-WORK-MAP.md` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
 | 47 | `TASKS/completed/PL-01-pre-post-tool-hooks.md` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
-| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 489 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
+| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 500 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
 | 49 | `TASKS/transcript-first-task-state.md` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
 | 50 | `adr/ADR-013-tui-completion-deployment-plan.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
 | 51 | `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
@@ -487,3 +487,14 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 476 | `TASKS/REF-02-runtime-direction-audit.md` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-direction-audit.md> |
 | 477 | `adr/ADR-055-runtime-result-ownership.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-055-runtime-result-ownership.md> |
 | 478 | `TASKS/REF-02-runtime-implementation-checklist.md` | 75 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-implementation-checklist.md> |
+| 479 | `tests/fixtures/runtime_audit/README.md` | 70 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/README.md> |
+| 480 | `tests/fixtures/runtime_audit/SHA256SUMS` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/SHA256SUMS> |
+| 481 | `tests/fixtures/runtime_audit/combined.patch` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/combined.patch> |
+| 482 | `tests/fixtures/runtime_audit/compare_schemas.py` | 53 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/compare_schemas.py> |
+| 483 | `tests/fixtures/runtime_audit/headless.py` | 56 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/headless.py> |
+| 484 | `tests/fixtures/runtime_audit/inventory.json` | 166 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/inventory.json> |
+| 485 | `tests/fixtures/runtime_audit/logs.zip` | 1984 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/logs.zip> |
+| 486 | `tests/fixtures/runtime_audit/main.patch` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/main.patch> |
+| 487 | `tests/fixtures/runtime_audit/reproduce.sh` | 94 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/reproduce.sh> |
+| 488 | `tests/fixtures/runtime_audit/results.txt` | 155 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/results.txt> |
+| 489 | `tests/fixtures/runtime_audit/schemas.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/schemas.txt> |
