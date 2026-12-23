@@ -5,7 +5,7 @@
 
 ## Context
 
-[ADR-025](ADR-025-runtime-json-handoff-contract.md) defines the authoritative v1 `pulse`, `pulse_start` and `pulse_end` vocabulary. Serde names the wire fields and Schemars generates both schemas served at `GET /v1/schema`. [Provider ingress](../src/runtime/json_handoff/protocol_ingress.rs#L925-L1008) discards tool results and citations; [MCP](../src/mcp.rs#L341-L376) flattens structured content; [conversation processing](../src/state/conversation/send_message.rs#L332-L362) can apply completions twice.
+[ADR-025](ADR-025-runtime-json-handoff-contract.md) defines the authoritative v1 `pulse`, `pulse_start` and `pulse_end` vocabulary. Serde names the wire fields and Schemars generates both schemas served at `GET /v1/schema`. [Typed evidence](https://github.com/aistar-au/vexcoder/commit/550538483527f211be785484861e338207942a9a) now preserves [provider results and citations](../src/runtime/json_handoff.rs#L394-L430) and [structured MCP results](../src/mcp/evidence.rs). The [conversation loop](../src/state/conversation/send_message.rs#L333-L368) and [stream helper](../src/state/conversation/streaming.rs#L268-L305) can still apply one completion twice. [ADR-055](ADR-055-runtime-result-ownership.md) proposes how to share the resulting sequence across surfaces.
 
 ## Decision
 
