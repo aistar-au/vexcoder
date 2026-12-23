@@ -1,6 +1,6 @@
 # Runtime implementation checklist
 
-[ADR-055](../adr/ADR-055-runtime-result-ownership.md) · [Audit and sources](REF-02-runtime-direction-audit.md) · [Review receipts](../tests/fixtures/runtime_audit/README.md)
+[ADR-055](../adr/ADR-055-runtime-result-ownership.md) · [Audit and sources](REF-02-runtime-direction-audit.md) · [Review receipts](../tests/fixtures/runtime_audit/README.md) · [Patch specification](REF-03-runtime-implementation.md)
 
 ## 1. Reproduce the failures on one revision
 

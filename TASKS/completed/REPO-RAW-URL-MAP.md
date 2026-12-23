@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 489
+- Total tracked files: 501
 
 | # | Path | Lines | Raw URL |
 | ---: | :--- | ---: | :--- |
@@ -56,7 +56,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 45 | `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
 | 46 | `TASKS/TASKS-WORK-MAP.md` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
 | 47 | `TASKS/completed/PL-01-pre-post-tool-hooks.md` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
-| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 500 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
+| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 512 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
 | 49 | `TASKS/transcript-first-task-state.md` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
 | 50 | `adr/ADR-013-tui-completion-deployment-plan.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
 | 51 | `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
@@ -498,3 +498,15 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 487 | `tests/fixtures/runtime_audit/reproduce.sh` | 94 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/reproduce.sh> |
 | 488 | `tests/fixtures/runtime_audit/results.txt` | 155 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/results.txt> |
 | 489 | `tests/fixtures/runtime_audit/schemas.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/schemas.txt> |
+| 490 | `TASKS/REF-03-runtime-implementation.md` | 268 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-runtime-implementation.md> |
+| 491 | `TASKS/REF-03-upstream.md` | 91 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-upstream.md> |
+| 492 | `tests/fixtures/runtime_spec/SHA256SUMS` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/SHA256SUMS> |
+| 493 | `tests/fixtures/runtime_spec/baseline.patch` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.patch> |
+| 494 | `tests/fixtures/runtime_spec/baseline.txt` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.txt> |
+| 495 | `tests/fixtures/runtime_spec/calls.tsv` | 114 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/calls.tsv> |
+| 496 | `tests/fixtures/runtime_spec/dependencies.tsv` | 104 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/dependencies.tsv> |
+| 497 | `tests/fixtures/runtime_spec/format-control.txt` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/format-control.txt> |
+| 498 | `tests/fixtures/runtime_spec/production.tsv` | 305 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/production.tsv> |
+| 499 | `tests/fixtures/runtime_spec/source-index.zip` | 2657 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/source-index.zip> |
+| 500 | `tests/fixtures/runtime_spec/verify.py` | 151 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/verify.py> |
+| 501 | `tests/fixtures/runtime_spec/controls.txt` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/controls.txt> |
