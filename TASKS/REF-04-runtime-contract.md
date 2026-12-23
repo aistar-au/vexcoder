@@ -59,7 +59,7 @@ Internet inference is out of scope, design included. Existing code for non-local
 
 **Accepted.** The owner accepted all 20 on December 23, 2026. A patch that changes one needs a new decision.
 
-- **Provisional numbers.** C8 (16,384 tokens) and C10 (60 seconds) are accepted in principle. Neither number was measured. Each stays one constant, so a measurement can change it alone.
+- **Numbers.** C8 (16,384 tokens) is provisional, because no run measured it. C10 (10 minutes) is the owner's decision, not a measurement. Each stays one constant, so it can change alone.
 - **Prototype** says what was run. **Yes**: works through the real request path. **Module**: the part exists with unit tests, and the three surfaces do not use it yet. **No**: designed only.
 - **Test before merge** runs on the integration head of the patch. It asserts the After column, and the patch does not merge without it. For every row marked Module or No this is the first proof.
 
@@ -74,7 +74,7 @@ Internet inference is out of scope, design included. Existing code for non-local
 | C7 | A request that does not fit is sent anyway | Old results are removed first. If the request still does not fit, it fails with `context_too_small` | 4 | Yes | `plan_08_budget` |
 | C8 | A window over 16,384 tokens is used in full | 16,384 is the default ceiling. `VEX_CONTEXT_TOKENS` raises or lowers it | 4 | No | `plan_08_budget` |
 | C9 | A window under 2,048 tokens is accepted | Startup refuses it and names the server setting | 4 | No | `plan_08_budget` |
-| C10 | An API approval waits without limit | It expires after 60 seconds. An approval on the local screen does not expire | 9 | Module | `plan_11_approval` |
+| C10 | An API approval waits without limit | It expires after 10 minutes, and the run reports `failed` with `approval_expired`. An approval on the local screen does not expire | 9 | Module | `plan_11_approval` |
 | C11 | A slow API reader is buffered without limit | Its stream is closed and the run continues | 8 | Module | `plan_10_delivery` |
 | C12 | An API task ID can be reused and starts again at pulse 1 | It continues at the next pulse. Model context still starts empty | 11 | Module | `plan_09_restart` |
 | C13 | Unknown request fields are ignored | They are rejected, as the served schema already states | 5 | Yes | `plan_03_wire` |
@@ -477,6 +477,7 @@ Split [send_message_with_policy](https://github.com/aistar-au/vexcoder/blob/0b43
 | [Repeated reads](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L473-L491) | Completed | `Failed`, `loop_guard` |
 | [No tool evidence](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L569-L581) | Completed | `Failed`, `loop_guard` |
 | [Normal end](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L582-L586) | Completed | `Completed`, last round |
+| API approval expired | Waits without limit | `Failed`, `approval_expired` (section 9) |
 | Second broken written call | Completed | `Failed`, `tool_call_in_text` (5.2) |
 | Prompt does not fit | Sent anyway | `Failed`, `context_too_small` |
 | Cancelled at any await | Task aborted | `Cancelled` |
@@ -549,7 +550,8 @@ The stored document of a run whose screen closed must equal the document of a co
 4. The worker alone writes `approval_resolved`, then the status, and only then redeems the grant.
 5. `redeem` consumes the grant and compares the binding with the call that is about to run. A changed argument or policy denies it.
 
-- Expiry is 60 seconds on a monotonic clock for the API. The TUI passes `None`. Headless runs decide at once from their flag.
+- **Expiry** is 600 seconds on a monotonic clock for the API, one constant `REMOTE_TTL`. A person may approve from a phone, and the wait costs little: the model slot is free (step 2), and the SSE keepalive holds the stream open. The TUI passes `None`. Headless runs decide at once from their flag.
+- **After expiry** the call does not run, and the pulse ends with `Failed`, `approval_expired`. It does not go on, because a model that asks again would wait another 10 minutes for nobody. `plan_11_approval` uses a paused clock: a decision at 599 seconds runs the call once, and one at 600 seconds gets 409 and runs nothing.
 - Interrupt, pulse end, a policy change and a closed controller revoke every entry. A missing controller denies: [request_tool_approval](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/mod.rs#L43-L68) returns true today when no sender exists. **Prototype** returns false, and no existing test depended on the old value.
 - A closed controller is a screen that went away. A closed API stream is not one, because `POST /v1/approve` still works. An approval that nobody answers expires.
 - `--approve once` consumes itself on the first eligible call. `task` stays valid for that task and never covers repository credentials.

@@ -2295,7 +2295,7 @@ index 00000000..7ed4dfaa
 +}
 diff --git a/src/runtime/task_run/approvals.rs b/src/runtime/task_run/approvals.rs
 new file mode 100644
-index 00000000..972f48f9
+index 00000000..e0ee3663
 --- /dev/null
 +++ b/src/runtime/task_run/approvals.rs
 @@ -0,0 +1,205 @@
@@ -2306,7 +2306,7 @@ index 00000000..972f48f9
 +use std::time::{Duration, Instant};
 +
 +/// Limit for a decision that arrives over the API. The local screen passes `None`.
-+pub(crate) const REMOTE_TTL: Duration = Duration::from_secs(60);
++pub(crate) const REMOTE_TTL: Duration = Duration::from_secs(600);
 +
 +/// Everything the decision was made about. Compared again before dispatch.
 +#[derive(Debug, Clone, PartialEq)]
