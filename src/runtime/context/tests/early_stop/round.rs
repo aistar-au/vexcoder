@@ -209,3 +209,46 @@ async fn plan_00_completion_and_cancel_record_once() {
     );
     assert!(updates.try_recv().is_err());
 }
+
+#[tokio::test]
+async fn plan_00_text_form_write_survives_cancel() {
+    for protocol in PROTOCOLS {
+        let slow = slow_command();
+        let text = format!(
+            "<tool_call>{}</tool_call>\n<tool_call>{}</tool_call>",
+            json!({"name":"write_file","arguments":{"path":"result.txt","content":"first write"}}),
+            json!({"name":"run_command","arguments":slow}),
+        );
+        let frames = match protocol {
+            ModelProtocol::ChatCompat => events(&[
+                json!({"choices":[{"index":0,"finish_reason":null,"delta":{"content":text}}]}),
+                json!({"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}),
+            ]),
+            ModelProtocol::MessagesV1 => events(&[
+                json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
+                json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":text}}),
+                json!({"type":"content_block_stop","index":0}),
+                json!({"type":"message_delta","delta":{"stop_reason":"end_turn"}}),
+                json!({"type":"message_stop"}),
+            ]),
+        };
+        let mut session = Session::new(protocol, Some(frames)).await;
+        session.ctx.start_pulse("first question".into());
+        let pid = attached_pid(&mut session).await;
+        assert_eq!(
+            std::fs::read_to_string(session.workspace.path().join("result.txt")).unwrap(),
+            "first write"
+        );
+        let (request, outcomes) = session.cancel_then_ask_again(Some(pid)).await;
+        assert_eq!(outcomes, [PulseOutcome::Cancelled, PulseOutcome::Completed]);
+        let messages = request["messages"].to_string();
+        assert!(
+            messages.contains("Wrote result.txt"),
+            "{protocol:?}: the finished write is missing from the next request"
+        );
+        assert!(
+            messages.contains("outcome unknown"),
+            "{protocol:?}: the interrupted command is missing from the next request"
+        );
+    }
+}

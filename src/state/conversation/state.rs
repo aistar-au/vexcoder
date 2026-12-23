@@ -405,54 +405,84 @@ impl ConversationManager {
         } else {
             "Worker failed"
         };
-        let mut answers = Vec::new();
-        if let Some(ApiMessage {
-            role,
-            content: Content::Blocks(blocks),
-            ..
-        }) = self.api_messages.last()
-            && role == "assistant"
-        {
-            let limit = resolve_history_limits(self.client.is_local_endpoint())
-                .max_tool_result_history_chars;
-            for block in blocks {
-                let ContentBlock::ToolUse { id, .. } = block else {
-                    continue;
-                };
-                // Stop at this call's start. An earlier round can reuse an ID.
-                let latest = active.entries.iter().rev().find(|entry| match entry {
-                    PulseEntry::ToolResult { tool_call_id, .. } => tool_call_id == id,
-                    PulseEntry::ToolCall { id: call_id, .. } => call_id == id,
-                    _ => false,
-                });
-                let (content, is_error) = match latest {
-                    Some(PulseEntry::ToolResult {
-                        output, is_error, ..
-                    }) => (truncate_for_history(output, limit), *is_error),
-                    Some(PulseEntry::ToolCall {
-                        status: ToolStatus::Pending | ToolStatus::WaitingApproval,
-                        ..
-                    }) => (format!("{reason} before execution"), true),
-                    _ => (
-                        format!(
-                            "{reason} during execution, outcome unknown. Verify effects before retrying."
-                        ),
-                        true,
+        let entries = active
+            .entries
+            .get(self.current_round_entry_start..)
+            .unwrap_or_default();
+        let limit =
+            resolve_history_limits(self.client.is_local_endpoint()).max_tool_result_history_chars;
+        let reply_for = |id: &str| {
+            // Stop at this call's start. Never reuse a result from an older call.
+            let latest = entries.iter().rev().find(|entry| match entry {
+                PulseEntry::ToolResult { tool_call_id, .. } => tool_call_id == id,
+                PulseEntry::ToolCall { id: call_id, .. } => call_id == id,
+                _ => false,
+            });
+            match latest {
+                Some(PulseEntry::ToolResult {
+                    output, is_error, ..
+                }) => (truncate_for_history(output, limit), *is_error),
+                Some(PulseEntry::ToolCall {
+                    status: ToolStatus::Pending | ToolStatus::WaitingApproval,
+                    ..
+                }) => (format!("{reason} before execution"), true),
+                _ => (
+                    format!(
+                        "{reason} during execution, outcome unknown. Verify effects before retrying."
                     ),
-                };
-                answers.push(ContentBlock::ToolResult {
-                    tool_use_id: id.clone(),
+                    true,
+                ),
+            }
+        };
+        if let Some(last) = self.api_messages.last()
+            && last.role == "assistant"
+        {
+            let reply = match &last.content {
+                Content::Blocks(blocks) => {
+                    let mut answers = Vec::new();
+                    for block in blocks {
+                        if let ContentBlock::ToolUse { id, .. } = block {
+                            let (content, is_error) = reply_for(id);
+                            answers.push(ContentBlock::ToolResult {
+                                tool_use_id: id.clone(),
+                                content,
+                                is_error,
+                            });
+                        }
+                    }
+                    (!answers.is_empty()).then_some(Content::Blocks(answers))
+                }
+                Content::Text(_) => {
+                    // Written calls have no IDs in history. Use this round's recorded
+                    // starts in order and never interpret assistant prose as a call.
+                    let mut answers = Vec::new();
+                    let mut seen = std::collections::HashSet::new();
+                    for entry in entries {
+                        if let PulseEntry::ToolCall { id, name, .. } = entry
+                            && seen.insert(id)
+                        {
+                            let (output, is_error) = reply_for(id);
+                            let kind = if is_error {
+                                "tool_error"
+                            } else {
+                                "tool_result"
+                            };
+                            answers.push(truncate_for_history(
+                                &format!("{kind} {name}:\n{output}"),
+                                limit,
+                            ));
+                        }
+                    }
+                    (!answers.is_empty()).then(|| Content::Text(answers.join("\n\n")))
+                }
+            };
+            if let Some(content) = reply {
+                self.api_messages.push(ApiMessage {
+                    role: "user".to_string(),
                     content,
-                    is_error,
+                    cache_hint: None,
                 });
             }
-        }
-        if !answers.is_empty() {
-            self.api_messages.push(ApiMessage {
-                role: "user".to_string(),
-                content: Content::Blocks(answers),
-                cache_hint: None,
-            });
         }
         self.finish_turn_doc(outcome, PulseTokens::default());
     }
