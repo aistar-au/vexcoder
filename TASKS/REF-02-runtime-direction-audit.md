@@ -1,6 +1,6 @@
 # Runtime direction and implementation audit
 
-**aistar-au/vexcoder** · 23 December 2026 · [main at 0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) · [Proposed ADR-055](../adr/ADR-055-runtime-result-ownership.md)
+**aistar-au/vexcoder** · 23 December 2026 · [main at 0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) · [Implementation checklist](REF-02-runtime-implementation-checklist.md) · [Proposed ADR-055](../adr/ADR-055-runtime-result-ownership.md)
 
 **Fix the duplicate result and shared edit anchor first.** One incoming completion added two document entries. With two operators using one workspace, a read by A changed which edit B could make. Both behaviors survived the combination of all five proposed changes. The existing 943 tests on that combination passed.
 
@@ -68,7 +68,7 @@ These are additional assertions, separate from the existing suites. The combined
 
 ## Pull requests and integration evidence
 
-All five open PRs were checked against remote refs. The first four compare directly with `0b43a89fb604ffddbc7fa9fc10e69b5102245383`. Links on the heads pin the full revisions. Workflow results describe the individual runs.
+The five PRs open at the audit baseline were checked against remote refs. The first four compare directly with `0b43a89fb604ffddbc7fa9fc10e69b5102245383`. Links on the heads pin the full revisions. Workflow results describe the individual runs.
 
 | PR | Head | Base | Files | Diff assessment and hosted evidence |
 | --- | --- | --- | --- | --- |
