@@ -932,7 +932,7 @@ index 3557cd6e..b6e3a23f 100644
  pub mod text_util;
  pub mod timestamp;
 diff --git a/src/runtime/context.rs b/src/runtime/context.rs
-index d79a4975..30656cc3 100644
+index d79a4975..3dc8f869 100644
 --- a/src/runtime/context.rs
 +++ b/src/runtime/context.rs
 @@ -1,4 +1,4 @@
@@ -941,18 +941,22 @@ index d79a4975..30656cc3 100644
  use crate::state::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, StreamBlock};
  use crate::types::{Content, ContentBlock};
  use crate::usage::{PulseTokens, SessionTokens, estimate_tokens};
-@@ -102,9 +102,7 @@ impl RuntimeContext {
+@@ -102,48 +102,49 @@ impl RuntimeContext {
                  (result, turn_tokens)
              });
- 
+
 -            let mut textual_block_by_index =
 -                std::collections::HashMap::<usize, crate::api::stream::StreamTextNormaliser>::new();
 -            let mut normaliser = crate::api::stream::StreamTextNormaliser::new();
+-            let mut cancelled = false;
 +            let mut open_text_blocks = std::collections::HashSet::<usize>::new();
-             let mut cancelled = false;
- 
+
              loop {
-@@ -116,7 +114,7 @@ impl RuntimeContext {
+                 tokio::select! {
+                     _ = turn_cancel.cancelled() => {
+                         send_handle.abort();
+-                        cancelled = true;
+                         break;
                      }
                      update = delta_rx.recv() => {
                          match update {
@@ -961,49 +965,56 @@ index d79a4975..30656cc3 100644
                              None => break,
                          }
                      }
-@@ -124,17 +122,22 @@ impl RuntimeContext {
+                 }
              }
- 
-             if !cancelled {
+
+-            if !cancelled {
 -                for (index, mut normaliser) in textual_block_by_index.drain() {
 -                    emit_normalised_chunks(normaliser.finish(), Some(index), &tx);
++            // An abort can race a worker that has already committed its answer.
++            // The join result decides which outcome and usage to publish.
++            let send_result = send_handle.await;
++            if send_result.is_ok() {
++                while let Ok(update) = delta_rx.try_recv() {
++                    forward_conversation_update(update, &mut open_text_blocks, &tx);
++                }
 +                for index in open_text_blocks.drain() {
                      let _ = tx.send(UiUpdate::StreamBlockComplete { index });
                  }
              }
- 
+
 -            let send_result = if cancelled {
 -                None
 -            } else {
 -                Some(send_handle.await)
 -            };
-+            let send_result = send_handle.await;
-+            if !matches!(send_result, Ok((Ok(_), _))) {
-+                let outcome = if cancelled {
++            if let Err(error) = &send_result {
++                let outcome = if error.is_cancelled() {
 +                    PulseOutcome::Cancelled
 +                } else {
 +                    PulseOutcome::Failed {
-+                        message: "pulse worker stopped".into(),
++                        message: error.to_string(),
 +                    }
 +                };
 +                conversation.lock().await.abandon_pulse(outcome);
 +            }
- 
+
              set_runtime_prompt(&conversation, None).await;
- 
-@@ -143,7 +146,7 @@ impl RuntimeContext {
-                 return;
-             }
- 
+
+-            if cancelled {
+-                let _ = tx.send(UiUpdate::PulseComplete);
+-                return;
+-            }
+-
 -            match send_result.expect("non-cancelled pulse must await send_handle") {
 +            match send_result {
                  Ok((Ok(response_text), turn_tokens)) => {
                      let recorded =
                          normalize_turn_tokens(&input_for_estimate, &response_text, turn_tokens);
-@@ -224,14 +227,12 @@ impl RuntimeContext {
+@@ -224,14 +225,12 @@ impl RuntimeContext {
              (result, patch_applied)
          });
- 
+
 -        let mut textual_block_by_index =
 -            std::collections::HashMap::<usize, crate::api::stream::StreamTextNormaliser>::new();
 -        let mut normaliser = crate::api::stream::StreamTextNormaliser::new();
@@ -1012,30 +1023,14 @@ index d79a4975..30656cc3 100644
 -            forward_conversation_update(update, &mut textual_block_by_index, &mut normaliser, &tx);
 +            forward_conversation_update(update, &mut open_text_blocks, &tx);
          }
- 
+
 -        for (index, _) in textual_block_by_index.drain() {
 +        for index in open_text_blocks.drain() {
              let _ = tx.send(UiUpdate::StreamBlockComplete { index });
          }
- 
-@@ -295,6 +296,15 @@ impl RuntimeContext {
-         }
-     }
- 
-+    /// Probe only: drops the stuck document so the next request can be observed.
-+    #[cfg(test)]
-+    pub(crate) async fn clear_active_document_for_probe(&self) {
-+        self.conversation
-+            .lock()
-+            .await
-+            .drop_active_document_for_probe();
-+    }
-+
-     pub fn cancel_pulse(&mut self) {
-         self.cancel.cancel();
-         self.cancel = CancellationToken::new();
-@@ -527,21 +537,16 @@ fn estimate_char_count(messages: &[crate::types::ApiMessage]) -> usize {
- 
+
+@@ -527,21 +526,16 @@ fn estimate_char_count(messages: &[crate::types::ApiMessage]) -> usize {
+
  fn forward_conversation_update(
      update: ConversationStreamUpdate,
 -    textual_block_by_index: &mut std::collections::HashMap<
@@ -1059,7 +1054,7 @@ index d79a4975..30656cc3 100644
                  let _ = tx.send(UiUpdate::StreamBlockStart {
                      index,
                      block: StreamBlock::Thinking {
-@@ -549,25 +554,26 @@ fn forward_conversation_update(
+@@ -549,25 +543,26 @@ fn forward_conversation_update(
                          collapsed,
                      },
                  });
@@ -1096,7 +1091,7 @@ index d79a4975..30656cc3 100644
                  }
              }
              other => {
-@@ -578,11 +584,7 @@ fn forward_conversation_update(
+@@ -578,11 +573,7 @@ fn forward_conversation_update(
              }
          },
          ConversationStreamUpdate::BlockDelta { index, delta } => {
@@ -1109,7 +1104,7 @@ index d79a4975..30656cc3 100644
          }
          ConversationStreamUpdate::ToolCallArgumentsUpdated {
              tool_call_id,
-@@ -596,9 +598,7 @@ fn forward_conversation_update(
+@@ -596,9 +587,7 @@ fn forward_conversation_update(
              });
          }
          ConversationStreamUpdate::BlockComplete { index } => {
@@ -1120,10 +1115,10 @@ index d79a4975..30656cc3 100644
              let _ = tx.send(UiUpdate::StreamBlockComplete { index });
          }
          ConversationStreamUpdate::ToolApprovalRequest(request) => {
-@@ -643,42 +643,5 @@ fn forward_conversation_update(
+@@ -643,42 +632,5 @@ fn forward_conversation_update(
      }
  }
- 
+
 -fn emit_normalised_text(
 -    normaliser: &mut crate::api::stream::StreamTextNormaliser,
 -    text: &str,
@@ -4018,10 +4013,10 @@ index 468413a4..33c5f9fb 100644
  mod teams;
 diff --git a/src/server/tests/contract_probe.rs b/src/server/tests/contract_probe.rs
 new file mode 100644
-index 00000000..78c70d0f
+index 00000000..417f624a
 --- /dev/null
 +++ b/src/server/tests/contract_probe.rs
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,247 @@
 +use super::*;
 +use crate::app::runtime_tokio::{net::TcpListener, spawn, sync::mpsc};
 +use serde_json::json;
@@ -4263,9 +4258,23 @@ index 00000000..78c70d0f
 +    );
 +}
 +
-+/// Cancels while a command runs, then reads the next request the model receives.
++mod approval;
++
 +#[tokio::test]
-+async fn contract_probe_cancel_mid_tool() {
++async fn contract_probe_cancel_pending_approval() {
++    approval::check().await;
++}
+diff --git a/src/server/tests/contract_probe/approval.rs b/src/server/tests/contract_probe/approval.rs
+new file mode 100644
+index 00000000..f6aacb38
+--- /dev/null
++++ b/src/server/tests/contract_probe/approval.rs
+@@ -0,0 +1,97 @@
++use super::*;
++use crate::app::UiUpdate;
++
++/// Hold approval open without starting the command. Capture the next request.
++pub(super) async fn check() {
 +    use crate::api::ApiClient;
 +    use crate::state::ConversationManager;
 +    let bodies = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
@@ -4308,16 +4317,42 @@ index 00000000..78c70d0f
 +        tx,
 +        tokio_util::sync::CancellationToken::new(),
 +    );
-+    ctx.start_pulse("one".into());
-+    ::tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-+    ctx.cancel_pulse();
-+    ::tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-+    ctx.clear_active_document_for_probe().await;
-+    ctx.start_pulse("two".into());
-+    ::tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-+    while rx.try_recv().is_ok() {}
++    ::tokio::time::timeout(std::time::Duration::from_secs(10), async {
++        ctx.start_pulse("one".into());
++        let approval = loop {
++            match rx.recv().await.unwrap() {
++                UiUpdate::ToolApprovalRequest(request) => break request,
++                UiUpdate::Error(error) => panic!("{error}"),
++                UiUpdate::PulseComplete | UiUpdate::CommandSessionAttached { .. } => {
++                    panic!("command advanced without approval")
++                }
++                _ => {}
++            }
++        };
++        ctx.cancel_pulse();
++        loop {
++            match rx.recv().await.unwrap() {
++                UiUpdate::PulseComplete => break,
++                UiUpdate::Error(error) => panic!("{error}"),
++                UiUpdate::CommandSessionAttached { .. } => panic!("command started"),
++                _ => {}
++            }
++        }
++        drop(approval);
++        ctx.start_pulse("two".into());
++        loop {
++            match rx.recv().await.unwrap() {
++                UiUpdate::PulseComplete => break,
++                UiUpdate::Error(error) => panic!("{error}"),
++                _ => {}
++            }
++        }
++    })
++    .await
++    .expect("pending approval probe stalled");
 +    let bodies = bodies.lock().unwrap();
-+    println!("== cancel mid tool: {} requests", bodies.len());
++    assert_eq!(bodies.len(), 2);
++    println!("== cancel pending approval: {} requests", bodies.len());
 +    for message in bodies.last().unwrap()["messages"].as_array().unwrap() {
 +        println!(
 +            "{} calls={} answers={} text={}",
@@ -6027,7 +6062,7 @@ index e7dac66e..005ec316 100644
                              tool_result_blocks.push(ContentBlock::ToolResult {
                                  tool_use_id: id,
 diff --git a/src/state/conversation/state.rs b/src/state/conversation/state.rs
-index 47b0ce7e..e2e10955 100644
+index 47b0ce7e..e49b6560 100644
 --- a/src/state/conversation/state.rs
 +++ b/src/state/conversation/state.rs
 @@ -10,7 +10,7 @@ use crate::runtime::timestamp::UtcTimestamp;
@@ -6080,67 +6115,78 @@ index 47b0ce7e..e2e10955 100644
          self.working_set = None;
          self.client.set_supplementary_system_prompt(None);
      }
-@@ -332,6 +345,11 @@ impl ConversationManager {
-         })
-     }
- 
-+    #[cfg(test)]
-+    pub(crate) fn drop_active_document_for_probe(&mut self) {
-+        self.task_doc = None;
-+    }
-+
-     pub fn task_doc(&self) -> Option<&TaskDocument> {
-         self.task_doc.as_ref()
-     }
-@@ -387,6 +405,53 @@ impl ConversationManager {
+@@ -387,6 +400,76 @@ impl ConversationManager {
          self.tool_call_started_at.clear();
      }
- 
-+    /// Closes a pulse whose worker stopped early. Safe to call when none is open.
+
++    /// Recover the unfinished round before moving its entries to completed turns.
 +    pub(crate) fn abandon_pulse(&mut self, outcome: PulseOutcome) {
-+        self.finish_turn_doc(outcome, PulseTokens::default());
-+        let Some(at) = self
-+            .api_messages
-+            .iter()
-+            .rposition(|message| message.role == "assistant")
++        use super::history::{resolve_history_limits, truncate_for_history};
++        use crate::runtime::task_document::PulseEntry;
++        use crate::state::ToolStatus;
++
++        let Some(active) = self
++            .task_doc
++            .as_ref()
++            .and_then(|doc| doc.active_pulse.as_ref())
 +        else {
 +            return;
 +        };
-+        let Content::Blocks(blocks) = &self.api_messages[at].content else {
-+            return;
++        let reason = if matches!(outcome, PulseOutcome::Cancelled) {
++            "Cancelled"
++        } else {
++            "Worker failed"
 +        };
-+        let answered: std::collections::HashSet<&str> = self.api_messages[at + 1..]
-+            .iter()
-+            .filter_map(|message| match &message.content {
-+                Content::Blocks(blocks) => Some(blocks),
-+                Content::Text(_) => None,
-+            })
-+            .flatten()
-+            .filter_map(|block| match block {
-+                ContentBlock::ToolResult { tool_use_id, .. } => Some(tool_use_id.as_str()),
-+                _ => None,
-+            })
-+            .collect();
-+        let missing: Vec<ContentBlock> = blocks
-+            .iter()
-+            .filter_map(|block| match block {
-+                ContentBlock::ToolUse { id, .. } if !answered.contains(id.as_str()) => {
-+                    Some(ContentBlock::ToolResult {
-+                        tool_use_id: id.clone(),
-+                        content: "Cancelled before a result was recorded".into(),
-+                        is_error: true,
-+                    })
-+                }
-+                _ => None,
-+            })
-+            .collect();
-+        if !missing.is_empty() {
++        let mut answers = Vec::new();
++        if let Some(ApiMessage {
++            role,
++            content: Content::Blocks(blocks),
++            ..
++        }) = self.api_messages.last()
++            && role == "assistant"
++        {
++            let limit = resolve_history_limits(self.client.is_local_endpoint())
++                .max_tool_result_history_chars;
++            for block in blocks {
++                let ContentBlock::ToolUse { id, .. } = block else {
++                    continue;
++                };
++                // Stop at this call's start. An earlier round can reuse an ID.
++                let latest = active.entries.iter().rev().find(|entry| match entry {
++                    PulseEntry::ToolResult { tool_call_id, .. } => tool_call_id == id,
++                    PulseEntry::ToolCall { id: call_id, .. } => call_id == id,
++                    _ => false,
++                });
++                let (content, is_error) = match latest {
++                    Some(PulseEntry::ToolResult {
++                        output, is_error, ..
++                    }) => (truncate_for_history(output, limit), *is_error),
++                    Some(PulseEntry::ToolCall {
++                        status: ToolStatus::Pending | ToolStatus::WaitingApproval,
++                        ..
++                    }) => (format!("{reason} before execution"), true),
++                    _ => (
++                        format!(
++                            "{reason} during execution, outcome unknown. Verify effects before retrying."
++                        ),
++                        true,
++                    ),
++                };
++                answers.push(ContentBlock::ToolResult {
++                    tool_use_id: id.clone(),
++                    content,
++                    is_error,
++                });
++            }
++        }
++        if !answers.is_empty() {
 +            self.api_messages.push(ApiMessage {
-+                role: "user".into(),
-+                content: Content::Blocks(missing),
++                role: "user".to_string(),
++                content: Content::Blocks(answers),
 +                cache_hint: None,
 +            });
 +        }
++        self.finish_turn_doc(outcome, PulseTokens::default());
 +    }
 +
      pub(super) fn apply_doc_delta(&mut self, signal: RuntimeSignal) -> TaskMutationSummary {

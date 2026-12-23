@@ -1,9 +1,9 @@
 running 17 tests
-test server::tests::contract_probe::contract_probe_cancel_mid_tool ... == cancel mid tool: 2 requests
+test server::tests::contract_probe::contract_probe_cancel_pending_approval ... == cancel pending approval: 2 requests
 "system" calls=- answers=- text="You are a coding assistant working in one repository.\nUse
 "user" calls=- answers=- text="one"
 "assistant" calls=tx_1 answers=- text="Looking. "
-"tool" calls=- answers=tx_1 text="Cancelled before a result was recorded"
+"tool" calls=- answers=tx_1 text="Cancelled before execution"
 "user" calls=- answers=- text="two"
 ok
 test server::tests::contract_probe::contract_probe_cancel_then_submit ... after cancel: true

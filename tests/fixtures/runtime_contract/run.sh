@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: run.sh baseline|prototype|control
+# Usage: run.sh baseline|prototype|control|p00
 # Applies patches to a disposable checkout of the pinned base. baseline and prototype compare the
 # receipt. control plants a second parser in the prototype and succeeds only if a test catches it.
 set -euo pipefail
@@ -9,8 +9,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 case "${1:-}" in
   baseline) patches=(probes.patch); filters=(contract_probe plan_00) ;;
   prototype) patches=(prototype.patch); filters=(contract_probe plan_00 runtime::task_run runtime::delivery runtime::model_budget strict_json conversation::results cut_note text_normaliser written_calls tool_evidence::tests) ;;
+  p00) patches=(prototype.patch) ;;
   control) patches=(prototype.patch planted-parser.patch) ;;
-  *) echo "usage: run.sh baseline|prototype|control" >&2; exit 2 ;;
+  *) echo "usage: run.sh baseline|prototype|control|p00" >&2; exit 2 ;;
 esac
 
 (cd "$here" && shasum -a 256 -c SHA256SUMS)
@@ -20,6 +21,29 @@ trap 'cd /; git -C "$root" worktree remove --force "$work/src" >/dev/null 2>&1 |
 git -C "$root" worktree add --quiet --detach "$work/src" "$base"
 cd "$work/src"
 for patch in "${patches[@]}"; do git apply "$here/$patch"; done
+
+if [ "$1" = p00 ]; then
+  # Reuse the exact production regressions with the prototype's separate ingress.
+  fix=d7a176c768d0c3898f78d51c595c96444adfad01
+  git cat-file -e "$fix^{commit}" || { echo "Fetch the P00 commit $fix first" >&2; exit 1; }
+  git archive "$fix" src/runtime/context/tests/early_stop.rs \
+    src/runtime/context/tests/early_stop/round.rs src/state/conversation/tests/abandon.rs | tar -xf -
+  # The prototype extends the result variant. Supply its two absent optional
+  # fields on the two constructed records without changing any assertions.
+  fixture=src/state/conversation/tests/abandon.rs
+  awk '{ print } /entries.push\(PulseEntry::ToolResult \{/ {
+      print "        evidence: None, duration_ms: None,"
+      n++
+  } END { if (n != 2) exit 1 }' "$fixture" > "$work/abandon.rs"
+  mv "$work/abandon.rs" "$fixture"
+  printf '\nmod early_stop;\n' >> src/runtime/context/tests.rs
+  printf '\nmod abandon;\n' >> src/state/conversation/tests/mod.rs
+  cargo test --locked --lib -- runtime::context::tests::early_stop:: \
+    state::conversation::tests::abandon:: --test-threads=1 --show-output | tee "$work/p00.log"
+  grep -q '^test result: ok\. 6 passed; 0 failed; 0 ignored;' "$work/p00.log"
+  echo "P00 passed on the prototype"
+  exit 0
+fi
 
 if [ "$1" = control ]; then
   cargo test --locked --test ingress_boundary_tests

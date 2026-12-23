@@ -54,10 +54,10 @@ index 468413a4..33c5f9fb 100644
  mod teams;
 diff --git a/src/server/tests/contract_probe.rs b/src/server/tests/contract_probe.rs
 new file mode 100644
-index 00000000..78c70d0f
+index 00000000..417f624a
 --- /dev/null
 +++ b/src/server/tests/contract_probe.rs
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,247 @@
 +use super::*;
 +use crate::app::runtime_tokio::{net::TcpListener, spawn, sync::mpsc};
 +use serde_json::json;
@@ -299,9 +299,23 @@ index 00000000..78c70d0f
 +    );
 +}
 +
-+/// Cancels while a command runs, then reads the next request the model receives.
++mod approval;
++
 +#[tokio::test]
-+async fn contract_probe_cancel_mid_tool() {
++async fn contract_probe_cancel_pending_approval() {
++    approval::check().await;
++}
+diff --git a/src/server/tests/contract_probe/approval.rs b/src/server/tests/contract_probe/approval.rs
+new file mode 100644
+index 00000000..a1d07153
+--- /dev/null
++++ b/src/server/tests/contract_probe/approval.rs
+@@ -0,0 +1,99 @@
++use super::*;
++use crate::app::UiUpdate;
++
++/// Hold approval open without starting the command. Capture the next request.
++pub(super) async fn check() {
 +    use crate::api::ApiClient;
 +    use crate::state::ConversationManager;
 +    let bodies = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
@@ -344,16 +358,44 @@ index 00000000..78c70d0f
 +        tx,
 +        tokio_util::sync::CancellationToken::new(),
 +    );
-+    ctx.start_pulse("one".into());
-+    ::tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-+    ctx.cancel_pulse();
-+    ::tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-+    ctx.clear_active_document_for_probe().await;
-+    ctx.start_pulse("two".into());
-+    ::tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-+    while rx.try_recv().is_ok() {}
++    ::tokio::time::timeout(std::time::Duration::from_secs(10), async {
++        ctx.start_pulse("one".into());
++        let approval = loop {
++            match rx.recv().await.unwrap() {
++                UiUpdate::ToolApprovalRequest(request) => break request,
++                UiUpdate::Error(error) => panic!("{error}"),
++                UiUpdate::PulseComplete | UiUpdate::CommandSessionAttached { .. } => {
++                    panic!("command advanced without approval")
++                }
++                _ => {}
++            }
++        };
++        ctx.cancel_pulse();
++        loop {
++            match rx.recv().await.unwrap() {
++                UiUpdate::PulseComplete => break,
++                UiUpdate::Error(error) => panic!("{error}"),
++                UiUpdate::CommandSessionAttached { .. } => panic!("command started"),
++                _ => {}
++            }
++        }
++        drop(approval);
++        // R1 prevents a second request on the base. Isolate R2 only here.
++        ctx.clear_active_document_for_probe().await;
++        ctx.start_pulse("two".into());
++        loop {
++            match rx.recv().await.unwrap() {
++                UiUpdate::PulseComplete => break,
++                UiUpdate::Error(error) => panic!("{error}"),
++                _ => {}
++            }
++        }
++    })
++    .await
++    .expect("pending approval probe stalled");
 +    let bodies = bodies.lock().unwrap();
-+    println!("== cancel mid tool: {} requests", bodies.len());
++    assert_eq!(bodies.len(), 2);
++    println!("== cancel pending approval: {} requests", bodies.len());
 +    for message in bodies.last().unwrap()["messages"].as_array().unwrap() {
 +        println!(
 +            "{} calls={} answers={} text={}",

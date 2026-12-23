@@ -1,0 +1,70 @@
+P00 output excerpts, macOS arm64, Rust 1.93.1, Nextest 0.9.132
+Base 0b43a89fb604ffddbc7fa9fc10e69b5102245383
+Original P00 0e511993b56de4f14e28d73e90621e0c2dc68264
+Corrected P00 d7a176c768d0c3898f78d51c595c96444adfad01
+
+Original test run
+     Summary [   0.051s] 3 tests run: 3 passed, 905 skipped
+
+Additional assertions on the original production sources
+ChatCompat: [Object {"content": String("Cancelled before a result was recorded"), "role": String("tool"), "tool_call_id": String("tx_1_6940")}, Object {"content": String("Cancelled before a result was recorded"), "role": String("tool"), "tool_call_id": String("tx_2_9609")}]
+completed usage lost
+    runtime::context::tests::early_stop::plan_00_cancelled_command_is_answered
+    runtime::context::tests::early_stop::round::plan_00_completed_write_survives_cancel
+    runtime::context::tests::early_stop::round::plan_00_completion_and_cancel_record_once
+    state::conversation::tests::abandon::plan_00_worker_failure_preserves_only_current_round_results
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 840 filtered out; finished in 0.06s
+
+Corrected P00, deterministic first response and native follow-up
+test runtime::context::tests::early_stop::plan_00_cancelled_command_is_answered ... native /v1/chat/completions 200 OK data: [DONE]
+native /v1/messages 200 OK message_stop
+test runtime::context::tests::early_stop::plan_00_cancelled_pulse_lets_the_next_one_start ... native /v1/chat/completions 200 OK data: [DONE]
+native /v1/messages 200 OK message_stop
+test runtime::context::tests::early_stop::plan_00_crashed_pulse_lets_the_next_one_start ...
+test runtime::context::tests::early_stop::round::plan_00_completed_write_survives_cancel ... native /v1/chat/completions 200 OK data: [DONE]
+native /v1/messages 200 OK message_stop
+test runtime::context::tests::early_stop::round::plan_00_completion_and_cancel_record_once ... ok
+test state::conversation::tests::abandon::plan_00_worker_failure_preserves_only_current_round_results ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 840 filtered out; finished in 9.02s
+
+Sandbox check before commit
+     Summary [   8.128s] 911 tests run: 911 passed, 0 skipped
+gate-fast: passed
+
+Pre-push hook
+     Summary [   7.644s] 911 tests run: 911 passed, 0 skipped
+
+cargo test --locked --all-targets
+test result: ok. 846 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.37s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+Checked 100 separate runs of six tests each with four workers. Zero failures.
+
+One mutation per build, each with a single selected test
+mut-discard-result    test runtime::context::tests::early_stop::round::plan_00_completed_write_survives_cancel ... FAILED
+mut-discard-usage    test runtime::context::tests::early_stop::round::plan_00_completion_and_cancel_record_once ... FAILED
+mut-open-turn    test runtime::context::tests::early_stop::plan_00_cancelled_pulse_lets_the_next_one_start ... FAILED
+mut-skip-answer    test runtime::context::tests::early_stop::plan_00_cancelled_command_is_answered ... FAILED
+mut-wrong-cause    test state::conversation::tests::abandon::plan_00_worker_failure_preserves_only_current_round_results ... FAILED
+mut-wrong-outcome    test runtime::context::tests::early_stop::plan_00_crashed_pulse_lets_the_next_one_start ... FAILED
+
+Same assertions on the corrected reference prototype
+test runtime::context::tests::early_stop::plan_00_cancelled_command_is_answered ... ok
+test runtime::context::tests::early_stop::plan_00_cancelled_pulse_lets_the_next_one_start ... ok
+test runtime::context::tests::early_stop::plan_00_crashed_pulse_lets_the_next_one_start ... ok
+test runtime::context::tests::early_stop::round::plan_00_completed_write_survives_cancel ... ok
+test runtime::context::tests::early_stop::round::plan_00_completion_and_cancel_record_once ... ok
+test state::conversation::tests::abandon::plan_00_worker_failure_preserves_only_current_round_results ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 887 filtered out; finished in 0.41s
+P00 passed on the prototype

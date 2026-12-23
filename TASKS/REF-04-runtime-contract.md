@@ -28,7 +28,7 @@ Internet inference is out of scope, design included. Existing code for non-local
 | ID | Finding | Evidence | Closed by |
 | --- | --- | --- | --- |
 | R1 | A cancelled pulse stays open. The next request fails with `begin_turn called while an active pulse is already open` | **Measured** · [start_pulse_with_system_prompt_and_policy](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L62-L167) | P00 |
-| R2 | Cancelling during a command leaves a tool call with no result in the next model request | **Measured** · [send_message_with_policy](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L20-L908) | P00 |
+| R2 | Cancelling while a command awaits approval leaves a call unanswered on the next request | **Measured** · [send_message_with_policy](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L20-L908) | P00 |
 | R3 | Ten 400-line reads exceed an 8,192 token window in 5 of 11 requests and a 4,096 token window in 10 of 11 | **Measured** · [prune_message_history_preserving](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L60-L109) | P08a |
 | R4 | From the eighth request the history start changes every round, so its cached part is lost. The server processes about 35,000 prompt tokens for that run | **Measured** · same function | P08a |
 | R5 | Tool definitions cost 1,555 tokens and the system text 749. Five of the 21 tools repeat another tool | **Measured** · [tool_definitions](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/tools.rs#L29-L281) | P08a |
@@ -381,7 +381,7 @@ A wrong or late result never changes the document:
 | After `pulse_end` | `OrderError::Phase`. One warning. A tool that finishes late is recorded in the journal (section 10) and not in the document |
 | Two calls with equal text and different IDs | Two results |
 
-`TaskRun::finish` always writes in this order: complete open blocks, promote the final round, cancel open calls, write the error or limit frame, write one `pulse_end`. A second `finish` writes nothing, so the first outcome wins.
+`TaskRun::finish` always writes in this order: complete open blocks, promote the final round, close only unfinished calls using §7.5, write the error or limit frame, write one `pulse_end`. A second `finish` writes nothing, so the first outcome wins.
 
 ### 6.1 Frame limits
 
@@ -499,7 +499,11 @@ One user input is one pulse, including an edit loop. Each attempt calls `run_rou
 
 ### 7.5 Cancellation
 
-Pass `cancel` to every await: taking a model slot, opening the request, each stream item, an approval, a tool, a validation run. On cancel the worker stops the child process (section 10), answers every open call in model history with `Cancelled before a result was recorded` and calls `finish(Cancelled)`. No code aborts the worker task. P00 lands first and keeps the present abort, but awaits it and then calls `abandon_pulse`, which closes the document and answers open calls. **Prototype.**
+1. [ ] P00. Keep the existing abort request and await the worker. On a successful join drain remaining updates and publish the returned result once, including usage on success. A late cancel cannot change that outcome.
+2. [ ] On join failure call `abandon_pulse(&mut self, outcome: PulseOutcome)` before closing the document. Return if no pulse is active. Visit tool calls in the last assistant message in order. For each ID, search the active pulse backwards to its latest matching result or start. Copy the recorded output within the history cap and preserve its error flag. Never borrow a result from before that start.
+3. [ ] For missing results use `Cancelled` on an aborted join and `Worker failed` on panic. Append ` before execution` for pending or approval-blocked calls. Otherwise append ` during execution, outcome unknown. Verify effects before retrying.` Set the error flag. Append one answer block per call in a single user message. Never dispatch a tool from this path. Finish the pulse once.
+4. [ ] Run the [P00 checklist and controls](../tests/fixtures/runtime_contract/P00.md). Hold approval open for R2. Separately require the direct child to exit within five seconds of notification before another submission. P00 leaves cleanup asynchronous.
+5. [ ] P04 and P06. Preserve these rules when moving closure to `TaskRun::finish`. Pass `cancel` through model slot acquisition, requests, stream items, approvals, tools and validation. Replace worker abort with cooperative cancellation. P12 must await process cleanup under section 10 before publishing closure.
 
 ### 7.6 `UiUpdate`
 
@@ -618,7 +622,7 @@ Only the points REF-03 left open.
 
 | Patch | Closed decision |
 | --- | --- |
-| P00 | New. The cancel fix in 7.5, alone and first. Tests: R1 and R2 as assertions in `src/runtime/context.rs` |
+| P00 | [Pulse worker patch](https://github.com/aistar-au/vexcoder/commit/d7a176c768d0c3898f78d51c595c96444adfad01) · §7.5 · [six regressions and reference replay](../tests/fixtures/runtime_contract/P00.md) |
 | P01 | `ToolOperator::for_pulse()` returns a clone with an empty ledger. Entries hold the selected bytes and compare them with the file. The length and time fingerprint is removed. A poisoned lock is a miss |
 | P02 | Obsolete once P04 lands, because results have one path. Land it only if P04 is delayed. Its test `plan_02_single_result` lands with P04 in either case |
 | P06 | `build_task_context(config, task_id, profile)` replaces three constructors: [build_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79), [build_batch_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L457-L504) and the copy inside [run_batch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L511-L630). Headless keeps HTTP hooks and undo off. All three discover the window |
@@ -687,7 +691,7 @@ The owner confirmed this order on December 23, 2026. Each row is one pull reques
 
 | Step | Patches | Why here |
 | --- | --- | --- |
-| 1 | P00 | Small fix for a bug users can hit now |
+| 1 | P00 | Preserve completed results and close interrupted rounds once. Repeat [the seven checks](../tests/fixtures/runtime_contract/P00.md#review-gates) |
 | 2 | P08a | The largest gain on small hosts. Independent of the owner change. Includes `ResultStore` and rounds written as text |
 | 3 | P05 with strict JSON from P03 | The ingress, its guards and evidence text. The second parser goes here |
 | 4 | P01 | Independent |
@@ -759,8 +763,8 @@ The contract job of #455 runs these tests:
 
 ## 17. Limits of this work
 
-- The prototype passes 885 library tests and 67 binary and integration tests on x86_64 Linux with Rust 1.97. Three existing tests changed: `local_summary.rs` (window 1,024 to 2,048), `local_endpoint_normalizes_tagged_text_tool_calls` (reads the request) and `normalise_qwen3_coder_tool_call_with_outer_wrapper` (no empty lines). One Git signing test was left out. It fails on unmodified main in the same container.
-- No real model server was used. Server behavior comes from their source and documents. Before P08a merges, run the ten-file case against a props server and record the reused and processed token counts it reports. Before P05 merges, record one real stream of a model that writes its calls as text.
+- The [earlier prototype](https://github.com/aistar-au/vexcoder/commit/0f51c8e39a4781797a98e37d281a9595b6a3c1f4) passed 885 library tests and 67 binary and integration tests on x86_64 Linux with Rust 1.97. Three existing tests changed: `local_summary.rs` (window 1,024 to 2,048), `local_endpoint_normalizes_tagged_text_tool_calls` (reads the request) and `normalise_qwen3_coder_tool_call_with_outer_wrapper` (no empty lines). One Git signing test was left out. It fails on unmodified main in the same container.
+- P00 sent six follow-up requests to a native server on one build and template. The first responses were scripted. Before P08a merges, run the ten-file case against a props server and record the reused and processed token counts it reports. Before P05 merges, record one real stream of a model that writes its calls as text.
 - Not in the prototype: `loop_guard` ends (C2), the 16,384 ceiling (C8), the minimum window (C9), the shares for instructions and notes (C15), the ratio, the truncation check, streaming file reads, model slots, 5.3, the journal, the working-set states, `control`, `edit`, and the switch of the three surfaces.
-- Not run on macOS or Windows. Folder sync, job objects and process groups there need native receipts.
+- The [revised prototype](../tests/fixtures/runtime_contract/README.md#whole-suite) ran on macOS arm64. Its serial suite passed with one ignored probe. One parallel run failed a log count. Windows prototype, folder sync, job objects and process groups still need native receipts.
 - Token counts use the bundled vocabulary. A model's own count can be higher, which the margin and the ratio cover.
