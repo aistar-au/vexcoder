@@ -4,7 +4,9 @@ use crate::mcp::McpRegistry;
 use crate::runtime::ConfiguredSandbox;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::session_task::now_millis;
-use crate::runtime::task_document::{PulseOutcome, TaskDocument, TaskDocumentCondenser, TaskInfo};
+use crate::runtime::task_document::{
+    PulseEntry, PulseOutcome, TaskDocument, TaskDocumentCondenser, TaskInfo,
+};
 use crate::runtime::task_state::{TaskStatus, WorkingSetRecord};
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
@@ -521,6 +523,49 @@ impl ConversationManager {
 
     pub fn undo_stack_len(&self) -> usize {
         self.undo_stack.len()
+    }
+
+    /// True when a call of this round has a result that the same call did not have
+    /// before in this pulse. Reads the document and compares whole entries. Call IDs,
+    /// times and durations take no part.
+    pub(super) fn round_made_progress(&self) -> bool {
+        let Some(pulse) = self
+            .task_doc
+            .as_ref()
+            .and_then(|doc| doc.active_pulse.as_ref())
+        else {
+            return true;
+        };
+        let start = self.current_round_entry_start.min(pulse.entries.len());
+        let result_after = |position: usize, id: &str| {
+            pulse.entries[position..]
+                .iter()
+                .find_map(|entry| match entry {
+                    PulseEntry::ToolResult {
+                        tool_call_id,
+                        output,
+                        is_error,
+                        ..
+                    } if tool_call_id == id => Some((output, is_error)),
+                    _ => None,
+                })
+        };
+        let calls = |from: usize, to: usize| {
+            pulse.entries[from..to].iter().enumerate().filter_map(
+                move |(offset, entry)| match entry {
+                    PulseEntry::ToolCall {
+                        id, name, input, ..
+                    } => Some((from + offset, id, name, input)),
+                    _ => None,
+                },
+            )
+        };
+        calls(start, pulse.entries.len()).any(|(position, id, name, input)| {
+            let result = result_after(position, id);
+            !calls(0, position).any(|(earlier, old_id, old_name, old_input)| {
+                old_name == name && old_input == input && result_after(earlier, old_id) == result
+            })
+        })
     }
 
     pub fn capture_undo_snapshot(

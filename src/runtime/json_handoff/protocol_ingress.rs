@@ -29,6 +29,11 @@ pub(super) struct ProtocolIngressState {
     has_native_tool_calls: bool,
 
     chat_compat_stream_terminated: bool,
+    /// The provider said why or that the answer ended. A closed connection says neither.
+    answer_ended: bool,
+    held_tagged_calls: Vec<(String, serde_json::Value)>,
+    /// Blocks that repeat a call ID of this answer: block, ID, arguments. They never start.
+    repeated_calls: BTreeMap<usize, (String, String)>,
 }
 
 const TAGGED_TOOL_BLOCK_START_INDEX: usize = 1;
@@ -47,6 +52,9 @@ impl Default for ProtocolIngressState {
             chat_compat_tool_lifecycles: BTreeMap::new(),
             has_native_tool_calls: false,
             chat_compat_stream_terminated: false,
+            answer_ended: false,
+            held_tagged_calls: Vec::new(),
+            repeated_calls: BTreeMap::new(),
         }
     }
 }
@@ -115,6 +123,8 @@ enum ProviderContentBlock {
 #[derive(Debug, Clone)]
 enum ProviderBlockDelta {
     Text(String),
+    /// Shown like text, but never searched for calls.
+    Reasoning(String),
     ToolArguments(String),
 }
 
@@ -133,6 +143,7 @@ fn provider_block_kind(block: &ProviderContentBlock) -> &'static str {
 fn provider_delta_kind(delta: &ProviderBlockDelta) -> &'static str {
     match delta {
         ProviderBlockDelta::Text(_) => "text",
+        ProviderBlockDelta::Reasoning(_) => "reasoning",
         ProviderBlockDelta::ToolArguments(_) => "tool_arguments",
     }
 }
@@ -161,6 +172,30 @@ impl RuntimeEnvelopeNormalizer {
             if !chunks.is_empty() {
                 envelopes.extend(self.emit_normalised_provider_chunks(index, chunks));
             }
+        }
+
+        // Written calls count only when the whole answer holds no native one.
+        for (name, input) in std::mem::take(&mut self.protocol_ingress.held_tagged_calls) {
+            envelopes.extend(self.emit_tagged_tool_call_from_text(name, input));
+        }
+        for (_, (id, sent)) in std::mem::take(&mut self.protocol_ingress.repeated_calls) {
+            let parse = |raw: &str| serde_json::from_str::<serde_json::Value>(raw).ok();
+            let same = self
+                .pending_tool_calls
+                .get(&id)
+                .is_some_and(|first| parse(&first.raw_arguments) == parse(&sent));
+            if !same {
+                envelopes.push(self.emit_protocol_ingress_error(
+                    "conflicting_call_id".into(),
+                    "Two calls share an ID but not their arguments".into(),
+                ));
+            }
+        }
+        if !self.protocol_ingress.answer_ended {
+            envelopes.push(self.emit_protocol_ingress_error(
+                "incomplete_stream".into(),
+                "The connection ended before the answer did".into(),
+            ));
         }
 
         let open_blocks = std::mem::take(&mut self.protocol_ingress.open_blocks);
@@ -218,7 +253,11 @@ impl RuntimeEnvelopeNormalizer {
                 index,
                 content_block,
             } => match decode_provider_content_block(content_block.clone()) {
-                Ok(content_block) => self.open_provider_stream_block(index, content_block),
+                Ok(content_block) => {
+                    self.protocol_ingress.has_native_tool_calls |=
+                        matches!(content_block, ProviderContentBlock::ToolUse { .. });
+                    self.open_provider_stream_block(index, content_block)
+                }
                 Err(err) => {
                     tracing::warn!(target:"vex::protocol",index,"invalid provider content block");
                     vec![self.emit_signal(RuntimeSignal::Error {
@@ -262,15 +301,18 @@ impl RuntimeEnvelopeNormalizer {
                     ));
                 } else if delta.metadata.is_some() || delta.stop_reason.is_some() {
                     let mut metadata = delta.metadata.unwrap_or_default();
+                    self.protocol_ingress.answer_ended |= delta.stop_reason.is_some();
                     metadata.stop_reason = delta.stop_reason;
                     metadata.stop_sequence = delta.stop_sequence;
                     envelopes.extend(self.emit_provider_metadata(metadata));
                 }
                 envelopes
             }
-            ProviderStreamItem::MessageStop
-            | ProviderStreamItem::Ping
-            | ProviderStreamItem::Unknown => Vec::new(),
+            ProviderStreamItem::MessageStop => {
+                self.protocol_ingress.answer_ended = true;
+                Vec::new()
+            }
+            ProviderStreamItem::Ping | ProviderStreamItem::Unknown => Vec::new(),
             ProviderStreamItem::Error { error } => vec![self.emit_signal(RuntimeSignal::Error {
                 code: error.error_type,
                 message: error.message,
@@ -292,6 +334,7 @@ impl RuntimeEnvelopeNormalizer {
                 let envelopes = self.close_chat_compat_tool_blocks(None);
                 self.protocol_ingress.chat_compat_message_started = false;
                 self.protocol_ingress.chat_compat_stream_terminated = true;
+                self.protocol_ingress.answer_ended = true;
                 self.protocol_ingress.chat_compat_tool_lifecycles.clear();
                 envelopes
             }
@@ -333,6 +376,18 @@ impl RuntimeEnvelopeNormalizer {
         content_block: ProviderContentBlock,
     ) -> Vec<RuntimeEnvelope> {
         let mut envelopes = self.ensure_protocol_ingress_turn_started();
+        if let ProviderContentBlock::ToolUse { id, input, .. } = &content_block
+            && self.pending_tool_calls.contains_key(id.as_str())
+        {
+            let sent = match input.as_object() {
+                Some(fields) if !fields.is_empty() => input.to_string(),
+                _ => String::new(),
+            };
+            self.protocol_ingress
+                .repeated_calls
+                .insert(index, (id.clone(), sent));
+            return envelopes;
+        }
         match &content_block {
             ProviderContentBlock::ToolResult {
                 tool_use_id,
@@ -425,10 +480,13 @@ impl RuntimeEnvelopeNormalizer {
         index: usize,
         block_delta: ProviderBlockDelta,
     ) -> Vec<RuntimeEnvelope> {
-        let is_text_delta = matches!(&block_delta, ProviderBlockDelta::Text(_));
+        let is_text_delta = !matches!(&block_delta, ProviderBlockDelta::ToolArguments(_));
+        let may_hold_calls = matches!(&block_delta, ProviderBlockDelta::Text(_));
         let delta_kind = provider_delta_kind(&block_delta);
         let delta = match block_delta {
-            ProviderBlockDelta::Text(delta) | ProviderBlockDelta::ToolArguments(delta) => delta,
+            ProviderBlockDelta::Text(delta)
+            | ProviderBlockDelta::Reasoning(delta)
+            | ProviderBlockDelta::ToolArguments(delta) => delta,
         };
         if delta.is_empty() {
             tracing::trace!(
@@ -437,6 +495,11 @@ impl RuntimeEnvelopeNormalizer {
                 delta_kind,
                 "ignoring empty provider stream delta"
             );
+            return Vec::new();
+        }
+
+        if let Some((_, sent)) = self.protocol_ingress.repeated_calls.get_mut(&index) {
+            sent.push_str(&delta);
             return Vec::new();
         }
 
@@ -461,7 +524,7 @@ impl RuntimeEnvelopeNormalizer {
             delta_bytes = delta.len(),
             "applying provider stream delta"
         );
-        if is_text_delta {
+        if may_hold_calls {
             envelopes.extend(self.apply_normalised_provider_text(index, &delta));
         } else {
             envelopes.extend(
@@ -521,7 +584,7 @@ impl RuntimeEnvelopeNormalizer {
                     ));
                 }
                 NormalisedChunk::TaggedToolCall { name, input } => {
-                    envelopes.extend(self.emit_tagged_tool_call_from_text(name, input));
+                    self.protocol_ingress.held_tagged_calls.push((name, input));
                 }
             }
         }
@@ -640,7 +703,7 @@ impl RuntimeEnvelopeNormalizer {
 
             if let Some(reasoning) = reasoning_content {
                 envelopes.extend(
-                    self.apply_provider_stream_delta(0, ProviderBlockDelta::Text(reasoning)),
+                    self.apply_provider_stream_delta(0, ProviderBlockDelta::Reasoning(reasoning)),
                 );
             }
 
@@ -677,6 +740,7 @@ impl RuntimeEnvelopeNormalizer {
                 );
             }
             if finish_reason.is_some() {
+                self.protocol_ingress.answer_ended = true;
                 envelopes.extend(
                     self.close_chat_compat_tool_blocks(Some(choice_index.unwrap_or_default())),
                 );
@@ -1047,7 +1111,7 @@ fn provider_block_delta(delta: &ProviderDelta) -> Option<ProviderBlockDelta> {
     if let Some(thinking) = delta.thinking.as_deref()
         && !thinking.is_empty()
     {
-        return Some(ProviderBlockDelta::Text(thinking.to_string()));
+        return Some(ProviderBlockDelta::Reasoning(thinking.to_string()));
     }
     if let Some(partial_json) = delta.partial_json.as_deref()
         && !partial_json.is_empty()

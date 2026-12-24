@@ -23,11 +23,10 @@ use crate::runtime::task_state::SessionNote;
 use crate::runtime::tokio::sync::{mpsc, oneshot};
 use crate::runtime::validation::ValidationSuite;
 use crate::runtime::{
-    ApprovalScope, Capability, CommandRequest, CommandRunner, ConfiguredSandbox,
-    DefaultCommandRunner, EditLoopOutcome, PulseOutcome, SandboxDriver, TaskDocument,
-    TaskDocumentCondenser, TaskStatus, format_command_session_cancelled,
-    format_command_session_exit, format_command_session_output, format_command_session_started,
-    truncate_head_bytes,
+    ApprovalScope, Capability, CommandRunner, ConfiguredSandbox, DefaultCommandRunner,
+    EditLoopOutcome, PulseOutcome, SandboxDriver, TaskDocument, TaskDocumentCondenser, TaskStatus,
+    format_command_session_cancelled, format_command_session_exit, format_command_session_output,
+    format_command_session_started, truncate_head_bytes,
 };
 use crate::runtime::{
     AssembledContext, ContextAssembler, block_on_context_task, resolve_git_timeout_ms,
@@ -104,7 +103,7 @@ use self::util::{
     builtin_slash_command_names, capability_for_tool_name, format_inline_block,
     format_inline_reference, kebab_to_scope, list_recent_task_entries, new_task_id,
     parse_generate_tests_args, parse_review_args, resolve_repo_label, run_validation_suite_capture,
-    sanitize_task_label, scope_to_label, shell_command_request,
+    sanitize_task_label, scope_to_label,
 };
 pub use self::util::{capability_to_kebab, kebab_to_capability};
 
@@ -461,7 +460,10 @@ where
     R: CommandRunner,
     S: SandboxDriver,
 {
-    let request = sandbox.wrap(shell_command_request(command, working_dir))?;
+    let request = sandbox.wrap(crate::runtime::command::shell_command_request(
+        command,
+        working_dir,
+    ))?;
     runner.run_one_shot(request).await
 }
 

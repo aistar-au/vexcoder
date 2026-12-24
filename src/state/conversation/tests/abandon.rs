@@ -132,3 +132,118 @@ fn plan_00_text_recovery_uses_only_current_round_starts() {
         "tool_error write_file:\npermission denied\n\ntool_error write_file:\nCancelled before execution"
     );
 }
+
+fn round(manager: &mut ConversationManager, id: &str, name: &str, input: &str, output: &str) {
+    manager.advance_round_start();
+    let entries = &mut manager
+        .task_doc
+        .as_mut()
+        .unwrap()
+        .active_pulse
+        .as_mut()
+        .unwrap()
+        .entries;
+    entries.push(PulseEntry::ToolCall {
+        step_id: 0,
+        id: id.into(),
+        name: name.into(),
+        input: json!({ "value": input }),
+        status: ToolStatus::Complete,
+    });
+    entries.push(PulseEntry::ToolResult {
+        step_id: 0,
+        tool_call_id: id.into(),
+        tool_name: None,
+        output: output.into(),
+        is_error: false,
+    });
+}
+
+fn manager_in_pulse() -> ConversationManager {
+    let mut manager = ConversationManager::new_mock(
+        ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
+        HashMap::new(),
+    );
+    manager.ensure_task_doc();
+    manager.begin_turn_doc("question".into(), PulseToolPolicy::Default);
+    manager
+}
+
+#[test]
+fn plan_05_progress_is_a_new_result_for_a_call() {
+    let mut manager = manager_in_pulse();
+    for (id, name, input, output, progress) in [
+        ("1", "read", "a", "old text", true),
+        ("2", "write", "x", "ok", true),
+        ("3", "read", "a", "new text", true),
+        ("4", "write", "x", "ok", false),
+        ("5", "read", "a", "new text", false),
+        ("6", "read", "a", "old text", false),
+        ("7", "read", "b", "old text", true),
+        // The same ID as an earlier call changes nothing.
+        ("1", "read", "a", "new text", false),
+    ] {
+        round(&mut manager, id, name, input, output);
+        assert_eq!(manager.round_made_progress(), progress, "{id} {name}");
+    }
+}
+
+#[test]
+fn plan_05_progress_starts_new_in_every_pulse() {
+    let mut manager = manager_in_pulse();
+    round(&mut manager, "1", "read", "a", "text");
+    round(&mut manager, "2", "read", "a", "text");
+    assert!(!manager.round_made_progress());
+    manager.finish_turn_doc(PulseOutcome::Completed, Default::default());
+    manager.begin_turn_doc("next question".into(), PulseToolPolicy::Default);
+    round(&mut manager, "3", "read", "a", "text");
+    assert!(manager.round_made_progress());
+}
+
+#[test]
+fn plan_05_progress_check_cost() {
+    let mut manager = manager_in_pulse();
+    let text = "x".repeat(40_000);
+    for index in 0..64 {
+        round(
+            &mut manager,
+            &index.to_string(),
+            "read",
+            "a",
+            &format!("{text}{index}"),
+        );
+    }
+    let start = std::time::Instant::now();
+    assert!(manager.round_made_progress());
+    println!("64 rounds, 40,000 characters each: {:?}", start.elapsed());
+}
+
+#[test]
+fn plan_05_question_stays_when_history_is_shortened() {
+    let mut manager = manager_in_pulse();
+    let message = |role: &str, text: String| ApiMessage {
+        role: role.into(),
+        content: Content::Text(text),
+        cache_hint: None,
+    };
+    manager.api_messages = vec![
+        message("user", "older".into()),
+        message("assistant", "older".into()),
+        message("user", "question".into()),
+    ];
+    let mut anchor = 2;
+    for index in 0..20 {
+        manager
+            .api_messages
+            .push(message("assistant", format!("call {index}")));
+        manager
+            .api_messages
+            .push(message("user", format!("result {index}")));
+        anchor = manager.prune_message_history_preserving(14, anchor);
+        assert!(manager.api_messages.len() <= 14);
+        assert!(
+            matches!(&manager.api_messages[anchor].content, Content::Text(t) if t == "question")
+        );
+        assert_eq!(manager.api_messages[anchor + 1].role, "assistant");
+    }
+}

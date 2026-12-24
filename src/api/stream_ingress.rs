@@ -78,21 +78,28 @@ pub(crate) async fn open_signal_stream(
                 first_frame.as_ref().map(|e| &e.signal),
                 Some(RuntimeSignal::PulseStart { .. })
             )
-            && state.pending.len() == 1
-            && matches!(&state.pending[0].signal,RuntimeSignal::ServerMetadata{metadata} if metadata.response_id.is_some())
+            && !state.pending.is_empty()
+            && state.pending.iter().all(|item| {
+                matches!(
+                    item.signal,
+                    RuntimeSignal::ServerMetadata { .. } | RuntimeSignal::UsageUpdated { .. }
+                )
+            })
         {
-            let header = state.pending.pop_front().expect("checked header");
+            // Only a header so far. Nothing was shown and nothing ran, so asking once more
+            // without streaming is safe. Any text or call arrives here as `next` instead.
+            let header = std::mem::take(&mut state.pending);
             match read_unobserved_item(&mut state).await? {
-                None
-                | Some(RuntimeEnvelope {
-                    signal: RuntimeSignal::PulseEnd { .. },
-                    ..
-                }) if state.terminal_outcome == Some("stream_closed") => first_frame = None,
-                next => {
-                    if let Some(frame) = next {
-                        state.pending.push_front(frame);
+                None => first_frame = None,
+                Some(next) if matches!(&next.signal, RuntimeSignal::Error { code, .. } if code == "incomplete_stream") =>
+                {
+                    first_frame = None;
+                }
+                Some(next) => {
+                    state.pending.push_front(next);
+                    for item in header.into_iter().rev() {
+                        state.pending.push_front(item);
                     }
-                    state.pending.push_front(header);
                 }
             }
         }

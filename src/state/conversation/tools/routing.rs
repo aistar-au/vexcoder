@@ -107,7 +107,7 @@ pub(crate) fn call_tool_routing_with_config(
         "write_file" => {
             let path =
                 required_tool_string_any(input, name, "path", &["path", "file_path", "file"])?;
-            let content = first_tool_string(input, &["content", "text"]).unwrap_or("");
+            let content = required_text(input, name, "content", &["content", "text"])?;
             let (chars, lines) = text_stats(content);
 
             let max_lines = write_file_max_lines();
@@ -171,8 +171,10 @@ pub(crate) fn call_tool_routing_with_config(
                 "old_str",
                 &["old_str", "old_text", "old_string", "find", "search"],
             )?;
-            let new_str = first_tool_string(
+            let new_str = required_text(
                 input,
+                name,
+                "new_str",
                 &[
                     "new_str",
                     "new_text",
@@ -181,8 +183,7 @@ pub(crate) fn call_tool_routing_with_config(
                     "replace_with",
                     "replacement",
                 ],
-            )
-            .unwrap_or("");
+            )?;
             let (old_chars, old_lines) = text_stats(old_str);
             let (new_chars, new_lines) = text_stats(new_str);
             let summary = if old_lines > 0 && new_lines == 0 {
@@ -340,6 +341,20 @@ pub(crate) fn first_tool_string<'a>(
         .find_map(|key| input.get(*key).and_then(|v| v.as_str()))
 }
 
+/// Text that a changing tool needs. An empty text is allowed when it was sent.
+fn required_text<'a>(
+    input: &'a serde_json::Value,
+    tool: &str,
+    field: &str,
+    keys: &[&str],
+) -> Result<&'a str> {
+    match keys.iter().find_map(|key| input.get(*key)) {
+        Some(serde_json::Value::String(text)) => Ok(text),
+        Some(_) => bail!("{tool} needs \"{field}\" as text. Nothing was changed."),
+        None => bail!("{tool} needs \"{field}\". Nothing was changed."),
+    }
+}
+
 pub(crate) fn first_tool_usize(input: &serde_json::Value, keys: &[&str]) -> Option<usize> {
     keys.iter().find_map(|key| {
         input.get(*key).and_then(|value| match value {
@@ -436,5 +451,69 @@ pub(crate) fn missing_read_only_location_prompt(
             }
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod required_text_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn call(tool: &str, input: serde_json::Value) -> (bool, String, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("f");
+        std::fs::write(&file, "keep me and this").unwrap();
+        let operator = ToolOperator::new(dir.path().to_path_buf());
+        let result = call_tool_blocking_with_operator(
+            &operator,
+            tool,
+            &input,
+            &SearchConfig::default(),
+            None,
+        );
+        let text = match &result {
+            Ok(text) => text.clone(),
+            Err(error) => error.to_string(),
+        };
+        (
+            result.is_ok(),
+            text,
+            std::fs::read_to_string(&file).unwrap(),
+        )
+    }
+
+    #[test]
+    fn plan_05_required_text() {
+        for value in [
+            None,
+            Some(json!(42)),
+            Some(json!(null)),
+            Some(json!(false)),
+            Some(json!({})),
+        ] {
+            for (tool, field, mut input) in [
+                ("write_file", "content", json!({"path": "f"})),
+                (
+                    "edit_file",
+                    "new_str",
+                    json!({"path": "f", "old_str": "keep me "}),
+                ),
+            ] {
+                if let Some(value) = &value {
+                    input[field] = value.clone();
+                }
+                let (ok, text, file) = call(tool, input);
+                assert!(!ok, "{tool} {value:?}");
+                assert!(text.contains(&format!("needs \"{field}\"")), "{text}");
+                assert_eq!(file, "keep me and this", "{tool} {value:?}");
+            }
+        }
+        let (ok, _, file) = call(
+            "edit_file",
+            json!({"path": "f", "old_str": "keep me ", "new_str": ""}),
+        );
+        assert!(ok);
+        assert_eq!(file, "and this");
+        assert!(call("write_file", json!({"path": "f", "content": ""})).0);
     }
 }

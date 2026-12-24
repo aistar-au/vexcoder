@@ -65,7 +65,10 @@ impl TuiMode {
         let sandbox = self.sandbox.clone();
         tokio::spawn(async move {
             let runner = DefaultCommandRunner::new();
-            let request = match sandbox.wrap(shell_command_request(command.clone(), working_dir)) {
+            let request = match sandbox.wrap(crate::runtime::command::shell_command_request(
+                command.clone(),
+                working_dir,
+            )) {
                 Ok(request) => request,
                 Err(error) => {
                     ctx.emit_transcript_line(format!("[command session] error: {error}"));

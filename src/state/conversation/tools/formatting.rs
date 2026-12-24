@@ -100,13 +100,6 @@ pub(crate) fn render_repeated_tool_guard_message(last_assistant_text: &str) -> S
     )
 }
 
-pub(crate) fn render_repeated_mutating_tool_guard_message(last_assistant_text: &str) -> String {
-    render_loop_guard_message(
-        last_assistant_text,
-        "Repeated identical mutating tool calls detected; stopped to prevent an infinite loop. Verify edit_file arguments include path, old_str, and new_str.".to_string(),
-    )
-}
-
 pub(crate) fn render_tool_denied_message(tool_name: &str) -> String {
     if tool_requires_confirmation(tool_name) {
         format!("Stopped: approval denied for {tool_name}. No file changes were made.")
@@ -152,15 +145,6 @@ pub(crate) fn is_read_only_tool_name(name: &str) -> bool {
     )
 }
 
-pub(crate) fn is_read_only_tool_round(blocks: &[ContentBlock]) -> bool {
-    blocks.iter().all(|block| {
-        matches!(
-            block,
-            ContentBlock::ToolUse { name, .. } if is_read_only_tool_name(name)
-        )
-    })
-}
-
 pub(crate) fn tool_can_run_in_parallel(name: &str) -> bool {
     is_read_only_tool_name(name)
 }
@@ -182,15 +166,6 @@ pub(crate) fn should_parallelize_tool_round(
     !require_tool_approval && blocks.len() > 1 && is_parallel_safe_tool_round(blocks)
 }
 
-pub(crate) fn is_mutating_tool_round(blocks: &[ContentBlock]) -> bool {
-    blocks.iter().any(|block| {
-        matches!(
-            block,
-            ContentBlock::ToolUse { name, .. } if tool_requires_confirmation(name)
-        )
-    })
-}
-
 pub(crate) fn tool_requires_confirmation(name: &str) -> bool {
     if name.starts_with("mcp.") {
         return true;
@@ -209,17 +184,6 @@ pub(crate) fn tool_requires_confirmation(name: &str) -> bool {
             | "call_command"
             | "call_bash"
     )
-}
-
-pub(crate) fn tool_round_signature(blocks: &[ContentBlock]) -> Vec<String> {
-    let mut signature = Vec::new();
-    for block in blocks {
-        if let ContentBlock::ToolUse { name, input, .. } = block {
-            let payload = serde_json::to_string(input).unwrap_or_else(|_| input.to_string());
-            signature.push(format!("{name}:{payload}"));
-        }
-    }
-    signature
 }
 
 pub(crate) fn builtin_supported_git_tools_response(input: &str) -> Option<String> {

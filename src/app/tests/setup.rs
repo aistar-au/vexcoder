@@ -59,7 +59,10 @@ pub(super) struct RecordingSandbox {
     pub(super) wrapped: Arc<AtomicBool>,
 }
 impl SandboxDriver for RecordingSandbox {
-    fn wrap(&self, request: CommandRequest) -> Result<CommandRequest> {
+    fn wrap(
+        &self,
+        request: crate::runtime::CommandRequest,
+    ) -> Result<crate::runtime::CommandRequest> {
         self.wrapped.store(true, Ordering::SeqCst);
         Ok(request)
     }

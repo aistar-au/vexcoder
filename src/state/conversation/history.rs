@@ -69,43 +69,17 @@ impl ConversationManager {
             return preserve_index.min(self.api_messages.len().saturating_sub(1));
         }
 
-        let len = self.api_messages.len();
-        let target_keep_start = len.saturating_sub(max_api_messages);
-        let preserve_distance = target_keep_start.saturating_sub(preserve_index);
-        let keep_preserve_anchor = preserve_index < target_keep_start && preserve_distance <= 2;
-        let mut keep_start = if keep_preserve_anchor {
-            preserve_index
-        } else {
-            target_keep_start
-        };
-        let fallback_keep_start = keep_start;
-
-        while keep_start < len {
-            if keep_preserve_anchor && keep_start == preserve_index {
-                break;
-            }
-            let message = &self.api_messages[keep_start];
-            if message.role == "user" && !message_contains_tool_result(message) {
-                break;
-            }
-            keep_start += 1;
+        // The question of the pulse stays. After it, whole exchanges go, oldest first.
+        self.api_messages.drain(0..preserve_index);
+        let excess = self.api_messages.len().saturating_sub(max_api_messages);
+        let next = (excess + 1..self.api_messages.len())
+            .find(|index| self.api_messages[*index].role == "assistant");
+        if excess > 0
+            && let Some(next) = next
+        {
+            self.api_messages.drain(1..next);
         }
-
-        // The anchor heuristic above can leave keep_start below target_keep_start, which
-        // would keep more than max_api_messages and cause repeated context-overflow retries
-        // in send_message_with_policy. Clamp back to honour the contract.
-        keep_start = keep_start.max(target_keep_start);
-
-        if keep_start >= len {
-            keep_start = fallback_keep_start.min(len.saturating_sub(1));
-        }
-
-        if keep_start > 0 {
-            self.api_messages.drain(0..keep_start);
-            preserve_index.saturating_sub(keep_start)
-        } else {
-            preserve_index
-        }
+        0
     }
 
     #[cfg(test)]

@@ -2,12 +2,6 @@ use super::*;
 
 #[test]
 fn tool_round_classification_helpers() {
-    let read = vec![ContentBlock::ToolUse {
-        id: "t1".to_string(),
-        name: "read_file".to_string(),
-        input: json!({"path":"src/app/mod.rs"}),
-        metadata: None,
-    }];
     let write = vec![ContentBlock::ToolUse {
         id: "t2".to_string(),
         name: "write_file".to_string(),
@@ -29,18 +23,10 @@ fn tool_round_classification_helpers() {
         },
     ];
 
-    assert!(is_read_only_tool_round(&read));
-    assert!(!is_read_only_tool_round(&write));
     assert!(is_parallel_safe_tool_round(&parallel));
     assert!(!is_parallel_safe_tool_round(&write));
     assert!(should_parallelize_tool_round(&parallel, false));
     assert!(!should_parallelize_tool_round(&parallel, true));
-
-    let sig_a = tool_round_signature(&read);
-    let sig_b = tool_round_signature(&read);
-    assert_eq!(sig_a, sig_b);
-    assert!(tool_requires_confirmation("write_file"));
-    assert!(!tool_requires_confirmation("read_file"));
 }
 
 #[tokio::test]

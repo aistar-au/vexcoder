@@ -55,11 +55,7 @@ impl ConversationManager {
         let mut rounds = 0usize;
         let mut forced_tool_retry_count = 0usize;
         let mut saw_any_tool_round = false;
-        let mut previous_round_signature: Option<Vec<String>> = None;
-        let mut seen_read_only_signatures: HashSet<Vec<String>> = HashSet::new();
-        let mut repeated_read_only_rounds = 0usize;
-        let mut repeated_mutating_rounds = 0usize;
-        let mut repeated_round_nudge_used = false;
+        let mut rounds_without_progress = 0usize;
         let mut final_answer_attempted = false;
         let mut last_read_file_anchor: Option<(String, Option<u64>)> = None;
         let mut last_assistant_text_for_history = String::new();
@@ -418,83 +414,7 @@ impl ConversationManager {
             let use_structured_round = use_structured_tool_protocol
                 && (!self.client.is_local_endpoint() || saw_native_tool_call_block);
 
-            let mut inject_repeated_round_nudge = false;
-            if !tool_use_blocks.is_empty() {
-                saw_any_tool_round = true;
-                let current_signature = tool_round_signature(&tool_use_blocks);
-                let repeated_signature = previous_round_signature
-                    .as_ref()
-                    .is_some_and(|previous| previous == &current_signature);
-                if is_read_only_tool_round(&tool_use_blocks) {
-                    if !seen_read_only_signatures.insert(current_signature.clone()) {
-                        repeated_read_only_rounds += 1;
-                    } else {
-                        repeated_read_only_rounds = 0;
-                    }
-                } else {
-                    repeated_read_only_rounds = 0;
-                }
-
-                if is_mutating_tool_round(&tool_use_blocks) && repeated_signature {
-                    repeated_mutating_rounds += 1;
-                } else {
-                    repeated_mutating_rounds = 0;
-                }
-                previous_round_signature = Some(current_signature);
-
-                if repeated_mutating_rounds >= 1 {
-                    let msg =
-                        render_repeated_mutating_tool_guard_message(&assistant_text_for_history);
-                    if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
-                        emit_stream_update(
-                            stream_delta_tx,
-                            ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
-                        );
-                    }
-                    self.finish_turn_doc(PulseOutcome::Completed, self.last_turn_tokens);
-                    return Ok(msg);
-                }
-
-                let has_empty_path_call = tool_use_blocks.iter().any(|block| {
-                    if let ContentBlock::ToolUse { name, input, .. } = block {
-                        matches!(name.as_str(), "read_file" | "list_files")
-                            && missing_read_only_location_prompt(name, input).is_some()
-                    } else {
-                        false
-                    }
-                });
-                let repeat_threshold = if has_empty_path_call || self.client.is_local_endpoint() {
-                    1
-                } else {
-                    2
-                };
-
-                if repeated_read_only_rounds >= repeat_threshold {
-                    if !repeated_round_nudge_used
-                        && rounds < max_tool_rounds
-                        && !has_empty_path_call
-                    {
-                        repeated_round_nudge_used = true;
-                        inject_repeated_round_nudge = true;
-                    } else {
-                        let msg = render_repeated_tool_guard_message(&assistant_text_for_history);
-                        if let Some(guard_line) =
-                            msg.lines().find(|l| l.starts_with("[loop guard]"))
-                        {
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
-                            );
-                        }
-                        self.finish_turn_doc(PulseOutcome::Completed, self.last_turn_tokens);
-                        return Ok(msg);
-                    }
-                }
-            } else {
-                previous_round_signature = None;
-                repeated_read_only_rounds = 0;
-                repeated_mutating_rounds = 0;
-            }
+            saw_any_tool_round |= !tool_use_blocks.is_empty();
 
             let assistant_history_source = if !tool_use_blocks.is_empty() && !use_structured_round {
                 let rendered_tool_calls = render_tool_calls_for_history(&tool_use_blocks);
@@ -540,17 +460,6 @@ impl ConversationManager {
             }
             last_assistant_text_for_history = assistant_text_for_history.clone();
 
-            if inject_repeated_round_nudge {
-                self.api_messages.push(ApiMessage {
-                    role: "user".to_string(),
-                    content: Content::Text(
-                        core_policy.repeated_tool_round_instruction().to_string(),
-                    ),
-                    cache_hint: None,
-                });
-                continue;
-            }
-
             if tool_use_blocks.is_empty() {
                 if self.client.is_local_endpoint()
                     && requires_tool_evidence
@@ -581,6 +490,16 @@ impl ConversationManager {
                 }
                 self.promote_thinking_blocks_to_final_text(stream_delta_tx);
                 self.last_turn_tokens = turn_tokens;
+                if incomplete_response {
+                    let message = "The answer is incomplete";
+                    self.finish_turn_doc(
+                        PulseOutcome::Failed {
+                            message: message.into(),
+                        },
+                        turn_tokens,
+                    );
+                    anyhow::bail!(message);
+                }
                 self.finish_turn_doc(PulseOutcome::Completed, turn_tokens);
                 return Ok(assistant_text_for_history);
             }
@@ -903,6 +822,30 @@ impl ConversationManager {
                     content: Content::Text(text_protocol_tool_results.join("\n\n")),
                     cache_hint: None,
                 });
+            }
+
+            if self.round_made_progress() {
+                rounds_without_progress = 0;
+                continue;
+            }
+            rounds_without_progress += 1;
+            if rounds_without_progress == 2 {
+                self.api_messages.push(ApiMessage {
+                    role: "user".to_string(),
+                    content: Content::Text(
+                        core_policy.repeated_tool_round_instruction().to_string(),
+                    ),
+                    cache_hint: None,
+                });
+            } else if rounds_without_progress > 2 {
+                let message = render_repeated_tool_guard_message(&last_assistant_text_for_history);
+                self.finish_turn_doc(
+                    PulseOutcome::Failed {
+                        message: message.clone(),
+                    },
+                    self.last_turn_tokens,
+                );
+                anyhow::bail!(message);
             }
         }
     }

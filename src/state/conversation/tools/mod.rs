@@ -425,15 +425,28 @@ async fn execute_run_command_tool(
         "command",
         &["command", "program", "cmd"],
     )?;
-    let args: Vec<String> = input
-        .get("args")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
+    let shell = match input.get("shell") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .context("run_command needs \"shell\" as true or false")?,
+    };
+    let args = match input.get("args") {
+        None => None,
+        Some(value) => Some(
+            serde_json::from_value::<Vec<String>>(value.clone())
+                .context("run_command needs \"args\" as a list of texts")?,
+        ),
+    };
+    if shell && args.is_some() {
+        bail!("run_command takes \"args\" or \"shell\", not both");
+    }
+    if !shell && args.is_none() && program.contains(char::is_whitespace) {
+        bail!(
+            "\"{program}\" is not a program name. Send the program as \"command\" and the rest as \"args\", or set \"shell\" to true"
+        );
+    }
+    let args = args.unwrap_or_default();
     let command = render_command_session_command(program, &args);
     let session_id = RUN_COMMAND_SESSION_IDS.fetch_add(1, Ordering::Relaxed);
 
@@ -444,10 +457,15 @@ async fn execute_run_command_tool(
         });
     }
 
-    let request = sandbox.wrap(CommandRequest {
-        program: program.to_string(),
-        args,
-        working_dir: Some(tool_operator.working_dir().to_path_buf()),
+    let working_dir = tool_operator.working_dir().to_path_buf();
+    let request = sandbox.wrap(if shell {
+        crate::runtime::command::shell_command_request(program.to_string(), working_dir)
+    } else {
+        CommandRequest {
+            program: program.to_string(),
+            args,
+            working_dir: Some(working_dir),
+        }
     })?;
     let runner = DefaultCommandRunner::new();
     let (output_tx, mut output_rx) = mpsc::channel(128);

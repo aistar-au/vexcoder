@@ -267,11 +267,13 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "run_command",
-                    "description": "Run a shell command in the workspace. IMPORTANT: every invocation requires explicit user approval before the command calls. The user must confirm or deny via the approval overlay; no command runs without an affirmative response. Use this only when file and search tools cannot satisfy the need. Aliases run_shell_command, bash, call_command, and call_bash all route to this tool.",
+                    "description": "Run a program in the workspace. The user must approve every call. Example: command \"cargo\", args [\"test\", \"--locked\"]. For pipes, redirection or variables set shell to true and put the whole line in command. Use the file and search tools when they are enough.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
-                            "command": { "type": "string", "description": "Shell command to call" }
+                            "command": { "type": "string", "description": "Program name, or the whole line when shell is true" },
+                            "args": { "type": "array", "items": { "type": "string" }, "description": "Arguments, passed unchanged. Not with shell" },
+                            "shell": { "type": "boolean", "description": "Default false" }
                         },
                         "required": ["command"]
                     }

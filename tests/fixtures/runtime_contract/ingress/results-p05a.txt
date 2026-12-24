@@ -1,0 +1,58 @@
+ok   chat     one native call                  runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     two calls, equal arguments       runs 2 of 2, Completed, expected Completed, requests 2
+ok   chat     native then same as text         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     text then same as native         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     tagged text only                 runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     reasoning only                   runs 0 of 0, Completed, expected Completed, requests 1
+FAIL chat     code block                       runs 1 of 0, Completed, expected Completed, requests 2
+FAIL chat     inline code                      runs 1 of 0, Completed, expected Completed, requests 2
+ok   chat     bare JSON                        runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     full call, reason length         runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     full call, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages one native call                  runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages two calls, equal arguments       runs 2 of 2, Completed, expected Completed, requests 2
+ok   messages native then same as text         runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages text then same as native         runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages tagged text only                 runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages reasoning only                   runs 0 of 0, Completed, expected Completed, requests 1
+FAIL messages code block                       runs 1 of 0, Completed, expected Completed, requests 2
+ok   messages full call, reason length         runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages full call, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     finish reason, no [DONE]         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     full call, then half a frame     runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     half arguments, connection ends  runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     text only, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     nothing, connection ends         runs 0 of 0, Failed, expected Failed, requests 2
+ok   messages block not closed, ends           runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages text only, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     same ID, same arguments          runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages same ID, same arguments          runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     same ID, other arguments         runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages same ID, other arguments         runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     command is a number              runs 0 of 0, Completed, expected Completed, requests 2
+FAIL chat     extra field                      runs 1 of 0, Completed, expected Completed, requests 2
+ok   chat     one text with a space            runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     shell line                       runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     unknown tool                     runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     done, then final answer cut      runs 1 of 1, Failed, expected Failed, requests 2
+ok   chat     next round, same ID, equal       runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     next round, new ID, equal        runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     next round, same ID, other       runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages done, then final answer cut      runs 1 of 1, Failed, expected Failed, requests 2
+ok   messages next round, same ID, equal       runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages next round, new ID, equal        runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages next round, same ID, other       runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     same command for ever            runs 4 of 4, Failed, expected Failed, requests 4
+ok   chat     changing output, 6 rounds        runs 6 of 6, Completed, expected Completed, requests 7
+ok   chat     test, edit, test, edit, test     runs 3 of 3, Completed, expected Completed, requests 6
+43 of 47 cases pass
+chat: 12 requests, 11 runs. Without the question: []. Call and result not together: []
+messages: 12 requests, 11 runs. Without the question: []. Call and result not together: []
+header only                    {'ran': 0, 'exit': 0, 'stream': [True, False], 'status': 'Completed', 'text': 'from fallback', 'err': '', 'sizes': None}
+header only, fallback fails    {'ran': 0, 'exit': 1, 'stream': [True, False], 'status': 'Failed', 'text': "API endpoint 'http://127.0.0.1:PORT/v1/messages' returned H", 'err': '', 'sizes': None}
+header and half an answer      {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'Half an ansstream error (incomplete_stream): The connection ', 'err': '', 'sizes': None}
+header and a whole call        {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'stream error (incomplete_stream): The connection ended befor', 'err': '', 'sizes': None}
+header and half a call         {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'stream error (incomplete_sse_frame): Stream ended inside an ', 'err': '', 'sizes': None}
+question too long              {'ran': 0, 'exit': 1, 'stream': [True, True, True, True], 'status': 'Failed', 'text': "API endpoint 'http://127.0.0.1:PORT/v1/messages' returned H", 'err': '', 'sizes': [80033, 80033, 80033, 80033]}
+chat: 472 positions, stop reason complete at 456. Runs before it: 0 []. Success before it: 0 []
+messages: 863 positions, stop reason complete at 809. Runs before it: 0 []. Success before it: 0 []

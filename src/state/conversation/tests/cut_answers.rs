@@ -1,0 +1,62 @@
+//! A call that was not finished by the provider never reaches a tool.
+use super::*;
+
+fn call(name: &str, input: &str) -> Vec<String> {
+    let delta = json!({ "type": "content_block_delta", "index": 0,
+        "delta": { "type": "input_json_delta", "partial_json": input } });
+    vec![
+        r#"data: {"type":"message_start","message":{"id":"m","role":"assistant","model":"x","content":[]}}"#.into(),
+        format!(r#"data: {{"type":"content_block_start","index":0,"content_block":{{"type":"tool_use","id":"a","name":"{name}","input":{{}}}}}}"#),
+        format!("data: {delta}"),
+        r#"data: {"type":"content_block_stop","index":0}"#.into(),
+    ]
+}
+
+fn ended(mut answer: Vec<String>, reason: &str) -> Vec<String> {
+    answer.push(format!(
+        r#"data: {{"type":"message_delta","delta":{{"stop_reason":"{reason}"}}}}"#
+    ));
+    answer.push(r#"data: {"type":"message_stop"}"#.into());
+    answer
+}
+
+async fn run(answers: Vec<Vec<String>>) -> Result<(TempDir, ConversationManager, Result<String>)> {
+    let dir = tempfile::tempdir()?;
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(answers)));
+    let mut manager = ConversationManager::new(client, ToolOperator::new(dir.path().to_path_buf()));
+    let outcome = manager.send_message("Write a.txt".into(), None).await;
+    Ok((dir, manager, outcome))
+}
+
+#[tokio::test]
+async fn plan_05_cut_call_writes_nothing() -> Result<()> {
+    let whole = r#"{"path":"a.txt","content":"new"}"#;
+    for answer in [
+        call("write_file", whole),
+        call("write_file", &whole[..20]),
+        ended(call("write_file", whole), "max_tokens"),
+    ] {
+        let (dir, _, outcome) = run(vec![answer]).await?;
+        assert!(outcome.is_err(), "a cut answer is no success");
+        assert!(!dir.path().join("a.txt").exists());
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn plan_05_recorded_write_survives_a_cut_final_answer() -> Result<()> {
+    let write = ended(
+        call("write_file", r#"{"path":"a.txt","content":"new"}"#),
+        "tool_use",
+    );
+    let half = vec![
+        r#"data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#.into(),
+        r#"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Do"}}"#.into(),
+    ];
+    let (dir, manager, outcome) = run(vec![write, half]).await?;
+    assert!(outcome.is_err());
+    assert_eq!(std::fs::read_to_string(dir.path().join("a.txt"))?, "new");
+    let document = serde_json::to_string(&manager.task_doc)?;
+    assert_eq!(document.matches("\"tool_call_id\"").count(), 1);
+    Ok(())
+}

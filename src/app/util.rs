@@ -1,6 +1,6 @@
 use super::{
-    ApprovalScope, Capability, CommandRequest, DefaultCommandRunner, GenerateTestsArgs,
-    ResumeTaskEntry, ReviewArgs, SLASH_COMMANDS, TaskState, ValidationSuite,
+    ApprovalScope, Capability, DefaultCommandRunner, GenerateTestsArgs, ResumeTaskEntry,
+    ReviewArgs, SLASH_COMMANDS, TaskState, ValidationSuite,
 };
 use anyhow::Result;
 use std::path::{Path, PathBuf};
@@ -145,22 +145,6 @@ pub(super) fn kebab_to_scope(s: &str) -> Option<ApprovalScope> {
         "once" => Some(ApprovalScope::Once),
         "session" => Some(ApprovalScope::Session),
         _ => None,
-    }
-}
-
-pub(super) fn shell_command_request(command: String, working_dir: PathBuf) -> CommandRequest {
-    if cfg!(windows) {
-        CommandRequest {
-            program: "cmd".to_string(),
-            args: vec!["/C".to_string(), command],
-            working_dir: Some(working_dir),
-        }
-    } else {
-        CommandRequest {
-            program: "sh".to_string(),
-            args: vec!["-c".to_string(), command],
-            working_dir: Some(working_dir),
-        }
     }
 }
 

@@ -58,6 +58,23 @@ pub struct CommandRequest {
     pub working_dir: Option<PathBuf>,
 }
 
+/// The one place that hands a text to a shell. Callers must have asked for a shell.
+pub(crate) fn shell_command_request(command: String, working_dir: PathBuf) -> CommandRequest {
+    if cfg!(windows) {
+        CommandRequest {
+            program: "cmd".to_string(),
+            args: vec!["/C".to_string(), command],
+            working_dir: Some(working_dir),
+        }
+    } else {
+        CommandRequest {
+            program: "sh".to_string(),
+            args: vec!["-c".to_string(), command],
+            working_dir: Some(working_dir),
+        }
+    }
+}
+
 pub struct CommandResult {
     pub exit_code: i32,
     pub stdout: String,
