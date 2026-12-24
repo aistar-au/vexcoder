@@ -131,11 +131,13 @@ impl Followed {
     }
 
     pub(super) fn ends(&self) -> Vec<&str> {
-        let end = |event| match event {
-            &RuntimeSignal::PulseEnd { ref status, .. } => Some(status.as_str()),
-            _ => None,
-        };
-        self.events.iter().filter_map(end).collect()
+        self.events
+            .iter()
+            .filter_map(|event| match event {
+                RuntimeSignal::PulseEnd { status, .. } => Some(status.as_str()),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Waits for the end, for the file tools and for what they may still send.

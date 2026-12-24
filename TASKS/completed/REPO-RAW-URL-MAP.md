@@ -588,4 +588,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 577 | `tests/runtime_integration/tui.rs` | 156 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/tui.rs> |
 | 578 | `tests/live_server_test/fallback.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/fallback.rs> |
 | 579 | `src/runtime/context/tests/early_stop/cancel_order.rs` | 209 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order.rs> |
-| 580 | `src/runtime/context/tests/early_stop/cancel_order/client.rs` | 266 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order/client.rs> |
+| 580 | `src/runtime/context/tests/early_stop/cancel_order/client.rs` | 268 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order/client.rs> |
