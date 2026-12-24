@@ -8,7 +8,7 @@
 
 ### Termination without final answer (live-test reproduction)
 
-ADR-023 established a `max_tool_rounds` cap (12 for local endpoints, 24 otherwise) with the rationale that no productive turn requires more than that many tool calls. ADR-023-amendment-2026-05-01 then strengthened the read-only loop guard with HashSet-based signature accumulation so that any-distance signature repetitions are caught.
+ADR-023 established a `max_tool_rounds` cap (then 12 for local endpoints, 24 otherwise; since 2026-12-24 24 for all, see ADR-023) with the rationale that no productive turn requires more than that many tool calls. ADR-023-amendment-2026-05-01 then strengthened the read-only loop guard with HashSet-based signature accumulation so that any-distance signature repetitions are caught.
 
 Live testing against a local OAS-compatible endpoint (a 25B-parameter coder model loaded with a 16384-token context) reproduced a failure mode that neither guard catches and that the cap alone does not handle gracefully:
 
@@ -55,7 +55,7 @@ Behaviour after the change:
 
 - **Round `max + 1`**: the budget-exceeded branch fires, the flag is set, the prompt is appended, control falls through to the normal model-call code. The model is asked to summarise without tools.
 - **Model emits text only**: the existing `tool_use_blocks.is_empty()` branch returns the assistant text as the turn's response — the user gets a real answer instead of "Stopped after N tool rounds".
-- **Model still emits tool calls**: those calls execute (the prompt is advisory, not enforced), and the next iteration enters the `else` branch with `final_answer_attempted == true`, which renders the original loop-limit message and terminates. The previous behaviour is preserved as the fallback when the model ignores the prompt.
+- **Model still emits tool calls**: those calls do not run (since 2026-12-24; before, they ran and the model never saw the result), and the next iteration enters the `else` branch with `final_answer_attempted == true`, which renders the original loop-limit message and terminates. The previous behaviour is preserved as the fallback when the model ignores the prompt.
 
 The flag is per-turn (declared inside `send_message`'s outer loop) and is not persisted across turns. Each new user message resets it.
 

@@ -13,7 +13,7 @@ use anyhow::{Result, bail};
 const NOTE: &str = "\n\n[removed from this conversation to make room]\n";
 const OLDER: &str = "- older entries are left out. Look at the files before a change.";
 const NOTE_ENTRIES: usize = 40;
-/// As many as a local pulse has tool rounds.
+/// The newest of them. The note is part of every later request.
 const NOTE_READS: usize = 12;
 const ENTRY_CHARS: usize = 160;
 /// Enough to know the command again. A long script is not worth its tokens in every request.

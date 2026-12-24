@@ -266,13 +266,9 @@ pub(super) fn resolve_tool_timeout(is_local_endpoint: bool) -> Duration {
     Duration::from_secs(secs)
 }
 
-pub(super) fn resolve_max_tool_rounds(is_local_endpoint: bool) -> usize {
-    let default_rounds = if is_local_endpoint { 12 } else { 24 };
-    std::env::var("VEX_MAX_TOOL_ROUNDS")
-        .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .unwrap_or(default_rounds)
-        .clamp(2, 64)
+/// The same for every endpoint (ADR-023). A pulse without progress ends much earlier.
+pub(super) fn resolve_max_tool_rounds() -> usize {
+    env_override_usize("VEX_MAX_TOOL_ROUNDS", 24, 2, 64)
 }
 
 pub(super) fn env_override_usize(key: &str, default: usize, min: usize, max: usize) -> usize {
