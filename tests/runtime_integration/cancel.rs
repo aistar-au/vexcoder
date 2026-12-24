@@ -10,7 +10,7 @@ use vexcoder::state::ToolStatus;
 const SAVED: &str = "#449, #495: the TUI saves a cancelled pulse as completed";
 const DENIED: &str = "Stopped: approval denied for write_file. No file changes were made.";
 /// The local API asks the model again in about four of five pulses.
-const PULSES: usize = 20;
+const PULSES: usize = 60;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancel_after_a_result() {
@@ -33,9 +33,10 @@ async fn cancel_after_a_result() {
 /// local API with a second request.
 #[tokio::test(flavor = "multi_thread")]
 async fn cancel_before_a_result() {
+    // The second request gets no answer, so nothing can follow the denial.
     let cancelled = Script {
         cancel: Cancel::BeforeResult,
-        ..script(vec![calls(vec![write("p1")])])
+        ..script(vec![calls(vec![write("p1")]), Step::Silent])
     };
     for protocol in Protocol::BOTH {
         let mut asked_again = false;
