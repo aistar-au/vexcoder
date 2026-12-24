@@ -126,3 +126,11 @@
 - The commands of arch-contracts and doc-ref-check pass on `88105d6` here, base `20ca177`. `test-targets` stops at the signing test of this container; the hosted job test-all-targets passes for the same commit.
 - Final request without tool definitions: 4 of 4 (`survey` 4 and 5, both protocols). Records in `results/6c7cdb4`, staged in the worktree of stack-4 with the join of `51dc941`, commit after the suite `final3`.
 - Running here: `hardware.sh` with the real server and the MoE model on the CPU, `edit` 1 on both protocols (`live/hw-cpu`), then the suite.
+
+## 19:43 UTC
+
+- `stack-4-final-request` = `9d755f9f430e83194be768e96b21a8c884cd3d03`, pushed, with the four records (4 of 4) and the full suite (1,024 pass, signing fails).
+- `hardware.sh` with the real server on this CPU: `edit` 1 passes on both protocols, 182 s and 160 s.
+- Machine 3: memory table in `277fba2`, compared with the raw logs, equal.
+- Running here: integrated program of `88105d6` (`bin/vex-one`, `e572e658...`), folder `live/one`: `fix` 1, `survey` 1, `cut` 2, both protocols each. Command: `bash live/run.sh $S/live/one $S/live/tool2 $S/live/one/out "fix chat 1" ...`; finished runs are skipped.
+- No new run after 21:00 UTC.
