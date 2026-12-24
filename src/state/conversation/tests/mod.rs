@@ -16,6 +16,7 @@ pub(super) use tokio::sync::mpsc;
 
 mod abandon;
 mod approval;
+mod call_records;
 mod code_fences;
 mod cut_answers;
 mod edit_location_probe;

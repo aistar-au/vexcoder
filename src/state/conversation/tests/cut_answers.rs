@@ -1,7 +1,7 @@
 //! A call that was not finished by the provider never reaches a tool.
 use super::*;
 
-fn call(name: &str, input: &str) -> Vec<String> {
+pub(super) fn call(name: &str, input: &str) -> Vec<String> {
     let delta = json!({ "type": "content_block_delta", "index": 0,
         "delta": { "type": "input_json_delta", "partial_json": input } });
     vec![
@@ -12,7 +12,7 @@ fn call(name: &str, input: &str) -> Vec<String> {
     ]
 }
 
-fn ended(mut answer: Vec<String>, reason: &str) -> Vec<String> {
+pub(super) fn ended(mut answer: Vec<String>, reason: &str) -> Vec<String> {
     answer.push(format!(
         r#"data: {{"type":"message_delta","delta":{{"stop_reason":"{reason}"}}}}"#
     ));
@@ -20,7 +20,9 @@ fn ended(mut answer: Vec<String>, reason: &str) -> Vec<String> {
     answer
 }
 
-async fn run(answers: Vec<Vec<String>>) -> Result<(TempDir, ConversationManager, Result<String>)> {
+pub(super) async fn run(
+    answers: Vec<Vec<String>>,
+) -> Result<(TempDir, ConversationManager, Result<String>)> {
     let dir = tempfile::tempdir()?;
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(answers)));
     let mut manager = ConversationManager::new(client, ToolOperator::new(dir.path().to_path_buf()));

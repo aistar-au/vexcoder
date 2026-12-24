@@ -90,6 +90,17 @@ def corpus():
         for nm,want,f in(('same command for ever',4,lambda n: one('chat',f'k{n}')),('changing output, 6 rounds',6,lambda n: tc(0,f'd{n}',json.dumps({"command":"sh","args":["-c","date +%N; echo ran >> log.txt"]}))+ch({},'tool_calls')+DONE if n<7 else OKC),
             ('test, edit, test, edit, test',3,lambda n: [None,cy(1),w(2,'b'),cy(3),w(4,'c'),cy(5)][n] if n<6 else OKC)):
             C[('chat',nm)]=(want,b''); R[('chat',nm)]=ex.submit(run,b'','chat',None,f)
+        # Different commands whose output is equal (empty) are no repeat.
+        def df(pr,split):
+            def f(n):
+                if n>6: return OKC if pr=='chat' else OKM
+                a=json.dumps({"command":"sh","args":["-c",f"echo ran{n} >> log.txt"]})
+                if pr=='messages': return MS+mtool(0,f'q{n}',a)+mend()
+                if not split: return tc(0,f'q{n}',a)+ch({},'tool_calls')+DONE
+                return tc(0,f'q{n}','')+b''.join(ch({"tool_calls":[{"index":0,"function":{"arguments":a[i:i+9]}}]}) for i in range(0,len(a),9))+ch({},'tool_calls')+DONE
+            return f
+        for pr,nm,split in(('chat','6 commands, equal output',0),('chat','the same, arguments in pieces',1),('messages','6 commands, equal output',0)):
+            C[(pr,nm)]=(6,b''); R[(pr,nm)]=ex.submit(run,b'',pr,None,df(pr,split))
         for k,v in C.items():
             r=R[k].result(); st=next((json.loads(x)['status'] for x in r[3].splitlines() if x.startswith('{"summary"')),'none')
             want='Failed' if k[1].endswith(FAILS) else 'Completed'; good=r[0]==v[0] and st==want and (r[1]==0)==(st=='Completed'); bad+=not good

@@ -412,14 +412,24 @@ impl ConversationManager {
                 if let ContentBlock::ToolUse {
                     id, name, input, ..
                 } = block
-                    && let Err(reason) = check_arguments(
+                {
+                    if let Err(reason) = check_arguments(
                         name,
                         input,
                         untyped_calls.contains(id),
                         self.client.extra_tool_definitions(),
-                    )
-                {
-                    refused_arguments.insert(id.clone(), reason);
+                    ) {
+                        refused_arguments.insert(id.clone(), reason);
+                    }
+                    // The document keeps what the tool receives, however it was written.
+                    self.apply_doc_delta(RuntimeSignal::ToolCallArgumentsDelta {
+                        tool_call_id: id.clone(),
+                        tool_name: None,
+                        delta: String::new(),
+                        status: ToolStatus::Pending,
+                        arguments: Some(input.clone()),
+                        invalid_json: false,
+                    });
                 }
             }
 

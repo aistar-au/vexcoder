@@ -196,6 +196,23 @@ impl TaskDocumentCondenser {
                     summary.selected_step_id = Some(step_id);
                 }
             }
+            RuntimeSignal::ToolCallArgumentsDelta {
+                tool_call_id,
+                arguments: Some(arguments),
+                ..
+            } => {
+                if let Some(active) = doc.active_pulse.as_mut()
+                    && let Some(input) = active.entries.iter_mut().rev().find_map(|e| match e {
+                        PulseEntry::ToolCall { id, input, .. } if *id == tool_call_id => {
+                            Some(input)
+                        }
+                        _ => None,
+                    })
+                {
+                    *input = arguments;
+                    summary.active_turn_changed = true;
+                }
+            }
             RuntimeSignal::ToolCallArgumentsDelta { .. } => {}
             RuntimeSignal::ToolCallCompleted {
                 tool_call_id,

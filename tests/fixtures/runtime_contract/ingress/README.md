@@ -46,3 +46,12 @@ Needs Python 3.9 or later, Git and `sh`. Exit code 1 means that a case failed. T
 ## A defect that only these cases found
 
 While P05b was written, one build passed all 939 Rust tests and only 45 of the 47 cases. `tagged text only` failed for both protocols: the runtime gives every call its own identifier, and the mark for "values without a type" was lost there. The Rust test had used a text field, which needs no type. It now covers integer, boolean, string, array and object.
+
+## Two defects in the record of a call
+
+Both came with P05a, whose check for repeated calls reads the task document. All 47 cases and all Rust tests passed with them.
+
+1. The document ignored the arguments that arrive after the start of a call, so it held `{}`. Six different commands without output looked like one command six times, and the pulse failed after four. P00 ran all six. Three cases cover it now, and the results of P05a to P05c were made without them.
+2. The document held the arguments as the model wrote them, not as the tool received them: `file_path` for `path`, the text `"1"` for the number `1`. It now takes them after the schema check, so native calls, written JSON and tags give the same record.
+
+The limit for repeated calls did not change.
