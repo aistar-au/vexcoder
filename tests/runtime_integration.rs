@@ -22,6 +22,8 @@ mod envelopes;
 mod error_codes;
 #[path = "runtime_integration/hooks.rs"]
 mod hooks;
+#[path = "runtime_integration/policy.rs"]
+mod policy;
 #[path = "runtime_integration/provider.rs"]
 mod provider;
 #[path = "runtime_integration/provider_results.rs"]
@@ -62,6 +64,7 @@ fn script(steps: Vec<Step>) -> Script {
         window: Some(16384),
         setting: None,
         path_in_url: true,
+        http_hooks: false,
         steps,
         approve: true,
         cancel: Cancel::Never,
