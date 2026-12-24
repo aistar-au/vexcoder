@@ -20,8 +20,6 @@ mod corrections;
 mod envelopes;
 #[path = "runtime_integration/error_codes.rs"]
 mod error_codes;
-#[path = "runtime_integration/hooks.rs"]
-mod hooks;
 #[path = "runtime_integration/policy.rs"]
 mod policy;
 #[path = "runtime_integration/provider.rs"]

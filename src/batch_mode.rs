@@ -2,7 +2,7 @@ use anyhow::Result;
 use std::collections::{BTreeSet, HashMap};
 
 use crate::app::{build_facade_runtime, run_facade_runtime};
-use crate::config::Config;
+use crate::config::{Config, UndoConfig};
 use crate::pulse_evidence::{
     SummaryRecord, TurnEvidenceRecord, command_evidence_from_tool_result,
     note_changed_files_from_tool_call,
@@ -444,7 +444,13 @@ fn batch_runtime(
     opts: BatchRunOpts,
 ) -> Result<(Runtime<BatchMode>, RuntimeContext)> {
     let mode = BatchMode::new(task_id, opts, config.notes_path.clone(), None);
-    let (mut runtime, ctx, bootstrap) = build_facade_runtime(config, mode)?;
+    // Nobody watches a headless run: it calls no HTTP hook, and undo stays at its defaults.
+    let config = Config {
+        http_hooks: Vec::new(),
+        undo: UndoConfig::default(),
+        ..config.clone()
+    };
+    let (mut runtime, ctx, bootstrap) = build_facade_runtime(&config, mode)?;
     runtime.mode.instructions_path = bootstrap.instructions_path;
     let warnings = [bootstrap.notes_warning, bootstrap.sandbox_warning];
     for warning in warnings.into_iter().flatten() {
