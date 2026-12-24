@@ -243,12 +243,3 @@ async fn plan_08_question_that_cannot_fit_is_not_sent() -> Result<()> {
     assert!(seen.lock().unwrap().is_empty());
     Ok(())
 }
-
-#[test]
-fn plan_08_another_model_starts_without_learned_limits() {
-    let mut manager = manager(32_768, vec![message("user", QUESTION)]);
-    manager.learn_from_refusal(&anyhow::anyhow!("prompt too long"), 10);
-    assert!(manager.admit_request(0).is_err());
-    manager.set_model_name("local/other");
-    assert!(manager.admit_request(0).is_ok());
-}

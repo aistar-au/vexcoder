@@ -143,3 +143,6 @@ ok   messages setting above the window           requests 12, refused 0, start u
 FAIL messages setting is not a number            requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024 exit 0, 12 requests
 FAIL messages setting is too small               requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024 exit 0, 12 requests
 16 of 32 cases pass
+
+== model switch correction, SHA-256 5f7c7670abe830d0acb151374fe46c12635bc5d849e06172bcc1dec17f1bf253
+corpus, long, cuts and budget were repeated with this program and gave the same lines as above

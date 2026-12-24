@@ -21,6 +21,7 @@ use opentelemetry_semantic_conventions::attribute as semconv;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use tracing::Instrument;
 
@@ -303,6 +304,8 @@ pub struct ApiClient {
     notes_content: Option<String>,
     extra_tool_definitions: Vec<Value>,
     server_info: Arc<RwLock<Option<ServerInfo>>>,
+    /// The model was switched and its window was not asked for yet.
+    window_outdated: Arc<AtomicBool>,
     tls_verification_disabled: bool,
     probe_timeout_ms: u64,
     #[cfg(test)]
@@ -349,6 +352,7 @@ impl ApiClient {
             notes_content: None,
             extra_tool_definitions: Vec::new(),
             server_info: Arc::new(RwLock::new(None)),
+            window_outdated: Arc::default(),
             tls_verification_disabled: config.model_url_skip_tls_check,
             probe_timeout_ms: config.api_client.probe_timeout_ms,
             #[cfg(test)]
@@ -382,6 +386,7 @@ impl ApiClient {
             notes_content: None,
             extra_tool_definitions: Vec::new(),
             server_info: Arc::new(RwLock::new(None)),
+            window_outdated: Arc::default(),
             tls_verification_disabled: false,
             probe_timeout_ms: crate::config::ApiClientConfig::default().probe_timeout_ms,
             mock_stream_producer: Some(mock_producer),
@@ -467,6 +472,15 @@ impl ApiClient {
         self.set_server_info(info);
     }
 
+    /// Asks a local server for its window again, once after every model switch.
+    pub(crate) async fn refresh_window(&self) {
+        if self.window_outdated.swap(false, Ordering::SeqCst)
+            && let Some(info) = poll_server_info(&self.http, &self.api_url).await
+        {
+            self.learn_window(info.n_ctx);
+        }
+    }
+
     /// Local count of what every request carries besides the history.
     pub(crate) fn fixed_prompt_tokens(&self) -> usize {
         let tools = match self.supports_structured_tool_protocol() {
@@ -516,6 +530,9 @@ impl ApiClient {
 
     pub fn set_model_name(&self, name: impl Into<String>) {
         *self.model.write().expect("api client model lock poisoned") = name.into();
+        // The window belongs to the model before. The protocol belongs to the server and stays.
+        self.learn_window(0);
+        self.window_outdated.store(true, Ordering::SeqCst);
     }
 
     pub fn set_supplementary_system_prompt(&self, prompt: Option<String>) {

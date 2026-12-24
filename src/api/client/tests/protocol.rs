@@ -98,6 +98,7 @@ fn native_protocol_overrides_configured_for_bare_base_url() {
         model: Arc::new(RwLock::new("test".to_string())),
         supplementary_system_prompt: Arc::new(RwLock::new(None)),
         api_url: "http://localhost:8000/v1".to_string(),
+        window_outdated: Arc::default(),
         api_client_explicit_protocol: None,
         probe_timeout_ms: 2000,
         model_backend: ModelBackendKind::LocalRuntime,

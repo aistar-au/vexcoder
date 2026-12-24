@@ -61,6 +61,7 @@ impl ConversationManager {
         let mut last_assistant_text_for_history = String::new();
         let mut turn_tokens = PulseTokens::default();
 
+        self.client.refresh_window().await;
         let ctx_window = self.client.budget().window;
         if let Some((before, after, _heuristic_content)) = self.run_proactive_compaction(ctx_window)
         {
