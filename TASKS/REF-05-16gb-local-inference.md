@@ -71,7 +71,7 @@ One more test fails in the build container only, because it cannot sign commits:
 | B20 | P0 | The chat route never asked for the token count, so the budget counted too few. A prompt reached 7,549 tokens with a limit of 6,656. `budget.py` had hidden it: its server sent the count without being asked | `5aed2b8` |
 | B22 | P0 | The description of `read_file` said that a read without `limit` returns all remaining lines. It returns one part, and the result did not name the next offset | `b0afccf` |
 | B23 | P0 | S9 of REF-04: the next part of an unchanged file was reported as "content changed", and the length of a part looked like the length of the file | `b0afccf` |
-| B24 | P1 | A call that fails inside the tool repeats up to 2,500 characters of its arguments in the result. The call is already in the request | `cdb951a` |
+| B24 | P1 | A call that fails inside the tool repeats up to 2,500 characters of its arguments in the result. The call is already in the request. 10 to 1,337 tokens fewer in seven measured cases, section 3.4 | [cdb951a](https://github.com/aistar-au/vexcoder/commit/cdb951a59c7416acaabd79fea0dc55c38bc324f0) |
 | B21 | P0 | The local API does not ask the server for its window. It uses 8,192 or `VEX_CONTEXT_TOKENS`. The TUI and headless do ask | **Open**, O5, #495 |
 | H1 | P0 | Headless saves no task and restores only its ID | **Open**, O1 |
 
@@ -362,7 +362,7 @@ The program of `765f203` told the model three things that were false. A read wit
 - **A failure inside the tool had one (B24).** [format_tool_error_for_model_context](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/history.rs#L347) put a preview of the arguments before the error. For a native call the same request already has the call. When a pulse is interrupted, [abandon_pulse](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/state.rs#L411) sends the plain error from the task document, without a copy.
 - **Built in P08d, `cdb951a`:** in a native round the preview is left out. The error, the next step, the ID and the error flag stay, and the task document is unchanged. Admission, the assembly of arguments and the budget are not touched. A call that was written as text keeps the preview, because its history has only a shortened line without an ID.
 - **Nothing else read the preview:** the history is sent to the model and counted. The TUI, headless and the local API take the plain error from the task document. The line about a removed call uses the call and the first line of the result.
-- **How large can it get?** The answer limit bounds what a model can send: 1,024 tokens in a window of 8,192, and 2,048 after one cut. The limit of 1 MiB for the arguments protects the memory. It does not say that they fit the window. The budget does that, and answers `context_too_small` before anything is sent.
+- **How large can it get?** The answer limit bounds what a model can send: 1,024 tokens in a window of 8,192, and 2,048 after one cut. The program itself has no limit yet for the arguments of one call, see the next table.
 - **Repeated refusals:** the same refused call ends the pulse after the fourth time. Four different ones do not end it, until the limit of rounds. The bound for each refused call is being built on its own branch.
 - **Not different by protocol.** A difference of factor 2 in the budget came from the test server: its messages-v1 stream reported 1 input token. With true numbers both protocols decide the same for arguments of 100, 150, 400 and 900 KiB. The test server is corrected, and all suites pass with it.
 
@@ -378,7 +378,15 @@ Tokens, counted with the tokenizer and the template of the 30B model. Each row i
 | `read_file`, no such file | 12 | 10 | 35 | 3,337 | 3,327 |
 | `run_command`, no such program | 23 | 26 | 17 | 3,347 | 3,321 |
 
-None of the seven calls changed a file: a passing case here means that the failure was reported correctly, not that the tool did its work. The case with 60 lines is refused by the limit of `edit_file` for one text, 2,000 characters or 80 lines. That is a limit of the tool, not of the window: the request fits. The regression test is `plan_08_a_failed_call_repeats_no_arguments`, the counts are in `results-p08d.txt`.
+None of the seven calls changed a file: a passing case here means that the failure was reported correctly, not that the tool did its work. The case with 60 lines is a refusal by the tool. Three limits must not be confused:
+
+| Limit | Where | Value | What happens |
+| --- | --- | --- | --- |
+| One text of `edit_file` | [ToolOperator::edit_file](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/tools/operator/file_ops.rs#L137), `MAX_EDIT_SNIPPET_CHARS` and `MAX_EDIT_SNIPPET_LINES`. Constants, no setting | 2,000 characters or 80 lines, for the old and the new text each | It returns `Err` before it writes. The call gets `ToolStatus::Error`, its result `is_error: true`, and the pulse goes on. `tests/tool_operator_tests.rs` checks the refusal |
+| The window | [admit_request](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/admission.rs#L35) | The window without the margin and the room for the answer | `context_too_small`. The request is not sent and the pulse fails |
+| Arguments of one call | **Not on this branch.** `MAX_ARGUMENT_BYTES` in [50961d1](https://github.com/aistar-au/vexcoder/blob/50961d1631fe24d235957fcfd6d877ba65c918a7/src/runtime/json_handoff/tool_calls.rs#L24), the finished branch for bounded arguments. Here only one frame of the stream is limited, also to 1 MiB | 1 MiB | It protects the memory while the call arrives. It does not say that the arguments fit the window |
+
+The regression test is `plan_08_a_failed_call_repeats_no_arguments`, the counts are in `results-p08d.txt`.
 
 The whole request is smaller by exactly the preview. The `write_file` row has a window of 32,768, the others 8,192. For `edit_file` the error itself quotes the first lines of the text that was not found. That part stays, because it says what did not match.
 
@@ -777,10 +785,22 @@ Not part of the work above. Do not open one of these because another task comes 
 | `cases.py` over HTTP | 50 of 50 | Fixed input |
 | Streams ended at every byte, both protocols | 1,335 positions, no early run, no false success | Fixed input |
 | `budget.py`, windows from 4,096 to 131,072 | 34 of 34. The program before `5aed2b8` fails 3 | Fixed input |
-| `cut_call.py`, cut calls and large arguments, with missing, true and wrong reports of the prompt length, and the local API | 100 of 100. The first version had 34 cases, with `1e3784a`, `5aed2b8` and `b0afccf`: `results-d4.txt`, `results-p08b.txt`, `results-p08c.txt` | Fixed input |
+| `cut_call.py`, cut calls and large arguments, with missing, true and wrong reports of the prompt length, and the local API | 100 of 100. The first 34 cases: see below | Fixed input |
 | Fixed history against the budget, live model, programs before `5aed2b8` | 4 of 6 and 3 of 6 answers are right. Section 3.1 | Live model |
 | Two recorded runs through the local API, `5aed2b8` | 2 of 2, every check passes | Live model |
 | Seed 3 again with every request recorded | `765f203`: line 283 never reached the model, wrong. `5aed2b8` and `b0afccf`: it did, right. Section 3.3 | Live model |
+
+**Programs and revisions of `cut_call.py`:**
+
+| Cases | Test revision | Program, SHA-256 of the binary | Result file |
+| --- | --- | --- | --- |
+| 34 of 34 | `b3723bd` | `1e3784a`, `d50717c528e31e6e35eb0238edf28be6365ae256f1c42e19d7f6e925bf09af91` | `results-d4.txt` |
+| 34 of 34 | `b3723bd` | `5aed2b8`, `77527f85b6bd09fc4adaae4baf627bb3ef285ea24b73f6d6f063c450c971c867` | `results-p08b.txt` |
+| 34 of 34 | `b3723bd` | `b0afccf`, `5cae10976e51243af15b9375073d0591f6ef9ae2e22d5c0ede8ca98d6718c043` | `results-p08c.txt` |
+| 100 of 100 | `abf13b1` | `b0afccf`, the same binary | `results-p08c.txt` |
+| 100 of 100 | `abf13b1` | `cdb951a`, `35395f81b0190c1ed510363851e41ea179cabf9fe1ee47c015bccf454536807c` | `results-p08d.txt` |
+
+A case passes when the expected end happens. Of the 34 cases, 26 expect `Completed`: the cut call does not run, the model is told and gets more room, and the second call writes the file once. 8 expect `Failed` and no file: cut twice, cut twice in the middle, text cut without a call, and a lost connection, each on both protocols. The messages cases of revision `b3723bd` ran with a prompt length that was reported too low.
 
 [All results and the commands](../tests/fixtures/runtime_contract/ingress/README.md)
 
