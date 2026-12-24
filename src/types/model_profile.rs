@@ -141,6 +141,25 @@ mod tests {
     }
 
     #[test]
+    fn plan_08_no_profile_stops_at_markdown() {
+        let folder = std::fs::read_dir(repo_root().join("models")).expect("profiles");
+        let mut seen = 0;
+        for entry in folder {
+            let path = entry.expect("entry").path();
+            let profile = ModelProfile::load(&path).expect("shipped profile must load");
+            for stop in &profile.stop_sequences {
+                assert!(
+                    stop.starts_with("<|") && stop.ends_with("|>"),
+                    "{}: a stop text must be a mark of a model, not {stop:?}",
+                    path.display()
+                );
+            }
+            seen += 1;
+        }
+        assert_eq!(seen, 4);
+    }
+
+    #[test]
     fn test_default_profile_follows_backend_defaults() {
         assert_eq!(
             ModelProfile::default_for_backend(ModelBackendKind::LocalRuntime).max_tokens,

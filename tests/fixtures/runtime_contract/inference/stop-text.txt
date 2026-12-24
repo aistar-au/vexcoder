@@ -1,0 +1,10 @@
+chat text stop | reason stop | fences 1 | last line there False | calls 0 | end '`rust\nfn main() {\n    println!("Hello, world!");\n}'
+chat text none | reason stop | fences 2 | last line there True | calls 0 | end '!("Hello, world!");\n}\n```\n\ncargo run\n\nThat is all.'
+chat tool stop | reason tool_calls | fences 0 | last line there False | calls 1 | end '{"path":"NOTES.md","content":"# Run\\n'
+chat tool none | reason tool_calls | fences 2 | last line there True | calls 1 | end 't":"# Run\\n\\n```\\ncargo run\\n```\\n\\nThat is all."}'
+messages text stop | reason end_turn / '\n```\n' | fences 1 | last line there False | calls 0 | end '`rust\nfn main() {\n    println!("Hello, world!");\n}'
+messages text none | reason end_turn / None | fences 4 | last line there True | calls 0 | end '``bash\nrustc hello.rs && ./hello\n```\n\nThat is all.'
+messages tool stop | reason tool_use / '\n```\n' | fences 0 | last line there False | calls 1 | end '{}'
+messages tool none | reason tool_use / None | fences 2 | last line there True | calls 1 | end '": "# Run\\n\\n```\\ncargo run\\n```\\n\\nThat is all."}'
+
+[exited with code 0]
