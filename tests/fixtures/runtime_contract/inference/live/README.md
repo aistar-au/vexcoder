@@ -76,4 +76,9 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
   cargo test --test runtime_integration record_a_task_of_a_real_model -- --ignored --nocapture
 ```
 
+| Folder of `results` | Runs |
+| --- | --- |
+| `cf25281` | `broken`, seed 1, before the corrections |
+| `3d71415` | `reread` and `cut`, seeds 1 to 3, both protocols. All 12 pass. `reread` seed 1 is a plain file that the tests judge. The others are compressed to keep the repository small: unpack them into one folder with a `verdicts.json` and name it in `VEX_LIVE_RESULTS` |
+
 Both judges gave the same verdicts for 33 records of real runs. The Rust judge has one more row: a change that is reported as done must be in the file. The Python tools stay until the Rust recorder has recorded each scene.
