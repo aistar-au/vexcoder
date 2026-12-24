@@ -18,6 +18,8 @@ mod compare;
 mod corrections;
 #[path = "runtime_integration/envelopes.rs"]
 mod envelopes;
+#[path = "runtime_integration/error_codes.rs"]
+mod error_codes;
 #[path = "runtime_integration/hooks.rs"]
 mod hooks;
 #[path = "runtime_integration/provider.rs"]

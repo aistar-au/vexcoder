@@ -56,7 +56,8 @@ fn start_pulse_without_tokio_runtime_emits_error() {
     );
     ctx.start_pulse("test".to_string());
     match rx.try_recv().expect("expected error") {
-        UiUpdate::Error(msg) => {
+        UiUpdate::Error(error) => {
+            let msg = error.message;
             assert!(msg.contains("requires active Tokio runtime"), "got: {msg}")
         }
         _ => panic!("expected UiUpdate::Error"),

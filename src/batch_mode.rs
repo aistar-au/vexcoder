@@ -313,8 +313,8 @@ impl RuntimeMode for BatchMode {
                     self.done = true;
                 }
             }
-            UiUpdate::Error(msg) => {
-                self.current_response.push_str(&msg);
+            UiUpdate::Error(error) => {
+                self.current_response.push_str(&error.message);
                 self.finish_turn(PulseTokens::default());
                 if !self.done {
                     self.status = TaskStatus::Failed;

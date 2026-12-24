@@ -195,8 +195,15 @@ fn messages_calls(calls: &[(&str, &str, String)], end: End) -> String {
     let mut out = message_start();
     for (index, (id, name, arguments)) in calls.iter().enumerate() {
         let block = json!({"type": "tool_use", "id": id, "name": name, "input": {}});
-        let delta = json!({"type": "input_json_delta", "partial_json": arguments});
-        out += &message_block(index, block, delta);
+        // In two pieces, as above.
+        let (first, rest) = arguments.split_at(arguments.len() / 2);
+        out +=
+            &event(json!({"type": "content_block_start", "index": index, "content_block": block}));
+        for piece in [first, rest] {
+            let delta = json!({"type": "input_json_delta", "partial_json": piece});
+            out += &event(json!({"type": "content_block_delta", "index": index, "delta": delta}));
+        }
+        out += &event(json!({"type": "content_block_stop", "index": index}));
     }
     match end {
         End::Calls => out + &message_end("tool_use"),

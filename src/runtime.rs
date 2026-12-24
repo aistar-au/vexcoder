@@ -83,7 +83,7 @@ pub use task_state::{
     StateEnvelope, StateRefs, TaskId, TaskState, TaskStatus, WorkingSetRecord,
 };
 pub use text_util::{truncate_head_bytes, truncate_tail_bytes};
-pub use update::UiUpdate;
+pub use update::{PulseError, UiUpdate};
 pub use validation::{ValidationCommand, ValidationOutput, ValidationResult, ValidationSuite};
 pub use worktree_lease::{WorktreeLease, WorktreeLeaseManager};
 

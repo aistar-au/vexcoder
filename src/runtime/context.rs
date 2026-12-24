@@ -68,7 +68,9 @@ impl RuntimeContext {
     ) {
         if tokio::runtime::Handle::try_current().is_err() {
             let _ = self.update_tx.send(UiUpdate::Error(
-                "runtime error: start_pulse requires active Tokio runtime".to_string(),
+                "runtime error: start_pulse requires active Tokio runtime"
+                    .to_string()
+                    .into(),
             ));
             return;
         }
@@ -154,13 +156,13 @@ impl RuntimeContext {
                     let _ = tx.send(UiUpdate::PulseComplete);
                 }
                 Ok((Err(e), _)) => {
-                    let _ = tx.send(UiUpdate::Error(e.to_string()));
+                    let _ = tx.send(UiUpdate::Error(e.into()));
                 }
                 Err(e) => {
                     if e.is_cancelled() {
                         let _ = tx.send(UiUpdate::PulseComplete);
                     } else {
-                        let _ = tx.send(UiUpdate::Error(e.to_string()));
+                        let _ = tx.send(UiUpdate::Error(e.to_string().into()));
                     }
                 }
             }
@@ -170,7 +172,9 @@ impl RuntimeContext {
     pub fn start_edit_loop(&mut self, mut edit_loop: EditLoop, instruction: String) {
         if tokio::runtime::Handle::try_current().is_err() {
             let _ = self.update_tx.send(UiUpdate::Error(
-                "runtime error: start_edit_loop requires active Tokio runtime".to_string(),
+                "runtime error: start_edit_loop requires active Tokio runtime"
+                    .to_string()
+                    .into(),
             ));
             return;
         }
@@ -181,9 +185,9 @@ impl RuntimeContext {
         let system_prompt = match edit_loop.profile.system_prompt_text() {
             Ok(text) => text.to_string(),
             Err(e) => {
-                let _ = self
-                    .update_tx
-                    .send(UiUpdate::Error(format!("edit loop profile error: {e}")));
+                let _ = self.update_tx.send(UiUpdate::Error(
+                    format!("edit loop profile error: {e}").into(),
+                ));
                 return;
             }
         };
@@ -205,7 +209,7 @@ impl RuntimeContext {
                     });
                 }
                 Err(err) => {
-                    let _ = tx.send(UiUpdate::Error(err.to_string()));
+                    let _ = tx.send(UiUpdate::Error(err.into()));
                 }
             }
         });
@@ -601,8 +605,8 @@ fn forward_conversation_update(
             });
         }
 
-        ConversationStreamUpdate::StreamError(msg) => {
-            let _ = tx.send(UiUpdate::Error(msg));
+        ConversationStreamUpdate::StreamError(error) => {
+            let _ = tx.send(UiUpdate::Error(error));
         }
     }
 }

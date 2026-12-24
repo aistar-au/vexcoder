@@ -282,10 +282,10 @@ impl RuntimeMode for LocalApiMode {
                 shared.turn_completion_pending = true;
                 Self::complete_turn_if_idle(&mut shared);
             }
-            UiUpdate::Error(message) => {
+            UiUpdate::Error(error) => {
                 let envelopes = shared.normalizer.emit_error(
-                    "runtime_error".to_string(),
-                    message,
+                    error.code,
+                    error.message,
                     false,
                     PulseEndContext::default(),
                 );
@@ -825,7 +825,10 @@ mod tests {
         let start: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
         assert!(matches!(start.signal, RuntimeSignal::PulseStart { .. }));
-        mode.on_model_update(UiUpdate::Error("stream failed".to_string()), &mut ctx);
+        mode.on_model_update(
+            UiUpdate::Error("stream failed".to_string().into()),
+            &mut ctx,
+        );
 
         let error: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();

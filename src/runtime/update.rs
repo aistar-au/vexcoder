@@ -3,6 +3,37 @@ use super::validation::ValidationResult;
 use crate::state::{StreamBlock, ToolApprovalRequest};
 use crate::types::StreamChunkMetadata;
 
+/// The end of a pulse that failed: the code and the text of `RuntimeSignal::Error`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
+pub struct PulseError {
+    pub code: String,
+    pub message: String,
+}
+
+impl PulseError {
+    pub fn new(code: &str, message: impl Into<String>) -> Self {
+        Self {
+            code: code.to_string(),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<String> for PulseError {
+    fn from(message: String) -> Self {
+        Self::new("runtime_error", message)
+    }
+}
+
+impl From<anyhow::Error> for PulseError {
+    fn from(error: anyhow::Error) -> Self {
+        let own: Option<&Self> = error.downcast_ref();
+        let code = own.map_or("runtime_error", |own| &own.code);
+        Self::new(code, error.to_string())
+    }
+}
+
 pub enum UiUpdate {
     TranscriptLine(String),
     StreamDelta(String),
@@ -40,7 +71,7 @@ pub enum UiUpdate {
         session_id: u64,
     },
     PulseComplete,
-    Error(String),
+    Error(PulseError),
 
     ContextCompacted {
         messages_before: usize,

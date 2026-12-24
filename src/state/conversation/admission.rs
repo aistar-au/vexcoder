@@ -4,10 +4,11 @@ use super::ConversationManager;
 use super::history::{message_contains_tool_result, truncate_for_history};
 use super::tools::tool_input_preview;
 use crate::api::client::is_readonly_tool;
+use crate::runtime::PulseError;
 use crate::runtime::token_budget::ContextExceeded;
 use crate::runtime::token_count::token_count;
 use crate::types::{ApiMessage, Content, ContentBlock};
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 const NOTE: &str = "\n\n[removed from this conversation to make room]\n";
 const NOTE_ENTRIES: usize = 40;
@@ -67,7 +68,7 @@ impl ConversationManager {
             let certain = budget.known || self.refused_prompt.is_some();
             if certain && fixed + history > limit {
                 let tokens = |counted| self.token_ratio.model_tokens(counted);
-                bail!(
+                let message = format!(
                     "context_too_small: the question and the newest results need {} tokens, the instructions and tools {}. The window of {} tokens has room for {} together and keeps {} for the answer. Nothing was sent. Start the model server with a larger window, or ask for less at once.",
                     tokens(history),
                     tokens(fixed),
@@ -75,6 +76,7 @@ impl ConversationManager {
                     tokens(limit),
                     budget.output
                 );
+                return Err(PulseError::new("context_too_small", message).into());
             }
         }
         let after = self.api_messages.len();

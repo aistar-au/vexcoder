@@ -1,5 +1,5 @@
 use super::*;
-use crate::runtime::{AssistantPhase, NoticeSeverity, PulseEntry};
+use crate::runtime::{AssistantPhase, NoticeSeverity, PulseEntry, PulseError};
 use crate::state::StreamBlock;
 
 fn compact_preview_text(text: &str) -> String {
@@ -613,7 +613,7 @@ impl TuiMode {
                     });
             }
 
-            UiUpdate::Error(msg) => {
+            UiUpdate::Error(PulseError { message: msg, .. }) => {
                 if let Some(t) = self.task_doc.active_pulse.as_mut() {
                     t.command_sessions.clear();
                 }

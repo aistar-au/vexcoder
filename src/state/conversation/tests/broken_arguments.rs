@@ -42,7 +42,7 @@ pub(super) async fn left_behind(answers: Vec<Vec<String>>) -> Result<serde_json:
         let (mut errors, mut asked) = (Vec::new(), 0);
         while let Some(update) = updates.recv().await {
             match update {
-                ConversationStreamUpdate::StreamError(error) => errors.push(error),
+                ConversationStreamUpdate::StreamError(error) => errors.push(error.message),
                 ConversationStreamUpdate::ToolApprovalRequest(request) => {
                     asked += 1;
                     request.response_tx.send(true).unwrap();

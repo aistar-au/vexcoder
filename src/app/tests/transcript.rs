@@ -60,7 +60,7 @@ fn error_clears_active_pulse_and_allows_next_turn() {
     assert!(mode.is_pulse_in_progress());
 
     mode.on_model_update(
-        UiUpdate::Error("request exceeded context window".to_string()),
+        UiUpdate::Error("request exceeded context window".to_string().into()),
         &mut ctx,
     );
 

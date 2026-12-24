@@ -70,7 +70,7 @@ pub enum ConversationStreamUpdate {
         messages_after: usize,
         summary: String,
     },
-    StreamError(String),
+    StreamError(crate::runtime::PulseError),
 }
 
 pub struct ToolApprovalRequest {

@@ -10,7 +10,7 @@ use crate::runtime::json_handoff::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
-use crate::runtime::{RuntimeSignal, TokenUsageEnvelope};
+use crate::runtime::{PulseError, RuntimeSignal, TokenUsageEnvelope};
 use crate::tools::pulse_ledger::clear_pulse_ledger;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
@@ -393,7 +393,8 @@ impl ConversationManager {
                         incomplete_response |= !recoverable
                             || code != "incomplete_tool_arguments"
                             || broken_calls.is_empty();
-                        stream_errors.push(format!("stream error ({code}): {message}"));
+                        let message = format!("stream error ({code}): {message}");
+                        stream_errors.push(PulseError { code, message });
                     }
                 }
             }
@@ -422,7 +423,7 @@ impl ConversationManager {
                         },
                         turn_tokens,
                     );
-                    anyhow::bail!(message);
+                    return Err(PulseError::new("incomplete_tool_call", message).into());
                 }
                 // The call never started, so asking for it once more repeats nothing.
                 self.retry_cut_call(&cut, &assistant_text);

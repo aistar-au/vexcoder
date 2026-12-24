@@ -494,9 +494,9 @@ impl RuntimeEnvelopeNormalizer {
                 envelopes
             }
             UiUpdate::PulseComplete => self.complete_turn(turn_end.unwrap_or_default()),
-            UiUpdate::Error(message) => self.emit_error(
-                "runtime_error".to_string(),
-                message.clone(),
+            UiUpdate::Error(error) => self.emit_error(
+                error.code.clone(),
+                error.message.clone(),
                 false,
                 turn_end.unwrap_or_default(),
             ),

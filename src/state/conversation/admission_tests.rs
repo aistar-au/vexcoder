@@ -153,7 +153,7 @@ impl MockStreamProducer for Refusing {
                 };
                 return Err(anyhow::Error::new(numbers).context("refused"));
             }
-            bail!("request exceeds the available context size (8192 tokens)");
+            anyhow::bail!("request exceeds the available context size (8192 tokens)");
         }
         let done = r#"data: {"choices":[{"delta":{"content":"done"},"finish_reason":"stop"}]}"#;
         MockApiClient::new(vec![vec![done.into()]]).create_mock_stream(messages)
