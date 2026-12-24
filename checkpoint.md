@@ -193,3 +193,10 @@
 
 - Script in the scratchpad (replay/). The 32 final records replayed without a model against the integrated program in about 23 s on 4 cores: same verdict for all 32, `broken` included. Controls: 6 rounds fails 18 more; program of cf25281 with the same answers fails 16 more. Differences in prompts only from workspace paths.
 - Not in the repository. A changed prompt makes the recorded answer no evidence.
+
+- User: Duet prepares rented GPU machines. No replay test authorised yet.
+
+## 22:36 UTC, session window closed
+
+- Verified subset: REF-05 8.3 and the result folders named there. Hosted checks read again: 20ca177 12 of 12, 8aab6ea 12 of 12, ee695a9 8 of 8.
+- Outstanding: Mac records, GPU records, joining 9d755f9, second request for a cut closing text, path in the list_directory error, replay test. Scheduled task deleted.
