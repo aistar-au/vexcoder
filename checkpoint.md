@@ -40,7 +40,8 @@
 - survey messages 5 with 12 rounds FAILS like chat 5 (708 s). survey chat 5 with 24 rounds PASSES (897 s, 17 rounds), requests that differ from the failed run: [13].
 - Machine 3 (report, not pushed yet), 24 rounds, exact pairs with its failed runs: fix messages 3 PASSES (947 s, 13 rounds), survey messages 3 PASSES (1,088 s, 17 rounds). fix chat 3 passes, not an exact pair (test duration in the output). It now runs same, edit, broken, seeds 4 and 5.
 - SUM, vex-3d71415, 12 rounds: 55 of 60 runs. Of the five failures, four have a 24-round partner and all four pass. The fifth, survey messages 5, runs.
-- Running: bash S/live/queue8.sh = exact pairs of survey, seeds 4 and 5, 12 against 24 rounds, records in live/pair/r12 and r24. Machine 3 does the pairs of fix.
+- survey messages 5 with 24 rounds PASSES (945 s, 17 rounds). ALL FIVE failed runs have an exact 24-round partner that passes. Published in REF-05 3.1.
+- Running here: live/run.sh, vex-3d71415, 12 rounds: cut and reread, seeds 4 and 5, both protocols, into live/3d71415/out (finished runs are skipped).
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
   To resume: bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
