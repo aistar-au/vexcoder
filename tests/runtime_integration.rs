@@ -28,6 +28,8 @@ mod provider;
 mod surfaces;
 #[path = "runtime_integration/tui.rs"]
 mod tui;
+#[path = "runtime_integration/window.rs"]
+mod window;
 
 use compare::{Runs, end, kinds};
 use envelopes::{check, document, named};
@@ -55,7 +57,9 @@ fn calls(calls: Vec<Call>) -> Step {
 
 fn script(steps: Vec<Step>) -> Script {
     Script {
-        window: 16384,
+        window: Some(16384),
+        setting: None,
+        path_in_url: true,
         steps,
         approve: true,
         cancel: Cancel::Never,
@@ -255,23 +259,6 @@ async fn early_end() {
             assert_eq!(late, ["error", "pulse_end"].repeat(ends));
             assert!((least..=2).contains(&ends), "#495: {ends} errors now");
             run.envelopes.truncate(first + 1);
-        }
-    })
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn context_too_small() {
-    let small = Script {
-        window: 512,
-        ..script(vec![])
-    };
-    row(small, |runs| {
-        for run in [&mut runs.tui.run, &mut runs.api] {
-            assert_eq!(run.requests.len(), 0);
-            let error = document(&run.envelopes).last_error.unwrap();
-            assert!(error.message.starts_with("context_too_small"), "{error:?}");
-            assert_eq!(*end(&mut run.envelopes), "failed");
         }
     })
     .await;

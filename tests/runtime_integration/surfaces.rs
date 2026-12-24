@@ -21,7 +21,12 @@ pub enum Cancel {
 
 #[derive(Clone)]
 pub struct Script {
-    pub window: usize,
+    /// The window that the server names. With `None` it does not know the question.
+    pub window: Option<usize>,
+    /// `context_tokens` in the settings.
+    pub setting: Option<usize>,
+    /// Without it the settings name only the server, so the protocol has to be found.
+    pub path_in_url: bool,
     pub steps: Vec<Step>,
     pub approve: bool,
     pub cancel: Cancel,
@@ -47,10 +52,18 @@ impl Workspace {
         let dir = tempfile::tempdir().unwrap();
         let provider = Provider::start(protocol, script.window, script.steps.clone()).await;
         std::fs::create_dir(dir.path().join(".vex")).unwrap();
-        let config = format!(
-            "model_url = \"{}\"\nmodel_name = \"local/default\"\n",
+        let path = if script.path_in_url {
+            protocol.path()
+        } else {
+            ""
+        };
+        let mut config = format!(
+            "model_url = \"{}{path}\"\nmodel_name = \"local/default\"\n",
             provider.url
         );
+        if let Some(tokens) = script.setting {
+            config += &format!("context_tokens = {tokens}\n");
+        }
         std::fs::write(dir.path().join(".vex/config.toml"), config).unwrap();
         std::fs::write(dir.path().join("in.txt"), "alpha\nbeta\n").unwrap();
         let git = Command::new("git")

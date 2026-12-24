@@ -39,7 +39,7 @@ endif
   fmt fmt-check \
   lint \
   commit-debug-gate \
-	check-boundary check-routing check-imports check-names check-module-names check-arch check-git-drift check-disk-policy \
+	check-boundary check-routing check-imports check-names check-module-names check-arch check-git-drift check-test-growth check-disk-policy \
   test test-nextest test-targets test-single \
   bump \
   release \
@@ -277,6 +277,11 @@ check-git-drift:
 	python3 scripts/check_git_contract_drift.py "$${VEX_TEST_MODULE_BASE:-origin/main}"
 	python3 scripts/test_git_contract_drift.py
 
+# The base is the branch that the change goes to. It is origin/main, or for a stacked
+# pull request VEX_TEST_MODULE_BASE. The hosted check sets it from the pull request.
+check-test-growth:
+	python3 scripts/check_test_module_growth.py "$${VEX_TEST_MODULE_BASE:-origin/main}"
+
 check-arch: \
   check-boundary \
   check-routing \
@@ -329,6 +334,7 @@ gate: \
 	check \
 	check-arch \
 	check-git-drift \
+	check-test-growth \
 	check-disk-policy \
 	test \
 	test-nextest \
@@ -342,6 +348,7 @@ gate-fast: \
 	check \
 	check-arch \
 	check-git-drift \
+	check-test-growth \
 	check-disk-policy \
 	test \
 	test-nextest \

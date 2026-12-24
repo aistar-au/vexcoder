@@ -69,7 +69,7 @@ async fn call_that_is_cut_twice() {
 #[tokio::test(flavor = "multi_thread")]
 async fn window_that_is_too_small() {
     let small = Script {
-        window: 512,
+        window: Some(512),
         ..script(vec![])
     };
     gives(small, "context_too_small", "context_too_small: ").await;

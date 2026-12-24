@@ -36,6 +36,7 @@ The target is one host with 16 GB that runs the model server **on the CPU only**
 | P08b | Removed results can be read again. The chat route asks for the length of the prompt | `5aed2b8` | 967 | Built |
 | P08c | `read_file` names the part it returned and the next offset. A part is compared with the same part only | `b0afccf` | 970 | Built. Section 3.3 |
 | P08d | A failed native call has its arguments once in the next request | `cdb951a` | 971 | Built. Section 3.4 |
+| P05e | Arguments of a call are parsed once, when it closes. Limit 1 MiB. Section 4.2 | [50961d1](https://github.com/aistar-au/vexcoder/commit/50961d1631fe24d235957fcfd6d877ba65c918a7), its HTTP test in `4d62470` | 986 | Built, in a pull request of its own on top of 498 |
 | | Sections 6 and 7 | | | **Open** |
 
 One more test fails in the build container only, because it cannot sign commits: `operator_respects_configured_signing`. It passes in the hosted checks.
@@ -362,7 +363,7 @@ The program of `765f203` told the model three things that were false. A read wit
 - **A failure inside the tool had one (B24).** [format_tool_error_for_model_context](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/history.rs#L347) put a preview of the arguments before the error. For a native call the same request already has the call. When a pulse is interrupted, [abandon_pulse](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/state.rs#L411) sends the plain error from the task document, without a copy.
 - **Built in P08d, `cdb951a`:** in a native round the preview is left out. The error, the next step, the ID and the error flag stay, and the task document is unchanged. Admission, the assembly of arguments and the budget are not touched. A call that was written as text keeps the preview, because its history has only a shortened line without an ID.
 - **Nothing else read the preview:** the history is sent to the model and counted. The TUI, headless and the local API take the plain error from the task document. The line about a removed call uses the call and the first line of the result.
-- **How large can it get?** The answer limit bounds what a model can send: 1,024 tokens in a window of 8,192, and 2,048 after one cut. The program itself has no limit yet for the arguments of one call, see the next table.
+- **How large can it get?** The answer limit bounds what a model can send: 1,024 tokens in a window of 8,192, and 2,048 after one cut. The program itself refuses more than 1 MiB for one call, see the next table.
 - **Repeated refusals:** the same refused call ends the pulse after the fourth time. Four different ones do not end it, until the limit of rounds. The bound for each refused call is being built on its own branch.
 - **Not different by protocol.** A difference of factor 2 in the budget came from the test server: its messages-v1 stream reported 1 input token. With true numbers both protocols decide the same for arguments of 100, 150, 400 and 900 KiB. The test server is corrected, and all suites pass with it.
 
@@ -384,7 +385,7 @@ None of the seven calls changed a file: a passing case here means that the failu
 | --- | --- | --- | --- |
 | One text of `edit_file` | [ToolOperator::edit_file](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/tools/operator/file_ops.rs#L137), `MAX_EDIT_SNIPPET_CHARS` and `MAX_EDIT_SNIPPET_LINES`. Constants, no setting | 2,000 characters or 80 lines, for the old and the new text each | It returns `Err` before it writes. The call gets `ToolStatus::Error`, its result `is_error: true`, and the pulse goes on. `tests/tool_operator_tests.rs` checks the refusal |
 | The window | [admit_request](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/admission.rs#L35) | The window without the margin and the room for the answer | `context_too_small`. The request is not sent and the pulse fails |
-| Arguments of one call | **Not on this branch.** `MAX_ARGUMENT_BYTES` in [50961d1](https://github.com/aistar-au/vexcoder/blob/50961d1631fe24d235957fcfd6d877ba65c918a7/src/runtime/json_handoff/tool_calls.rs#L24), the finished branch for bounded arguments. Here only one frame of the stream is limited, also to 1 MiB | 1 MiB | It protects the memory while the call arrives. It does not say that the arguments fit the window |
+| Arguments of one call | `MAX_ARGUMENT_BYTES` in [ArgumentText::push](https://github.com/aistar-au/vexcoder/blob/50961d1631fe24d235957fcfd6d877ba65c918a7/src/runtime/json_handoff/tool_calls.rs#L61) | 1,048,576 bytes of JSON text, section 4.2 | `tool_arguments_too_large`. Nothing runs and the pulse fails. It protects the memory while the call arrives. It does not say that the arguments fit the window |
 
 The regression test is `plan_08_a_failed_call_repeats_no_arguments`, the counts are in `results-p08d.txt`.
 
@@ -450,13 +451,33 @@ The check for progress is [round_made_progress](https://github.com/aistar-au/vex
 | Characters of several bytes that are split | Handled. Frames are decoded only when complete | Keep |
 | Several calls at once | Handled by index in chat-compat and by block in messages-v1 | Keep |
 | A frame without an end | 1 MiB, then an error | Keep |
-| Arguments of one call | No limit of their own. Every fragment parses all earlier text again, so the time grows with the square of the size | Parse once, when the call closes. Limit 1 MiB |
-| A valid object in the middle of a stream | Kept as the arguments before the call has closed [append_pending_tool_delta](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/tool_calls.rs#L298-L314) | Same change |
-| Broken arguments in chat-compat | Error `incomplete_tool_arguments` | Do the same in messages-v1 |
+| Arguments of one call | Built in P05e. Before, there was no limit and every fragment parsed all earlier text again | Keep |
+| A valid object in the middle of a stream | Built in P05e: arguments exist only after the close | Keep |
+| Broken arguments | Built in P05e: `incomplete_tool_arguments` on both protocols | Keep |
 | The connection ends early | Fixed in P05a: no call of that answer runs, the pulse is `failed` | Keep |
 | A slow reader of the local API | REF-04 bounds the frame log | Keep |
 
 A network read is not a frame, a frame is not an argument object, and an argument object is not a finished call. A call is finished when its block closes **and** the stop reason is not the output limit.
+
+**Four checks, one after the other (P05e):**
+
+| Stage | What is checked | Limit | Above it |
+| --- | --- | --- | --- |
+| Frame | Each SSE frame alone, [MAX_SSE_BUFFER_BYTES](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/api/stream.rs#L14) | 1 MiB for one frame | The stream ends with an error |
+| Assembly | The sum of all fragments of one call, however they are split | 1,048,576 bytes | The text is dropped, one `tool_arguments_too_large`, later fragments are ignored |
+| Parsing | The whole text, once, [when the call closes](https://github.com/aistar-au/vexcoder/blob/50961d1631fe24d235957fcfd6d877ba65c918a7/src/runtime/json_handoff/tool_calls.rs#L80) | Must be one object | `incomplete_tool_arguments` |
+| Running | Only a call that passed all three goes on to the schema, the permission and the operator | | Before that no operator runs and no file changes |
+
+**What the limit counts:** the bytes of the JSON text of the arguments in UTF-8, with names, quotation marks and escapes, after the frame is decoded and before the text is parsed. It is **not** the size in the frame, where the text is escaped once more, and **not** the size of the parsed content. A quotation mark in a file is one byte of content, two bytes here and four in the frame. A call that the model wrote as text has no such JSON text, so it is counted as the compact JSON of its arguments.
+
+[argument_limit.rs](../tests/live_server_test/argument_limit.rs) checks this over HTTP on both protocols, with fragments of 64 KiB and content that has a different size in each form:
+
+| Arguments | Typed signals of the ingress | Requests | Pulse | File |
+| ---: | --- | ---: | --- | --- |
+| 1,048,576 bytes | No error. Parsed once, equal to what was sent | 2 | `Completed`, exit 0 | Written once, exact content |
+| 1,048,577 bytes | `RuntimeSignal::Error` with the code `tool_arguments_too_large`. No parsed arguments | 1 | `Failed`, exit 1 | None. No changed file and no command in the record |
+
+On `20ca177` the second row fails: the call runs and the file is written.
 
 ### 4.3 Model syntax
 
@@ -740,6 +761,37 @@ One scripted stream per row, both protocols, read by all three surfaces. Do not 
 
 Rows: one call, two calls in one answer, refused arguments, a denied call, a cut call that succeeds on the second try, a repeated round, a cancel before and after a result, an early end, `context_too_small`. Equal means: same calls with the same arguments, same results, same changed files, same outcome, same exit status for headless. Put the test into `tests/runtime_integration.rs` (REF-04 12, P20).
 
+**Open: the code of an error is lost on the way to the local API.** Found with P05e, and the same before it:
+
+| Layer | Form of the error |
+| --- | --- |
+| Ingress | `RuntimeSignal::Error` with its `code` |
+| Conversation | [Text](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/send_message.rs#L382), `stream error (code): message` |
+| Local API | [Always the code `runtime_error`](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/local_api.rs#L287). The first code is only inside the message |
+
+A client should not read text to tell `tool_arguments_too_large` from another failure. The existing code has to stay typed from the ingress through the conversation to the egress. No new error schema, and no code read out of text. This belongs to the consolidation of the runtime API and is not corrected in P05e.
+
+### 6.5 Python regression cases that move to Rust
+
+[CONTRIBUTING.md](../CONTRIBUTING.md#the-agentic-workflow-test-driven-checklist) has the rule: runtime contract tests and regression tests are Rust and run in CI. The cases below do not follow it yet. They pass, but the hosted checks do not run them.
+
+| Cases | Runner | What must stay equal |
+| ---: | --- | --- |
+| 50 | `cases.py` | What runs, how often, and how the pulse ends |
+| 1,335 positions | `cases.py cuts` | No early run and no false success when a stream ends at any byte |
+| 34 | `budget.py` | Every request holds the question and fits its window. No refused request is sent again |
+| 100 | `cut_call.py` | 66 cut calls and 34 large arguments, with every kind of report of the prompt length |
+| 2 | `read_parts.py` | Range, next offset and every line of a file in three parts |
+
+`fallback.py` prints and does not judge. Its cases need assertions first.
+
+1. Extend `tests/live_server_test.rs` and its modules. No second test framework.
+2. Move one suite at a time. Each new test must also fail on the program that had the defect: the result files name it.
+3. Remove a runner only when CI runs its equal in Rust. Result files and recorded streams stay.
+4. Python stays for live inference, measurement and statistics.
+
+This is separate work, not part of P05e.
+
 ## 7. Deferred findings
 
 Not part of the work above. Do not open one of these because another task comes close to it.
@@ -781,7 +833,8 @@ Not part of the work above. Do not open one of these because another task comes 
 
 | Evidence | Result | Kind |
 | --- | --- | --- |
-| Rust tests | 971 pass. One fails in the build container only | Fixed input |
+| Rust tests | 986 pass. One fails in the build container only | Fixed input |
+| Limit for the arguments of a call, over HTTP in Rust | Both protocols, at the limit and one byte above it. Section 4.2 | Fixed input, **runs in CI** |
 | `cases.py` over HTTP | 50 of 50 | Fixed input |
 | Streams ended at every byte, both protocols | 1,335 positions, no early run, no false success | Fixed input |
 | `budget.py`, windows from 4,096 to 131,072 | 34 of 34. The program before `5aed2b8` fails 3 | Fixed input |
@@ -799,10 +852,11 @@ Not part of the work above. Do not open one of these because another task comes 
 | 34 of 34 | `b3723bd` | `b0afccf`, `5cae10976e51243af15b9375073d0591f6ef9ae2e22d5c0ede8ca98d6718c043` | `results-p08c.txt` |
 | 100 of 100 | `abf13b1` | `b0afccf`, the same binary | `results-p08c.txt` |
 | 100 of 100 | `abf13b1` | `cdb951a`, `35395f81b0190c1ed510363851e41ea179cabf9fe1ee47c015bccf454536807c` | `results-p08d.txt` |
+| 100 of 100 | `abf13b1` | `4d62470`, `372155652db1317759bcf06c8d1ba3a4c6778d2bbbea6bfc2d1299702c6a4ee0` | `results-p05e.txt` |
 
 A case passes when the expected end happens. Of the 34 cases, 26 expect `Completed`: the cut call does not run, the model is told and gets more room, and the second call writes the file once. 8 expect `Failed` and no file: cut twice, cut twice in the middle, text cut without a call, and a lost connection, each on both protocols. The messages cases of revision `b3723bd` ran with a prompt length that was reported too low.
 
-[All results and the commands](../tests/fixtures/runtime_contract/ingress/README.md)
+[All results and the commands](../tests/fixtures/runtime_contract/ingress/README.md). The hosted checks do not run the Python cases, section 6.5.
 
 ### 8.1 Not known
 

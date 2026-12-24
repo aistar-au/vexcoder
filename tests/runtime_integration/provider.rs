@@ -50,7 +50,7 @@ pub enum Step {
 
 struct Script {
     protocol: Protocol,
-    window: usize,
+    window: Option<usize>,
     steps: Vec<Step>,
     requests: Mutex<Vec<Value>>,
 }
@@ -68,7 +68,7 @@ impl Drop for Provider {
 }
 
 impl Provider {
-    pub async fn start(protocol: Protocol, window: usize, steps: Vec<Step>) -> Self {
+    pub async fn start(protocol: Protocol, window: Option<usize>, steps: Vec<Step>) -> Self {
         let script = Arc::new(Script {
             protocol,
             window,
@@ -77,14 +77,10 @@ impl Provider {
         });
         let router = Router::new()
             .route("/props", get(props))
-            .route(protocol.path(), post(answer))
+            .route(protocol.path(), post(answer).get(probe))
             .with_state(Arc::clone(&script));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!(
-            "http://{}{}",
-            listener.local_addr().unwrap(),
-            protocol.path()
-        );
+        let url = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         Self {
             script,
@@ -102,8 +98,17 @@ impl Provider {
     }
 }
 
-async fn props(State(script): State<Arc<Script>>) -> Json<Value> {
-    Json(json!({"default_generation_settings": {"n_ctx": script.window}, "total_slots": 1}))
+async fn props(State(script): State<Arc<Script>>) -> Response {
+    let Some(window) = script.window else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let settings = json!({"n_ctx": window});
+    Json(json!({"default_generation_settings": settings, "total_slots": 1})).into_response()
+}
+
+/// Vexcoder finds the protocol by asking which path answers with an event stream.
+async fn probe() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/event-stream")], ": probe\n\n")
 }
 
 /// After the last step every answer is the text "finished".
