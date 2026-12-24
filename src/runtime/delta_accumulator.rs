@@ -41,6 +41,7 @@ pub struct ToolState {
     pub finished: bool,
     pub delta_queue: VecDeque<String>,
     pub last_activity: Instant,
+    nesting: JsonNesting,
 }
 
 pub struct DeltaAccumulator {
@@ -96,6 +97,7 @@ impl DeltaAccumulator {
                     finished: false,
                     delta_queue: VecDeque::new(),
                     last_activity: Instant::now(),
+                    nesting: JsonNesting::default(),
                 },
             );
         }
@@ -119,9 +121,10 @@ impl DeltaAccumulator {
                     .get_mut(id)
                     .ok_or_else(|| AccumulationError::UnknownId(id.clone()))?;
 
-                if !is_valid_json_prefix(&entry.partial_args, partial_json) {
-                    return Err(AccumulationError::MalformedPartial);
-                }
+                entry.nesting = entry
+                    .nesting
+                    .after(partial_json)
+                    .ok_or(AccumulationError::MalformedPartial)?;
 
                 entry.last_activity = Instant::now();
                 if entry.delta_queue.len() == MAX_TOOL_DELTA_QUEUE_DEPTH {
@@ -261,48 +264,39 @@ pub enum AccumulationError {
     MemoryPressure,
 }
 
-fn is_valid_json_prefix(existing: &str, incoming: &str) -> bool {
-    let mut brace_depth = 0i32;
-    let mut bracket_depth = 0i32;
-    let mut in_string = false;
-    let mut escaped = false;
+/// Where the text so far ends, so that each fragment is read once.
+#[derive(Debug, Clone, Copy, Default)]
+struct JsonNesting {
+    braces: usize,
+    brackets: usize,
+    in_string: bool,
+    escaped: bool,
+}
 
-    for ch in existing.chars().chain(incoming.chars()) {
-        if in_string {
-            if escaped {
-                escaped = false;
+impl JsonNesting {
+    /// `None` when the fragment closes something that is not open.
+    fn after(mut self, fragment: &str) -> Option<Self> {
+        for byte in fragment.bytes() {
+            if self.in_string {
+                match byte {
+                    _ if self.escaped => self.escaped = false,
+                    b'\\' => self.escaped = true,
+                    b'"' => self.in_string = false,
+                    _ => {}
+                }
                 continue;
             }
-
-            match ch {
-                '\\' => escaped = true,
-                '"' => in_string = false,
+            match byte {
+                b'"' => self.in_string = true,
+                b'{' => self.braces += 1,
+                b'}' => self.braces = self.braces.checked_sub(1)?,
+                b'[' => self.brackets += 1,
+                b']' => self.brackets = self.brackets.checked_sub(1)?,
                 _ => {}
             }
-            continue;
         }
-
-        match ch {
-            '"' => in_string = true,
-            '{' => brace_depth += 1,
-            '}' => {
-                brace_depth -= 1;
-                if brace_depth < 0 {
-                    return false;
-                }
-            }
-            '[' => bracket_depth += 1,
-            ']' => {
-                bracket_depth -= 1;
-                if bracket_depth < 0 {
-                    return false;
-                }
-            }
-            _ => {}
-        }
+        Some(self)
     }
-
-    true
 }
 
 #[cfg(test)]
@@ -428,6 +422,28 @@ mod tests {
 
         let error = accumulator.accumulate(&tool_call_id, "}").unwrap_err();
         assert_eq!(error, AccumulationError::MalformedPartial);
+    }
+
+    #[test]
+    fn prefix_check_goes_on_where_the_last_fragment_ended() {
+        let accumulator = DeltaAccumulator::new(1_024 * 1_024);
+        let id = "tx_4_nest".to_string();
+        accumulator
+            .start_tool(id.clone(), "task-4".to_string(), "write_file".to_string())
+            .unwrap();
+        // The stored text ends inside the long string. The check must not.
+        let long = format!(
+            r#"{{"a":"}}\"{}","b":["#,
+            "x".repeat(MAX_STORED_PARTIAL_BYTES)
+        );
+        for fragment in [long.as_str(), r#""]\"#, r#""""#] {
+            accumulator.accumulate(&id, fragment).unwrap();
+        }
+        let refused = Err(AccumulationError::MalformedPartial);
+        assert_eq!(accumulator.accumulate(&id, "]}}"), refused);
+        // A refused fragment changes nothing.
+        assert_eq!(accumulator.accumulate(&id, "]}"), Ok(()));
+        assert_eq!(accumulator.accumulate(&id, "}"), refused);
     }
 
     #[test]
