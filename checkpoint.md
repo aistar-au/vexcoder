@@ -119,3 +119,10 @@
 - `stack-3-recovery` = `3875b0ea93db8c03fa73dc0232945a336d5b0d95`: 68 of 73 runs with 12 rounds.
 - Running here: `survey` 4 chat, then messages (`between2.sh`), records of `final-r12` to publish after that.
 - Machine 2: `88105d6` pushed, not compiled; live acceptance with program of `99e0caf`. Machine 3: `40d5d90`, memory and context rows until about 20:40.
+
+## 19:33 UTC
+
+- `stack-3-recovery` = `51dc9415eea1b0b98a2ac1a6943cc0ed9df66761`: the five findings on `hardware.sh` are corrected, ten cases with a scripted server pass. The Mac guide has the steps for the MoE model of the records.
+- The commands of arch-contracts and doc-ref-check pass on `88105d6` here, base `20ca177`. `test-targets` stops at the signing test of this container; the hosted job test-all-targets passes for the same commit.
+- Final request without tool definitions: 4 of 4 (`survey` 4 and 5, both protocols). Records in `results/6c7cdb4`, staged in the worktree of stack-4 with the join of `51dc941`, commit after the suite `final3`.
+- Running here: `hardware.sh` with the real server and the MoE model on the CPU, `edit` 1 on both protocols (`live/hw-cpu`), then the suite.
