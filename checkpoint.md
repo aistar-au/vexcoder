@@ -164,3 +164,9 @@
 
 - Integrated program, all live runs finished: **30 of 32** (machine 1 7 of 8 in `66d7db1`, machine 2 12 of 12 in `c206394`, machine 3 11 of 12 in `6ff29f99`). Both failures: `cut`, closing text over 800 tokens, file right.
 - Mac: the user's local session makes `vex-runs.tgz` and a text file after eight runs, and the user attaches them. No access to the Mac from here: the user declined the permission. Do not ask again.
+
+## 21:04 UTC
+
+- Final checklist: REF-05 8.3 in `84069caa900dca53e1aaf75b823940012d5c51d1`. Rows 1 to 10 read here in the code of `c206394`.
+- Machine 3 is finished: `91c8c976`. Machine 2: hosted CI 8 of 8, its local checks are still to report.
+- Left: records from the Mac, closing report after 22:25 UTC, delete the scheduled task.
