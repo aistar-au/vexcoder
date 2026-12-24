@@ -50,11 +50,11 @@ impl Default for ArgumentText {
 }
 
 impl ArgumentText {
-    /// The text of an object that came with the start of a call.
+    /// The text of a value that came with the start of a call. An empty object is no text.
     pub(super) fn from_start(arguments: &serde_json::Value) -> Self {
         match arguments.as_object() {
-            Some(fields) if !fields.is_empty() => Self::Open(arguments.to_string()),
-            _ => Self::default(),
+            Some(fields) if fields.is_empty() => Self::default(),
+            _ => Self::Open(arguments.to_string()),
         }
     }
 
@@ -292,7 +292,7 @@ impl RuntimeEnvelopeNormalizer {
         envelopes
     }
 
-    /// Parses the arguments of a call that closed. Without fragments the ones of its start stay.
+    /// Parses the arguments of a call that closed. Without fragments an object from its start stays.
     pub(super) fn close_tool_arguments(
         &mut self,
         tool_call_id: &ToolCallId,
@@ -302,7 +302,10 @@ impl RuntimeEnvelopeNormalizer {
             return Vec::new();
         };
         let delta = pending.waiting.take().unwrap_or_default();
-        let text = std::mem::take(&mut pending.text);
+        let mut text = std::mem::take(&mut pending.text);
+        if text.is_empty() && !pending.arguments.is_object() {
+            text = ArgumentText::from_start(&pending.arguments);
+        }
         if text.is_empty() || matches!(text, ArgumentText::TooLarge) {
             return Vec::new();
         }

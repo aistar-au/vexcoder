@@ -92,7 +92,7 @@ enum ProviderContentBlock {
     ToolUse {
         id: String,
         name: String,
-        #[serde(default = "empty_json_object")]
+        #[serde(default = "empty_json_object", deserialize_with = "null_is_empty")]
         input: serde_json::Value,
         #[serde(default)]
         metadata: Option<serde_json::Value>,
@@ -1118,6 +1118,13 @@ fn provider_stream_block(
         ProviderContentBlock::ToolResult { .. }
         | ProviderContentBlock::WebSearchToolResult { .. } => None,
     }
+}
+
+/// `null` says that a call has no arguments, as in chat-compat.
+fn null_is_empty<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<serde_json::Value, D::Error> {
+    Ok(Option::deserialize(input)?.unwrap_or_else(empty_json_object))
 }
 
 fn provider_block_delta(delta: &ProviderDelta) -> Option<ProviderBlockDelta> {
