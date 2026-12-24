@@ -536,7 +536,8 @@ A recorded task of the 3-bit coder, two mistakes in two files with a failing tes
 
 - **The note can grow until nothing fits.** With better entries a window of 5,400 tokens ended with `context_too_small`, because the note is part of the question and nothing removed it. Now its oldest entries go first, only as many as needed: `plan_08_note_gives_way_before_the_pulse_fails`.
 - **Known limit: a server that never reports the length of a prompt.** The tool definitions are then counted too low for the whole pulse (3.7). In `cut_call.py`, chat-compat, window 8,192 without a report, prompt and answer limit together are 8,179 with eight long results. With six or nine they are over 8,192 by up to 392 tokens, before this change by up to 271. The answer then ends early and D4 handles it. The pinned server always reports the length.
-- **The limit of 12 rounds** (ADR-023) assumes that no useful pulse needs more. Both failed runs still made progress in round 12.
+- **The limit of 12 rounds** (ADR-023) assumes that no useful pulse needs more. Both failed runs still made progress in round 12. With `3d71415` the same task needed 9 requests, so the limit stays. It is open again if a later run ends there while it still makes progress. `VEX_MAX_TOOL_ROUNDS` sets another limit.
+- **Known limit: `changed_files` of `pulse_end`** holds the files that the file tools changed. A file that a command changed is not in it. In scene `same` four commands made `marks.txt`, and the list was empty. The model is not affected, because it gets the output of each command. A client must not take the list as complete.
 
 ## 4. Tool calls
 
