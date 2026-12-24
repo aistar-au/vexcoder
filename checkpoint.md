@@ -154,3 +154,8 @@
 - Integrated program in the cloud: 14 of 16. Both failures are `cut` with a closing text over 800 tokens.
 
 - 20:48 UTC: the Mac's converted model is a **separate file**: SHA-256 `4644cde984d90702f7e0e75c9b4b382521a745a830f91454f7348594a6e659ec`, 13,292,481,120 bytes, same source `2841aa31...2533`. Its runs are not exact pairs with the cloud. CPU against Metal on the Mac is one model file.
+
+## 20:50 UTC
+
+- Machine 3 `6ff29f99`: 11 of 12 with the integrated program, checked here with both judges. `correct` 1 messages used 17 rounds; the first change of a file came with call 13, so a limit of 12 would have ended it with no change made. This is the first run of the integrated program that needs the new limit.
+- Machine 1: `fix` 2 chat passes (460 s), `fix` 2 messages is the last run. In all 21 of 23, with 4 of machine 2 as reported.
