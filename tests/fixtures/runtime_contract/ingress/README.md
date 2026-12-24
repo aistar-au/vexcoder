@@ -6,14 +6,17 @@ A scripted model server sends fixed streams to the real program. The command of 
 
 | File | Content |
 | --- | --- |
-| `cases.py` | 47 cases for both protocols. `cuts` ends a stream at every byte. `long` checks long pulses |
+| `cases.py` | 50 cases for both protocols. `cuts` ends a stream at every byte. `long` checks long pulses |
 | `fallback.py` | Streams that stop early, and a question that is too long. Prints, does not judge |
 | `budget.py` | 32 window cases for both protocols: windows from 4,096 to 131,072, no reported window, refusals, settings |
+| `cut_call.py` | 34 cases for a tool call that the output limit cuts. Two of them read the events of the local API |
 | `results-p00.txt` | P00. **The failures are the defects of the specification, section 1.1** |
 | `results-p05a.txt` | The same runs with P05a. Four cases still fail |
 | `results-p05b.txt` | With P05b. All 47 cases pass |
 | `results-p08a.txt` | With P08a, all suites. Also `budget.py` with P05b |
 | `results-p05c.txt` | With the single tool registry, all suites |
+| `results-p05d.txt` | With complete arguments in the task document, all suites |
+| `results-d4.txt` | With the second request for a cut call, all suites. `cut_call.py` also with the program before it |
 | `SHA256SUMS` | Checksums |
 
 ## Run
@@ -25,6 +28,7 @@ VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cases.py lo
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cases.py cuts
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/fallback.py
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/budget.py
+VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cut_call.py
 ```
 
 Needs Python 3.9 or later, Git and `sh`. Exit code 1 means that a case failed. The program runs in temporary folders with approvals switched off, and the only commands are `echo`, `date` and `cat`.
@@ -55,3 +59,22 @@ Both came with P05a, whose check for repeated calls reads the task document. All
 2. The document held the arguments as the model wrote them, not as the tool received them: `file_path` for `path`, the text `"1"` for the number `1`. It now takes them after the schema check, so native calls, written JSON and tags give the same record.
 
 The limit for repeated calls did not change.
+
+## Cut calls
+
+The server ends an answer inside a tool call and gives the output limit as the reason.
+
+- The call never starts, so asking again cannot repeat anything. There is one more request for it, with twice the output room where the window has it. A second cut ends the pulse with `incomplete_tool_call`.
+- The task document and the local API show the call as `cancelled`, with a line that says at how many tokens it was cut. It has no result, so it is no failed command and no changed file.
+- A text answer that is cut, or a lost connection, is not a cut call. There is no second request for it.
+- Headless output shows `incomplete_tool_call`, but not a cut call that worked the second time.
+
+## Defects that only the local API cases found
+
+No Rust test started the HTTP listener, and none read all events of one call.
+
+1. The listener ended every connection with a panic.
+2. Every change of state was sent as a new started call with a new identifier, and `cancelled` was never sent.
+3. Blocks and events of one call had different identifiers.
+
+The API cases need one start and one identifier for each call, from the first block to the result.

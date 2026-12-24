@@ -77,7 +77,8 @@ def corpus():
     SECOND={'chat':ch({"content":"Half an ans"}),'messages':MS+ev({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}})+ev({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Half an ans"}})}
     REPLAY={'chat':tc(0,'a',A)+ch({},'tool_calls')+DONE,'messages':MS+mtool(0,'a')+mend()}
     with cf.ThreadPoolExecutor(3) as ex:
-        R={k:ex.submit(run,v[1],k[0]) for k,v in C.items()}
+        # A cut call is asked for once more (cut_call.py). Here the second answer is cut too.
+        R={k:ex.submit(run,v[1],k[0],v[1] if k[1].endswith('reason length') else None) for k,v in C.items()}
         O=json.dumps({"command":"sh","args":["other.sh"]})
         def one(pr,i,a=A): return tc(0,i,a)+ch({},'tool_calls')+DONE if pr=='chat' else MS+mtool(0,i,a)+mend()
         for pr in('chat','messages'):
