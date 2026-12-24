@@ -23,6 +23,8 @@ mod provider;
 mod surfaces;
 #[path = "runtime_integration/tui.rs"]
 mod tui;
+#[path = "runtime_integration/window.rs"]
+mod window;
 
 use compare::{Runs, end, kinds};
 use envelopes::{check, document, named};
@@ -50,7 +52,9 @@ fn calls(calls: Vec<Call>) -> Step {
 
 fn script(steps: Vec<Step>) -> Script {
     Script {
-        window: 16384,
+        window: Some(16384),
+        setting: None,
+        path_in_url: true,
         steps,
         approve: true,
         cancel: Cancel::Never,
@@ -253,28 +257,6 @@ async fn early_end() {
         }
     })
     .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn context_too_small() {
-    let small = Script {
-        window: 512,
-        ..script(vec![])
-    };
-    for protocol in Protocol::BOTH {
-        let mut runs = Runs::of(protocol, &small).await;
-        let issue = "#495: the local API never asks the server for its window";
-        assert_eq!(runs.tui.run.requests.len(), 0);
-        assert_eq!(runs.api.requests.len(), 1, "{issue}");
-        let error = &document(&runs.tui.run.envelopes).last_error.unwrap();
-        assert!(error.message.starts_with("context_too_small"), "{error:?}");
-        assert_eq!(*end(&mut runs.api.envelopes), "completed", "{issue}");
-        assert_eq!(*end(&mut runs.tui.run.envelopes), "failed");
-        // It ran another pulse, so only the TUI and headless are left to compare.
-        runs.api.envelopes = runs.tui.run.envelopes.clone();
-        runs.api.requests.clear();
-        runs.agree();
-    }
 }
 
 /// The checks must find one wrong name in any place that carries one.
