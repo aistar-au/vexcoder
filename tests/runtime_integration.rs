@@ -186,8 +186,8 @@ async fn corrected_arguments() {
             _ => None,
         });
         assert_eq!(call, Some(&used));
-        let issue = "#449, #495: the TUI keeps the arguments as the model wrote them";
-        runs.tui.arguments = vec![(sent.clone(), issue)];
+        // `agree` compares what the TUI shows with this document.
+        assert_ne!(call, Some(&sent));
     })
     .await;
 }

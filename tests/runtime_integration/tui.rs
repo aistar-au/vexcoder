@@ -3,7 +3,6 @@
 use super::api::TASK_ID;
 use super::provider::{Protocol, Provider};
 use super::surfaces::{Cancel, LIMIT, Run, Script, TASK, Workspace};
-use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use vexcoder::app::{TaskLayoutState, TaskState, TuiMode, build_facade_runtime, build_runtime};
@@ -112,8 +111,6 @@ pub struct Tui {
     pub saved: TaskState,
     /// The only place where the TUI shows the arguments of a call.
     pub layout: TaskLayoutState,
-    /// Known wrong arguments, in the order of the calls, with their issue.
-    pub arguments: Vec<(Value, &'static str)>,
     /// Text that a failed pulse showed before its error.
     pub said: &'static str,
 }
@@ -153,7 +150,6 @@ pub async fn tui(protocol: Protocol, script: &Script) -> Tui {
         run: space.finish(envelopes),
         saved: TaskState::load_from_search_dirs_from(space.dir.path(), &id).unwrap(),
         layout: tui.task_layout_state().unwrap(),
-        arguments: Vec::new(),
         said: "",
     }
 }

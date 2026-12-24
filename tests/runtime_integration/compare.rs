@@ -119,12 +119,9 @@ impl Runs {
             })
             .collect();
         assert_eq!(shown.len(), calls.len());
-        for (index, (shown, (name, input))) in shown.iter().zip(calls).enumerate() {
+        for (shown, (name, input)) in shown.iter().zip(calls) {
             let shown = shown.strip_prefix(&format!("Tool: {name}\nInput:\n"));
-            let mut shown: Value = serde_json::from_str(shown.unwrap()).unwrap();
-            if let Some((now, issue)) = self.tui.arguments.get(index) {
-                known(&mut shown, now.clone(), input.clone(), issue);
-            }
+            let shown: Value = serde_json::from_str(shown.unwrap()).unwrap();
             assert_eq!(shown, *input, "TUI arguments");
         }
     }

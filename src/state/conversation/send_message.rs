@@ -477,7 +477,15 @@ impl ConversationManager {
                     if let Some(reason) = refusal {
                         refused_arguments.insert(id.clone(), reason);
                     }
-                    // The document keeps what the tool receives, however it was written.
+                    // Every document keeps what the tool receives, however it was written.
+                    emit_stream_update(
+                        stream_delta_tx,
+                        ConversationStreamUpdate::ToolCallArgumentsUpdated {
+                            tool_call_id: id.clone(),
+                            tool_name: None,
+                            arguments: input.clone(),
+                        },
+                    );
                     self.apply_doc_delta(RuntimeSignal::ToolCallArgumentsDelta {
                         tool_call_id: id.clone(),
                         tool_name: None,
