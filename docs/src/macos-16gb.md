@@ -142,7 +142,50 @@ Restart the server with another size. `vex` uses it from the next start on.
 
 Measured on Linux with the 30B file. On 16 GB keep 8,192 until step 6 shows no swap. With 32 GB or more, start with 32,768.
 
-## 8. Stop
+## 8. The same coding tasks on other hardware
+
+The records in this repository come from Linux without a graphics processor. This step runs the same tasks on your machine. Between two setups only the options of the server differ, so a different result comes from the hardware and not from `vex`.
+
+Stop the server of step 3 first. The script starts its own.
+
+```bash
+export SERVER="$(command -v "$SERVER_BIN")"
+export MODEL="$HOME/path/to/model.gguf"
+LIVE=tests/fixtures/runtime_contract/inference/live
+cargo build --release
+```
+
+One short task on each setup. The number is how many layers the graphics processor gets:
+
+```bash
+$LIVE/hardware.sh ~/vex-runs/cpu cpu "edit chat 1" "edit messages 1"
+```
+
+```bash
+$LIVE/hardware.sh ~/vex-runs/layers-2 2 "edit chat 1" "edit messages 1"
+```
+
+```bash
+$LIVE/hardware.sh ~/vex-runs/all all "edit chat 1" "edit messages 1"
+```
+
+Then the tasks that show more, with the setup that worked:
+
+```bash
+$LIVE/hardware.sh ~/vex-runs/layers-2 2 "broken chat 1" "same chat 1" "fix chat 1" "fix messages 1"
+```
+
+Each run ends with one line. `[]` is a passed run, every other entry names a cause. A failed run is a result too. Pack everything for a review:
+
+```bash
+tar -czf ~/vex-runs.tgz -C ~ vex-runs
+```
+
+`setup.txt` has the commit, the options and the SHA-256 of program, model and server. The records hold the tasks and the answers of the model, and paths of temporary folders. Keep the same model for all setups. A smaller model may fail tasks that a larger one passes, and that says nothing about the hardware.
+
+**Memory.** The script shows the memory of the server process and the swap before and after. Swap that grows makes the times useless, not the verdicts.
+
+## 9. Stop
 
 Press Control-C in the server's window. The model stays in the download cache.
 

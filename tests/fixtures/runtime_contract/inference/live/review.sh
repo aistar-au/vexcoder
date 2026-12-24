@@ -22,8 +22,14 @@ for results in "$@"; do
     mkdir -p "$out/$name/runs/${run%-*}"
     cp "$out/$name/flat/$file" "$out/$name/runs/${run%-*}/${run##*-}.record.json"
   done
-  [ ! -e "$results/verdicts-compressed.json" ] || cp "$results/verdicts-compressed.json" "$out/$name/flat/verdicts.json"
-  [ ! -e "$results/verdicts.json" ] || cp "$results/verdicts.json" "$out/$name/flat/verdicts.json"
+  python3 - "$results" "$out/$name/flat/verdicts.json" <<'P'
+import glob, json, sys
+found = {}
+for name in glob.glob(sys.argv[1] + "/verdicts*.json"):
+    found.update(json.load(open(name)))
+if found:
+    json.dump(found, open(sys.argv[2], "w"), indent=1)
+P
   echo "== $name"
   (cd "$out/$name/flat" && awk '!/as recorded/ {print $1 "  " $2}' "$results/records.sha256" | sha256sum --check --quiet --ignore-missing && echo "sums are right")
   python3 "$here/scenes.py" table "$out/$name"/runs/* > "$out/$name/table.txt" 2>&1 || true

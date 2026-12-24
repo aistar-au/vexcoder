@@ -19,10 +19,12 @@ $R/review.sh /tmp/review $R/results/cf25281 $R/results/3d71415 $R/results/3d7141
 
 It compares the SHA-256 sums and judges each run again. **Failed runs are part of the result:** the column `causes` names why.
 
-The second judge is written in Rust and shares no code with the first one. It needs a folder that has a `verdicts.json`, and says whether its verdicts are the published ones:
+The second judge is written in Rust and shares no code with the first one. It says whether its verdicts are the published ones. The folders of machine 3 have no file with verdicts yet, so there only the first judge runs.
 
 ```bash
-VEX_LIVE_RESULTS=/tmp/review/3d71415-pairs-12/flat cargo test --test runtime_integration every_record_has
+for name in cf25281 3d71415 3d71415-pairs-12 3d71415-pairs-24 3d71415-rounds-24 3d71415-again; do
+  VEX_LIVE_RESULTS=/tmp/review/$name/flat cargo test --quiet --test runtime_integration every_record_has
+done
 ```
 
 ## What should come out

@@ -124,6 +124,23 @@ async fn equal_results_of_different_commands() {
     accepted_only_when_whole("same", 4, "Inference").await;
 }
 
+/// A recorded run read the file with a command, which puts no numbers in front of the lines.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn lines_that_a_command_printed() {
+    for protocol in Protocol::BOTH {
+        for (file, causes) in [("marks.txt", vec![]), ("mark.py", vec!["Inference"])] {
+            let mut steps = good("same");
+            steps[4] = one("run_command", json!({"command": "cat", "args": [file]}));
+            assert_eq!(
+                play("same", protocol, steps).await,
+                causes,
+                "{protocol:?} {file}"
+            );
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failing_test_with_two_causes() {
     for name in ["fix", "correct"] {
