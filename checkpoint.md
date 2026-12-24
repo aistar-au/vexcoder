@@ -134,3 +134,10 @@
 - Machine 3: memory table in `277fba2`, compared with the raw logs, equal.
 - Running here: integrated program of `88105d6` (`bin/vex-one`, `e572e658...`), folder `live/one`: `fix` 1, `survey` 1, `cut` 2, both protocols each. Command: `bash live/run.sh $S/live/one $S/live/tool2 $S/live/one/out "fix chat 1" ...`; finished runs are skipped.
 - No new run after 21:00 UTC.
+
+## 20:04 UTC, integrated program with 24 rounds
+
+- Pass: machine 2 `fix` 3 messages, `survey` 5 both, `survey` 3 chat. Machine 3 `same` 1 and `reread` 1 both, `cut` 1 chat. Machine 1 `fix` 1 both.
+- **Fail: `cut` 1 messages (machine 3), cause Inference.** File right, call ran once. The final answer repeated the file and reached the 800 tokens of this scene. Ends as failed, as REF-05 3.2 says. Not repeated.
+- Decision for the user: a cut final answer after finished work gets no second request.
+- The user has the Mac guide (chat, 19:48) and may send `vex-runs.tgz`.
