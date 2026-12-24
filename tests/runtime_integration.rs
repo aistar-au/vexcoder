@@ -24,6 +24,8 @@ mod error_codes;
 mod hooks;
 #[path = "runtime_integration/provider.rs"]
 mod provider;
+#[path = "runtime_integration/provider_results.rs"]
+mod provider_results;
 #[path = "runtime_integration/surfaces.rs"]
 mod surfaces;
 #[path = "runtime_integration/tui.rs"]

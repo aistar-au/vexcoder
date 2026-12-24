@@ -44,6 +44,9 @@ pub enum End {
 pub enum Step {
     /// The provider's own ID, the tool and the text of its arguments.
     Answer(Vec<(&'static str, &'static str, String)>, End),
+    /// A call that the provider ran itself, and its result for the call with this ID. Only the
+    /// messages protocol has such results.
+    Ran(&'static str, &'static str),
     /// Headers and then nothing, until the client goes away.
     Silent,
 }
@@ -125,6 +128,7 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
             let silent = Body::from_stream(first.chain(futures::stream::pending()));
             return (StatusCode::OK, head, silent).into_response();
         }
+        Some(Step::Ran(call, result_for)) => message_start() + &ran(call, result_for),
         Some(Step::Answer(calls, end)) => match script.protocol {
             Protocol::ChatCompat => chat_calls(&calls, end),
             Protocol::MessagesV1 => messages_calls(&calls, end),
@@ -215,4 +219,20 @@ fn messages_calls(calls: &[(&str, &str, String)], end: End) -> String {
         End::Limit => out + &message_end("max_tokens"),
         End::Lost => out,
     }
+}
+
+fn ran(call: &str, result_for: &str) -> String {
+    let (tool, start) = ("tool_use", "content_block_start");
+    let input = json!({"path": "in.txt"});
+    let blocks = [
+        json!({"type": tool, "id": call, "name": "read_file", "input": input}),
+        json!({"type": "tool_result", "tool_use_id": result_for, "content": "alpha", "is_error": false}),
+        json!({"type": "text", "text": "finished"}),
+    ];
+    let block = |(index, block)| {
+        event(json!({"type": start, "index": index, "content_block": block}))
+            + &event(json!({"type": "content_block_stop", "index": index}))
+    };
+    let blocks: String = blocks.into_iter().enumerate().map(block).collect();
+    blocks + &message_end("end_turn")
 }
