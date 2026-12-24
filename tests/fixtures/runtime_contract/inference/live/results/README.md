@@ -20,3 +20,8 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `3d71415` | fix, chat and messages | Passed. 9 requests, largest prompt 6,423, nothing removed. The corrections since `9ddc6c2` were not reached |
 | `3d71415` | survey, chat and messages | Passed. Four results were removed before the last request and not read again |
 | `3d71415` | same, chat and messages | Passed. Four commands with the same empty output, each ran once. `changed_files` at the end of the pulse is empty, although the commands wrote a file |
+| `3d71415` | correct, chat and messages | Passed. Five results were removed at 6,297 tokens, between the two changes, and not read again. 10 rounds of 12 |
+| `3d71415` | edit, chat and messages | Passed |
+| `3d71415` | broken, chat and messages | Passed. The incomplete change was refused before the approval, and the model made it again |
+
+With seed 1 the two protocols made the same calls in each scene. Twelve runs are therefore six cases, each over two protocols. The corrections for calls after the round limit, for `write_file` on a file that exists and for the note about removed commands were not reached.

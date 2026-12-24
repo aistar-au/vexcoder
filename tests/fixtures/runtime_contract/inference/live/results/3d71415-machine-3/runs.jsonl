@@ -4,3 +4,9 @@
 {"scene":"survey","protocol":"messages","seed":1,"recorder_exit":0,"seconds":428,"peak_mib":13522,"private_mib":954,"disk_read_mib":2157,"load_before":4.04}
 {"scene":"same","protocol":"chat","seed":1,"recorder_exit":0,"seconds":216,"peak_mib":13522,"private_mib":950,"disk_read_mib":2337,"load_before":4.08}
 {"scene":"same","protocol":"messages","seed":1,"recorder_exit":0,"seconds":212,"peak_mib":13522,"private_mib":950,"disk_read_mib":3553,"load_before":3.84}
+{"scene":"correct","protocol":"chat","seed":1,"recorder_exit":0,"seconds":582,"peak_mib":13514,"private_mib":955,"disk_read_mib":4736,"load_before":3.60}
+{"scene":"correct","protocol":"messages","seed":1,"recorder_exit":0,"seconds":528,"peak_mib":13522,"private_mib":954,"disk_read_mib":5104,"load_before":3.85}
+{"scene":"edit","protocol":"chat","seed":1,"recorder_exit":0,"seconds":174,"peak_mib":13522,"private_mib":926,"disk_read_mib":3316,"load_before":3.87}
+{"scene":"edit","protocol":"messages","seed":1,"recorder_exit":0,"seconds":177,"peak_mib":13522,"private_mib":926,"disk_read_mib":302,"load_before":3.96}
+{"scene":"broken","protocol":"chat","seed":1,"recorder_exit":0,"seconds":203,"peak_mib":13460,"private_mib":928,"disk_read_mib":5047,"load_before":3.74}
+{"scene":"broken","protocol":"messages","seed":1,"recorder_exit":0,"seconds":184,"peak_mib":13499,"private_mib":928,"disk_read_mib":459,"load_before":3.73}
