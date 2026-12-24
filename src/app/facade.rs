@@ -78,6 +78,21 @@ pub fn build_facade_runtime<M: RuntimeMode>(
     Ok((runtime, ctx, bootstrap))
 }
 
+/// Runs a built runtime to its end. Every surface starts here, so each asks the server for its
+/// window first.
+pub async fn run_facade_runtime<M, F>(
+    runtime: &mut Runtime<M>,
+    ctx: &mut RuntimeContext,
+    frontend: &mut F,
+) where
+    M: RuntimeMode,
+    F: FrontendAdapter<M>,
+{
+    ctx.populate_local_server_info().await;
+    runtime.run(frontend, ctx).await;
+    ctx.shutdown_resources().await;
+}
+
 pub async fn execute_facade_runtime<M, F>(
     config: &Config,
     mode: M,
@@ -88,8 +103,7 @@ where
     F: FrontendAdapter<M>,
 {
     let (mut runtime, mut ctx, bootstrap) = build_facade_runtime(config, mode)?;
-    runtime.run(frontend, &mut ctx).await;
-    ctx.shutdown_resources().await;
+    run_facade_runtime(&mut runtime, &mut ctx, frontend).await;
     Ok(bootstrap)
 }
 
@@ -105,8 +119,6 @@ where
         Some(state) => build_runtime_with_resume(config, state)?,
         None => build_runtime(config)?,
     };
-    ctx.populate_local_server_info().await;
-    runtime.run(frontend, &mut ctx).await;
-    ctx.shutdown_resources().await;
+    run_facade_runtime(&mut runtime, &mut ctx, frontend).await;
     Ok(())
 }

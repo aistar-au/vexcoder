@@ -18,6 +18,8 @@ mod compare;
 mod corrections;
 #[path = "runtime_integration/envelopes.rs"]
 mod envelopes;
+#[path = "runtime_integration/hooks.rs"]
+mod hooks;
 #[path = "runtime_integration/provider.rs"]
 mod provider;
 #[path = "runtime_integration/surfaces.rs"]
@@ -262,20 +264,15 @@ async fn context_too_small() {
         window: 512,
         ..script(vec![])
     };
-    for protocol in Protocol::BOTH {
-        let mut runs = Runs::of(protocol, &small).await;
-        let issue = "#495: the local API never asks the server for its window";
-        assert_eq!(runs.tui.run.requests.len(), 0);
-        assert_eq!(runs.api.requests.len(), 1, "{issue}");
-        let error = &document(&runs.tui.run.envelopes).last_error.unwrap();
-        assert!(error.message.starts_with("context_too_small"), "{error:?}");
-        assert_eq!(*end(&mut runs.api.envelopes), "completed", "{issue}");
-        assert_eq!(*end(&mut runs.tui.run.envelopes), "failed");
-        // It ran another pulse, so only the TUI and headless are left to compare.
-        runs.api.envelopes = runs.tui.run.envelopes.clone();
-        runs.api.requests.clear();
-        runs.agree();
-    }
+    row(small, |runs| {
+        for run in [&mut runs.tui.run, &mut runs.api] {
+            assert_eq!(run.requests.len(), 0);
+            let error = document(&run.envelopes).last_error.unwrap();
+            assert!(error.message.starts_with("context_too_small"), "{error:?}");
+            assert_eq!(*end(&mut run.envelopes), "failed");
+        }
+    })
+    .await;
 }
 
 /// The checks must find one wrong name in any place that carries one.

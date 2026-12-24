@@ -75,7 +75,7 @@ pub(crate) mod util;
 pub use self::errors::{AppError, AppResult};
 pub use self::facade::{
     FacadeBootstrap, build_facade_client, build_facade_runtime, execute_facade_runtime,
-    run_tui_session,
+    run_facade_runtime, run_tui_session,
 };
 pub use self::runtime_build::{build_runtime, build_runtime_with_resume};
 pub use self::subtask_orchestrator::{JoinOutcome, SubtaskOrchestrator, TeamDecomposition};
