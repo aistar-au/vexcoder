@@ -51,7 +51,7 @@
 - Found, open, no defect of correctness: codebase_search ranks common words as high as a rare name (30 hits without VEX_MAX_TOOL_ROUNDS in survey 2), and of its 10 hits only the first two and the last fit into one result of 2,500 characters.
 - ROUND LIMIT, a decision for the user: fix chat 3 with 3d71415 passes, but it used all 12 rounds and the last three made progress (second edit, a refused command, the right test run). The margin was zero. Recommended: 24 for local models too, as for others; one constant in history.rs and an amendment of ADR-023. The rule against three rounds without progress stays. Not changed, because it doubles the longest time of a pulse on a slow machine. VEX_MAX_TOOL_ROUNDS sets it today.
 - First live run with the corrected note about a removed command: fix chat 3 (report of machine 3).
-- Machine 2: FINAL CANDIDATE 4d784a3e189c9a6e3adf9d5d60a8f521ea37f828 on claude/ref05-one-path (all corrections joined, 1,076 tests pass, only the signing test fails; its report). Not pushed, its push question is open; the user has the bundle (SHA-256 c7b560b5...). 137ddd1 passed 16 of 16 live. Program 4d784a3, seed 1: SEED 1 COMPLETE, 16 of 16 pass on both protocols (its report; Rust judge all 16, Python judge the first 12). Seed 3 runs: fix, survey first. correct messages used all 12 rounds, the passing test was in round 12.
+- Machine 2: FINAL CANDIDATE 4d784a3e189c9a6e3adf9d5d60a8f521ea37f828 on claude/ref05-one-path (all corrections joined, 1,076 tests pass, only the signing test fails; its report). Not pushed, its push question is open; the user has the bundle (SHA-256 c7b560b5...). 137ddd1 passed 16 of 16 live. Program 4d784a3, seed 1: SEED 1 COMPLETE, 16 of 16 pass on both protocols (its report; Rust judge all 16, Python judge the first 12). SEED 3: fix and survey pass on both protocols, 20 of 20 final runs, both judges (its report). Three of the 20 used all 12 rounds and needed the last. Then seed 3: cut, correct, broken, edit, same, reread, then seed 2. correct messages used all 12 rounds, the passing test was in round 12.
 - Branch claude/ref05-stack-3-recovery, pushed at b585cae, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
 - Outstanding: seeds 2 and 3, joined program, final matrix, REF-05 text, published records with verdicts.
 - Next: S/both.sh judges all records of 3d71415 with both judges; live table for REF-05 3.1 from collect.py.
@@ -70,7 +70,7 @@
 | 8 Admission with the window of the server | Shown (B21 is corrected there) |
 | 9 No false repetition, no double execution | Shown |
 | 10 Authoritative end | Shown for TUI and local API. Not for headless: round limit and cancel |
-| 11 Live tasks on both protocols | Shown for seed 1: 16 of 16 with the final program. Seed 3 running |
+| 11 Live tasks on both protocols | Shown: 20 of 20 with the final program, seed 1 complete, seed 3 fix and survey |
 | 12 Safe CPU configuration | Shown on Linux x86 only |
 | 13 Rust regressions, hosted gates | 1,076 pass, 1 signing failure. Hosted CI, nextest, Windows: not shown |
 | 14 Receipts published | 3d71415 yes. Joined program not yet |
