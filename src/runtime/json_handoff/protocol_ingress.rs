@@ -1,5 +1,6 @@
 use super::TokenUsageEnvelope;
 use super::derived::empty_json_object;
+use super::tool_calls::{Added, ArgumentText, MAX_ARGUMENT_BYTES};
 use super::{PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal};
 use crate::api::stream::chat_compat::{
     ChatCompatChoice, ChatCompatChunk, ChatCompatDelta, ChatCompatFunctionArguments,
@@ -33,7 +34,7 @@ pub(super) struct ProtocolIngressState {
     answer_ended: bool,
     held_tagged_calls: Vec<(String, serde_json::Value, bool)>,
     /// Blocks that repeat a call ID of this answer: block, ID, arguments. They never start.
-    repeated_calls: BTreeMap<usize, (String, String)>,
+    repeated_calls: BTreeMap<usize, (String, ArgumentText)>,
 }
 
 /// Start of the identifier of every call that the model wrote as text.
@@ -182,12 +183,28 @@ impl RuntimeEnvelopeNormalizer {
         for (name, input, typed) in std::mem::take(&mut self.protocol_ingress.held_tagged_calls) {
             envelopes.extend(self.emit_tagged_tool_call_from_text(name, input, typed));
         }
+        let open_blocks = std::mem::take(&mut self.protocol_ingress.open_blocks);
+        for index in open_blocks {
+            let is_call = self.streaming_tool_call_blocks.contains_key(&index);
+            let closed =
+                self.normalize_ui_update(&super::UiUpdate::StreamBlockComplete { index }, None);
+            let reported =
+                |item: &RuntimeEnvelope| matches!(item.signal, RuntimeSignal::Error { .. });
+            if is_call && !closed.iter().any(reported) {
+                envelopes.push(self.incomplete_arguments("The block of a tool call did not close"));
+            }
+            envelopes.extend(closed);
+        }
         for (_, (id, sent)) in std::mem::take(&mut self.protocol_ingress.repeated_calls) {
-            let parse = |raw: &str| serde_json::from_str::<serde_json::Value>(raw).ok();
-            let same = self
-                .pending_tool_calls
-                .get(&id)
-                .is_some_and(|first| parse(&first.raw_arguments) == parse(&sent));
+            let first = self.pending_tool_calls.get(&id);
+            let same = match &sent {
+                // The limit was already reported.
+                ArgumentText::TooLarge => true,
+                sent if sent.is_empty() => {
+                    first.is_some_and(|first| first.arguments == empty_json_object())
+                }
+                sent => first.is_some_and(|first| sent.parse().as_ref() == Some(&first.arguments)),
+            };
             if !same {
                 envelopes.push(self.emit_protocol_ingress_error(
                     "conflicting_call_id".into(),
@@ -200,13 +217,6 @@ impl RuntimeEnvelopeNormalizer {
                 "incomplete_stream".into(),
                 "The connection ended before the answer did".into(),
             ));
-        }
-
-        let open_blocks = std::mem::take(&mut self.protocol_ingress.open_blocks);
-        for index in open_blocks {
-            envelopes.extend(
-                self.normalize_ui_update(&super::UiUpdate::StreamBlockComplete { index }, None),
-            );
         }
 
         let usage = self.protocol_ingress.usage.take();
@@ -387,13 +397,9 @@ impl RuntimeEnvelopeNormalizer {
         if let ProviderContentBlock::ToolUse { id, input, .. } = &content_block
             && self.pending_tool_calls.contains_key(id.as_str())
         {
-            let sent = match input.as_object() {
-                Some(fields) if !fields.is_empty() => input.to_string(),
-                _ => String::new(),
-            };
             self.protocol_ingress
                 .repeated_calls
-                .insert(index, (id.clone(), sent));
+                .insert(index, (id.clone(), ArgumentText::from_start(input)));
             return envelopes;
         }
         match &content_block {
@@ -507,8 +513,10 @@ impl RuntimeEnvelopeNormalizer {
         }
 
         if let Some((_, sent)) = self.protocol_ingress.repeated_calls.get_mut(&index) {
-            sent.push_str(&delta);
-            return Vec::new();
+            return match sent.push(&delta) {
+                Added::PassedLimit => vec![self.arguments_too_large()],
+                Added::Kept | Added::Ignored => Vec::new(),
+            };
         }
 
         let mut envelopes = self.ensure_protocol_ingress_turn_started();
@@ -614,6 +622,9 @@ impl RuntimeEnvelopeNormalizer {
                 "suppressing tagged XML tool call — native tool_calls already received this turn"
             );
             return Vec::new();
+        }
+        if input.to_string().len() > MAX_ARGUMENT_BYTES {
+            return vec![self.arguments_too_large()];
         }
 
         let index = self.protocol_ingress.next_tagged_tool_block_index;
@@ -916,6 +927,13 @@ impl RuntimeEnvelopeNormalizer {
                 }
             }
 
+            if state.name.is_empty() && state.pending_arguments.len() > MAX_ARGUMENT_BYTES {
+                state.pending_arguments = String::new();
+                state.lifecycle = ToolCallLifecycle::Closed;
+                envelopes.push(self.arguments_too_large());
+                return envelopes;
+            }
+
             let start_block = (state.lifecycle == ToolCallLifecycle::Discovered
                 && !state.name.is_empty())
             .then(|| {
@@ -1008,20 +1026,6 @@ impl RuntimeEnvelopeNormalizer {
 
         let mut envelopes = Vec::new();
         for index in to_close {
-            if let Some(runtime_id) = self.streaming_tool_call_blocks.get(&index)
-                && let Some(pending) = self
-                    .pending_tool_calls
-                    .values()
-                    .find(|call| &call.runtime_id == runtime_id)
-                && !pending.raw_arguments.is_empty()
-                && !serde_json::from_str::<serde_json::Value>(&pending.raw_arguments)
-                    .is_ok_and(|v| v.is_object())
-            {
-                envelopes.push(self.emit_protocol_ingress_error(
-                    "incomplete_tool_arguments".into(),
-                    "Tool arguments did not form an object".into(),
-                ));
-            }
             tracing::debug!(
                 target: "vex::protocol",
                 index,
