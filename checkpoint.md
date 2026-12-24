@@ -11,8 +11,8 @@
 - Finished live records, vex-cf25281 with the corrected recorder: cut seed 1 passes on both protocols (live/cf25281/out-tool2).
 - Finished live record, vex-3d71415: cut seed 1 passes on both protocols (live/3d71415/out/cut-1).
 - Machine 3, vex-9ddc6c2: fix messages seed 1 passes, fix chat seed 1 fails (also with 48a2aa6).
-- Running since 12:31: live/queue3.sh (vex-3d71415: reread and cut, seeds 2 and 3, both protocols).
-  To resume: bash S/live/queue3.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops it after the current run)
+- Running: live/queue3.sh (last run: cut messages 3), then live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
+  To resume: bash S/live/queue3.sh; bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
 - Machine 3, vex-3d71415: seed 1 complete, 12 of 12 pass, records on claude/ref05-equal-events, results/3d71415-machine-3. Since 12:49: seed 2 of all six scenes, fix first, then seed 3.
 - Tracker with 3d71415: 14 of 14 pass with seed 1, each record accepted by the Python and the Rust judge. reread also passes with vex-cf25281, so it does not tell the two apart.
 - To publish at the end: results/3d71415, reread and same as plain records for the Rust test, the others as gz.
