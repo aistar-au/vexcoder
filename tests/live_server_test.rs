@@ -111,6 +111,8 @@ macro_rules! require_live_server {
     };
 }
 
+#[path = "live_server_test/argument_limit.rs"]
+mod argument_limit;
 #[path = "live_server_test/logging.rs"]
 mod logging;
 #[path = "live_server_test/protocol.rs"]

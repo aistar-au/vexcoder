@@ -20,7 +20,9 @@ fn new_call_id() -> ToolCallId {
     format!("tx_{}", uuid::Uuid::new_v4().simple())
 }
 
-/// The most bytes that the arguments of one call may have.
+/// The most bytes that the JSON text of one call's arguments may have, together with its names,
+/// quotation marks and escapes. It is counted in UTF-8 after the frames are decoded and before the
+/// text is parsed, so it is neither the size in the frames nor the size of the parsed values.
 pub(super) const MAX_ARGUMENT_BYTES: usize = 1_048_576;
 
 #[cfg(test)]
