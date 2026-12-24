@@ -25,6 +25,7 @@
 - 24 ROUNDS: fix chat 3 PASSES (775 s, 11 rounds, so the limit did not matter in this run).
 - vex-cf25281, correct chat 2: FAILS (556 s, 13 requests), admission, refused as read-only.
 - Machine 3 next: slots and --cpu-moe, then fix and survey with seeds 4 and 5, 12 rounds against 24, matched.
+- Slots measured by machine 3 (b31ec9e): --ctx-size is the total, one slot stays the setting for 16 GB. --cpu-moe changes nothing without a graphics processor.
 - Running: live/queue6.sh = fix messages 3 with 12 rounds (control on this machine), then fix messages 3 and fix chat 3 with 24 rounds (live/3d71415-r24, the existing setting VEX_MAX_TOOL_ROUNDS), then live/queue5.sh (vex-cf25281: fix and correct, chat, seeds 2 and 3). Resume: bash S/live/queue6.sh
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
