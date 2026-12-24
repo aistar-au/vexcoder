@@ -19,6 +19,7 @@ mod tool_calls;
 use self::derived::{DerivedTurnState, turn_tokens_from_usage};
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::ProtocolIngressState;
+pub(crate) use self::protocol_ingress::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
 use self::tool_calls::{PendingToolCall, PendingToolCallContext};
 
 const SYNTHETIC_FINAL_TEXT_BLOCK_START: usize = 1_000_000;

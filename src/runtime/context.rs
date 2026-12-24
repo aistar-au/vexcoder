@@ -102,9 +102,7 @@ impl RuntimeContext {
                 (result, turn_tokens)
             });
 
-            let mut textual_block_by_index =
-                std::collections::HashMap::<usize, crate::api::stream::StreamTextNormaliser>::new();
-            let mut normaliser = crate::api::stream::StreamTextNormaliser::new();
+            let mut open_text_blocks = std::collections::BTreeSet::new();
 
             loop {
                 tokio::select! {
@@ -114,7 +112,7 @@ impl RuntimeContext {
                     }
                     update = delta_rx.recv() => {
                         match update {
-                            Some(update) => forward_conversation_update(update, &mut textual_block_by_index, &mut normaliser, &tx),
+                            Some(update) => forward_conversation_update(update, &mut open_text_blocks, &tx),
                             None => break,
                         }
                     }
@@ -126,15 +124,9 @@ impl RuntimeContext {
             let send_result = send_handle.await;
             if send_result.is_ok() {
                 while let Ok(update) = delta_rx.try_recv() {
-                    forward_conversation_update(
-                        update,
-                        &mut textual_block_by_index,
-                        &mut normaliser,
-                        &tx,
-                    );
+                    forward_conversation_update(update, &mut open_text_blocks, &tx);
                 }
-                for (index, mut normaliser) in textual_block_by_index.drain() {
-                    emit_normalised_chunks(normaliser.finish(), Some(index), &tx);
+                for index in open_text_blocks {
                     let _ = tx.send(UiUpdate::StreamBlockComplete { index });
                 }
             }
@@ -233,14 +225,12 @@ impl RuntimeContext {
             (result, patch_applied)
         });
 
-        let mut textual_block_by_index =
-            std::collections::HashMap::<usize, crate::api::stream::StreamTextNormaliser>::new();
-        let mut normaliser = crate::api::stream::StreamTextNormaliser::new();
+        let mut open_text_blocks = std::collections::BTreeSet::new();
         while let Some(update) = delta_rx.recv().await {
-            forward_conversation_update(update, &mut textual_block_by_index, &mut normaliser, &tx);
+            forward_conversation_update(update, &mut open_text_blocks, &tx);
         }
 
-        for (index, _) in textual_block_by_index.drain() {
+        for index in open_text_blocks {
             let _ = tx.send(UiUpdate::StreamBlockComplete { index });
         }
 
@@ -534,64 +524,31 @@ fn estimate_char_count(messages: &[crate::types::ApiMessage]) -> usize {
         .sum()
 }
 
+/// Passes text on as it is. Calls written in it were already taken out at the ingress.
 fn forward_conversation_update(
     update: ConversationStreamUpdate,
-    textual_block_by_index: &mut std::collections::HashMap<
-        usize,
-        crate::api::stream::StreamTextNormaliser,
-    >,
-    normaliser: &mut crate::api::stream::StreamTextNormaliser,
+    open_text_blocks: &mut std::collections::BTreeSet<usize>,
     tx: &mpsc::UnboundedSender<UiUpdate>,
 ) {
     match update {
         ConversationStreamUpdate::Delta(text) => {
-            emit_normalised_text(normaliser, &text, tx);
+            let _ = tx.send(UiUpdate::StreamDelta(text));
         }
-        ConversationStreamUpdate::BlockStart { index, block } => match block {
-            StreamBlock::Thinking { content, collapsed } => {
-                textual_block_by_index
-                    .insert(index, crate::api::stream::StreamTextNormaliser::new());
-                let _ = tx.send(UiUpdate::StreamBlockStart {
-                    index,
-                    block: StreamBlock::Thinking {
-                        content: String::new(),
-                        collapsed,
-                    },
-                });
-                if !content.is_empty()
-                    && let Some(block_normaliser) = textual_block_by_index.get_mut(&index)
-                {
-                    emit_normalised_block_text(block_normaliser, index, &content, tx);
+        ConversationStreamUpdate::BlockStart { index, mut block } => {
+            let text = match &mut block {
+                StreamBlock::Thinking { content, .. } | StreamBlock::FinalText { content } => {
+                    open_text_blocks.insert(index);
+                    std::mem::take(content)
                 }
+                _ => String::new(),
+            };
+            let _ = tx.send(UiUpdate::StreamBlockStart { index, block });
+            if !text.is_empty() {
+                let _ = tx.send(UiUpdate::StreamBlockDelta { index, delta: text });
             }
-            StreamBlock::FinalText { content } => {
-                textual_block_by_index
-                    .insert(index, crate::api::stream::StreamTextNormaliser::new());
-                let _ = tx.send(UiUpdate::StreamBlockStart {
-                    index,
-                    block: StreamBlock::FinalText {
-                        content: String::new(),
-                    },
-                });
-                if !content.is_empty()
-                    && let Some(block_normaliser) = textual_block_by_index.get_mut(&index)
-                {
-                    emit_normalised_block_text(block_normaliser, index, &content, tx);
-                }
-            }
-            other => {
-                let _ = tx.send(UiUpdate::StreamBlockStart {
-                    index,
-                    block: other,
-                });
-            }
-        },
+        }
         ConversationStreamUpdate::BlockDelta { index, delta } => {
-            if let Some(block_normaliser) = textual_block_by_index.get_mut(&index) {
-                emit_normalised_block_text(block_normaliser, index, &delta, tx);
-            } else {
-                let _ = tx.send(UiUpdate::StreamBlockDelta { index, delta });
-            }
+            let _ = tx.send(UiUpdate::StreamBlockDelta { index, delta });
         }
         ConversationStreamUpdate::ToolCallArgumentsUpdated {
             tool_call_id,
@@ -605,9 +562,7 @@ fn forward_conversation_update(
             });
         }
         ConversationStreamUpdate::BlockComplete { index } => {
-            if let Some(mut normaliser) = textual_block_by_index.remove(&index) {
-                emit_normalised_chunks(normaliser.finish(), Some(index), tx);
-            }
+            open_text_blocks.remove(&index);
             let _ = tx.send(UiUpdate::StreamBlockComplete { index });
         }
         ConversationStreamUpdate::ToolApprovalRequest(request) => {
@@ -648,43 +603,6 @@ fn forward_conversation_update(
 
         ConversationStreamUpdate::StreamError(msg) => {
             let _ = tx.send(UiUpdate::Error(msg));
-        }
-    }
-}
-
-fn emit_normalised_text(
-    normaliser: &mut crate::api::stream::StreamTextNormaliser,
-    text: &str,
-    tx: &mpsc::UnboundedSender<UiUpdate>,
-) {
-    emit_normalised_chunks(normaliser.normalise(text), None, tx);
-}
-
-fn emit_normalised_block_text(
-    normaliser: &mut crate::api::stream::StreamTextNormaliser,
-    index: usize,
-    text: &str,
-    tx: &mpsc::UnboundedSender<UiUpdate>,
-) {
-    emit_normalised_chunks(normaliser.normalise(text), Some(index), tx);
-}
-
-fn emit_normalised_chunks(
-    chunks: Vec<crate::api::stream::NormalisedChunk>,
-    block_index: Option<usize>,
-    tx: &mpsc::UnboundedSender<UiUpdate>,
-) {
-    use crate::api::stream::NormalisedChunk;
-    for chunk in chunks {
-        match chunk {
-            NormalisedChunk::Text(text) => {
-                if let Some(index) = block_index {
-                    let _ = tx.send(UiUpdate::StreamBlockDelta { index, delta: text });
-                } else {
-                    let _ = tx.send(UiUpdate::StreamDelta(text));
-                }
-            }
-            NormalisedChunk::TaggedToolCall { .. } => {}
         }
     }
 }

@@ -26,6 +26,12 @@ pub(crate) fn builtin_tool_summaries() -> Vec<ToolSummary> {
     summaries
 }
 
+/// Name and argument schema of every built-in tool.
+pub(crate) fn builtin_tool_schemas() -> impl Iterator<Item = (String, Value)> {
+    let entries = tool_definitions().as_array().into_iter().flatten();
+    entries.filter_map(|tool| Some((tool["name"].as_str()?.into(), tool["input_schema"].clone())))
+}
+
 pub(super) fn tool_definitions() -> &'static Value {
     static TOOL_DEFINITIONS: OnceLock<Value> = OnceLock::new();
 

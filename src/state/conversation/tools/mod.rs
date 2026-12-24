@@ -192,11 +192,7 @@ impl ConversationManager {
 
         let primary_path = input
             .get("path")
-            .or_else(|| input.get("file_path"))
-            .or_else(|| input.get("file"))
-            .or_else(|| input.get("filename"))
             .or_else(|| input.get("old_path"))
-            .or_else(|| input.get("from"))
             .and_then(|value| value.as_str())
             .unwrap_or("");
         let runner = DefaultCommandRunner::new();
@@ -282,11 +278,7 @@ impl ConversationManager {
 
         let primary_path = input
             .get("path")
-            .or_else(|| input.get("file_path"))
-            .or_else(|| input.get("file"))
-            .or_else(|| input.get("filename"))
             .or_else(|| input.get("old_path"))
-            .or_else(|| input.get("from"))
             .and_then(|v| v.as_str())
             .unwrap_or("");
 
@@ -412,6 +404,45 @@ fn normalize_shell_tool_alias(name: &str) -> &str {
     }
 }
 
+/// What `run_command` is asked to start. Read before the approval and again to start it.
+struct ProgramCall<'a> {
+    program: &'a str,
+    args: Vec<String>,
+    shell: bool,
+}
+
+impl<'a> ProgramCall<'a> {
+    fn read(input: &'a serde_json::Value) -> Result<Self> {
+        let program = required_tool_string(input, "run_command", "command")?;
+        let shell = match input.get("shell") {
+            None => false,
+            Some(value) => value
+                .as_bool()
+                .context("run_command needs \"shell\" as true or false")?,
+        };
+        let args = match input.get("args") {
+            None => None,
+            Some(value) => Some(
+                serde_json::from_value::<Vec<String>>(value.clone())
+                    .context("run_command needs \"args\" as a list of texts")?,
+            ),
+        };
+        if shell && args.is_some() {
+            bail!("run_command takes \"args\" or \"shell\", not both");
+        }
+        if !shell && args.is_none() && program.contains(char::is_whitespace) {
+            bail!(
+                "\"{program}\" is not a program name. Send the program as \"command\" and the rest as \"args\", or set \"shell\" to true"
+            );
+        }
+        Ok(Self {
+            program,
+            args: args.unwrap_or_default(),
+            shell,
+        })
+    }
+}
+
 async fn execute_run_command_tool(
     tool_operator: &ToolOperator,
     sandbox: &ConfiguredSandbox,
@@ -419,34 +450,11 @@ async fn execute_run_command_tool(
     tool_timeout: Duration,
     stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
 ) -> Result<String> {
-    let program = required_tool_string_any(
-        input,
-        "run_command",
-        "command",
-        &["command", "program", "cmd"],
-    )?;
-    let shell = match input.get("shell") {
-        None => false,
-        Some(value) => value
-            .as_bool()
-            .context("run_command needs \"shell\" as true or false")?,
-    };
-    let args = match input.get("args") {
-        None => None,
-        Some(value) => Some(
-            serde_json::from_value::<Vec<String>>(value.clone())
-                .context("run_command needs \"args\" as a list of texts")?,
-        ),
-    };
-    if shell && args.is_some() {
-        bail!("run_command takes \"args\" or \"shell\", not both");
-    }
-    if !shell && args.is_none() && program.contains(char::is_whitespace) {
-        bail!(
-            "\"{program}\" is not a program name. Send the program as \"command\" and the rest as \"args\", or set \"shell\" to true"
-        );
-    }
-    let args = args.unwrap_or_default();
+    let ProgramCall {
+        program,
+        args,
+        shell,
+    } = ProgramCall::read(input)?;
     let command = render_command_session_command(program, &args);
     let session_id = RUN_COMMAND_SESSION_IDS.fetch_add(1, Ordering::Relaxed);
 
@@ -602,6 +610,7 @@ fn render_command_session_command(program: &str, args: &[String]) -> String {
     command
 }
 
+pub(crate) mod arguments;
 pub(crate) mod config;
 pub(crate) mod formatting;
 pub(crate) mod index;
@@ -610,6 +619,7 @@ pub(crate) mod routing;
 mod tests;
 pub(crate) mod validation;
 
+pub(crate) use self::arguments::check_arguments;
 pub(crate) use self::formatting::*;
 pub(crate) use self::index::*;
 pub(crate) use self::routing::*;

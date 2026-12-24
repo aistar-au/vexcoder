@@ -9,7 +9,8 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `cases.py` | 47 cases for both protocols. `cuts` ends a stream at every byte. `long` checks long pulses |
 | `fallback.py` | Streams that stop early, and a question that is too long. Prints, does not judge |
 | `results-p00.txt` | P00. **The failures are the defects of the specification, section 1.1** |
-| `results-p05a.txt` | The same runs with P05a. Four cases still fail and belong to P05b |
+| `results-p05a.txt` | The same runs with P05a. Four cases still fail |
+| `results-p05b.txt` | With P05b. All 47 cases pass |
 | `SHA256SUMS` | Checksums |
 
 ## Run
@@ -28,4 +29,8 @@ Needs Python 3.9 or later, Git and `sh`. Exit code 1 means that a case failed. T
 
 - A case that fails stays here. The contract decides what is correct, not the parser.
 - `runs 1 of 0` means: ran once, should not run.
-- P05a adds these cases to the merge checks. The four open ones are listed there by name until P05b is in.
+- Values between tags have no type, so the tool's schema gives them one. JSON keeps its types, also when the model wrote it as text.
+
+## A defect that only these cases found
+
+While P05b was written, one build passed all 939 Rust tests and only 45 of the 47 cases. `tagged text only` failed for both protocols: the runtime gives every call its own identifier, and the mark for "values without a type" was lost there. The Rust test had used a text field, which needs no type. It now covers integer, boolean, string, array and object.

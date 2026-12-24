@@ -60,3 +60,69 @@ async fn plan_05_recorded_write_survives_a_cut_final_answer() -> Result<()> {
     assert_eq!(document.matches("\"tool_call_id\"").count(), 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn plan_05_other_spelling_writes_and_unknown_field_does_not() -> Result<()> {
+    let done = || ended(vec![], "end_turn");
+    for (input, wanted) in [
+        (r#"{"file_path":"a.txt","text":"new"}"#, true),
+        (r#"{"path":"a.txt","content":"new","mode":"append"}"#, false),
+        (r#"{"path":"a.txt","content":7}"#, false),
+    ] {
+        let (dir, _, outcome) =
+            run(vec![ended(call("write_file", input), "tool_use"), done()]).await?;
+        outcome?;
+        assert_eq!(dir.path().join("a.txt").exists(), wanted, "{input}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn plan_05_written_json_keeps_its_types_and_tags_have_none() -> Result<()> {
+    // Field, its type, the value as JSON, and the same characters as text.
+    let kinds = [
+        ("integer", "42", r#""42""#),
+        ("boolean", "false", r#""false""#),
+        ("string", r#""42""#, "42"),
+        ("array", r#"["a"]"#, r#""[\"a\"]""#),
+        ("object", r#"{"a":1}"#, r#""{\"a\":1}""#),
+    ];
+    for (kind, right, wrong) in kinds {
+        let json = |value: &str| {
+            format!(r#"<tool_call>{{"name":"mcp.a.b","arguments":{{"v":{value}}}}}</tool_call>"#)
+        };
+        let tags =
+            |value: &str| format!("<function=mcp.a.b><parameter=v>{value}</parameter></function>");
+        let as_text = right.trim_matches('"');
+        let mut cases = vec![
+            (json(right), false),
+            (json(wrong), true),
+            (tags(as_text), false),
+        ];
+        if kind != "string" {
+            cases.push((tags("not this"), true));
+            cases.push((tags(""), true));
+        }
+        for (text, refused) in cases {
+            let chunk = |text: &str| {
+                let choice = json!({ "delta": { "content": text }, "finish_reason": "stop" });
+                vec![format!("data: {}", json!({ "choices": [choice] }))]
+            };
+            let tool = json!({ "name": "mcp.a.b", "input_schema": { "type": "object",
+                "properties": { "v": { "type": kind } }, "required": ["v"] } });
+            let answers = MockApiClient::new(vec![chunk(&text), chunk("Done.")]);
+            let client =
+                ApiClient::new_mock(Arc::new(answers)).with_extra_tool_definitions(vec![tool]);
+            let mut manager = ConversationManager::new_mock(client, Default::default());
+            manager.send_message("Use the tool".into(), None).await?;
+            let history = serde_json::to_string(&manager.api_messages)?;
+            assert!(history.contains("mcp.a.b"), "{text}: {history}");
+            assert_eq!(
+                history.contains("did not run"),
+                refused,
+                "{text}: {history}"
+            );
+        }
+    }
+    Ok(())
+}

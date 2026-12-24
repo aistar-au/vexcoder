@@ -4,12 +4,37 @@ pub enum NormalisedChunk {
     TaggedToolCall {
         name: String,
         input: serde_json::Value,
+        /// Written as JSON, so every value has a type. Values between tags are only text.
+        typed: bool,
     },
 }
 
+const TOOL_CALL: &str = "<tool_call>";
+const TOOL_CALL_END: &str = "</tool_call>";
+const FUNCTION: &str = "<function=";
+const FUNCTION_END: &str = "</function>";
+const PARAMETER: &str = "<parameter=";
+const PARAMETER_END: &str = "</parameter>";
+
+/// Finds calls that a model wrote as text. Marks inside code blocks and inline code are
+/// examples: they stay text.
 #[derive(Default)]
 pub struct StreamTextNormaliser {
     pending: String,
+    code: CodeMarks,
+}
+
+/// Name, arguments, and whether the arguments were JSON.
+type WrittenCall = (String, serde_json::Value, bool);
+
+enum Mark {
+    /// More text can still change the meaning.
+    Wait,
+    /// Ordinary text.
+    None,
+    /// A wrapper of this length without a meaning of its own.
+    Skip(usize),
+    Call(usize, Option<WrittenCall>),
 }
 
 impl StreamTextNormaliser {
@@ -18,87 +43,51 @@ impl StreamTextNormaliser {
     }
 
     pub fn normalise(&mut self, text: &str) -> Vec<NormalisedChunk> {
-        if text.is_empty() {
-            return Vec::new();
-        }
-
         self.pending.push_str(text);
-        let mut chunks = Vec::new();
-
-        loop {
-            let function_start = self.pending.find("<function=");
-            let hermes_start = find_hermes_json_tool_call(&self.pending);
-
-            let take_hermes = match (function_start, hermes_start) {
-                (_, None) => false,
-                (None, Some(_)) => true,
-                (Some(fs), Some(hs)) => hs < fs,
-            };
-
-            if take_hermes {
-                let hs = hermes_start.unwrap();
-                let prefix = self.pending[..hs].to_string();
-                push_text_chunk(&mut chunks, strip_tool_call_wrappers(&prefix));
-
-                let remaining = self.pending[hs..].to_string();
-                let content_start = "<tool_call>".len();
-                let Some(close_rel) = remaining.find("</tool_call>") else {
-                    self.pending = remaining;
-                    break;
-                };
-
-                let content = remaining[content_start..close_rel].trim();
-                if let Some((name, input)) = parse_hermes_json_tool_call(content) {
-                    chunks.push(NormalisedChunk::TaggedToolCall { name, input });
-                }
-
-                let close_end = close_rel + "</tool_call>".len();
-                self.pending = remaining[close_end..].to_string();
-                continue;
-            }
-
-            let Some(function_start) = function_start else {
-                let (text_prefix, pending_suffix) = split_incomplete_tool_tag_suffix(&self.pending);
-                push_text_chunk(&mut chunks, strip_tool_call_wrappers(text_prefix));
-                self.pending = pending_suffix.to_string();
-                break;
-            };
-
-            let prefix = self.pending[..function_start].to_string();
-            push_text_chunk(&mut chunks, strip_tool_call_wrappers(&prefix));
-
-            let remaining = self.pending[function_start..].to_string();
-            let Some(function_close_rel) = remaining.find("</function>") else {
-                self.pending = remaining;
-                break;
-            };
-
-            let function_end = function_close_rel + "</function>".len();
-            let raw_function = &remaining[..function_end];
-            if let Some((name, input)) = parse_single_tagged_tool_call(raw_function) {
-                chunks.push(NormalisedChunk::TaggedToolCall { name, input });
-            } else {
-                push_text_chunk(&mut chunks, strip_tool_call_wrappers(raw_function));
-            }
-
-            let mut next_cursor = function_end;
-            while remaining[next_cursor..].starts_with("</tool_call>") {
-                next_cursor += "</tool_call>".len();
-            }
-            self.pending = remaining[next_cursor..].to_string();
-        }
-
-        chunks
+        self.read(false)
     }
 
     pub fn finish(&mut self) -> Vec<NormalisedChunk> {
-        let text = strip_tool_call_wrappers(strip_incomplete_tool_tag_suffix(&self.pending));
-        self.pending.clear();
-        if text.is_empty() {
-            Vec::new()
-        } else {
-            vec![NormalisedChunk::Text(text)]
+        self.read(true)
+    }
+
+    fn read(&mut self, ended: bool) -> Vec<NormalisedChunk> {
+        let pending = std::mem::take(&mut self.pending);
+        let mut chunks = Vec::new();
+        let mut text = String::new();
+        let mut at = 0;
+        while let Some(next) = pending[at..].chars().next() {
+            let rest = &pending[at..];
+            let mark = if next == '<' && !self.code.is_open() {
+                read_mark(rest, ended)
+            } else {
+                Mark::None
+            };
+            match mark {
+                Mark::Wait => {
+                    self.pending = rest.to_string();
+                    break;
+                }
+                Mark::None => {
+                    self.code.step(next);
+                    text.push(next);
+                    at += next.len_utf8();
+                }
+                Mark::Skip(length) => at += length,
+                Mark::Call(length, Some((name, input, typed))) => {
+                    push_text_chunk(&mut chunks, std::mem::take(&mut text));
+                    chunks.push(NormalisedChunk::TaggedToolCall { name, input, typed });
+                    at += length;
+                }
+                // Not readable. Shown, so that it does not vanish.
+                Mark::Call(length, None) => {
+                    text.push_str(&rest[..length]);
+                    at += length;
+                }
+            }
         }
+        push_text_chunk(&mut chunks, text);
+        chunks
     }
 }
 
@@ -108,200 +97,186 @@ fn push_text_chunk(chunks: &mut Vec<NormalisedChunk>, text: String) {
     }
 }
 
-fn strip_tool_call_wrappers(text: &str) -> String {
-    text.replace("<tool_call>", "").replace("</tool_call>", "")
-}
-
-fn find_hermes_json_tool_call(text: &str) -> Option<usize> {
-    let tag = "<tool_call>";
-    let mut search_from = 0;
-    loop {
-        let rel = text[search_from..].find(tag)?;
-        let abs = search_from + rel;
-        let after_tag = &text[abs + tag.len()..];
-        if after_tag.trim_start().starts_with('{') {
-            return Some(abs);
+fn read_mark(rest: &str, ended: bool) -> Mark {
+    if rest.starts_with(TOOL_CALL_END) {
+        return Mark::Skip(TOOL_CALL_END.len());
+    }
+    if let Some(body) = rest.strip_prefix(TOOL_CALL) {
+        let inner = body.trim_start();
+        if !inner.starts_with('{') {
+            return if inner.is_empty() && !ended {
+                Mark::Wait
+            } else {
+                Mark::Skip(TOOL_CALL.len())
+            };
         }
-        search_from = abs + 1;
+        return match body.find(TOOL_CALL_END) {
+            Some(end) => Mark::Call(
+                TOOL_CALL.len() + end + TOOL_CALL_END.len(),
+                parse_hermes_json_tool_call(body[..end].trim()),
+            ),
+            None if ended => Mark::Call(rest.len(), None),
+            None => Mark::Wait,
+        };
+    }
+    if rest.starts_with(FUNCTION) {
+        return match function_end(rest) {
+            Some(end) => Mark::Call(end, parse_single_tagged_tool_call(&rest[..end])),
+            None if ended => Mark::Call(rest.len(), None),
+            None => Mark::Wait,
+        };
+    }
+    let may_become_a_mark = [TOOL_CALL, TOOL_CALL_END, FUNCTION]
+        .iter()
+        .any(|mark| mark.starts_with(rest));
+    if may_become_a_mark && !ended {
+        Mark::Wait
+    } else {
+        Mark::None
     }
 }
 
-fn parse_hermes_json_tool_call(content: &str) -> Option<(String, serde_json::Value)> {
-    let obj = serde_json::from_str::<serde_json::Value>(content).ok()?;
-    let name = obj.get("name")?.as_str()?.trim().to_string();
-    if name.is_empty() {
-        return None;
+/// The first `</function>` that is not part of a value.
+fn function_end(function: &str) -> Option<usize> {
+    let mut at = 0;
+    loop {
+        let end = at + function[at..].find(FUNCTION_END)?;
+        match function[at..end].find(PARAMETER) {
+            Some(open) => {
+                let value = at + open + PARAMETER.len();
+                at = value + function[value..].find(PARAMETER_END)? + PARAMETER_END.len();
+            }
+            None => return Some(end + FUNCTION_END.len()),
+        }
     }
-    let input = match obj.get("arguments") {
-        Some(serde_json::Value::String(s)) => serde_json::from_str(s)
-            .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new())),
-        Some(v) => v.clone(),
+}
+
+/// Markdown code around the current place.
+#[derive(Clone, Default)]
+struct CodeMarks {
+    /// Character and length of the fence of an open block.
+    block: Option<(char, usize)>,
+    /// Length of the marks around open inline code. It ends with the line.
+    inline: usize,
+    /// Marks read so far: character, count, and whether they lead their line.
+    run: Option<(char, usize, bool)>,
+    /// Only spaces and list or quote signs so far.
+    line_has_text: bool,
+    /// The line holds a fence that closes the block if nothing follows.
+    closing: bool,
+    /// Inside the line that opened the block.
+    opening: bool,
+}
+
+impl CodeMarks {
+    fn is_open(&self) -> bool {
+        let mut now = self.clone();
+        now.end_run();
+        now.block.is_some() || now.inline > 0
+    }
+
+    fn step(&mut self, next: char) {
+        match &mut self.run {
+            Some((mark, count, _)) if *mark == next => {
+                *count += 1;
+                return;
+            }
+            Some(_) => self.end_run(),
+            None => {}
+        }
+        match next {
+            '\n' => {
+                if self.closing {
+                    self.block = None;
+                }
+                (self.closing, self.opening) = (false, false);
+                self.line_has_text = false;
+                self.inline = 0;
+            }
+            '`' | '~' => {
+                self.run = Some((next, 1, !self.line_has_text));
+                self.line_has_text = true;
+                self.closing = false;
+            }
+            '>' | '-' | '*' | '+' | '.' | ')' | '0'..='9' if !self.closing => {}
+            _ if next.is_whitespace() => {}
+            _ => (self.line_has_text, self.closing) = (true, false),
+        }
+    }
+
+    fn end_run(&mut self) {
+        let Some((mark, count, leads)) = self.run.take() else {
+            return;
+        };
+        match self.block {
+            // Marks later in the opening line: it was inline code after all.
+            Some(_) if self.opening && mark == '`' => (self.block, self.opening) = (None, false),
+            Some((open, length)) => self.closing = leads && mark == open && count >= length,
+            None if leads && count >= 3 => {
+                (self.block, self.opening) = (Some((mark, count)), true);
+            }
+            None if mark == '`' && self.inline == 0 => self.inline = count,
+            None if mark == '`' && self.inline == count => self.inline = 0,
+            None => {}
+        }
+    }
+}
+
+fn parse_hermes_json_tool_call(content: &str) -> Option<WrittenCall> {
+    let call = serde_json::from_str::<serde_json::Value>(content).ok()?;
+    let name = call.get("name")?.as_str()?.trim().to_string();
+    let input = match call.get("arguments").or_else(|| call.get("parameters")) {
+        Some(serde_json::Value::String(text)) => serde_json::from_str(text).ok()?,
+        Some(value) => value.clone(),
         None => serde_json::Value::Object(serde_json::Map::new()),
     };
-    Some((name, input))
+    (!name.is_empty() && input.is_object()).then_some((name, input, true))
 }
 
-fn split_incomplete_tool_tag_suffix(text: &str) -> (&str, &str) {
-    let Some(last_open) = text.rfind('<') else {
-        return (text, "");
-    };
-
-    let suffix = &text[last_open..];
-    if looks_like_partial_tool_tag(suffix) {
-        (&text[..last_open], suffix)
-    } else {
-        (text, "")
-    }
+fn tag_name(raw: &str) -> String {
+    raw.trim().trim_matches('"').trim_matches('\'').to_string()
 }
 
-fn strip_incomplete_tool_tag_suffix(text: &str) -> &str {
-    let Some(last_open) = text.rfind('<') else {
-        return text;
-    };
-
-    let suffix = &text[last_open..];
-    if looks_like_partial_tool_tag(suffix) {
-        &text[..last_open]
-    } else {
-        text
-    }
-}
-
-fn looks_like_partial_tool_tag(suffix: &str) -> bool {
-    let suffix = suffix.to_ascii_lowercase();
-    [
-        "<function=",
-        "<function",
-        "</function>",
-        "</function",
-        "<parameter=",
-        "<parameter",
-        "</parameter>",
-        "</parameter",
-        "<tool_call>",
-        "<tool_call",
-        "</tool_call>",
-        "</tool_call",
-    ]
-    .iter()
-    .any(|candidate| candidate.starts_with(&suffix))
-}
-
-fn parse_single_tagged_tool_call(raw: &str) -> Option<(String, serde_json::Value)> {
-    let name_start = "<function=".len();
-    let name_end_rel = raw[name_start..].find('>')?;
-    let name_end = name_start + name_end_rel;
-    let name = raw[name_start..name_end]
-        .trim()
-        .trim_matches('"')
-        .trim_matches('\'')
-        .to_string();
+fn parse_single_tagged_tool_call(raw: &str) -> Option<WrittenCall> {
+    let (name, body) = raw[FUNCTION.len()..raw.len() - FUNCTION_END.len()].split_once('>')?;
+    let name = tag_name(name);
     if name.is_empty() {
         return None;
     }
-
-    let body = &raw[name_end + 1..raw.len() - "</function>".len()];
-
-    let params = parse_tagged_parameters(body);
-    if !params.is_empty() {
-        return Some((name, serde_json::Value::Object(params)));
+    let params = parse_tagged_parameters(body)?;
+    if params.is_empty() && body.trim_start().starts_with('{') {
+        let input: serde_json::Value = serde_json::from_str(body.trim()).ok()?;
+        return Some((name, input, true));
     }
-
-    let trimmed_body = body.trim();
-    if trimmed_body.starts_with('{')
-        && let Ok(serde_json::Value::Object(map)) = serde_json::from_str(trimmed_body)
-    {
-        return Some((name, serde_json::Value::Object(map)));
-    }
-
-    Some((name, serde_json::Value::Object(params)))
+    Some((name, serde_json::Value::Object(params), false))
 }
 
-fn parse_tagged_parameters(body: &str) -> serde_json::Map<String, serde_json::Value> {
+/// Values stay the text that the model wrote. The tool's schema decides their type later.
+fn parse_tagged_parameters(mut body: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
     let mut input = serde_json::Map::new();
-    let mut parameter_cursor = 0usize;
-
-    while let Some(parameter_rel) = body[parameter_cursor..].find("<parameter=") {
-        let parameter_start = parameter_cursor + parameter_rel;
-        let key_start = parameter_start + "<parameter=".len();
-        let Some(key_end_rel) = body[key_start..].find('>') else {
-            break;
-        };
-        let key_end = key_start + key_end_rel;
-        let key = body[key_start..key_end]
-            .trim()
-            .trim_matches('"')
-            .trim_matches('\'')
-            .to_string();
-
-        let value_start = key_end + 1;
-        let parameter_close = body[value_start..]
-            .find("</parameter>")
-            .map(|rel| value_start + rel);
-        let next_parameter = body[value_start..]
-            .find("<parameter=")
-            .map(|rel| value_start + rel);
-
-        let (value_end, next_cursor) = match (parameter_close, next_parameter) {
-            (Some(close), Some(next)) if next < close => (next, next),
-            (Some(close), _) => (close, close + "</parameter>".len()),
-            (None, Some(next)) => (next, next),
-            (None, None) => (body.len(), body.len()),
-        };
-
-        if !key.is_empty() {
-            input.insert(
-                key,
-                tagged_parameter_json_value(&body[value_start..value_end]),
-            );
+    while let Some((_, rest)) = body.split_once(PARAMETER) {
+        let (key, rest) = rest.split_once('>')?;
+        let (value, rest) = rest.split_once(PARAMETER_END)?;
+        let key = tag_name(key);
+        if key.is_empty() || input.contains_key(&key) {
+            return None;
         }
-
-        parameter_cursor = next_cursor.max(parameter_start + 1);
+        input.insert(key, without_template_breaks(value).into());
+        body = rest;
     }
-
-    input
+    Some(input)
 }
 
-fn tagged_parameter_json_value(raw: &str) -> serde_json::Value {
-    let value = normalize_tagged_parameter_value(raw);
-    let trimmed = value.trim();
-
-    if trimmed.is_empty() {
-        return serde_json::Value::String(value);
-    }
-
-    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(trimmed)
-        && !matches!(parsed, serde_json::Value::String(_))
-    {
-        return parsed;
-    }
-
-    if let Ok(parsed) = trimmed.parse::<u64>() {
-        return serde_json::Value::Number(parsed.into());
-    }
-
-    if let Ok(parsed) = trimmed.parse::<i64>() {
-        return serde_json::Value::Number(parsed.into());
-    }
-
-    if let Ok(parsed) = trimmed.parse::<f64>()
-        && let Some(number) = serde_json::Number::from_f64(parsed)
-    {
-        return serde_json::Value::Number(number);
-    }
-
-    serde_json::Value::String(value)
-}
-
-fn normalize_tagged_parameter_value(raw: &str) -> String {
-    let mut value = raw.replace("\r\n", "\n");
-    if value.starts_with('\n') {
-        value.remove(0);
-    }
-    if value.ends_with('\n') {
-        value.pop();
-    }
+/// The template puts one line break after the opening tag and one before the closing tag.
+fn without_template_breaks(value: &str) -> &str {
+    let value = value
+        .strip_prefix("\r\n")
+        .or_else(|| value.strip_prefix('\n'))
+        .unwrap_or(value);
     value
+        .strip_suffix("\r\n")
+        .or_else(|| value.strip_suffix('\n'))
+        .unwrap_or(value)
 }
 
 #[cfg(test)]
@@ -322,7 +297,8 @@ mod tests {
                 NormalisedChunk::Text("Let me inspect that.\n".to_string()),
                 NormalisedChunk::TaggedToolCall {
                     name: "read_file".to_string(),
-                    input: json!({"path": "file.txt", "offset": 3}),
+                    input: json!({"path": "file.txt", "offset": "3"}),
+                    typed: false,
                 },
                 NormalisedChunk::Text("\nAfter the read.".to_string()),
             ]
@@ -341,6 +317,7 @@ mod tests {
             vec![NormalisedChunk::TaggedToolCall {
                 name: "read_file".to_string(),
                 input: json!({"path": "file.txt"}),
+                typed: false,
             }]
         );
     }
@@ -358,6 +335,7 @@ mod tests {
                 NormalisedChunk::TaggedToolCall {
                     name: "read_file".to_string(),
                     input: json!({"path": "src/lib.rs"}),
+                    typed: false,
                 },
                 NormalisedChunk::Text("\n".to_string()),
             ]
@@ -377,6 +355,7 @@ mod tests {
                 NormalisedChunk::TaggedToolCall {
                     name: "read_file".to_string(),
                     input: json!({"path": "Cargo.toml"}),
+                    typed: true,
                 },
             ]
         );
@@ -393,6 +372,7 @@ mod tests {
             vec![NormalisedChunk::TaggedToolCall {
                 name: "search_files".to_string(),
                 input: json!({"pattern": "*.rs"}),
+                typed: true,
             }]
         );
     }
@@ -410,6 +390,7 @@ mod tests {
             vec![NormalisedChunk::TaggedToolCall {
                 name: "read_file".to_string(),
                 input: json!({"path": "README.md"}),
+                typed: true,
             }]
         );
     }
@@ -424,7 +405,131 @@ mod tests {
             vec![NormalisedChunk::TaggedToolCall {
                 name: "read_file".to_string(),
                 input: json!({"path": "src/main.rs"}),
+                typed: true,
             }]
         );
+    }
+
+    /// Every way of splitting must give the same calls and the same text.
+    fn read_all(text: &str) -> (Vec<(String, serde_json::Value)>, String) {
+        let whole = read_parts([text]);
+        for at in (1..text.len()).filter(|at| text.is_char_boundary(*at)) {
+            assert_eq!(
+                read_parts([&text[..at], &text[at..]]),
+                whole,
+                "split at {at}"
+            );
+        }
+        let single: Vec<String> = text.chars().map(String::from).collect();
+        assert_eq!(read_parts(single.iter().map(String::as_str)), whole);
+        whole
+    }
+
+    fn read_parts<'a>(
+        parts: impl IntoIterator<Item = &'a str>,
+    ) -> (Vec<(String, serde_json::Value)>, String) {
+        let mut normaliser = StreamTextNormaliser::new();
+        let mut chunks: Vec<_> = parts
+            .into_iter()
+            .flat_map(|part| normaliser.normalise(part))
+            .collect();
+        chunks.extend(normaliser.finish());
+        let (mut calls, mut text) = (Vec::new(), String::new());
+        for chunk in chunks {
+            match chunk {
+                NormalisedChunk::Text(part) => text.push_str(&part),
+                NormalisedChunk::TaggedToolCall { name, input, .. } => calls.push((name, input)),
+            }
+        }
+        (calls, text)
+    }
+
+    const XML: &str = "<function=f><parameter=a>1</parameter></function>";
+
+    #[test]
+    fn plan_05_examples_in_code_stay_text() {
+        for text in [
+            format!("```\n{XML}\n```\n"),
+            format!("```xml\n{XML}\n```"),
+            format!("~~~\n```\n{XML}\n~~~\n"),
+            format!("- list\n  ```\n  {XML}\n  ```\n"),
+            format!("> ```\n> {XML}\n"),
+            format!("Use `{XML}` here"),
+            format!("Use ``{XML}`` here"),
+            "`<tool_call>` opens a call, a < b".to_string(),
+            "```\n<tool_call>{\"name\":\"f\",\"arguments\":{}}</tool_call>\n```".to_string(),
+        ] {
+            assert_eq!(read_all(&text), (vec![], text.clone()));
+        }
+    }
+
+    #[test]
+    fn plan_05_calls_after_code_still_run() {
+        for before in [
+            "```\nx\n```\n",
+            "a `b` c ",
+            "```a``` ",
+            "it`s\n",
+            "~/x ",
+            "5 ` 3\n",
+        ] {
+            let (calls, text) = read_all(&format!("{before}{XML}"));
+            assert_eq!(
+                calls,
+                vec![("f".to_string(), json!({ "a": "1" }))],
+                "{before:?}"
+            );
+            assert_eq!(text, before);
+        }
+    }
+
+    #[test]
+    fn plan_05_values_keep_their_text() {
+        for value in [
+            "",
+            " a ",
+            "\n\n",
+            "00123",
+            "false",
+            "null",
+            "[\"a\"]",
+            "a\r\nb",
+            "&lt;b&gt;",
+            "é漢",
+            "</function>",
+            "<parameter=x>",
+            "```\n<function=g></function>\n```",
+            "\"q\"",
+        ] {
+            let text = format!(
+                "<tool_call>\n<function=f>\n<parameter=a>\n{value}\n</parameter>\n</function>\n</tool_call>"
+            );
+            let (calls, _) = read_all(&text);
+            assert_eq!(
+                calls,
+                vec![("f".to_string(), json!({ "a": value }))],
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn plan_05_json_calls_in_any_pieces() {
+        let ok = [
+            "<tool_call>\n{\"name\":\"f\",\"arguments\":{\"a\":1}}\n</tool_call>",
+            "<tool_call>{\"name\":\"f\",\"parameters\":{\"a\":1}}</tool_call>",
+        ];
+        for text in ok {
+            assert_eq!(read_all(text).0, vec![("f".to_string(), json!({ "a": 1 }))]);
+        }
+        for text in [
+            "<tool_call>{\"name\":\"f\",\"arguments\":{</tool_call>",
+            "<tool_call>{\"name\":\"f\",\"arguments\":\"no\"}</tool_call>",
+            "<tool_call>{\"name\":\"f\"",
+            "<function=f><parameter=a>1",
+            "<function=f><parameter=a>1</parameter><parameter=a>2</parameter></function>",
+        ] {
+            assert_eq!(read_all(text), (vec![], text.to_string()), "shown, not run");
+        }
     }
 }

@@ -1,0 +1,165 @@
+//! The one check of a call's arguments. It runs before the user is asked for permission.
+use serde_json::{Map, Value};
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
+/// Other spellings that models use for a field of a built-in tool.
+fn other_spellings(tool: &str, field: &str) -> &'static [&'static str] {
+    match (tool, field) {
+        ("read_file" | "write_file" | "apply_patch" | "edit_file" | "git_add", "path") => {
+            &["file_path", "file", "filename"]
+        }
+        ("list_files" | "list_directory" | "list_dir" | "search_files" | "search", "path") => {
+            &["dir", "directory", "root"]
+        }
+        ("write_file" | "apply_patch", "content") => &["text", "new_content"],
+        ("edit_file", "old_str") => &["old_text", "old_string", "find", "search"],
+        ("edit_file", "new_str") => &[
+            "new_text",
+            "new_string",
+            "replace",
+            "replace_with",
+            "replacement",
+        ],
+        ("rename_file", "old_path") => &["from", "source_path"],
+        ("rename_file", "new_path") => &["to", "target_path"],
+        ("list_files" | "list_directory" | "list_dir", "max_entries") => &["max_results", "limit"],
+        ("glob_files" | "search_files" | "search", "max_results") => &["limit", "max_entries"],
+        ("glob_files", "pattern") => &["glob", "query"],
+        ("search_files" | "search", "query") => &["pattern", "text", "search", "needle"],
+        ("git_commit", "message") => &["msg", "commit_message"],
+        ("run_command", "command") => &["program", "cmd"],
+        _ => &[],
+    }
+}
+
+struct ToolSchema {
+    schema: Value,
+    validator: jsonschema::Validator,
+}
+
+static BUILT_IN: LazyLock<BTreeMap<String, ToolSchema>> = LazyLock::new(|| {
+    let definitions = crate::api::client::builtin_tool_schemas();
+    definitions
+        .map(|(name, mut schema)| {
+            // A field that no tool reads would be a silent loss.
+            schema["additionalProperties"] = false.into();
+            let validator = jsonschema::validator_for(&schema).expect("built-in tool schema");
+            (name, ToolSchema { schema, validator })
+        })
+        .collect()
+});
+
+/// Names the fields as the schema does and checks them. `untyped` marks values that
+/// were written between tags: they are only text, so the schema gives them their type. JSON
+/// keeps the types it was sent with, also when the model wrote it as text.
+/// The text of an error goes back to the model. The names are corrected even then.
+pub(crate) fn check_arguments(
+    tool: &str,
+    input: &mut Value,
+    untyped: bool,
+    extra_tools: &[Value],
+) -> Result<(), String> {
+    let tool = super::normalize_shell_tool_alias(tool);
+    let refuse = |reason: String| Err(format!("{tool} did not run: {reason}"));
+    let Some(fields) = input.as_object_mut() else {
+        return refuse("its arguments must be one JSON object".into());
+    };
+    if let Some(known) = BUILT_IN.get(tool) {
+        if let Err(reason) = use_schema_names(tool, fields, &known.schema) {
+            return refuse(reason);
+        }
+        if untyped && let Err(reason) = give_types(fields, &known.schema) {
+            return refuse(reason);
+        }
+        first_errors(&known.validator, input).or_else(refuse)?;
+        if tool == "run_command"
+            && let Err(reason) = super::ProgramCall::read(input)
+        {
+            return refuse(reason.to_string());
+        }
+        return Ok(());
+    }
+    let extra = |entry: &&Value| entry["name"] == tool;
+    let Some(schema) = extra_tools.iter().find(extra).map(|e| &e["input_schema"]) else {
+        return Ok(()); // Dispatch answers for unknown tools.
+    };
+    if untyped && let Err(reason) = give_types(fields, schema) {
+        return refuse(reason);
+    }
+    match jsonschema::validator_for(schema) {
+        Ok(validator) => first_errors(&validator, input).or_else(refuse),
+        // Not checked is not the same as correct.
+        Err(error) => refuse(format!(
+            "its arguments cannot be checked, because its schema is not usable: {error}"
+        )),
+    }
+}
+
+fn use_schema_names(
+    tool: &str,
+    fields: &mut Map<String, Value>,
+    schema: &Value,
+) -> Result<(), String> {
+    let Some(known) = schema["properties"].as_object() else {
+        return Ok(());
+    };
+    for name in known.keys() {
+        for other in other_spellings(tool, name) {
+            if known.contains_key(*other) {
+                continue;
+            }
+            let Some(value) = fields.remove(*other) else {
+                continue;
+            };
+            match fields.get(name) {
+                Some(first) if *first != value => {
+                    return Err(format!("\"{name}\" and \"{other}\" say different things"));
+                }
+                _ => fields.insert(name.clone(), value),
+            };
+        }
+        let required = schema["required"]
+            .as_array()
+            .is_some_and(|list| list.iter().any(|entry| entry == name));
+        if !required && fields.get(name).is_some_and(Value::is_null) {
+            fields.remove(name); // An optional field without a value.
+        }
+    }
+    Ok(())
+}
+
+fn give_types(fields: &mut Map<String, Value>, schema: &Value) -> Result<(), String> {
+    for (name, value) in fields {
+        let kinds = match &schema["properties"][name.as_str()]["type"] {
+            Value::Array(kinds) => kinds.clone(),
+            kind => vec![kind.clone()],
+        };
+        let stays_text = kinds.iter().any(|kind| kind == "string" || kind.is_null());
+        if let (false, Some(text)) = (stays_text, value.as_str()) {
+            *value = serde_json::from_str(text.trim())
+                .map_err(|_| format!("\"{name}\" must be of type {}", Value::Array(kinds)))?;
+        }
+    }
+    Ok(())
+}
+
+fn first_errors(validator: &jsonschema::Validator, input: &Value) -> Result<(), String> {
+    let errors: Vec<String> = validator
+        .iter_errors(input)
+        .take(3)
+        .map(|error| match error.instance_path().to_string() {
+            place if place.is_empty() => error.masked().to_string(),
+            place => format!("{}: {}", place.trim_start_matches('/'), error.masked()),
+        })
+        .collect();
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join(". "))
+    }
+}
+
+#[cfg(test)]
+#[path = "arguments_tests.rs"]
+mod tests;

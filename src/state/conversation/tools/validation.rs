@@ -111,29 +111,21 @@ pub(crate) fn tests_only_mutation_conflict_prompt(
 }
 
 fn mutating_tool_target_paths(tool_name: &str, input: &serde_json::Value) -> Vec<String> {
+    let text = |key: &str| input[key].as_str().map(ToString::to_string);
     match tool_name {
-        "write_file" | "edit_file" => {
-            first_tool_string(input, &["path", "file_path", "file", "filename"])
-                .into_iter()
-                .map(ToString::to_string)
-                .collect()
-        }
-        "apply_patch" => first_tool_string(input, &["path", "file_path", "file", "filename"])
-            .map(ToString::to_string)
+        "write_file" | "edit_file" => text("path").into_iter().collect(),
+        "apply_patch" => text("path")
             .into_iter()
             .chain(
-                first_tool_string(input, &["content", "patch", "diff"])
+                input["content"]
+                    .as_str()
                     .and_then(extract_apply_patch_target_path),
             )
             .collect(),
-        "rename_file" => [
-            first_tool_string(input, &["old_path", "from", "source_path"]),
-            first_tool_string(input, &["new_path", "to", "target_path"]),
-        ]
-        .into_iter()
-        .flatten()
-        .map(ToString::to_string)
-        .collect(),
+        "rename_file" => [text("old_path"), text("new_path")]
+            .into_iter()
+            .flatten()
+            .collect(),
         _ => Vec::new(),
     }
 }

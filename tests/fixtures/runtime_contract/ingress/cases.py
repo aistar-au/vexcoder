@@ -96,8 +96,9 @@ def corpus():
             print(f"{'ok  ' if good else 'FAIL'} {k[0]:<9}{k[1]:<32} runs {r[0]} of {v[0]}, {st}, expected {want}, requests {r[2]}",flush=True)
     print(f"{len(C)-bad} of {len(C)} cases pass"); return bad
 def cuts():
-    bad=0
+    bad=0; only=sys.argv[2:]
     for pr,s in {'chat':tc(0,'a',A)+ch({},'tool_calls')+DONE,'messages':MS+mtool(0,'a')+mend()}.items():
+        if only and pr not in only: continue
         mark=s.index(b'\n\n',s.index(b'"finish_reason": "tool_calls"' if pr=='chat' else b'"stop_reason": "tool_use"'))+1
         with cf.ThreadPoolExecutor(4) as ex: R=list(ex.map(lambda k:(k,)+run(s[:k],pr)[:2],range(len(s)+1)))
         early=[k for k,n,_ in R if k<mark and n]; silent=[k for k,_,c in R if k<mark and c==0]; bad+=len(early)+len(silent)

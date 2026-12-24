@@ -4,6 +4,7 @@ use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
     tools::*,
 };
+use crate::runtime::json_handoff::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
@@ -169,6 +170,7 @@ impl ConversationManager {
             let mut tool_block_indices: HashMap<String, usize> = HashMap::new();
             let mut block_tool_call_ids: HashMap<usize, String> = HashMap::new();
             let mut completed_tool_call_ids = HashSet::new();
+            let mut untyped_calls = HashSet::new();
             let mut stream_usage = None;
             let mut incomplete_response = false;
             let mut saw_native_tool_call_block = false;
@@ -200,10 +202,11 @@ impl ConversationManager {
                             self.upsert_turn_block(index, block, stream_delta_tx);
                         }
                         StreamBlock::ToolCall { id, .. } => {
-                            if !id.starts_with("toolu_tagged_") {
+                            if !id.starts_with(WRITTEN_CALL_ID) {
                                 saw_native_tool_call_block = true;
                             }
-                            pending_tool_block_indices.push_back(index);
+                            let untyped = id.starts_with(UNTYPED_CALL_ID);
+                            pending_tool_block_indices.push_back((index, untyped));
                         }
                         StreamBlock::ToolResult { .. } => {
                             self.emit_stream_block_start_update(index, block, stream_delta_tx);
@@ -249,7 +252,10 @@ impl ConversationManager {
                             self.record_tool_call_started_at(&tool_call_id, started_at);
                         }
 
-                        if let Some(index) = pending_tool_block_indices.pop_front() {
+                        if let Some((index, untyped)) = pending_tool_block_indices.pop_front() {
+                            if untyped {
+                                untyped_calls.insert(tool_call_id.clone());
+                            }
                             tool_block_indices.insert(tool_call_id.clone(), index);
                             block_tool_call_ids.insert(index, tool_call_id.clone());
                             self.emit_stream_block_start_update(
@@ -416,6 +422,23 @@ impl ConversationManager {
 
             saw_any_tool_round |= !tool_use_blocks.is_empty();
 
+            // Once per call, before the user is asked and before the history is written.
+            let mut refused_arguments = HashMap::new();
+            for block in &mut tool_use_blocks {
+                if let ContentBlock::ToolUse {
+                    id, name, input, ..
+                } = block
+                    && let Err(reason) = check_arguments(
+                        name,
+                        input,
+                        untyped_calls.contains(id),
+                        self.client.extra_tool_definitions(),
+                    )
+                {
+                    refused_arguments.insert(id.clone(), reason);
+                }
+            }
+
             let assistant_history_source = if !tool_use_blocks.is_empty() && !use_structured_round {
                 let rendered_tool_calls = render_tool_calls_for_history(&tool_use_blocks);
                 if assistant_text_for_history.is_empty() {
@@ -506,7 +529,9 @@ impl ConversationManager {
 
             let mut tool_result_blocks = Vec::new();
             let mut text_protocol_tool_results = Vec::new();
-            if should_parallelize_tool_round(&tool_use_blocks, require_tool_approval) {
+            if refused_arguments.is_empty()
+                && should_parallelize_tool_round(&tool_use_blocks, require_tool_approval)
+            {
                 let completed_calls = self
                     .execute_parallel_tool_round(
                         &tool_use_blocks,
@@ -580,24 +605,33 @@ impl ConversationManager {
                         id, name, input, ..
                     } = block
                     {
-                        if let Some(mut clarification) =
-                            missing_read_only_location_prompt(&name, &input)
-                        {
-                            if name == "read_file"
-                                && let Some((ref last_path, last_offset)) = last_read_file_anchor
-                            {
-                                let offset_hint = last_offset
-                                    .map_or_else(String::new, |off| format!(" at offset {off}"));
-                                clarification.push_str(&format!(
-                                    " You were most recently reading '{last_path}'{offset_hint} — specify that path to continue."
-                                ));
-                            }
+                        let missing_path =
+                            missing_read_only_location_prompt(&name, &input).map(|mut prompt| {
+                                if let Some((last_path, last_offset)) = &last_read_file_anchor {
+                                    let offset = last_offset
+                                        .map_or_else(String::new, |at| format!(" at offset {at}"));
+                                    prompt.push_str(&format!(
+                                        " You were most recently reading '{last_path}'{offset} — specify that path to continue."
+                                    ));
+                                }
+                                prompt
+                            });
+                        let refusal = missing_path
+                            .or_else(|| missing_mutating_location_prompt(&name, &input))
+                            .or_else(|| refused_arguments.remove(&id))
+                            .or_else(|| {
+                                mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
+                            })
+                            .or_else(|| {
+                                tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)
+                            });
+                        if let Some(refusal) = refusal {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
                                     evidence: None,
                                     tool_call_id: id.clone(),
-                                    output: clarification.clone(),
+                                    output: refusal.clone(),
                                     is_error: true,
                                 },
                                 stream_delta_tx,
@@ -605,84 +639,7 @@ impl ConversationManager {
                             emit_tool_error(
                                 stream_delta_tx,
                                 &name,
-                                &clarification,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
-                            continue;
-                        }
-
-                        if let Some(clarification) = missing_mutating_location_prompt(&name, &input)
-                        {
-                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
-                            self.push_tool_result_block(
-                                StreamBlock::ToolResult {
-                                    evidence: None,
-                                    tool_call_id: id.clone(),
-                                    output: clarification.clone(),
-                                    is_error: true,
-                                },
-                                stream_delta_tx,
-                            );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &clarification,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
-                            continue;
-                        }
-
-                        if let Some(read_only_guard) =
-                            mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
-                        {
-                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
-                            self.push_tool_result_block(
-                                StreamBlock::ToolResult {
-                                    evidence: None,
-                                    tool_call_id: id.clone(),
-                                    output: read_only_guard.clone(),
-                                    is_error: true,
-                                },
-                                stream_delta_tx,
-                            );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &read_only_guard,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
-                            continue;
-                        }
-
-                        if let Some(test_only_guard) =
-                            tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)
-                        {
-                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
-                            self.push_tool_result_block(
-                                StreamBlock::ToolResult {
-                                    evidence: None,
-                                    tool_call_id: id.clone(),
-                                    output: test_only_guard.clone(),
-                                    is_error: true,
-                                },
-                                stream_delta_tx,
-                            );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &test_only_guard,
+                                &refusal,
                                 id,
                                 use_structured_round,
                                 limits.max_tool_result_history_chars,

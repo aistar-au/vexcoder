@@ -1,5 +1,12 @@
 use super::*;
 
+/// As in a round: the shared check names the fields first, then the prompt looks at them.
+fn missing_mutating_location_prompt(name: &str, input: &serde_json::Value) -> Option<String> {
+    let mut input = input.clone();
+    let _ = check_arguments(name, &mut input, false, &[]);
+    super::missing_mutating_location_prompt(name, &input)
+}
+
 #[test]
 fn missing_mutating_location_prompt_requires_explicit_paths() {
     assert!(

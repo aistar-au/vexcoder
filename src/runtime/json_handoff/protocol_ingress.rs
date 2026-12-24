@@ -31,11 +31,15 @@ pub(super) struct ProtocolIngressState {
     chat_compat_stream_terminated: bool,
     /// The provider said why or that the answer ended. A closed connection says neither.
     answer_ended: bool,
-    held_tagged_calls: Vec<(String, serde_json::Value)>,
+    held_tagged_calls: Vec<(String, serde_json::Value, bool)>,
     /// Blocks that repeat a call ID of this answer: block, ID, arguments. They never start.
     repeated_calls: BTreeMap<usize, (String, String)>,
 }
 
+/// Start of the identifier of every call that the model wrote as text.
+pub(crate) const WRITTEN_CALL_ID: &str = "toolu_tagged_";
+/// The same for a call whose values were written between tags and have no type of their own.
+pub(crate) const UNTYPED_CALL_ID: &str = "toolu_tagged_text_";
 const TAGGED_TOOL_BLOCK_START_INDEX: usize = 1;
 
 impl Default for ProtocolIngressState {
@@ -175,8 +179,8 @@ impl RuntimeEnvelopeNormalizer {
         }
 
         // Written calls count only when the whole answer holds no native one.
-        for (name, input) in std::mem::take(&mut self.protocol_ingress.held_tagged_calls) {
-            envelopes.extend(self.emit_tagged_tool_call_from_text(name, input));
+        for (name, input, typed) in std::mem::take(&mut self.protocol_ingress.held_tagged_calls) {
+            envelopes.extend(self.emit_tagged_tool_call_from_text(name, input, typed));
         }
         for (_, (id, sent)) in std::mem::take(&mut self.protocol_ingress.repeated_calls) {
             let parse = |raw: &str| serde_json::from_str::<serde_json::Value>(raw).ok();
@@ -583,8 +587,10 @@ impl RuntimeEnvelopeNormalizer {
                         None,
                     ));
                 }
-                NormalisedChunk::TaggedToolCall { name, input } => {
-                    self.protocol_ingress.held_tagged_calls.push((name, input));
+                NormalisedChunk::TaggedToolCall { name, input, typed } => {
+                    self.protocol_ingress
+                        .held_tagged_calls
+                        .push((name, input, typed));
                 }
             }
         }
@@ -595,6 +601,7 @@ impl RuntimeEnvelopeNormalizer {
         &mut self,
         name: String,
         input: serde_json::Value,
+        typed: bool,
     ) -> Vec<RuntimeEnvelope> {
         if self.protocol_ingress.has_native_tool_calls {
             tracing::debug!(
@@ -615,7 +622,10 @@ impl RuntimeEnvelopeNormalizer {
             index,
             ProviderContentBlock::ToolUse {
                 metadata: None,
-                id: format!("toolu_tagged_{index}"),
+                id: match typed {
+                    true => format!("{WRITTEN_CALL_ID}{index}"),
+                    false => format!("{UNTYPED_CALL_ID}{index}"),
+                },
                 name,
                 input,
             },
