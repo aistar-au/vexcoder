@@ -188,3 +188,8 @@
 - 21:35 UTC hourly check: nothing running here, machines 2 and 3 finished with no open work. Open: Mac checksum and records from the user; closing report after 22:25 UTC, then delete the scheduled task.
 
 - 21:45 UTC, reported by the user: the Mac now has the exact model file (sum 8c3c5cb7…95b0, 93 s). 12 runs started: exact-cpu, then exact-metal-2, 4 threads. The earlier Mac results were deleted there, so the earlier times are reports without records. Waiting for vex-runs.tgz.
+
+## Replay of recorded answers (asked by the user, checked here)
+
+- Script in the scratchpad (replay/). The 32 final records replayed without a model against the integrated program in about 23 s on 4 cores: same verdict for all 32, `broken` included. Controls: 6 rounds fails 18 more; program of cf25281 with the same answers fails 16 more. Differences in prompts only from workspace paths.
+- Not in the repository. A changed prompt makes the recorded answer no evidence.
