@@ -571,7 +571,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 560 | `tests/runtime_integration/tui.rs` | 156 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/tui.rs> |
 | 561 | `src/runtime/json_handoff/argument_tests.rs` | 290 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/argument_tests.rs> |
 | 562 | `src/state/conversation/admission_note_tests.rs` | 95 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
-| 563 | `src/state/conversation/tests/broken_arguments.rs` | 145 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/broken_arguments.rs> |
+| 563 | `src/state/conversation/tests/broken_arguments.rs` | 222 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/broken_arguments.rs> |
 | 564 | `tests/fixtures/runtime_contract/inference/SHA256SUMS` | 5 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/SHA256SUMS> |
 | 565 | `tests/fixtures/runtime_contract/inference/live/README.md` | 41 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/README.md> |
 | 566 | `tests/fixtures/runtime_contract/inference/live/chat.record.json` | 351 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/chat.record.json> |
