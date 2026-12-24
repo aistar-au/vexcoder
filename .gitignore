@@ -36,3 +36,4 @@ scratch-*
 docs/book/
 vex-debug.log
 vex-timing.log
+__pycache__/

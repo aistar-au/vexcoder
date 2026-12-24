@@ -168,8 +168,13 @@ pub async fn record(
     let seconds = start.elapsed().as_secs_f64();
     let now = files(root);
     let text = |name: &String| {
-        now.get(name)
-            .map(|bytes| String::from_utf8_lossy(bytes).into())
+        let text = String::from_utf8_lossy(now.get(name)?);
+        // Only the script of the scene `same` writes this file, and Python ends its lines so.
+        let by_script = cfg!(windows) && name == "marks.txt";
+        Some(match by_script {
+            true => text.replace("\r\n", "\n"),
+            false => text.into_owned(),
+        })
     };
     let changed = relay.changed().into_iter().map(|name| {
         let text: Option<String> = text(&name);

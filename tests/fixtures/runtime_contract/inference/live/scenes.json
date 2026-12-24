@@ -290,6 +290,7 @@
    "3\tblue",
    "4\twhite"
   ],
+  "printed": "red\ngreen\nblue\nwhite",
   "answer": [
    "red[\\s\\S]*green[\\s\\S]*blue[\\s\\S]*white"
   ],

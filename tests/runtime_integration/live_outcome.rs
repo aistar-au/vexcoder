@@ -63,13 +63,13 @@ impl Judge<'_> {
     /// Where a needed line was lost: a tool returned it and no request had it, or an early request
     /// had it and the last one did not.
     fn first_gap(&self, scene: &Scene) -> Option<Cause> {
-        let causes = scene.needed.iter().filter_map(|line| self.gap(line));
+        let causes = scene.needed.iter().filter_map(|line| self.gap(scene, line));
         causes.min_by_key(|cause| *cause == Cause::ContextManagement)
     }
 
-    fn gap(&self, line: &str) -> Option<Cause> {
+    fn gap(&self, scene: &Scene, line: &str) -> Option<Cause> {
         let outputs = self.calls.iter().filter_map(|c| c.output.as_ref());
-        if !outputs.into_iter().any(|output| output.contains(line)) {
+        if !outputs.into_iter().any(|output| scene.shows(output, line)) {
             return None;
         }
         let shown = |n: usize| {
@@ -77,7 +77,7 @@ impl Judge<'_> {
                 .calls
                 .iter()
                 .filter_map(|c| self.record.requests[n].told(&c.id));
-            told.any(|text| text.contains(line))
+            told.any(|text| scene.shows(&text, line))
         };
         let last = self.record.requests.len() - 1;
         match (0..=last).rev().find(|n| shown(*n)) {
@@ -92,11 +92,11 @@ impl Judge<'_> {
         for line in &scene.needed {
             let shown = |x: &Exchange| {
                 let mut told = self.calls.iter().filter_map(|c| x.told(&c.id));
-                told.any(|text| text.contains(line))
+                told.any(|text| scene.shows(&text, line))
             };
             if !self.record.requests.iter().any(shown) {
                 let returned = self.calls.iter().filter_map(|c| c.output.as_ref());
-                let returned = returned.into_iter().any(|o| o.contains(line));
+                let returned = returned.into_iter().any(|o| scene.shows(o, line));
                 let cause = if returned {
                     Cause::ResultDelivery
                 } else {

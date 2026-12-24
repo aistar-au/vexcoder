@@ -253,10 +253,12 @@ def judge(path):
     if scene.get('only') and {*r['changed']}!={*scene['only']}: done.append(f"changed {sorted(r['changed'])}")
     if r.get('test_after') and r['test_after']['exit']: done.append(f"the test fails: {r['test_after']['end']!r}")
     # What had the model seen? The first gap on the way from the tool to the last request is the cause.
+    # `read_file` puts numbers in front of the lines and a command does not.
+    has=lambda line,text: line in text or bool(scene.get('printed')) and scene['printed'] in text
     def way(line):
-        got=[i for i in ids if line in C[i].get('output','')]
+        got=[i for i in ids if has(line,C[i].get('output',''))]
         if not got: return 'no tool returned it','inference'
-        at=[n for n in range(len(q)) if any(line in t for _,t in shown[n][1])]
+        at=[n for n in range(len(q)) if any(has(line,t) for _,t in shown[n][1])]
         if not at: return 'a tool returned it, no request had it','result delivery'
         return (f'in requests {at[0]+1} to {at[-1]+1}, not in the last one','context management') if at[-1]!=len(q)-1 else ('in the last request','inference')
     ways={l:way(l) for l in scene['needed']+scene.get('helpful',[])}; causes=[ways[l][1] for l in ways]
@@ -264,7 +266,7 @@ def judge(path):
     if lost and status!='completed': cause='context management'
     row(cause,'the task is done and the answer is right',done,f"evidence: { {l[:44]:x[0] for l,x in ways.items()} }; answer: {answer[-420:]!r}")
     # A right answer counts only if the model was shown what it rests on.
-    never={l:ways[l] for l in scene['needed'] if not any(l in t for x in shown for _,t in x[1])}; bad=[f'{l[:60]!r}: {x[0]}' for l,x in never.items()]
+    never={l:ways[l] for l in scene['needed'] if not any(has(l,t) for x in shown for _,t in x[1])}; bad=[f'{l[:60]!r}: {x[0]}' for l,x in never.items()]
     if scene.get('passes'):
         last=max([k for k,i in enumerate(ids) if ran(i) and C[i]['name'] in CHANGES],default=-1); again=[i for i in ids[last+1:] if ran(i) and C[i]['name']=='run_command' and scene['passes'][1] in json.dumps(C[i].get('input'))]
         if not again: bad.append('the tests did not run after the last change'); never['again']=('','inference')
