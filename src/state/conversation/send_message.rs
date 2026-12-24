@@ -455,6 +455,13 @@ impl ConversationManager {
                     ) {
                         refused_arguments.insert(id.clone(), reason);
                     }
+                    // After this answer the pulse ends, so the model would not see a result.
+                    if final_answer_attempted {
+                        let reason = format!(
+                            "{name} did not run: the limit of {max_tool_rounds} tool rounds is reached"
+                        );
+                        refused_arguments.insert(id.clone(), reason);
+                    }
                     // The document keeps what the tool receives, however it was written.
                     self.apply_doc_delta(RuntimeSignal::ToolCallArgumentsDelta {
                         tool_call_id: id.clone(),

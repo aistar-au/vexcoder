@@ -15,6 +15,8 @@ mod api;
 mod cancel;
 #[path = "runtime_integration/compare.rs"]
 mod compare;
+#[path = "runtime_integration/effects.rs"]
+mod effects;
 #[path = "runtime_integration/envelopes.rs"]
 mod envelopes;
 #[path = "runtime_integration/live.rs"]
