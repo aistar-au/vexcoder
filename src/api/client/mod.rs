@@ -1361,4 +1361,6 @@ fn apply_local_chat_compat_stream_flags(payload_object: &mut serde_json::Map<Str
 }
 
 #[cfg(test)]
+mod final_answer_tests;
+#[cfg(test)]
 mod tests;
