@@ -17,7 +17,7 @@
 - Tracker with 3d71415: 14 of 14 pass with seed 1, each record accepted by the Python and the Rust judge. reread also passes with vex-cf25281, so it does not tell the two apart.
 - To publish at the end: results/3d71415, reread and same as plain records for the Rust test, the others as gz.
 - Decided: the limit of 12 tool rounds stays, fix needed 9 requests with 3d71415.
-- Machine 2: claude/ref05-one-path 137ddd1 (joined with 3d71415), not pushed, its push question is open. Live with 137ddd1, seed 1, Rust recorder: 5 of 16 done, all pass (edit and broken on both protocols, cut chat; its report). Then it joins 18e698d and d900881.
+- Machine 2: claude/ref05-one-path 137ddd1 (joined with 3d71415), not pushed, its push question is open. Live with 137ddd1, seed 1, Rust recorder: 8 of 16 done, all pass (edit, broken, cut and same on both protocols; its report). Then it joins 18e698d and d900881.
 - Branch claude/ref05-stack-3-recovery, pushed at 97d17fb, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
 - Outstanding: seeds 2 and 3, joined program, final matrix, REF-05 text, published records with verdicts.
 - Next: S/both.sh judges all records of 3d71415 with both judges; live table for REF-05 3.1 from collect.py.
