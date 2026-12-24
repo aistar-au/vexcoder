@@ -13,11 +13,25 @@
 - Machine 3, vex-9ddc6c2: fix messages seed 1 passes, fix chat seed 1 fails (also with 48a2aa6).
 - Running since 12:31: live/queue3.sh (vex-3d71415: reread and cut, seeds 2 and 3, both protocols).
   To resume: bash S/live/queue3.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops it after the current run)
-- Machine 3, vex-3d71415, seed 1: fix, survey and same pass on both protocols; records on claude/ref05-equal-events, results/3d71415-machine-3. Running: correct, then edit, broken; then seeds 2 and 3, fix first.
-- Tracker with 3d71415: 10 of 14 pass, each accepted by the Python and the Rust judge: cut, fix, survey, same and reread on both protocols. reread also passes with vex-cf25281, so it does not tell the two apart.
+- Machine 3, vex-3d71415: seed 1 complete, 12 of 12 pass, records on claude/ref05-equal-events, results/3d71415-machine-3. Since 12:49: seed 2 of all six scenes, fix first, then seed 3.
+- Tracker with 3d71415: 14 of 14 pass with seed 1, each record accepted by the Python and the Rust judge. reread also passes with vex-cf25281, so it does not tell the two apart.
 - To publish at the end: results/3d71415, reread and same as plain records for the Rust test, the others as gz.
 - Decided: the limit of 12 tool rounds stays, fix needed 9 requests with 3d71415.
 - Machine 2: claude/ref05-one-path 137ddd1 (joined with 3d71415), not pushed, its push question is open. Live with 137ddd1, seed 1, Rust recorder: 5 of 16 done, all pass (edit and broken on both protocols, cut chat; its report). Then it joins 18e698d and d900881.
 - Branch claude/ref05-stack-3-recovery, pushed at 97d17fb, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
-- Outstanding: joined program, final matrix, REF-05 text, published records with verdicts.
+- Outstanding: seeds 2 and 3, joined program, final matrix, REF-05 text, published records with verdicts.
 - Next: S/both.sh judges all records of 3d71415 with both judges; live table for REF-05 3.1 from collect.py.
+
+## Live, 3d71415
+
+| Scene, seed | Result, chat / messages | Requests | Largest prompt | Prompt tokens read | Time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `edit`, 1 | pass / pass | 4 / 4 | 3,755 / 3,755 | 3,648 / 3,648 | 174 s / 176 s |
+| `broken`, 1 | pass / pass | 6 / 6 | 3,920 / 3,920 | 3,769 / 3,769 | 203 s / 183 s |
+| `cut`, 1 | pass / pass | 6 / 5 | 4,818 / 4,777 | 4,673 / 4,628 | 775 s / 748 s |
+| `same`, 1 | pass / pass | 8 / 8 | 4,092 / 4,092 | 3,875 / 3,875 | 216 s / 213 s |
+| `fix`, 1 | pass / pass | 9 / 9 | 6,423 / 6,423 | 5,900 / 5,900 | 414 s / 368 s |
+| `correct`, 1 | pass / pass | 11 / 11 | 6,297 / 6,297 | 8,103 / 8,040 | 582 s / 527 s |
+| `reread`, 1 | pass / pass | 5 / 5 | 6,024 / 6,024 | 8,636 / 8,636 | 389 s / 369 s |
+| `reread`, 2 | pass / pass | 5 / 5 | 6,021 / 6,021 | 8,636 / 8,636 | 392 s / 420 s |
+| `survey`, 1 | pass / pass | 8 / 8 | 6,242 / 6,242 | 7,878 / 7,878 | 433 s / 428 s |
