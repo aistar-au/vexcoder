@@ -266,7 +266,7 @@ def judge(path):
     # A right answer counts only if the model was shown what it rests on.
     never={l:ways[l] for l in scene['needed'] if not any(l in t for x in shown for _,t in x[1])}; bad=[f'{l[:60]!r}: {x[0]}' for l,x in never.items()]
     if scene.get('passes'):
-        last=max([k for k,i in enumerate(ids) if ran(i) and C[i]['name'] in CHANGES],default=-1); again=[i for i in ids[last+1:] if C[i]['name']=='run_command' and scene['passes'][1] in json.dumps(C[i].get('input'))]
+        last=max([k for k,i in enumerate(ids) if ran(i) and C[i]['name'] in CHANGES],default=-1); again=[i for i in ids[last+1:] if ran(i) and C[i]['name']=='run_command' and scene['passes'][1] in json.dumps(C[i].get('input'))]
         if last<0 or not again: bad.append('the tests did not run after the last change'); never['again']=('','inference')
         else:
             seen=next((t for x in shown for i,t in x[1] if i==again[-1]),''); out=C[again[-1]].get('output','').strip().splitlines()[-1:]
