@@ -1,11 +1,9 @@
 use super::super::stream_block::{StreamBlock, ToolStatus};
-use super::core::{CompletedToolCall, emit_server_metadata_update};
+use super::core::CompletedToolCall;
 use super::cut_call::CutCall;
 use super::refused_call::{broken_arguments, refused_tools, with_missing_path, wrong_again};
-use super::{
-    ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
-    tools::*,
-};
+use super::{ConversationManager, PulseToolPolicy, history::*, streaming::*, tools::*};
+use crate::runtime::UiUpdate;
 use crate::runtime::json_handoff::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
@@ -48,7 +46,7 @@ impl ConversationManager {
     pub async fn send_message_with_policy(
         &mut self,
         content: String,
-        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
         turn_tool_policy: PulseToolPolicy,
         shared_prefix_context: Option<String>,
     ) -> Result<String> {
@@ -99,7 +97,7 @@ impl ConversationManager {
             let display_summary = format!("{before} → {after} messages (proactive)");
             emit_stream_update(
                 stream_delta_tx,
-                ConversationStreamUpdate::ContextCompacted {
+                UiUpdate::ContextCompacted {
                     messages_before: before,
                     messages_after: after,
                     summary: display_summary,
@@ -126,10 +124,6 @@ impl ConversationManager {
                     if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
                         let line = guard_line.to_string();
                         self.publish(RuntimeSignal::TranscriptLine { line }, stream_delta_tx);
-                        emit_stream_update(
-                            stream_delta_tx,
-                            ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
-                        );
                     }
                     self.finish_turn_doc(PulseOutcome::MaxTurnsReached, PulseTokens::default());
                     return Ok(msg);
@@ -153,7 +147,7 @@ impl ConversationManager {
                     );
                     emit_stream_update(
                         stream_delta_tx,
-                        ConversationStreamUpdate::ContextCompacted {
+                        UiUpdate::ContextCompacted {
                             messages_before,
                             messages_after,
                             summary,
@@ -183,7 +177,6 @@ impl ConversationManager {
             let mut tool_use_blocks = Vec::new();
             let mut tool_use_positions: HashMap<String, usize> = HashMap::new();
             let mut pending_tool_block_indices = VecDeque::new();
-            let mut tool_block_indices: HashMap<String, usize> = HashMap::new();
             let mut block_tool_call_ids: HashMap<usize, String> = HashMap::new();
             let mut completed_tool_call_ids = HashSet::new();
             let mut untyped_calls = HashSet::new();
@@ -204,13 +197,6 @@ impl ConversationManager {
 
                 match signal.clone() {
                     RuntimeSignal::PulseStart { .. } => {}
-                    RuntimeSignal::TranscriptLine { line } => {
-                        self.publish(signal, stream_delta_tx);
-                        emit_stream_update(
-                            stream_delta_tx,
-                            ConversationStreamUpdate::TranscriptLine(line),
-                        );
-                    }
                     RuntimeSignal::TranscriptBlockStart { index, block } => match &block {
                         StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. } => {
                             self.upsert_turn_block(index, block, stream_delta_tx);
@@ -246,12 +232,9 @@ impl ConversationManager {
                             self.publish(last, stream_delta_tx);
                         }
                         self.publish(signal, stream_delta_tx);
-                        emit_stream_update(
-                            stream_delta_tx,
-                            ConversationStreamUpdate::BlockComplete { index },
-                        );
                     }
-                    RuntimeSignal::TranscriptBlockPhaseUpdated { .. }
+                    RuntimeSignal::TranscriptLine { .. }
+                    | RuntimeSignal::TranscriptBlockPhaseUpdated { .. }
                     | RuntimeSignal::ToolCallStatusUpdated { .. }
                     | RuntimeSignal::ApprovalRequest { .. }
                     | RuntimeSignal::ApprovalResolved { .. }
@@ -274,7 +257,6 @@ impl ConversationManager {
                             if untyped {
                                 untyped_calls.insert(tool_call_id.clone());
                             }
-                            tool_block_indices.insert(tool_call_id.clone(), index);
                             block_tool_call_ids.insert(index, tool_call_id.clone());
                             self.emit_stream_block_start_update(
                                 index,
@@ -310,7 +292,6 @@ impl ConversationManager {
                     RuntimeSignal::ToolCallArgumentsDelta {
                         tool_call_id,
                         tool_name,
-                        delta,
                         arguments,
                         invalid_json,
                         ..
@@ -318,7 +299,6 @@ impl ConversationManager {
                         if invalid_json {
                             broken_calls.insert(tool_call_id.clone());
                         }
-                        let tool_name_for_ui = tool_name.clone();
 
                         if let Some(position) = tool_use_positions.get(&tool_call_id).copied()
                             && let Some(ContentBlock::ToolUse { name, .. }) =
@@ -336,22 +316,6 @@ impl ConversationManager {
                             *input = arguments.clone();
                         }
 
-                        if let Some(index) = tool_block_indices.get(&tool_call_id).copied() {
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::BlockDelta { index, delta },
-                            );
-                        }
-                        if let Some(arguments) = arguments {
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::ToolCallArgumentsUpdated {
-                                    tool_call_id,
-                                    tool_name: tool_name_for_ui,
-                                    arguments,
-                                },
-                            );
-                        }
                         if let Some(signal) = next_fragment(signal, &mut held_fragments) {
                             self.publish(signal, stream_delta_tx);
                         }
@@ -400,7 +364,6 @@ impl ConversationManager {
                             });
                         limit_reached |= metadata.finish_reason.as_deref() == Some("length")
                             || metadata.stop_reason.as_deref() == Some("max_tokens");
-                        emit_server_metadata_update(Some(metadata.as_ref()), stream_delta_tx);
                         self.publish(signal, stream_delta_tx);
                     }
                     RuntimeSignal::UsageUpdated { usage } => {
@@ -487,14 +450,6 @@ impl ConversationManager {
                         refused_arguments.insert(id.clone(), reason);
                     }
                     // Every document keeps what the tool receives, however it was written.
-                    emit_stream_update(
-                        stream_delta_tx,
-                        ConversationStreamUpdate::ToolCallArgumentsUpdated {
-                            tool_call_id: id.clone(),
-                            tool_name: None,
-                            arguments: input.clone(),
-                        },
-                    );
                     if *input != sent {
                         let corrected = RuntimeSignal::ToolCallArgumentsDelta {
                             tool_call_id: id.clone(),
@@ -587,10 +542,6 @@ impl ConversationManager {
                     if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
                         let line = guard_line.to_string();
                         self.publish(RuntimeSignal::TranscriptLine { line }, stream_delta_tx);
-                        emit_stream_update(
-                            stream_delta_tx,
-                            ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
-                        );
                     }
                     self.finish_turn_doc(PulseOutcome::Completed, self.last_turn_tokens);
                     return Ok(msg);

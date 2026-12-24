@@ -134,14 +134,6 @@ impl TuiMode {
     pub(super) fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         match update {
             UiUpdate::Signal(signal) => self.on_runtime_signal(*signal),
-            // Each of these says again what a signal says.
-            UiUpdate::TranscriptLine(_)
-            | UiUpdate::StreamDelta(_)
-            | UiUpdate::ServerMetadata(_)
-            | UiUpdate::StreamBlockStart { .. }
-            | UiUpdate::StreamBlockDelta { .. }
-            | UiUpdate::StreamBlockComplete { .. }
-            | UiUpdate::ToolCallArgumentsUpdated { .. } => {}
             UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
                 tool_name,
                 input_preview,

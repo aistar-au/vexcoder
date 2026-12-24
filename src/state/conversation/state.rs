@@ -3,6 +3,7 @@ use crate::api::client::{ToolKind, is_readonly_tool, tool_kind};
 use crate::config::{CompactionConfig, HookConfig, HttpHookConfig, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::ConfiguredSandbox;
+use crate::runtime::UiUpdate;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::session_task::now_millis;
 use crate::runtime::task_document::{
@@ -14,7 +15,7 @@ use crate::runtime::token_budget::TokenRatio;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
 use crate::tool_preview::ReadFileRollupCache;
 use crate::tools::ToolOperator;
-use crate::types::{ApiMessage, Content, ContentBlock, StreamChunkMetadata};
+use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -31,49 +32,7 @@ pub struct UndoCheckpoint {
     pub previous_content: Option<Vec<u8>>,
 }
 
-use super::super::stream_block::StreamBlock;
 use super::streaming::emit_stream_update;
-
-pub enum ConversationStreamUpdate {
-    Delta(String),
-    BlockStart {
-        index: usize,
-        block: StreamBlock,
-    },
-    BlockDelta {
-        index: usize,
-        delta: String,
-    },
-    ToolCallArgumentsUpdated {
-        tool_call_id: String,
-        tool_name: Option<String>,
-        arguments: serde_json::Value,
-    },
-    BlockComplete {
-        index: usize,
-    },
-    /// A signal that the conversation applied to its own task document.
-    Signal(Box<RuntimeSignal>),
-    ToolApprovalRequest(ToolApprovalRequest),
-    TranscriptLine(String),
-    ServerMetadata(Box<StreamChunkMetadata>),
-    CommandSessionStarted {
-        session_id: u64,
-        command: String,
-    },
-    CommandSessionAttached {
-        session_id: u64,
-        pid: Option<u32>,
-    },
-    CommandSessionFinished {
-        session_id: u64,
-    },
-    ContextCompacted {
-        messages_before: usize,
-        messages_after: usize,
-        summary: String,
-    },
-}
 
 pub struct ToolApprovalRequest {
     pub tool_name: String,
@@ -554,11 +513,11 @@ impl ConversationManager {
     pub(super) fn publish(
         &mut self,
         signal: RuntimeSignal,
-        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        updates: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) {
         if updates.is_some() {
             let signal = Box::new(signal.clone());
-            emit_stream_update(updates, ConversationStreamUpdate::Signal(signal));
+            emit_stream_update(updates, UiUpdate::Signal(signal));
         }
         self.apply_doc_delta(signal);
     }

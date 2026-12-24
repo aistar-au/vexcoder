@@ -11,6 +11,7 @@ use crate::runtime::{
     TaskState, UiUpdate,
     context::RuntimeContext,
     frontend::{FrontendAdapter, InputOccurrence},
+    json_handoff::RuntimeSignal,
     r#loop::Runtime,
     mode::RuntimeMode,
     task_state::{CommandEvidence, TaskId, TaskStatus},
@@ -270,7 +271,51 @@ impl BatchMode {
         }
     }
 
-    fn sanitize_buffered_response_for_tool_call(&mut self) {}
+    fn on_runtime_signal(&mut self, signal: RuntimeSignal) {
+        match signal {
+            RuntimeSignal::TranscriptBlockStart {
+                index,
+                block: StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. },
+            } => {
+                self.current_turn_text_block_indices.insert(index);
+            }
+            RuntimeSignal::TranscriptBlockStart {
+                block:
+                    StreamBlock::ToolCall {
+                        id, name, input, ..
+                    },
+                ..
+            } => {
+                self.pending_tool_calls
+                    .insert(id, PendingToolCall { name, input });
+            }
+            RuntimeSignal::TranscriptBlockStart {
+                block:
+                    StreamBlock::ToolResult {
+                        tool_call_id,
+                        is_error,
+                        ..
+                    },
+                ..
+            } => {
+                if let Some(pending) = self.pending_tool_calls.remove(&tool_call_id) {
+                    if !is_error {
+                        self.note_changed_files_from_tool_call(&pending.name, &pending.input);
+                    }
+                    self.note_command_history_from_tool_result(&pending.name, is_error);
+                }
+            }
+            RuntimeSignal::TranscriptBlockDelta { index, delta } => {
+                if self.current_turn_text_block_indices.contains(&index) {
+                    self.current_response.push_str(&delta);
+                }
+            }
+            RuntimeSignal::TranscriptBlockComplete { index } => {
+                self.current_turn_text_block_indices.remove(&index);
+            }
+            _ => {}
+        }
+    }
 }
 
 impl RuntimeMode for BatchMode {
@@ -301,10 +346,7 @@ impl RuntimeMode for BatchMode {
             return;
         }
         match update {
-            UiUpdate::Signal(_) | UiUpdate::TranscriptLine(_) => {}
-            UiUpdate::StreamDelta(text) => {
-                self.current_response.push_str(&text);
-            }
+            UiUpdate::Signal(signal) => self.on_runtime_signal(*signal),
             UiUpdate::PulseComplete { tokens, .. } => {
                 self.finish_turn(tokens);
                 if !self.done {
@@ -322,47 +364,10 @@ impl RuntimeMode for BatchMode {
                     self.done = true;
                 }
             }
-            UiUpdate::StreamBlockStart { index, block } => match block {
-                StreamBlock::Thinking { content, .. } | StreamBlock::FinalText { content } => {
-                    self.current_turn_text_block_indices.insert(index);
-                    if !content.is_empty() {
-                        self.current_response.push_str(&content);
-                    }
-                }
-                StreamBlock::ToolCall {
-                    id, name, input, ..
-                } => {
-                    self.sanitize_buffered_response_for_tool_call();
-                    self.pending_tool_calls
-                        .insert(id, PendingToolCall { name, input });
-                }
-                StreamBlock::ToolResult {
-                    tool_call_id,
-                    is_error,
-                    ..
-                } => {
-                    if let Some(pending) = self.pending_tool_calls.remove(&tool_call_id) {
-                        if !is_error {
-                            self.note_changed_files_from_tool_call(&pending.name, &pending.input);
-                        }
-                        self.note_command_history_from_tool_result(&pending.name, is_error);
-                    }
-                }
-            },
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                if self.current_turn_text_block_indices.contains(&index) {
-                    self.current_response.push_str(&delta);
-                }
-            }
-            UiUpdate::ToolCallArgumentsUpdated { .. } => {}
-            UiUpdate::StreamBlockComplete { index } => {
-                self.current_turn_text_block_indices.remove(&index);
-            }
             UiUpdate::ToolApprovalRequest(ToolApprovalRequest { response_tx, .. }) => {
                 let approved = self.approval_decision();
                 let _ = response_tx.send(approved);
             }
-            UiUpdate::ServerMetadata(_) => {}
             UiUpdate::CommandSessionStarted { .. } => {}
             UiUpdate::CommandSessionAttached { .. } => {}
             UiUpdate::CommandSessionFinished { .. } => {}

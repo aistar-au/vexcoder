@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn test_conversation_module_structure() {
     let _ = std::any::TypeId::of::<ConversationManager>();
-    let _ = std::any::TypeId::of::<ConversationStreamUpdate>();
+    let _ = std::any::TypeId::of::<UiUpdate>();
     let _ = std::any::TypeId::of::<ToolApprovalRequest>();
 
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));

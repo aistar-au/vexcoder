@@ -2,8 +2,7 @@ use super::edit_loop::EditLoopOutcome;
 use super::json_handoff::RuntimeSignal;
 use super::task_document::PulseOutcome;
 use super::validation::ValidationResult;
-use crate::state::{StreamBlock, ToolApprovalRequest};
-use crate::types::StreamChunkMetadata;
+use crate::state::ToolApprovalRequest;
 use crate::usage::PulseTokens;
 
 /// The end of a pulse that failed: the code and the text of `RuntimeSignal::Error`.
@@ -41,28 +40,9 @@ impl From<anyhow::Error> for PulseError {
 }
 
 pub enum UiUpdate {
-    TranscriptLine(String),
-    StreamDelta(String),
-    StreamBlockStart {
-        index: usize,
-        block: StreamBlock,
-    },
-    StreamBlockDelta {
-        index: usize,
-        delta: String,
-    },
-    ToolCallArgumentsUpdated {
-        tool_call_id: String,
-        tool_name: Option<String>,
-        arguments: serde_json::Value,
-    },
-    StreamBlockComplete {
-        index: usize,
-    },
     /// What the conversation applied to its own task document, or a line of a running command.
     Signal(Box<RuntimeSignal>),
     ToolApprovalRequest(ToolApprovalRequest),
-    ServerMetadata(Box<StreamChunkMetadata>),
     CommandSessionStarted {
         session_id: u64,
         command: String,

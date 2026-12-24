@@ -1,5 +1,5 @@
 use crate::runtime::{EditLoop, PulseError, PulseOutcome, RuntimeSignal, UiUpdate};
-use crate::state::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, StreamBlock};
+use crate::state::{ConversationManager, PulseToolPolicy, StreamBlock};
 use crate::types::{Content, ContentBlock};
 use crate::usage::{PulseTokens, SessionTokens, estimate_tokens};
 use std::sync::{Arc, Mutex as StdMutex};
@@ -86,7 +86,7 @@ impl RuntimeContext {
 
         tokio::spawn(async move {
             set_runtime_prompt(&conversation, supplementary_system_prompt).await;
-            let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
+            let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<UiUpdate>();
             let conversation_for_send = Arc::clone(&conversation);
             let shared_prefix_context_for_send = shared_prefix_context.clone();
 
@@ -104,7 +104,6 @@ impl RuntimeContext {
                 (result, turn_tokens, mgr.last_outcome())
             });
 
-            let mut open_text_blocks = std::collections::BTreeSet::new();
             let mut open_blocks = std::collections::BTreeSet::new();
 
             loop {
@@ -115,7 +114,7 @@ impl RuntimeContext {
                     }
                     update = delta_rx.recv() => {
                         match update {
-                            Some(update) => forward_conversation_update(update, &mut open_text_blocks, &mut open_blocks, &tx),
+                            Some(update) => forward_conversation_update(update, &mut open_blocks, &tx),
                             None => break,
                         }
                     }
@@ -127,19 +126,11 @@ impl RuntimeContext {
             let send_result = send_handle.await;
             if send_result.is_ok() {
                 while let Ok(update) = delta_rx.try_recv() {
-                    forward_conversation_update(
-                        update,
-                        &mut open_text_blocks,
-                        &mut open_blocks,
-                        &tx,
-                    );
+                    forward_conversation_update(update, &mut open_blocks, &tx);
                 }
                 for index in open_blocks {
                     let signal = Box::new(RuntimeSignal::TranscriptBlockComplete { index });
                     let _ = tx.send(UiUpdate::Signal(signal));
-                }
-                for index in open_text_blocks {
-                    let _ = tx.send(UiUpdate::StreamBlockComplete { index });
                 }
             }
 
@@ -239,7 +230,7 @@ impl RuntimeContext {
     }
 
     pub(crate) async fn drive_edit_turn(&self, input: String) -> anyhow::Result<EditTurnResult> {
-        let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
+        let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<UiUpdate>();
         let conversation = Arc::clone(&self.conversation);
         let tx = self.update_tx.clone();
 
@@ -252,18 +243,14 @@ impl RuntimeContext {
             (result, patch_applied)
         });
 
-        let mut open_text_blocks = std::collections::BTreeSet::new();
         let mut open_blocks = std::collections::BTreeSet::new();
         while let Some(update) = delta_rx.recv().await {
-            forward_conversation_update(update, &mut open_text_blocks, &mut open_blocks, &tx);
+            forward_conversation_update(update, &mut open_blocks, &tx);
         }
 
         for index in open_blocks {
             let signal = Box::new(RuntimeSignal::TranscriptBlockComplete { index });
             let _ = tx.send(UiUpdate::Signal(signal));
-        }
-        for index in open_text_blocks {
-            let _ = tx.send(UiUpdate::StreamBlockComplete { index });
         }
 
         match send_handle.await {
@@ -420,9 +407,8 @@ impl RuntimeContext {
     }
 
     pub fn emit_transcript_line(&self, line: String) {
-        let signal = Box::new(RuntimeSignal::TranscriptLine { line: line.clone() });
+        let signal = Box::new(RuntimeSignal::TranscriptLine { line });
         let _ = self.update_tx.send(UiUpdate::Signal(signal));
-        let _ = self.update_tx.send(UiUpdate::TranscriptLine(line));
     }
 
     pub fn session_tokens_rollup(&self) -> SessionTokens {
@@ -562,104 +548,32 @@ fn estimate_char_count(messages: &[crate::types::ApiMessage]) -> usize {
         .sum()
 }
 
-/// Passes text on as it is. Calls written in it were already taken out at the ingress.
+/// Passes an update on and notes which texts are open.
 fn forward_conversation_update(
-    update: ConversationStreamUpdate,
-    open_text_blocks: &mut std::collections::BTreeSet<usize>,
+    update: UiUpdate,
     open_blocks: &mut std::collections::BTreeSet<usize>,
     tx: &mpsc::UnboundedSender<UiUpdate>,
 ) {
-    match update {
-        ConversationStreamUpdate::Signal(signal) => {
-            match &*signal {
-                RuntimeSignal::TranscriptBlockStart {
-                    index,
-                    block: StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. },
-                } => {
-                    open_blocks.insert(*index);
-                }
-                RuntimeSignal::TranscriptBlockComplete { index }
-                | RuntimeSignal::TranscriptBlockPhaseUpdated {
-                    index,
-                    streaming: false,
-                    ..
-                } => {
-                    open_blocks.remove(index);
-                }
-                _ => {}
+    if let UiUpdate::Signal(signal) = &update {
+        match &**signal {
+            RuntimeSignal::TranscriptBlockStart {
+                index,
+                block: StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. },
+            } => {
+                open_blocks.insert(*index);
             }
-            let _ = tx.send(UiUpdate::Signal(signal));
-        }
-        ConversationStreamUpdate::Delta(text) => {
-            let _ = tx.send(UiUpdate::StreamDelta(text));
-        }
-        ConversationStreamUpdate::BlockStart { index, mut block } => {
-            let text = match &mut block {
-                StreamBlock::Thinking { content, .. } | StreamBlock::FinalText { content } => {
-                    open_text_blocks.insert(index);
-                    std::mem::take(content)
-                }
-                _ => String::new(),
-            };
-            let _ = tx.send(UiUpdate::StreamBlockStart { index, block });
-            if !text.is_empty() {
-                let _ = tx.send(UiUpdate::StreamBlockDelta { index, delta: text });
+            RuntimeSignal::TranscriptBlockComplete { index }
+            | RuntimeSignal::TranscriptBlockPhaseUpdated {
+                index,
+                streaming: false,
+                ..
+            } => {
+                open_blocks.remove(index);
             }
-        }
-        ConversationStreamUpdate::BlockDelta { index, delta } => {
-            let _ = tx.send(UiUpdate::StreamBlockDelta { index, delta });
-        }
-        ConversationStreamUpdate::ToolCallArgumentsUpdated {
-            tool_call_id,
-            tool_name,
-            arguments,
-        } => {
-            let _ = tx.send(UiUpdate::ToolCallArgumentsUpdated {
-                tool_call_id,
-                tool_name,
-                arguments,
-            });
-        }
-        ConversationStreamUpdate::BlockComplete { index } => {
-            open_text_blocks.remove(&index);
-            let _ = tx.send(UiUpdate::StreamBlockComplete { index });
-        }
-        ConversationStreamUpdate::ToolApprovalRequest(request) => {
-            let _ = tx.send(UiUpdate::ToolApprovalRequest(request));
-        }
-        ConversationStreamUpdate::TranscriptLine(line) => {
-            let _ = tx.send(UiUpdate::TranscriptLine(line));
-        }
-        ConversationStreamUpdate::ServerMetadata(metadata) => {
-            let _ = tx.send(UiUpdate::ServerMetadata(metadata));
-        }
-        ConversationStreamUpdate::CommandSessionStarted {
-            session_id,
-            command,
-        } => {
-            let _ = tx.send(UiUpdate::CommandSessionStarted {
-                session_id,
-                command,
-            });
-        }
-        ConversationStreamUpdate::CommandSessionAttached { session_id, pid } => {
-            let _ = tx.send(UiUpdate::CommandSessionAttached { session_id, pid });
-        }
-        ConversationStreamUpdate::CommandSessionFinished { session_id } => {
-            let _ = tx.send(UiUpdate::CommandSessionFinished { session_id });
-        }
-        ConversationStreamUpdate::ContextCompacted {
-            messages_before,
-            messages_after,
-            summary,
-        } => {
-            let _ = tx.send(UiUpdate::ContextCompacted {
-                messages_before,
-                messages_after,
-                summary,
-            });
+            _ => {}
         }
     }
+    let _ = tx.send(update);
 }
 
 #[cfg(test)]

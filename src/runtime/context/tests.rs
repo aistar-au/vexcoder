@@ -1,6 +1,7 @@
 use super::RuntimeContext;
 use crate::api::{ApiClient, mock_client::MockApiClient};
 use crate::runtime::UiUpdate;
+use crate::runtime::json_handoff::RuntimeSignal;
 use crate::state::ConversationManager;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,8 +29,8 @@ async fn start_pulse_dispatches_stream_delta_and_completion() {
     let mut saw_complete = false;
     loop {
         match tokio::time::timeout(Duration::from_millis(500), rx.recv()).await {
-            Ok(Some(UiUpdate::StreamDelta(_))) | Ok(Some(UiUpdate::StreamBlockDelta { .. })) => {
-                saw_delta = true
+            Ok(Some(UiUpdate::Signal(signal))) => {
+                saw_delta |= matches!(*signal, RuntimeSignal::TranscriptBlockDelta { .. });
             }
             Ok(Some(UiUpdate::PulseComplete { .. })) => {
                 saw_complete = true;

@@ -1,8 +1,8 @@
 //! A call that the output limit cut never starts, so it has no result. The model gets one more
 //! request for it, with more room where the window has it.
-use super::streaming::emit_stream_update;
-use super::{ConversationManager, ConversationStreamUpdate};
+use super::ConversationManager;
 use crate::runtime::RuntimeSignal;
+use crate::runtime::UiUpdate;
 use crate::state::ToolStatus;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use tokio::sync::mpsc;
@@ -54,7 +54,7 @@ impl ConversationManager {
         calls: &[ContentBlock],
         round: usize,
         limit: usize,
-        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        updates: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> CutCall {
         let mut tool = String::new();
         for call in calls {
@@ -64,9 +64,8 @@ impl ConversationManager {
             }
         }
         let line = format!("[cut call] {tool} was cut at {limit} tokens and did not run.");
-        let signal = RuntimeSignal::TranscriptLine { line: line.clone() };
+        let signal = RuntimeSignal::TranscriptLine { line };
         self.publish(signal, updates);
-        emit_stream_update(updates, ConversationStreamUpdate::TranscriptLine(line));
         CutCall { tool, round, limit }
     }
 

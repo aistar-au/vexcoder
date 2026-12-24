@@ -1,9 +1,7 @@
 use super::super::stream_block::ToolStatus;
-use super::{
-    ConversationManager, ConversationStreamUpdate, PulseToolPolicy, UndoCheckpoint, streaming::*,
-    tools::*,
-};
-use crate::types::{ContentBlock, StreamChunkMetadata};
+use super::{ConversationManager, PulseToolPolicy, UndoCheckpoint, tools::*};
+use crate::runtime::UiUpdate;
+use crate::types::ContentBlock;
 use anyhow::{Result, anyhow};
 use futures::future::join_all;
 use tokio::sync::mpsc;
@@ -15,22 +13,6 @@ pub(super) struct CompletedToolCall {
     pub(super) result: Result<String>,
 }
 
-pub(super) fn emit_server_metadata_update(
-    metadata: Option<&StreamChunkMetadata>,
-    stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
-) {
-    let Some(metadata) = metadata else {
-        return;
-    };
-    if metadata.prompt_progress.is_none() && metadata.timings.is_none() {
-        return;
-    }
-    emit_stream_update(
-        stream_delta_tx,
-        ConversationStreamUpdate::ServerMetadata(Box::new(metadata.clone())),
-    );
-}
-
 impl ConversationManager {
     pub(super) async fn execute_parallel_tool_round(
         &mut self,
@@ -38,7 +20,7 @@ impl ConversationManager {
         original_user_input: &str,
         tool_timeout: std::time::Duration,
         use_structured_blocks: bool,
-        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> Vec<CompletedToolCall> {
         if use_structured_blocks {
             for block in blocks {
@@ -125,7 +107,7 @@ impl ConversationManager {
     pub async fn send_message(
         &mut self,
         content: String,
-        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> Result<String> {
         self.send_message_with_policy(content, stream_delta_tx, PulseToolPolicy::Default, None)
             .await

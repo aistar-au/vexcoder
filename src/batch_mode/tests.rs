@@ -19,7 +19,9 @@ fn batch_mode_ignores_non_task_ui_updates() {
     let (tx, _rx) = mpsc::unbounded_channel::<UiUpdate>();
     let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
 
-    mode.on_model_update(UiUpdate::TranscriptLine("noise".to_string()), &mut ctx);
+    let line = "noise".to_string();
+    let noise = RuntimeSignal::TranscriptLine { line };
+    mode.on_model_update(UiUpdate::Signal(noise.into()), &mut ctx);
     mode.on_model_update(
         UiUpdate::EditLoopComplete {
             outcome: EditLoopOutcome::Cancelled,

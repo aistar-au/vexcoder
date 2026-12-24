@@ -1,7 +1,8 @@
-use super::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, ToolApprovalRequest};
+use super::{ConversationManager, PulseToolPolicy, ToolApprovalRequest};
 use crate::api::client::{canonical_tool_name, is_readonly_tool};
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
+use crate::runtime::UiUpdate;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::{
     CommandRequest, CommandRunner, ConfiguredSandbox, DefaultCommandRunner, SandboxDriver,
@@ -45,7 +46,7 @@ impl ConversationManager {
         &self,
         name: &str,
         input: &serde_json::Value,
-        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> bool {
         let Some(tx) = stream_delta_tx else {
             return true;
@@ -58,10 +59,7 @@ impl ConversationManager {
             response_tx,
         };
 
-        if tx
-            .send(ConversationStreamUpdate::ToolApprovalRequest(request))
-            .is_err()
-        {
+        if tx.send(UiUpdate::ToolApprovalRequest(request)).is_err() {
             return false;
         }
 
@@ -73,7 +71,7 @@ impl ConversationManager {
         name: &str,
         input: &serde_json::Value,
         tool_timeout: Duration,
-        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> Result<String> {
         self.execute_with_evidence(&mut None, name, input, tool_timeout, stream_delta_tx)
             .await
@@ -85,7 +83,7 @@ impl ConversationManager {
         name: &str,
         input: &serde_json::Value,
         tool_timeout: Duration,
-        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> Result<String> {
         let name = canonical_tool_name(name);
 
@@ -185,7 +183,7 @@ impl ConversationManager {
         trigger: HookTrigger,
         tool_name: &str,
         input: &serde_json::Value,
-        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> Result<()> {
         if self.hooks.is_empty() {
             return Ok(());
@@ -442,7 +440,7 @@ async fn execute_run_command_tool(
     sandbox: &ConfiguredSandbox,
     input: &serde_json::Value,
     tool_timeout: Duration,
-    stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
 ) -> Result<String> {
     let ProgramCall {
         program,
@@ -453,7 +451,7 @@ async fn execute_run_command_tool(
     let session_id = RUN_COMMAND_SESSION_IDS.fetch_add(1, Ordering::Relaxed);
 
     if let Some(tx) = stream_delta_tx {
-        let _ = tx.send(ConversationStreamUpdate::CommandSessionStarted {
+        let _ = tx.send(UiUpdate::CommandSessionStarted {
             session_id,
             command: command.clone(),
         });
@@ -476,14 +474,14 @@ async fn execute_run_command_tool(
         Err(error) => {
             if let Some(tx) = stream_delta_tx {
                 send_line(tx, format!("[command session] error: {error}"));
-                let _ = tx.send(ConversationStreamUpdate::CommandSessionFinished { session_id });
+                let _ = tx.send(UiUpdate::CommandSessionFinished { session_id });
             }
             return Err(error);
         }
     };
 
     if let Some(tx) = stream_delta_tx {
-        let _ = tx.send(ConversationStreamUpdate::CommandSessionAttached {
+        let _ = tx.send(UiUpdate::CommandSessionAttached {
             session_id,
             pid: handle.pid(),
         });
@@ -551,7 +549,7 @@ async fn execute_run_command_tool(
                 send_line(tx, format!("[command session] error: {error}"));
             }
         }
-        let _ = tx.send(ConversationStreamUpdate::CommandSessionFinished { session_id });
+        let _ = tx.send(UiUpdate::CommandSessionFinished { session_id });
     }
 
     if timed_out {
@@ -611,8 +609,7 @@ pub(crate) use self::routing::*;
 pub(crate) use self::validation::*;
 
 /// A line of a running command. It is shown, and it is not in the document of the conversation.
-fn send_line(tx: &mpsc::UnboundedSender<ConversationStreamUpdate>, line: String) {
-    let signal = Box::new(RuntimeSignal::TranscriptLine { line: line.clone() });
-    let _ = tx.send(ConversationStreamUpdate::Signal(signal));
-    let _ = tx.send(ConversationStreamUpdate::TranscriptLine(line));
+fn send_line(tx: &mpsc::UnboundedSender<UiUpdate>, line: String) {
+    let signal = Box::new(RuntimeSignal::TranscriptLine { line });
+    let _ = tx.send(UiUpdate::Signal(signal));
 }

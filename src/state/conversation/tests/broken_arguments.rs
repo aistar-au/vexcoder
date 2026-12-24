@@ -47,7 +47,7 @@ pub(super) async fn left_behind_by(
     let user = async {
         let mut asked = 0;
         while let Some(update) = updates.recv().await {
-            if let ConversationStreamUpdate::ToolApprovalRequest(request) = update {
+            if let UiUpdate::ToolApprovalRequest(request) = update {
                 asked += 1;
                 request.response_tx.send(allowed).unwrap();
             }

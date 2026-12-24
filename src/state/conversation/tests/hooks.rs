@@ -33,13 +33,13 @@ static HOOK_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(()
 
 #[cfg(not(windows))]
 fn approval_responder(
-    mut rx: mpsc::UnboundedReceiver<ConversationStreamUpdate>,
+    mut rx: mpsc::UnboundedReceiver<UiUpdate>,
     approved: bool,
 ) -> tokio::task::JoinHandle<Result<Vec<String>>> {
     tokio::spawn(async move {
         let mut names = Vec::new();
         while let Some(update) = rx.recv().await {
-            if let ConversationStreamUpdate::ToolApprovalRequest(req) = update {
+            if let UiUpdate::ToolApprovalRequest(req) = update {
                 names.push(req.tool_name.clone());
                 let _ = req.response_tx.send(approved);
             }

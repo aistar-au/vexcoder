@@ -24,8 +24,8 @@ async fn the_same_document(answers: Vec<Vec<String>>) -> Result<Vec<RuntimeSigna
         let mut signals = Vec::new();
         while let Some(update) = updates.recv().await {
             match update {
-                ConversationStreamUpdate::Signal(signal) => signals.push(*signal),
-                ConversationStreamUpdate::ToolApprovalRequest(request) => {
+                UiUpdate::Signal(signal) => signals.push(*signal),
+                UiUpdate::ToolApprovalRequest(request) => {
                     request.response_tx.send(true).unwrap();
                 }
                 _ => {}

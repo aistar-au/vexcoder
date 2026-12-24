@@ -1,8 +1,9 @@
 //! Calls whose arguments the check refuses. Each may be corrected once: the next refused call of
 //! the same tool is a failed correction, until a round in which every call was accepted.
+use super::ConversationManager;
 use super::tools::routing::{missing_mutating_location_prompt, missing_read_only_location_prompt};
-use super::{ConversationManager, ConversationStreamUpdate};
 use crate::api::client::canonical_tool_name;
+use crate::runtime::UiUpdate;
 use crate::state::{StreamBlock, ToolStatus};
 use crate::types::ContentBlock;
 use serde_json::Value;
@@ -59,7 +60,7 @@ impl ConversationManager {
         &mut self,
         calls: &[ContentBlock],
         refused: &HashMap<String, String>,
-        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        updates: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) {
         for call in calls {
             let ContentBlock::ToolUse { id, .. } = call else {
