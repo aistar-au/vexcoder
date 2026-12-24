@@ -214,7 +214,7 @@ cmake -B build-exact -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=OFF -DLLAMA_BUILD_T
 cmake --build build-exact -j 8 --target "${SERVER_BIN%-server}-quantize"
 ```
 
-This was tested with a model of 0.6 billion parameters and an emulated ARM processor on Linux, against the program that made the file of the records. With the option no byte differs, with gcc 13 and with clang 18. Without it 1,015,309 bytes differ with gcc and 297 with clang. The large file was not made on a Mac this way yet.
+This was tested with a model of 0.6 billion parameters and an emulated ARM processor on Linux, against the program that made the file of the records. With the option no byte differs, with gcc 13 and with clang 18. Without it 1,015,309 bytes differ with gcc and 297 with clang. On 24 December 2026 the owner of an M4 Mac mini with 16 GB reported that the large file came out with the sum of the records this way, in 93 seconds.
 
 ```bash
 export MODEL="$HOME/coder30-q3ks.gguf"
