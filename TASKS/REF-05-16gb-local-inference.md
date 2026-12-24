@@ -73,6 +73,15 @@ One more test fails in the build container only, because it cannot sign commits:
 | B22 | P0 | The description of `read_file` said that a read without `limit` returns all remaining lines. It returns one part, and the result did not name the next offset | `b0afccf` |
 | B23 | P0 | S9 of REF-04: the next part of an unchanged file was reported as "content changed", and the length of a part looked like the length of the file | `b0afccf` |
 | B24 | P1 | A call that fails inside the tool repeats up to 2,500 characters of its arguments in the result. The call is already in the request. 10 to 1,337 tokens fewer in seven measured cases, section 3.4 | [cdb951a](https://github.com/aistar-au/vexcoder/commit/cdb951a59c7416acaabd79fea0dc55c38bc324f0) |
+| B25 | P0 | The model got the first five lines of a result, each cut at 160 characters: of a command, a search, a diff, an error. Of a failed test run it did not see what failed. Of an edit it saw the header of the diff | `7031353`, section 3.5 |
+| B26 | P0 | A read that is longer than one result lost its middle, and its first line still named the whole range and the next offset. The model could not know that lines were missing | `46e6ef3`, section 3.5 |
+| B27 | P0 | The words of a request decided whether changes were allowed. `Find the two mistakes in the shop folder and correct them. Do not change test_shop.py.` counted as a request that only reads. Every change was refused before the user was asked | `40dbf14`, section 3.6 |
+| B28 | P0 | The room promised for a cut call ended with the next request. When the model took another step first, its complete call was cut at the old limit and the pulse failed | `89a8c0a`, `18e698d`, section 3.2 |
+| B29 | P0 | One factor turned the local count into tokens of the model, and it could only grow. The tool definitions set it, and the history was counted up to 15 percent too long. History left the prompt early | `9ddc6c2`, section 3.7 |
+| B30 | P0 | `write_file` on a file that exists changed nothing and reported `completed` | `3d71415`, section 3.8 |
+| B31 | P0 | A call in the answer after the round limit ran, and the model never saw its result | `e757386`, section 3.8 |
+| B32 | P0 | A new result that was shortened to fit could not be read again | `b8a8ca4`, section 3.8 |
+| B33 | P0 | The note about removed exchanges showed `{` for every command and `done` for a failed one | `b8a8ca4`, section 3.8 |
 | B21 | P0 | The local API does not ask the server for its window. It uses 8,192 or `VEX_CONTEXT_TOKENS`. The TUI and headless do ask | **Open**, O5, #495 |
 | H1 | P0 | Headless saves no task and restores only its ID | **Open**, O1 |
 
@@ -159,6 +168,35 @@ A graphics processor, a CPU with large batches offloaded and a CPU alone are thr
 5. A summary by the model is the last step and only on `/compact`. It costs a full read and an answer.
 
 The 0.6B model made no usable call in this session, so it says nothing about correct calls. Section 8.1 lists that as not known.
+
+### 2.4 How large the window may be
+
+One rule for every host. Vexcoder has no part of it: the server fits the model to the memory, and Vexcoder reads the window that the server reports (`/props`).
+
+`need(C) = W + R + 0.09375 · C + (88 + C / 1024) + 65` MiB, for the 3-bit coder with one slot
+
+W is the file, 12,672 MiB as the server loads it. R is the second copy, 0 with `--no-repack`. The third term is the cache, 96 KiB per token. The fourth is the compute buffer, the last is the rest of the process. Private memory measured at windows of 4,096, 8,192 and 16,384 was 541, 954 and 1,711 MiB, and the formula is within 2.5 % of each.
+
+| Window | 8,192 | 16,384 | 32,768 | 65,536 | 131,072 | 262,144 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Need, GiB | 13.28 | 14.04 | 15.56 | 18.59 | 24.65 | 36.77 |
+
+**The usable window is the smallest of four limits.** Each comes from a measurement of the host, not from a table of machines:
+
+| Limit | From | 16 GB x86 host with 4 threads |
+| --- | --- | ---: |
+| Model | Trained length, in the file | 262,144 |
+| Memory | `need(C)` against the memory that is left | About 8,900 with nothing kept for other programs |
+| Backend | The largest window that was run without heavy reading from the disk | 8,192 |
+| Time | A full first read in two minutes | 4,300 |
+
+- **16,384 on this host is not usable.** The server starts, but with real code as the prompt it read 7,537 MiB from the disk, against 197 MiB at 8,192.
+- **Time is the second limit, before memory on larger hosts.** Reading gets slower with length: 51 to 59 tokens per second at 1,000 tokens, 39 to 40 at 4,000, 28 to 30 at 6,000. Writing goes from about 8 to 2.7.
+- **Keep the start of the prompt.** A round with 300 new tokens costs 14 to 16 s of reading. Removing 1,000 tokens near the start costs 128 to 137 s, because everything after them is read again.
+- **To let the server decide:** leave out `--ctx-size`, keep `--no-repack` and `--cache-ram 0`, and give `--fit-target` the memory that must stay free. Then look for `unable to fit` in its log: it starts even when the fit failed (**Source**, pin `b73db588` · `common/fit.cpp` L443-453, L1034-1036).
+- **No upstream rule** names a share of the memory, such as 80 %, for a CPU. Use the need in MiB and a reserve in MiB.
+
+**Only calculated, never run:** hosts with 32, 64 and 128 GiB, windows above 24,320, and every graphics processor. With 4 GiB kept free the memory alone allows 167,168 tokens on 32 GiB, and the trained length from 64 GiB on. The often used steps 8K, 16K, 32K for 16, 32 and 64 GB therefore do not follow from the memory of this model. If they are right, they are limits of time, and those depend on the processor.
 
 ## 3. The budget (P08a)
 
@@ -299,7 +337,7 @@ The stop reason decides, never the presence of a call. A cut call never starts, 
 
 | Case | Do |
 | --- | --- |
-| **First cut call of a pulse** | The document marks it `cancelled` and gets the line `[cut call] <tool> was cut at N tokens and did not run.` The call has **no result**, so no surface can show a failed command, a changed file or an unknown outcome. The pulse goes on. The next request may answer with twice the limit. Old exchanges are removed only if that room is missing, and never more than half of the window is asked for |
+| **First cut call of a pulse** | The document marks it `cancelled` and gets the line `[cut call] <tool> was cut at N tokens and did not run.` The call has **no result**, so no surface can show a failed command, a changed file or an unknown outcome. The pulse goes on. The model may answer with twice the limit until the tool that was cut is called again and the call is complete (B28). Old exchanges are removed only if that room is missing, and never more than half of the window is asked for |
 | The model is told, when it has more room | `Your tool call was cut at 1024 tokens and did not run. You now have 2048 tokens. Send the complete call again.` |
 | When it has not | `Send a smaller one.` For `write_file` with a number of lines, and the rest with `edit_file` |
 | **Second cut call** | The pulse ends as `failed` with `incomplete_tool_call` and both limits |
@@ -309,6 +347,19 @@ The stop reason decides, never the presence of a call. A cut call never starts, 
 | `VEX_MAX_TOKENS` is set, or the server is not local | The limit does not grow |
 
 **Run**, 3-bit coder, the same request for a file with 50 states, output limit 500 tokens: the call was cut. Asked for smaller parts, it was cut again. Asked for the whole call with more room, it came complete: valid JSON, 108 lines, 1,074 tokens, 496 of the prompt tokens reused. So more room comes first and smaller parts second.
+
+**Run**, live, `cf25281`, chat-compat, seed 1, output limit 800 tokens, the same file with 50 states. The call was cut and the model was told `You now have 1600 tokens`. It used that answer for another step, `mkdir -p data`. The next answers had 800 tokens again, the complete call was cut again, and the pulse ended as `failed`. Limits of the seven requests: 800, 800, 800, 800, **1,600**, 800, 800. Nothing ran from the cut calls and no file was changed. The cause is the runtime: it took the room back before the call was complete (B28).
+
+**The same scene with a corrected recorder**, `cf25281`, seed 1: right on both protocols, 5 requests each, limits 800, 800, 800, 1,600, 800. The first recorder had refused the harmless `mkdir`, and here the model sent the call again at once. So the defect needs a step in between, and one live pair cannot show the correction. The test over HTTP does.
+
+| | `cf25281` | Corrected |
+| --- | --- | --- |
+| Room after a cut | The next request only | Every request until the same tool is called and the call is complete. A call that is refused for its arguments is not complete, so the room stays |
+| Limit of it | Twice the limit that cut the call, and what the window has room for | The same. It is not doubled again |
+| Recoveries in one pulse | One | One |
+| After the complete call, and in the next pulse | The ordinary limit | The ordinary limit |
+
+[CutCall::wanted_output](https://github.com/aistar-au/vexcoder/blob/d900881e3bf61f0a76329918b83193bd846dc9d2/src/state/conversation/cut_call.rs#L23) is the one place. Test, over HTTP on both protocols: `the_room_for_a_cut_call_stays_until_the_call_is_complete`. It fails with `cf25281`.
 
 A half-written call cannot be continued. The server refuses to continue an answer that has calls (**Source** · `tools/server/server-common.cpp` L1669-1674).
 
@@ -390,6 +441,102 @@ None of the seven calls changed a file: a passing case here means that the failu
 The regression test is `plan_08_a_failed_call_repeats_no_arguments`, the counts are in `results-p08d.txt`.
 
 The whole request is smaller by exactly the preview. The `write_file` row has a window of 32,768, the others 8,192. For `edit_file` the error itself quotes the first lines of the text that was not found. That part stays, because it says what did not match.
+
+### 3.5 What a result tells the model (B25, B26)
+
+A tool can do the right thing while the model does not learn what it did. The next request is the only evidence for that. An event of the local API is none, because it has the whole output.
+
+**Run** over HTTP with a scripted model server, the same on both protocols. "Needed" are the lines that the next step depends on, for example the assertion that failed:
+
+| Call | Needed lines | In the event | In the next request, `cf25281` | Corrected |
+| --- | ---: | ---: | ---: | ---: |
+| A command that prints 41 lines and succeeds | 1, the last | 1 | **0** | 1 |
+| A command that fails, 48 lines | 1, the last | 1 | **0** | 1 |
+| A search with 20 matches | 20 | 20 | **5** | 20 |
+| A Git diff with one changed line | 2 | 2 | **0** | 2 |
+| A file of 40 lines, read once | The next offset must fit | 40 | Lines 16 to 23 are missing and nothing says so | Lines 1 to 29, `next offset 30` |
+
+| | `cf25281` | Corrected |
+| --- | --- | --- |
+| Result of a command, a search, a Git tool, an error | First five lines, each cut at 160 characters, and `... (27 more lines)` | The output as it is |
+| Read that is longer than one result | 2,500 characters with the middle removed. The first line still said `(showing lines 1-50 of 120, next offset 51)`, so the model could not know that lines 12 to 38 never came | Ends at the last whole line that fits. The first line names that line and the next offset |
+| Lines of a read that [edit_file](https://github.com/aistar-au/vexcoder/blob/d900881e3bf61f0a76329918b83193bd846dc9d2/src/state/conversation/history.rs#L129) may use as the place of a change | The lines that were asked for | The lines that were shown |
+
+- **No output limit was removed and none was added.** One result still has at most 2,500 characters with a local server (`VEX_MAX_TOOL_RESULT_HISTORY_CHARS`), and [admit_request](https://github.com/aistar-au/vexcoder/blob/d900881e3bf61f0a76329918b83193bd846dc9d2/src/state/conversation/admission.rs#L39) still decides what fits the window. Only the second, smaller limit of five lines is gone.
+- **A command that prints more** loses the middle and keeps the start and the end, with `...[N chars omitted]...` between them. The end has the summary of a test run.
+- **Not read from the records of the model:** none of the recorded live runs up to `cf25281` hit B26, and the preview was long enough in them. The live run of scene `fix` in 3.1 shows B25.
+- **Known limits.** One line that is longer than a result is cut where the model sees it, and an offset cannot reach the rest of it. When the newest results alone do not fit the window, [shorten_new_results](https://github.com/aistar-au/vexcoder/blob/d900881e3bf61f0a76329918b83193bd846dc9d2/src/state/conversation/admission.rs#L157) can still cut the middle of a read. No recorded run up to `cf25281` did that. The model can read the part again (B32).
+- **Tests, each fails with `cf25281`:** `the_next_request_says_what_a_result_says` (HTTP, both protocols), `next_offset_of_each_part_leads_to_every_line_of_a_long_file`, `the_text_around_a_read_fits_into_its_reserve`.
+
+### 3.6 Who decides about a change (B27)
+
+`cf25281` compared the words of the request with two lists before it asked the user. A word like `show`, `list` or `count`, or the words `do not change`, made it a request that only reads, unless a word of the other list was there. `correct`, `change` and `replace` were in no list. `find` was in none either, so it did not cause the refusal. Then every tool that changes something was refused with a text that the model could not act on.
+
+The test tries one edit for each wording, with "yes" and with "no" from the user, on both protocols. The column `cf25281` is the removed rule applied to the wording:
+
+| Request | `cf25281` | Corrected |
+| --- | --- | --- |
+| `Find the two mistakes` · `Find and correct the mistakes` · `Review the implementation and fix defects` | The user is asked | The user is asked |
+| `Find the mistakes without modifying files` | The user is asked | The user is asked |
+| `Find the two mistakes and correct them. Do not change the tests.` | **Refused**, not asked | The user is asked |
+| `Change the count in settings.toml to 5` | **Refused**, not asked | The user is asked |
+| `Replace the list with a set and show me the result` | **Refused**, not asked | The user is asked |
+
+- **The rule protected nothing.** It let the change through for `Find the mistakes without modifying files`. The approval stopped it in every case with "no". So the rule is removed, not extended.
+- **What decides now:** the user, for [every tool that is not read-only](https://github.com/aistar-au/vexcoder/blob/d900881e3bf61f0a76329918b83193bd846dc9d2/src/api/client/tools.rs#L352). A pulse that must not change files has a setting: `-v` (`ToolPolicy::Plan`). It offers 14 tools instead of 21 and refuses the others when the model calls them anyway, also together with `-f`.
+- **What changes for a run with `-f`:** the words of the task no longer hold back a change. They did that only by chance before. Use `-v` for it.
+- **Cause class:** admission by the runtime, not inference. The refused edits of this table came from the scripted model. A live run of the same task is in 3.1.
+- **Tests:** `every_change_is_asked_for_whatever_the_wording`, `only_the_setting_forbids_every_change` (HTTP). The first fails with `cf25281`. `VEX_FORCE_MUTATING_TURN`, which switched the rule off and was in no documentation, is gone with it.
+
+### 3.7 How long a prompt really is (B29)
+
+Earlier notes said that the history was counted 36 % too high. That number is right for the growth of one history, and it is not the error of a prompt. **Cause:** one factor for everything, and it could only grow.
+
+**Measured** without inference: each recorded request was written out with the chat template of the 3-bit coder and counted with the tokenizer of that model. This equals the prompt that the server reported in all 17 live requests that were compared, on both protocols. `E = (estimate - real) / real`:
+
+| Part | Local count | Real | E |
+| --- | ---: | ---: | ---: |
+| Definitions of the 21 tools | 1,591 | 2,521 | **-36.9 %** |
+| Instructions | 720 | 719 | 0.1 % |
+| Tasks | 335 | 339 | -1.2 % |
+| Answer text | 411 | 427 | -3.7 % |
+| Arguments of native calls | 1,501 | 1,413 | 6.2 % |
+| File contents: code | 1,771 | 1,896 | -6.6 % |
+| File contents: logs with many numbers | 2,929 | 3,904 | -25.0 % |
+| Output of commands | 847 | 858 | -1.3 % |
+| Git diff | 2,837 | 2,926 | -3.0 % |
+
+- The template writes the tool definitions as text of its own, which is 1.6 times as long as the JSON that is counted here. The first answer of the server therefore gave a factor of about 1.4 for the whole prompt.
+- That factor was then used for the history as well, whose own factor is 1.0 to 1.1. So the error grew with every exchange, and it never went down.
+- The margin is taken once, the tool definitions are counted once, and cached tokens are not added twice. None of them is a cause.
+- This model writes every digit as a token of its own. The local count joins up to three digits. That is why logs are counted too low.
+
+| Whole request, against the server | `cf25281` | Corrected |
+| --- | --- | --- |
+| First request, before the server has reported anything | -28 % | -28 % |
+| Later requests of short tasks (`edit`, `broken`, `cut`) | 1.0 to 4.4 %, growing | 0.4 to 1.5 % |
+| Later requests of `fix`, 8 requests | 5.5 to **15.1 %**, growing | 0.2 to 5.5 % |
+| Later requests of `reread`, three logs | 1.5 to 3.0 % | 0.2 to 1.5 % |
+
+**Corrected** in [TokenRatio](https://github.com/aistar-au/vexcoder/blob/d900881e3bf61f0a76329918b83193bd846dc9d2/src/runtime/token_budget.rs#L58), the same type as before. The last prompt that the server reported is taken as it is. The factor is only for text that came after it. There is no second counter, no fixed discount, and the margins of 3.1 are the same.
+
+- **Tests:** `plan_08_history_leaves_only_when_the_real_prompt_needs_the_room` fails with `cf25281`: the history was cut at 9,847 real tokens, although 13,312 were allowed. `plan_08_ratio_only_grows` described the defect and is replaced by four tests of the new rule. All 34 cases of `budget.py` pass. One of them needs a server that refuses a prompt, and its window is now 5,170 instead of 5,400 on messages-v1, because the prompts are shorter. No expected value changed.
+- **Known limit.** New text that is mostly digits is counted up to 20 % too low once, until the next report. One result of 2,500 characters is then about 490 tokens short, which the margin of 512 covers. Several such results in one round can be more. The answer then ends earlier. The prompt itself still fits, because 1,024 tokens are kept for the answer.
+
+### 3.8 Found by the live runs (B30 to B33)
+
+A recorded task of the 3-bit coder, two mistakes in two files with a failing test, failed twice on chat-compat. The records show why. Each defect was then repeated with a scripted server on both protocols, or on the admission code alone, and each test fails without its correction.
+
+| | Before | Corrected | Test |
+| --- | --- | --- | --- |
+| **B30** [write_file](https://github.com/aistar-au/vexcoder/blob/d900881e3bf61f0a76329918b83193bd846dc9d2/src/tools/operator/file_ops.rs#L98) on a file that exists | A patch was made and shown as `Pending patch`. Nothing applied it. The call was `completed`, the end of the pulse listed the file as changed, and the file was as before | The file is written. The approval was already given at that point | `a_write_replaces_a_file_that_exists` |
+| **B31** A call in the answer after the round limit | It ran, and the model never saw the result. In a recorded run it changed a source file, and the tests did not run after it | It does not run. Its result is `did not run: the limit of 12 tool rounds is reached` | `a_call_after_the_round_limit_does_not_run` |
+| **B32** A new result that was shortened to fit the window | The model read the part again and got `no changes since the last read`. So the missing lines were out of reach | The second read has the content. It still counts as a repeat, so it cannot go on for ever | `plan_08_shortened_result_can_be_read_again` |
+| **B33** The note about removed exchanges | `run_command: { -> done`, for every command and also for a failed test run | `run_command: python3 test_shop.py -> exit_code: 1`, with at most 48 characters of the command | `plan_08_note_names_the_command_and_its_failure` |
+
+- **The note can grow until nothing fits.** With better entries a window of 5,400 tokens ended with `context_too_small`, because the note is part of the question and nothing removed it. Now its oldest entries go first, only as many as needed: `plan_08_note_gives_way_before_the_pulse_fails`.
+- **Known limit: a server that never reports the length of a prompt.** The tool definitions are then counted too low for the whole pulse (3.7). In `cut_call.py`, chat-compat, window 8,192 without a report, prompt and answer limit together are 8,179 with eight long results. With six or nine they are over 8,192 by up to 392 tokens, before this change by up to 271. The answer then ends early and D4 handles it. The pinned server always reports the length.
+- **The limit of 12 rounds** (ADR-023) assumes that no useful pulse needs more. Both failed runs still made progress in round 12.
 
 ## 4. Tool calls
 
