@@ -1,0 +1,24 @@
+edit-1-chat.memory.txt
+0.00.133.025 I ggml_metal_device_init: recommendedMaxWorkingSetSize  = 12713.12 MB
+0.00.222.441 I common_memory_breakdown_print: |   - Host               |                 13631 = 12670 +     768 +     192                |
+3.05.210.757 I common_memory_breakdown_print: |   - Host               |                 13535 = 12670 +     768 +      96                |
+edit-1-messages.memory.txt
+0.00.149.084 I ggml_metal_device_init: recommendedMaxWorkingSetSize  = 12713.12 MB
+0.00.224.777 I common_memory_breakdown_print: |   - Host               |                 13631 = 12670 +     768 +     192                |
+3.00.078.575 I common_memory_breakdown_print: |   - Host               |                 13535 = 12670 +     768 +      96                |
+fix-3-messages.memory.txt
+0.00.152.188 I ggml_metal_device_init: recommendedMaxWorkingSetSize  = 12713.12 MB
+0.00.228.429 I common_memory_breakdown_print: |   - Host               |                 13631 = 12670 +     768 +     192                |
+7.16.351.288 I common_memory_breakdown_print: |   - Host               |                 13535 = 12670 +     768 +      96                |
+survey-3-chat.memory.txt
+0.00.144.889 I ggml_metal_device_init: recommendedMaxWorkingSetSize  = 12713.12 MB
+0.00.219.938 I common_memory_breakdown_print: |   - Host               |                 13631 = 12670 +     768 +     192                |
+9.52.197.262 I common_memory_breakdown_print: |   - Host               |                 13535 = 12670 +     768 +      96                |
+survey-5-chat.memory.txt
+0.00.145.829 I ggml_metal_device_init: recommendedMaxWorkingSetSize  = 12713.12 MB
+0.00.219.848 I common_memory_breakdown_print: |   - Host               |                 13631 = 12670 +     768 +     192                |
+9.27.046.590 I common_memory_breakdown_print: |   - Host               |                 13535 = 12670 +     768 +      96                |
+survey-5-messages.memory.txt
+0.00.139.681 I ggml_metal_device_init: recommendedMaxWorkingSetSize  = 12713.12 MB
+0.00.214.919 I common_memory_breakdown_print: |   - Host               |                 13631 = 12670 +     768 +     192                |
+9.00.511.419 I common_memory_breakdown_print: |   - Host               |                 13535 = 12670 +     768 +      96                |

@@ -225,7 +225,7 @@ $LIVE/hardware.sh ~/vex-runs/moe-cpu cpu "edit chat 1" "edit messages 1"
 $LIVE/hardware.sh ~/vex-runs/moe-layers-2 2 "edit chat 1" "edit messages 1"
 ```
 
-The file is larger than the part of 16 GB that the graphics processor may use, so `all` is not expected to work here. Nobody has measured this model on a Mac yet.
+The file is larger than the part of 16 GB that the graphics processor may use, so `all` is not expected to work here. On an M4 with 16 GB six cases passed on the processor alone and with 2 layers, at about 20 tokens read and 7 written each second. The 2 layers brought no clear gain. The records are in `results/88105d6-mac-cpu` and `results/88105d6-mac-metal-2`.
 
 ## 9. Stop
 

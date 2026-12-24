@@ -1,0 +1,8 @@
+commit: 88105d68584d7eed5f00d6803524a37cb75b27a9
+changed files: 1
+program: 60da4586073d7364c16e8d7f32f3e7639dd695f4e808c7af76d4a8a522237249
+model: coder30-q3ks.gguf 13292481120 bytes 8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0
+server: version: 1.2.0-dev (build 13654, commit b73db588e) baea5fbf9a305fdaf7261233a18aba0c741cb73b2e1b8307ccdbb5e251099a08
+server options: -ngl 2 --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja -lv 4 --seed SEED
+system: Darwin 27.3.0 arm64
+machine: Apple M4 17179869184 

@@ -1,0 +1,30 @@
+edit-1-chat.memory.txt
+0.00.227.500 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 12123 + (  655 =   499 +      16 +     139) +        -654 |
+0.00.227.500 I common_memory_breakdown_print: |   - Host               |                  13011 = 12171 +     752 +      88                |
+2.34.038.489 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 11468 + (  655 =   499 +      16 +     139) +           0 |
+2.34.038.490 I common_memory_breakdown_print: |   - Host               |                  12967 = 12171 +     752 +      44                |
+edit-1-messages.memory.txt
+0.00.224.045 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 12123 + (  655 =   499 +      16 +     139) +        -654 |
+0.00.224.046 I common_memory_breakdown_print: |   - Host               |                  13011 = 12171 +     752 +      88                |
+2.37.035.216 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 11468 + (  655 =   499 +      16 +     139) +           0 |
+2.37.035.217 I common_memory_breakdown_print: |   - Host               |                  12967 = 12171 +     752 +      44                |
+fix-3-messages.memory.txt
+0.00.219.767 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 12123 + (  655 =   499 +      16 +     139) +        -654 |
+0.00.219.768 I common_memory_breakdown_print: |   - Host               |                  13011 = 12171 +     752 +      88                |
+9.01.564.015 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 11468 + (  655 =   499 +      16 +     139) +           0 |
+9.01.564.016 I common_memory_breakdown_print: |   - Host               |                  12967 = 12171 +     752 +      44                |
+survey-3-chat.memory.txt
+0.00.232.383 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 12123 + (  655 =   499 +      16 +     139) +        -654 |
+0.00.232.384 I common_memory_breakdown_print: |   - Host               |                  13011 = 12171 +     752 +      88                |
+17.34.313.226 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 11468 + (  655 =   499 +      16 +     139) +           0 |
+17.34.313.227 I common_memory_breakdown_print: |   - Host               |                  12967 = 12171 +     752 +      44                |
+survey-5-chat.memory.txt
+0.00.229.106 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 12123 + (  655 =   499 +      16 +     139) +        -654 |
+0.00.229.106 I common_memory_breakdown_print: |   - Host               |                  13011 = 12171 +     752 +      88                |
+9.28.557.371 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 11468 + (  655 =   499 +      16 +     139) +           0 |
+9.28.557.372 I common_memory_breakdown_print: |   - Host               |                  12967 = 12171 +     752 +      44                |
+survey-5-messages.memory.txt
+0.00.208.650 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 12123 + (  655 =   499 +      16 +     139) +        -654 |
+0.00.208.651 I common_memory_breakdown_print: |   - Host               |                  13011 = 12171 +     752 +      88                |
+9.27.263.276 I common_memory_breakdown_print: |   - MTL0 (Apple M4)    | 12124 = 11468 + (  655 =   499 +      16 +     139) +           0 |
+9.27.263.277 I common_memory_breakdown_print: |   - Host               |                  12967 = 12171 +     752 +      44                |

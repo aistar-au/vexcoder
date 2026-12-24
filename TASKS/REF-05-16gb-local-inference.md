@@ -1135,7 +1135,19 @@ Commit `c206394` on the branch of the canonical runtime. `src`, `models` and the
 | 13. Rust regressions and hosted checks | Shown | [All 8 jobs of `ci`](https://github.com/aistar-au/vexcoder/actions/runs/51665294715), Windows included. The commands of the two other workflows ran on `88105d6` outside GitHub |
 | 14. Receipts published | Shown | `results/88105d6`, `results/99e0caf` in `c206394`, `results/99e0caf-machine-3` in `6ff29f99` |
 
-**Not shown:** larger memory, a graphics processor, macOS from records seen here, Vexcoder with a window above 8,192, other models, and how often a task succeeds beyond one to three seeds. The runs are few and the scenes small, so 30 of 32 is no rate for other work.
+**Records of a Mac.** M4 with 16 GB, macOS, the program of `88105d6`, the same model file, seeds, window and server commit, 4 threads. Six cases on each setup, 12 of 12 pass both judges (`results/88105d6-mac-cpu`, `results/88105d6-mac-metal-2`). The swap did not grow.
+
+| Six cases together | Linux x86, CPU | M4, CPU | M4, 2 layers on Metal |
+| --- | ---: | ---: | ---: |
+| Passed | 6 | 6 | 6 |
+| Seconds | 3,389 | 2,450 | 2,991 |
+| Requests | 52 | 45 | 61 |
+| Tokens read, each second | 24.7 | 20.1 | 21.0 |
+| Tokens written, each second | 2.60 | 7.14 | 6.78 |
+
+The answers differ between setups with the same seed, so the seconds also hold different numbers of requests. Two layers put 256 MiB of the model on the graphics processor and bring no clear gain. Each case ran once.
+
+**Not shown:** larger memory, the whole model on a graphics processor, Vexcoder with a window above 8,192, other models, and how often a task succeeds beyond one to three seeds. The runs are few and the scenes small, so 30 of 32 is no rate for other work.
 
 **Not joined:** the final answer request without tool definitions (`9d755f9`, 4 of 4 runs). It changes the program, so it needs its own live runs with the integrated one.
 
