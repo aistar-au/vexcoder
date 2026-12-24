@@ -20,6 +20,7 @@
 - survey messages 3 failed like chat 3 (same calls). Machine 3: 25 of 28 runs, records at 6144756, judged here by both judges with equal causes.
 - CONTROL: fix messages 3 with 12 rounds on machine 1 also FAILS at the limit (1,054 s, 13 requests). Both files right on disk, the last test run refused.
 - Python judge corrected (live/tool3, and uncommitted in wt-read scenes.py): a refused test call is not a test run. The Rust judge was right. The recorder of the live runs (live/tool2) is unchanged.
+- 24 ROUNDS: fix messages 3 PASSES (1,186 s, 16 requests, 15 rounds, both judged rows right). Edits in rounds 11 and 12, the passing test in round 13. Same program, same seed as the failed control. One run; the model's calls differ from the control from round 8 on.
 - Running: live/queue6.sh = fix messages 3 with 12 rounds (control on this machine), then fix messages 3 and fix chat 3 with 24 rounds (live/3d71415-r24, the existing setting VEX_MAX_TOOL_ROUNDS), then live/queue5.sh (vex-cf25281: fix and correct, chat, seeds 2 and 3). Resume: bash S/live/queue6.sh
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
