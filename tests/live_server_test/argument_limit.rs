@@ -127,7 +127,11 @@ struct Outcome {
 
 type Script = (ModelProtocol, Vec<String>, Arc<AtomicUsize>);
 
-async fn answer(State((protocol, call, requests)): State<Script>) -> impl IntoResponse {
+/// Reads the whole request first. The second one carries the arguments back.
+async fn answer(
+    State((protocol, call, requests)): State<Script>,
+    _request: axum::body::Bytes,
+) -> impl IntoResponse {
     let first = requests.fetch_add(1, Ordering::SeqCst) == 0;
     let frames = if first { call } else { finished(protocol) };
     (
@@ -148,8 +152,13 @@ async fn serve(protocol: ModelProtocol, text: &str) -> (String, Arc<AtomicUsize>
         .route("/props", get(move || async move { Json(props) }))
         .route("/v1/chat/completions", post(answer))
         .route("/v1/messages", post(answer))
+        .layer(axum::extract::DefaultBodyLimit::disable())
         .with_state((protocol, frames, Arc::clone(&requests)));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    // With so little room, a server that does not read the request loses its answer every time.
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(4096).unwrap();
+    socket.bind(([127, 0, 0, 1], 0).into()).unwrap();
+    let listener = socket.listen(16).unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     (address, requests, server)
@@ -239,6 +248,11 @@ fn status(outcome: &Outcome) -> &Value {
     &summary.expect("a summary")["status"]
 }
 
+/// What the program itself says, for the message of a failed assertion.
+fn said(outcome: &Outcome) -> String {
+    format!("response {}", outcome.records[0]["response"])
+}
+
 #[tokio::test]
 async fn arguments_of_exactly_the_limit_run_once() {
     let (text, content) = arguments(LIMIT);
@@ -251,12 +265,9 @@ async fn arguments_of_exactly_the_limit_run_once() {
             "{protocol:?}: parsed once, as sent"
         );
         let outcome = run(protocol, &text).await;
-        assert_eq!(status(&outcome), "Completed", "{protocol:?}");
-        assert_eq!(
-            (outcome.code, outcome.requests),
-            (Some(0), 2),
-            "{protocol:?}"
-        );
+        let said = said(&outcome);
+        let end = (status(&outcome).as_str(), outcome.code, outcome.requests);
+        assert_eq!(end, (Some("Completed"), Some(0), 2), "{protocol:?}: {said}");
         let same = outcome.files == [("out.txt".to_string(), content.clone())];
         assert!(same, "{protocol:?}: out.txt is not what was sent");
     }
