@@ -15,6 +15,13 @@ pub struct ToolOperator {
     canonical_working_dir: PathBuf,
 }
 
+/// A part of a file, with the numbers of its lines in front of them.
+pub struct FilePart {
+    pub text: String,
+    /// The first and the last line shown, from 1. `None` when the offset is past the end.
+    pub lines: Option<(usize, usize)>,
+}
+
 pub struct PendingPatch {
     pub diff: String,
     pub new_content: String,

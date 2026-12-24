@@ -1,3 +1,4 @@
+use super::history::max_read_chars;
 use super::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, ToolApprovalRequest};
 use crate::api::client::{canonical_tool_name, is_readonly_tool};
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
@@ -127,6 +128,7 @@ impl ConversationManager {
             let task_input = input.clone();
             let task_executor = self.tool_operator.clone();
             let task_search_config = self.search_config.clone();
+            let max_read_chars = max_read_chars(self.client.is_local_endpoint(), input);
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
@@ -138,6 +140,7 @@ impl ConversationManager {
                         &task_name,
                         &task_input,
                         &task_search_config,
+                        max_read_chars,
                         task_mock_responses,
                     )
                 }
@@ -148,6 +151,7 @@ impl ConversationManager {
                         &task_name,
                         &task_input,
                         &task_search_config,
+                        max_read_chars,
                     )
                 }
             });

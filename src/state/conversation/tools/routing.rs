@@ -20,6 +20,7 @@ pub(crate) fn call_tool_blocking_with_operator(
     name: &str,
     input: &serde_json::Value,
     search_config: &SearchConfig,
+    max_read_chars: usize,
     mock_tool_operator_responses: Option<Arc<Mutex<HashMap<String, String>>>>,
 ) -> Result<String> {
     if let Some(responses_arc) = mock_tool_operator_responses {
@@ -36,7 +37,7 @@ pub(crate) fn call_tool_blocking_with_operator(
         }
     }
 
-    call_tool_routing_with_config(tool_operator, name, input, search_config)
+    call_tool_routing_with_config(tool_operator, name, input, search_config, max_read_chars)
 }
 
 #[cfg(not(test))]
@@ -45,8 +46,9 @@ pub(crate) fn call_tool_blocking_with_operator(
     name: &str,
     input: &serde_json::Value,
     search_config: &SearchConfig,
+    max_read_chars: usize,
 ) -> Result<String> {
-    call_tool_routing_with_config(tool_operator, name, input, search_config)
+    call_tool_routing_with_config(tool_operator, name, input, search_config, max_read_chars)
 }
 
 #[cfg(test)]
@@ -55,14 +57,22 @@ pub(crate) fn call_tool_routing(
     name: &str,
     input: &serde_json::Value,
 ) -> Result<String> {
-    call_tool_routing_with_config(tool_operator, name, input, &SearchConfig::default())
+    call_tool_routing_with_config(
+        tool_operator,
+        name,
+        input,
+        &SearchConfig::default(),
+        usize::MAX,
+    )
 }
 
+/// `max_read_chars`: what the history takes of one read. A longer part would lose its middle.
 pub(crate) fn call_tool_routing_with_config(
     tool_operator: &ToolOperator,
     name: &str,
     input: &serde_json::Value,
     search_config: &SearchConfig,
+    max_read_chars: usize,
 ) -> Result<String> {
     let get_bool =
         |key: &str, default: bool| input.get(key).and_then(|v| v.as_bool()).unwrap_or(default);
@@ -86,22 +96,16 @@ pub(crate) fn call_tool_routing_with_config(
                 .and_then(|v| v.as_u64())
                 .map(|v| v as usize);
 
-            let auto_limit = read_file_max_lines();
-            let effective_limit = limit.or(Some(auto_limit));
-            let rendered = tool_operator.read_file_range(path, offset, effective_limit)?;
-            let returned_content_lines = !rendered.starts_with("(file has ");
-            if returned_content_lines
+            let limit = limit.or(Some(read_file_max_lines()));
+            let part = tool_operator.read_file_range(path, offset, limit, max_read_chars)?;
+            if let Some((first, last)) = part.lines
                 && let Ok(Some(resolved)) = tool_operator.existing_path(path)
                 && !resolved.is_dir()
                 && let Ok(fingerprint) = file_fingerprint(&resolved)
             {
-                let start_line = offset.unwrap_or(1).max(1);
-                let end_line = effective_limit
-                    .map(|count| start_line.saturating_add(count.saturating_sub(1)))
-                    .unwrap_or(start_line);
-                record_pulse_read(resolved, start_line, end_line, fingerprint);
+                record_pulse_read(resolved, first, last, fingerprint);
             }
-            Ok(rendered)
+            Ok(part.text)
         }
         "write_file" => {
             let path = required_tool_string(input, name, "path")?;
@@ -368,6 +372,7 @@ mod required_text_tests {
             tool,
             &input,
             &SearchConfig::default(),
+            usize::MAX,
             None,
         );
         let text = match &result {

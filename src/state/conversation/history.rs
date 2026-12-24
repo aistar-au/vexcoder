@@ -17,6 +17,8 @@ const LOCAL_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 20;
 const REMOTE_DEFAULT_MAX_ASSISTANT_HISTORY_CHARS: usize = 3_000;
 const REMOTE_DEFAULT_MAX_TOOL_RESULT_HISTORY_CHARS: usize = 6_000;
 const REMOTE_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 60;
+/// The text around a read, without the path, which it names three times.
+const READ_FRAME_CHARS: usize = 300;
 
 #[derive(Clone, Copy)]
 pub(super) struct HistoryLimits {
@@ -238,6 +240,15 @@ pub(super) fn resolve_history_limits(is_local_endpoint: bool) -> HistoryLimits {
             40_000,
         ),
     }
+}
+
+/// How many characters of a file one read may return, so that the history takes the read whole.
+/// The rest is for what `format_read_file_result_for_model_context` puts around it.
+pub(super) fn max_read_chars(is_local_endpoint: bool, input: &serde_json::Value) -> usize {
+    let path = read_file_path(input).map_or(0, |path| path.chars().count());
+    let limits = resolve_history_limits(is_local_endpoint);
+    let frame = READ_FRAME_CHARS + 3 * path;
+    limits.max_tool_result_history_chars.saturating_sub(frame)
 }
 
 pub(super) fn resolve_tool_timeout(is_local_endpoint: bool) -> Duration {

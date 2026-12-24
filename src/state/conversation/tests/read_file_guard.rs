@@ -1,4 +1,6 @@
 use super::*;
+use crate::config::SearchConfig;
+use crate::state::conversation::tools::routing::call_tool_routing_with_config;
 
 #[test]
 fn missing_read_only_location_prompt_requires_explicit_paths() {
@@ -76,15 +78,18 @@ fn read_part(
     files: &ToolOperator,
     input: serde_json::Value,
 ) -> String {
-    let result = crate::state::conversation::tools::call_tool_routing(files, "read_file", &input);
-    manager.format_tool_result_for_history("read_file", &input, &result, true)
+    let room = max_read_chars(true, &input);
+    let search = SearchConfig::default();
+    let result = call_tool_routing_with_config(files, "read_file", &input, &search, room);
+    let text = manager.format_tool_result_for_history("read_file", &input, &result, true);
+    truncate_for_history(
+        &text,
+        resolve_history_limits(true).max_tool_result_history_chars,
+    )
 }
 
-#[test]
-fn next_offset_of_each_part_leads_to_every_line_of_a_long_file() {
-    let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
+fn next_offset_leads_to_every_line(lines: &[String]) {
     let dir = tempfile::tempdir().unwrap();
-    let lines: Vec<String> = (1..=420).map(|n| format!("line number {n}")).collect();
     std::fs::write(dir.path().join("long.toml"), lines.join("\n")).unwrap();
     let files = ToolOperator::new(dir.path().to_path_buf());
     let mut manager = ConversationManager::new_mock(
@@ -94,6 +99,7 @@ fn next_offset_of_each_part_leads_to_every_line_of_a_long_file() {
         HashMap::new(),
     );
 
+    let total = lines.len();
     let (mut offset, mut seen) = (1, Vec::new());
     loop {
         let input = match offset {
@@ -101,11 +107,12 @@ fn next_offset_of_each_part_leads_to_every_line_of_a_long_file() {
             _ => json!({"path": "long.toml", "offset": offset}),
         };
         let text = read_part(&mut manager, &files, input);
+        assert!(!text.contains("chars omitted"), "a part has a gap: {text}");
         assert!(!text.contains("changed"), "the file is the same: {text}");
         let numbered = text.lines().filter_map(|line| line.split_once('\t'));
         let part: Vec<String> = numbered.map(|(_, line)| line.to_string()).collect();
         let (first, last) = (seen.len() + 1, seen.len() + part.len());
-        let summary = format!("Read long.toml lines {first}-{last} of 420: ");
+        let summary = format!("Read long.toml lines {first}-{last} of {total}: ");
         assert!(text.starts_with(&summary), "{text}");
         assert!(text.contains(&format!(", {} lines.", part.len())), "{text}");
         seen.extend(part);
@@ -119,6 +126,66 @@ fn next_offset_of_each_part_leads_to_every_line_of_a_long_file() {
     }
     assert_eq!(seen, lines);
     assert!(offset > 1, "the file must need more than one part");
+}
+
+#[test]
+fn next_offset_of_each_part_leads_to_every_line_of_a_long_file() {
+    let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
+    let short: Vec<String> = (1..=420).map(|n| format!("line number {n}")).collect();
+    next_offset_leads_to_every_line(&short);
+    // Fifty of these do not fit into one result.
+    let long: Vec<String> = (1..=120)
+        .map(|n| format!("{n} {}", "ä".repeat(n)))
+        .collect();
+    next_offset_leads_to_every_line(&long);
+    // This file is short enough for one part, but its lines are not.
+    next_offset_leads_to_every_line(&long[90..]);
+}
+
+#[test]
+fn a_line_that_is_longer_than_a_result_is_cut_where_the_model_sees_it() {
+    let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let text = format!("{}\nthe second line", "x".repeat(9_000));
+    std::fs::write(dir.path().join("wide.txt"), text).unwrap();
+    let files = ToolOperator::new(dir.path().to_path_buf());
+    let mut manager = ConversationManager::new_mock(
+        ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
+            vec![],
+        ))),
+        HashMap::new(),
+    );
+    let text = read_part(&mut manager, &files, json!({"path": "wide.txt"}));
+    assert!(text.contains("(showing lines 1-1 of 2, next offset 2)") && text.contains("omitted"));
+    let text = read_part(
+        &mut manager,
+        &files,
+        json!({"path": "wide.txt", "offset": 2}),
+    );
+    assert!(text.contains("the second line") && !text.contains("omitted"));
+}
+
+#[test]
+fn the_text_around_a_read_fits_into_its_reserve() {
+    let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
+    let manager = ConversationManager::new_mock(
+        ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
+            vec![],
+        ))),
+        HashMap::new(),
+    );
+    let most = usize::pow(10, 7) - 1;
+    let summary = crate::tool_preview::ReadFileRollupSummary::Changed {
+        before_chars: most,
+        before_lines: most,
+        after_chars: most,
+        after_lines: most,
+    };
+    let label = format!("a.txt lines {most}-{most} of {most}");
+    let frame = manager.format_read_file_result_for_model_context(&label, "", summary);
+    let limit = resolve_history_limits(true).max_tool_result_history_chars;
+    let room = max_read_chars(true, &json!({"path": "a.txt"}));
+    assert!(room + frame.len() <= limit, "{} chars", frame.len());
 }
 
 #[test]

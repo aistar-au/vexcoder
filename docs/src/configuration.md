@@ -512,6 +512,9 @@ the TUI transcript. Default: `51200` (50 KiB).
 Maximum lines returned by the `read_file` tool when no explicit `limit`
 parameter is provided. When not set, derives from `VEX_MAX_TOKENS`: roughly
 10% of the context budget at ~20 tokens per line.
+A result also ends at the last whole line that fits into one tool result: 2,500
+characters with a local server, 6,000 otherwise
+(`VEX_MAX_TOOL_RESULT_HISTORY_CHARS`, 200 to 40,000).
 A shorter result starts with the lines shown, the length of the file and the
 next offset, for example `(showing lines 1-50 of 420, next offset 51)`.
 
