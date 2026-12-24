@@ -311,7 +311,7 @@ The check for progress is [round_made_progress](https://github.com/aistar-au/vex
 | Three captured streams, 71,019, 22,752 and 85,747 bytes | 40 random splits each, fixed seed 7 | Same signals |
 | First two of them | Byte by byte, LF, CRLF and CR | Same signals |
 
-"Same signals" compares everything except times and generated IDs.
+"Same signals" compares everything except times and generated IDs. It does not show which event belongs to which call. `plan_05_a_call_keeps_one_identity_until_its_result` and `cut_call.py` check that.
 
 | Case | State | Do |
 | --- | --- | --- |
@@ -453,7 +453,7 @@ In this order. Each row is one pull request or commit with its own evidence and 
 
 **Source.** The TUI has two restore paths that differ, `src/app/pulse.rs` and `src/app/runtime_build.rs`. The local API saves and restores nothing. All three surfaces already share one document, `ConversationManager::task_doc`.
 
-**Source.** A call does not survive saving. [ToolInvocationSummary](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/task_document/task_state_bridge.rs#L290) keeps the step, the name and one word for the outcome. Restoring makes the name `restored-<step>` and empty arguments. The word comes from the text of the output, so an error that contains `cancel` is saved as cancelled.
+**Source.** A call does not survive saving. [ToolInvocationSummary](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/task_document/task_state_bridge.rs#L290) keeps the step, the name and one word for the outcome. Restoring makes the name `restored-<step>` and empty arguments. The word comes from the text of the output: a file error `permission denied` is saved as if the user had denied the call, and an error that contains `cancel` as cancelled. Restoring also marks every earlier pulse `Completed`, a failed or cancelled one too.
 
 **Contract of a call.** One name, one set of arguments and one life, also after a restart.
 
@@ -462,13 +462,18 @@ In this order. Each row is one pull request or commit with its own evidence and 
 | Named once, kept through arguments, approval, cancel, result and the local API | Built |
 | Older names are kept as they are | Built at egress. Nothing saves a name yet |
 | A saved and restored call has its name, arguments and status | **Open** |
-| The outcome is saved from the status, never from words | **Open** |
+| The outcome of a call is saved from its typed status, never from words | **Open** |
+| The outcome of a pulse is saved and restored | **Open** |
+| An approval names the call it belongs to | **Open**. `ToolApprovalRequest`, the task document and both approval events have the capability and the tool, not the call |
 | The provider's own ID is stored next to Vexcoder's name | **Open**, #453. Two fields, later two Rust types |
 | An interrupted Git or GitHub change is looked up before it is repeated | **Open**, 6.2 |
 
 **Do**, as REF-04 11 describes, with the formats that exist:
 
 1. One save and one restore function in the runtime layer. The TUI's two restore paths go away.
+   - Extend `ToolInvocationSummary` with typed fields: the name of the call, its checked arguments, its `ToolStatus` and whether it was denied. Denied comes from the approval decision. Add the `PulseOutcome` that exists to `TurnEvidenceState`. Serde writes and reads them. No second format.
+   - Every surface shows this status. `summarize_tool_outcome` and `tool_status_from_outcome` go away for new files.
+   - An old file still loads. Its word is shown as history, and its calls have no name. They are never used to decide that a change was made. A loaded file is not rewritten only because it was read.
 2. Headless and API save the shared document at the start of a pulse, after each result and at the end. A task stopped in the middle can then go on.
 3. A call that started and has no result becomes an open question: check it before you repeat it.
 4. `exec` accepts `-r`. The run inside `pr-summary` saves nothing.
@@ -488,13 +493,47 @@ In this order. Each row is one pull request or commit with its own evidence and 
 | GitHub account, host and repository check through the user's own `gh` | `src/git/admission.rs`. Read only, used by `vex doctor` |
 | Issues, pull requests, checks, workflow logs, push | **None** |
 
+**The model does not define the tool contract.** Every local or remote model has to meet the contract of the native tools. What a model family needs ends at the ingress, section 4.3.
+
+| Part | Requirement | Today |
+| --- | --- | --- |
+| Finding worktrees | Read `git worktree list --porcelain -z` into typed records | Built for leases, `src/runtime/worktree_lease/git.rs` |
+| Starting a process | In the folder of the task's worktree | Commands: built. The main task has no recorded worktree yet |
+| Saved task | Identity of the task, worktree, checked calls with their names, results | **Open**, section 6.1 |
+| Reading the local state | `git status --porcelain=v1 -z` and `git rev-parse` | Built for leases and the summary of changes |
+| Reading the remote state | Typed `gh` answers that match repository, branch, commit and pull request | **Open**. Only the check of account and repository exists |
+| Resume | Compare the saved calls with the state of Git before a change is repeated | **Open** |
+| Egress | `RuntimeEnvelope` as it is, no new name, argument or outcome | Name and state of a call: built. The rest is O5 |
+
 **Rules for every new Git or GitHub operation**
 
 1. It is a built-in tool: a definition, one row in `tool_kind`, arguments checked by `check_arguments`, permission through the approval path that exists. No second Git runner, approval engine or history.
 2. Git runs through `git::run`, GitHub through the installed `gh` and `src/git/admission.rs`. Vexcoder stores no token.
 3. Reads are `GitRead`. Commit, push and every change on GitHub ask first.
-4. **An operation with an unknown outcome is never repeated by itself.** After an interrupted commit, compare `HEAD` with the recorded base. After a push, `git ls-remote`. After a GitHub change, read the object. Then record what was found.
+4. **An operation with an unknown outcome is never repeated by itself.** Each operation has its own readback, in the table below. Record what is needed for it before the operation starts, under the name of the call.
 5. Results are short and typed: number, state, URL, commit. Logs of workflows are read from the end and limited like any result.
+
+**Readback after an interruption.** Three answers are possible: done, not done, unknown. Only `not done` may be offered again, and it asks first as every change does. `Unknown` is shown to the user with what was found.
+
+| Operation | Recorded before it starts | Done when | Not done when |
+| --- | --- | --- | --- |
+| Commit | Branch, its commit, and the tree of the index from `git write-tree` | One commit in `<recorded commit>..<branch>` has the recorded commit as its first parent and the recorded tree. Save its ID | The branch is still at the recorded commit, and no Git process or `index.lock` is left |
+| Push | Remote, full name of the ref, its old commit, the commit to push | `git ls-remote --exit-code <remote> <ref>` gives the commit to push | It gives the old commit, or exit code 2 for a ref that was new |
+| Open a pull request | Repository, owner and name of the head branch, its commit, base branch | An open one has the same repository, head owner, head branch and base branch. Save its number and URL, compare `headRefOid` | A complete list, closed ones included, has none |
+| Restore a worktree | The lease: path, branch, base commit, owner. Also the last `HEAD` of the task, which **no record has today** | `git worktree list --porcelain -z` has the path with this branch, it is not `prunable`, `HEAD` is the last recorded one, and the lease belongs to this task | No readback repeats this. If anything differs, say so and ask |
+| Run a workflow again | Run ID and `attempt` | `attempt` of the same run ID is higher. This shows that it runs again, not who asked | `attempt` is the same |
+
+Everything else is unknown: a remote that does not answer, a branch at a third commit, a list that is not complete.
+
+**Run**, Git 2.43.0 in an empty repository:
+
+| Case | `HEAD` moved | Parent | Tree | Answer |
+| --- | --- | --- | --- | --- |
+| The commit was made | Yes | Same | Same | Done |
+| Another program made a different commit | Yes | Same | **Different** | Unknown. `HEAD` or the parent alone would say done |
+| The commit was made, another one is on top | Yes | Different at `HEAD` | Different at `HEAD` | Done, found in the range |
+| A `pre-commit` hook added a file to the commit | Yes | Same | **Different** | Unknown, although the commit is ours. Ask |
+| `ls-remote`: the ref does not exist, or the remote cannot be reached | | | | Exit code 2, or 128. Only 2 is an answer |
 
 | Step | Contents | Issues |
 | ---: | --- | --- |
@@ -537,7 +576,17 @@ Also here: the IPv6 loopback address counts as local, and at 8,192 a shorter too
 
 ### 6.4 Equal events on all surfaces (O5)
 
-One scripted stream per row, both protocols, read by all three surfaces. Compare the events after removing times, durations and generated IDs. Do not compare what a surface draws.
+One scripted stream per row, both protocols, read by all three surfaces. Do not compare what a surface draws.
+
+**IDs are compared by relation, not by value.** Two runs make different UUIDs, so equal values cannot be asked for. Removing the IDs would hide the defect that `39b36c7` corrected. Remove only times and durations. Replace each call name by the order in which it first appears, `call-1`, `call-2`, in every field that carries one. Do the same for each other kind of ID, separately. Then compare the events. Before that, check in each run by itself:
+
+| Relation | State |
+| --- | --- |
+| One start for each call, and block, arguments, status and result all carry its name | Built and tested, for the local API and in Rust |
+| Two calls never share a name, also when the provider repeats its own ID | Built and tested |
+| A cancelled call keeps its name, and its second try has a new one | Built and tested |
+| Approval and decision name their call | **Open**, section 6.1. The field is missing. Until then this row must be reported as not covered |
+| The saved and restored call has the same name | **Open**, section 6.1 |
 
 Rows: one call, two calls in one answer, refused arguments, a denied call, a cut call that succeeds on the second try, a repeated round, a cancel before and after a result, an early end, `context_too_small`. Equal means: same calls with the same arguments, same results, same changed files, same outcome, same exit status for headless. Put the test into `tests/runtime_integration.rs` (REF-04 12, P20).
 
@@ -631,6 +680,8 @@ Links to the props server and to model pages stay in the pull request body, beca
 | Text parameters are read as text by schema | `common/chat-auto-parser-generator.cpp` L390-399 | Source |
 | Schema keywords that the server reads | `common/json-schema.cpp` L149-330 | Source |
 | Frames, line ends and comments of an event stream | The HTML standard, section "Server-sent events" | Standard |
+| `--exit-code` of `ls-remote` gives 2 when no ref matches. `write-tree` names the tree of the index | Git manual, `git-ls-remote`, `git-write-tree`. Section 6.2 | Manual, run |
+| Fields `headRefName`, `headRefOid`, `headRepositoryOwner`, `baseRefName`, `number` and `attempt` | `gh` 2.89.0, `pr view --json` and `run view --json` without a field print the list | Run |
 | Schema language | JSON Schema, Draft 2020-12 | Standard |
 | Channels, recipients and the call mark of the 20B model | `docs/format.md` of its format repository at `abd677f7ac962629c808197caa1feb9e3e95d2b0`, L195-222 and L397-402 | Source |
 
