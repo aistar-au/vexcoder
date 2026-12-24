@@ -1,0 +1,19 @@
+# Recorded runs of machine 3
+
+Whole tasks of the local 3-bit coder on 4 cores without a graphics card. One folder for each revision of the program. The recorder and its checks are in the revision named in `setup.json`, folder `inference/live`.
+
+| File | Content |
+|---|---|
+| `setup.json` | Program, model, server, options and machine, with SHA-256. The program of the server is written as `props-server` |
+| `runs.jsonl` | Time, memory and disk reads of each run, in the order of the runs |
+| `check.txt` | Output of `scenes.py check`: every row, passed or failed |
+| `*.record.json.gz` | Every request, answer, event and change. Only the path of the work folder is replaced, by `WORK` |
+| `records.sha256` | SHA-256 of each record as it was written and as it is published |
+
+A failed run stays here as it is. It is not repeated with the same program.
+
+| Program | Run | Result |
+|---|---|---|
+| `48a2aa6` | fix, chat | Failed. The last test ran after the round limit and its result did not reach the model |
+| `9ddc6c2` | fix, chat | Failed. The last change ran after the round limit, so the model did not test it. `write_file` on a file that existed said completed and wrote nothing, which `check.txt` does not show |
+| `9ddc6c2` | fix, messages | Passed |

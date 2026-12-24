@@ -1,0 +1,2 @@
+{"scene":"fix","protocol":"chat","seed":1,"recorder_exit":0,"seconds":644,"peak_mib":13468,"private_mib":931,"disk_read_mib":5411,"load_before":2.26}
+{"scene":"fix","protocol":"messages","seed":1,"recorder_exit":0,"seconds":659,"peak_mib":13469,"private_mib":956,"disk_read_mib":6343,"load_before":3.84}
