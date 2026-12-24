@@ -205,7 +205,16 @@ The sum has to be the value of `FILE`. The quantize program comes with the serve
 shasum -a 256 ~/coder30-q3ks.gguf
 ```
 
-The records used a file with 13,292,481,120 bytes and the sum `8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0`. Another sum can come from another version or processor. Then say so beside the results.
+The records used a file with 13,292,481,120 bytes and the sum `8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0`. Another sum means another file, and then a difference to the records can come from the model too.
+
+**To get the same file, build the quantize program yourself.** Take the source of the server at commit `b73db588ec6e54fec6a08850c596d951e0731901` and turn off combined multiply-add, which compilers for this processor use by default and which rounds differently:
+
+```bash
+cmake -B build-exact -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_UI=OFF -DCMAKE_C_FLAGS=-ffp-contract=off -DCMAKE_CXX_FLAGS=-ffp-contract=off
+cmake --build build-exact -j 8 --target "${SERVER_BIN%-server}-quantize"
+```
+
+This was tested with a model of 0.6 billion parameters and an emulated ARM processor on Linux, against the program that made the file of the records. With the option no byte differs, with gcc 13 and with clang 18. Without it 1,015,309 bytes differ with gcc and 297 with clang. The large file was not made on a Mac this way yet.
 
 ```bash
 export MODEL="$HOME/coder30-q3ks.gguf"

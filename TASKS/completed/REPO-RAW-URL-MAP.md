@@ -552,7 +552,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 541 | `src/state/conversation/cut_call.rs` | 122 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/cut_call.rs> |
 | 542 | `tests/fixtures/runtime_contract/ingress/cut_call.py` | 130 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/cut_call.py> |
 | 543 | `tests/fixtures/runtime_contract/ingress/results-d4.txt` | 180 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/results-d4.txt> |
-| 544 | `docs/src/macos-16gb.md` | 235 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/macos-16gb.md> |
+| 544 | `docs/src/macos-16gb.md` | 244 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/macos-16gb.md> |
 | 545 | `tests/fixtures/runtime_contract/inference/README.md` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/README.md> |
 | 546 | `tests/fixtures/runtime_contract/inference/exec-chat-p00.json` | 1 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/exec-chat-p00.json> |
 | 547 | `tests/fixtures/runtime_contract/inference/exec-chat-p00.log` | 476 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/exec-chat-p00.log> |
