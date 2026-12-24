@@ -112,3 +112,10 @@
 - **Final request without tool definitions** (`stack-4-final-request`): `survey` 5 chat passes with 12 rounds, exact pair, failed before. Last prompt 4,231 tokens, nothing cut. Cost 1,906 more tokens to read, 33 s. Running: `survey` 5 messages, then the full suite, then `survey` 4 on both. Runs: `live/final-r12/out`, chain `between2.sh`.
 - Uncommitted in the worktree of stack-4: the rule of both judges for a last request without tools.
 - The user may run `hardware.sh` on a Mac. No answer yet.
+
+## 19:10 UTC
+
+- `stack-4-final-request` = `0306ff84dbdc5a5d4c3143e6a14c382a5374b45b`, pushed: `survey` 5 passes on both protocols with 12 rounds (exact pairs), both judges know the last request without tools, REF-05 has the table. Not joined anywhere.
+- `stack-3-recovery` = `3875b0ea93db8c03fa73dc0232945a336d5b0d95`: 68 of 73 runs with 12 rounds.
+- Running here: `survey` 4 chat, then messages (`between2.sh`), records of `final-r12` to publish after that.
+- Machine 2: `88105d6` pushed, not compiled; live acceptance with program of `99e0caf`. Machine 3: `40d5d90`, memory and context rows until about 20:40.
