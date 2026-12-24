@@ -25,6 +25,7 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `3d71415` | fix and correct, chat and messages, seeds 4 and 5 | Passed, 8 of 8 |
 | `3d71415` | same, edit and broken, chat and messages, seeds 4 and 5 | Passed, 12 of 12 with the corrected judge. 10 of 12 with the original one: same seed 5, see below |
 | `3d71415` with 24 rounds | fix, chat and messages, and survey messages, seed 3 | Passed, 3 of 3 |
+| `99e0caf`, integrated | same and reread, seeds 1 and 3, cut and correct, seed 1, chat and messages | Passed, 11 of 12. Failed: cut messages 1, the final answer was cut |
 
 ## `3d71415`, seeds 1 and 2
 
@@ -105,3 +106,24 @@ Two verdicts for same seed 5. `check.txt` is the original judge: FAIL on both pr
 All records in both folders were judged again with the corrected judge. Only these two verdicts changed. `verdicts-compressed.json` has the causes of the corrected judge for the second judge, which is written in Rust.
 
 All runs of this program with 12 rounds in `3d71415-machine-3`: 53 of 56, and 26 of 28 cases. The three failures are fix messages 3 and survey 3 on both protocols.
+
+## `99e0caf`, the integrated program, seeds 1 and 3
+
+Folder: `99e0caf-machine-3`. This program puts the work of the machines together. The limit is 24 rounds, its default for a local model, and no variable is set. The recorder is the test binary of the same commit, and each run has a fresh server. `check.txt` is the judge of commit c224acca. SHA-256 of the program: `d9f25bab6cfc9ad6908371d98d67e8d312a80bd71698764ceeb07cc36a9f1bf7`. Machine 2 built the same bytes.
+
+11 of 12 runs passed, and 5 of 6 cases. All 12 runs reached what their scene asks for.
+
+| Scene, seed | Result, chat and messages | Rounds used of 24 | Largest prompt | Results removed | Seconds |
+|---|---|---|---|---|---|
+| same 1 | Passed, passed | 7, 7 | 4,099, 4,099 | 0, 0 | 217, 214 |
+| reread 1 | Passed, passed | 4, 4 | 6,024, 6,024 | 2, 2 | 427, 426 |
+| cut 1 | Passed, **failed** | 4, 5 | 4,736, 4,794 | 0, 0 | 698, 785 |
+| correct 1 | Passed, passed | 12, 17 | 6,342, 6,518 | 5, 8 | 599, 809 |
+| same 3 | Passed, passed | 6, 6 | 4,029, 4,029 | 0, 0 | 204, 198 |
+| reread 3 | Passed, passed | 4, 4 | 6,023, 6,023 | 2, 2 | 414, 387 |
+
+- cut messages 1, cause inference: `write_file` was cut at 800 tokens and did not run. The model had 1,600 tokens for the next try, and the complete call ran once. The file is right and has the same bytes as in the run over chat. Then the model repeated the whole file in its final answer. This answer was cut at 800 tokens, and the program ended the pulse as failed with "The answer is incomplete". That is the specified end of a cut text without a call: REF-05, 3.2. The scene sets the limit of 800 tokens on purpose. The run counts as failed and was not repeated.
+- The two runs of cut 1 are no comparison of the protocols: the model listed a folder once more over messages.
+- correct messages 1 needed more than the 12 rounds of the older programs. It made its second change in round 15 and the passing test in round 17.
+- reread: the first log had left the prompt. The model read it again and got all 30 lines, not a note that the file had not changed.
+- In each run the recorder writes one panic of `live_relay.rs`, "EOF while parsing a value". The program first asks the path of the model with an empty request to find the protocol, and this recorder does not expect that. All requests of the task are in the records. Commit c224acca corrects the recorder.

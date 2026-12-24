@@ -1,0 +1,47 @@
+{
+ "program_commit": "99e0caf9a22ad1ceb4f3e474a57fce89e1985ee1",
+ "program": {
+  "build": "CARGO_INCREMENTAL=0 cargo build --release",
+  "compiler": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+  "tool_rounds": "24, the default of this commit for a local model. No variable is set"
+ },
+ "recorder": "tests/runtime_integration/live*.rs of the same commit, as a test binary",
+ "judge": "scenes.py and tasks.py of c224accabe89b3e11e85fa6f3fd04f5d119173d6",
+ "model": {
+  "file": "coder30-q3ks.gguf",
+  "bytes": 13292481120,
+  "sha256": "8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0"
+ },
+ "server_options": "--device none --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja -lv 4 --seed SEED, a fresh server for each run",
+ "request": {
+  "temperature": 0.25,
+  "top_p": 0.9,
+  "max_tokens": 4096
+ },
+ "host": {
+  "system": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cores": 4,
+  "memory_mib": 16087,
+  "swap_mib": 0
+ },
+ "sha256": {
+  "program": "d9f25bab6cfc9ad6908371d98d67e8d312a80bd71698764ceeb07cc36a9f1bf7",
+  "server": {
+   "libggml-base.so": "6b115f54aa7db77297fa58fcf9df760dd7634c6f4a167fbb095121f111620d03",
+   "libggml-cpu.so": "f5f258622853ac055be4030e77deff547d06d2222bcbd2b8c65ca7ebcefdc680",
+   "libggml.so": "96dd48d1e26e8b262e530788e55f0579b45fa19f00a3c6fbe980f843e9c47901",
+   "libllama-bench-impl.so": "469c77dc3defc7ce6932144f8652d632abe29ffea3e1c9284902abad4d5c4ea2",
+   "libllama-common.so": "007dcf58345dc42ab89028a538fd92dfc3d3ddd16d751c89ce59e12d25a8c8c5",
+   "libllama-fit-params-impl.so": "ff5086fff74f9f82c6fc383f22a4c16a1307eb17299bb1cb94a706230d9db4dd",
+   "libllama-quantize-impl.so": "b31182c92e92da80da824a296ec3d7b811cc12db93504620d7e1476ae57279b9",
+   "libprops-server-impl.so": "138948a45dc6eedd095b447ccbd32742d6fbe85d16496dc16ac6bc722ac6fb92",
+   "libllama.so": "1cd08941f94eb018e4491cd8bdd42bd4ef0fcf807fcc28cc07bba1909c903014",
+   "libmtmd.so": "a620842a1ddeeaaf3780ec33bc9c4459bc0ead9d206106bd917885af3e3877e0",
+   "props-server": "0ed9d6b8d6ba28cb1629e963b16ecc797b8c3b5407610e5e1e8e160cee4d9981"
+  },
+  "profile": "3ba95244fa54c57dd3503036a9bb88572e5c7896472e5c4294c737609e3759ca",
+  "system_text": "d65d77f86355dc2aa81aeb3bcaa7b284c6dd45e4110dc33a7d923f8a8b9010b6",
+  "recorder": "bc237d435fc9009d877163d33ed2baaf3e0b091cb868ac305e8cc00c3dbe4187"
+ }
+}
