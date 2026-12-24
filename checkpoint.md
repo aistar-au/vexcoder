@@ -9,12 +9,12 @@
 - Finished live records, vex-cf25281, scratchpad/live/cf25281/out: edit seeds 1 to 3 and broken seed 1 pass on both protocols, cut seed 1 fails on both.
 - Finished live record, vex-48a2aa6: cut chat seed 1 passes (live/48a2aa6/out/cut-1).
 - Finished live records, vex-cf25281 with the corrected recorder: cut seed 1 passes on both protocols (live/cf25281/out-tool2).
-- Finished live record, vex-3d71415: cut messages seed 1 passes (live/3d71415/out/cut-1).
+- Finished live record, vex-3d71415: cut seed 1 passes on both protocols (live/3d71415/out/cut-1).
 - Machine 3, vex-9ddc6c2: fix messages seed 1 passes, fix chat seed 1 fails (also with 48a2aa6).
-- Running since 11:41: live/queue2.sh (vex-3d71415: cut and reread on both protocols; then vex-cf25281: reread chat).
+- Running since 12:12: live/queue2.sh (vex-3d71415: cut and reread on both protocols; then vex-cf25281: reread chat).
   To resume: bash S/live/queue2.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops it after the current run)
 - Machine 3: 3d71415, scenes fix, survey, same, correct, edit, broken, both protocols, seed 1, then seed 2.
-- Machine 2: claude/ref05-one-path, not pushed, its push question is open. It joins 3d71415 on its machine and then runs the scenes with the joined program.
-- In work, not committed, scratchpad/wt-read: the room for a cut call stays when the complete call is refused (two findings of machine 2), and all eight live scenes as scripts in Rust (live_script.rs). Goes to a new branch claude/ref05-stack-3-recovery, based on 3d71415. To do when no inference runs: compile, test, counter-check, push.
+- Machine 2: claude/ref05-one-path, joined with 3d71415 as 137ddd1, not pushed, its push question is open. It runs all eight scenes on both protocols with 137ddd1, then joins the recovery branch.
+- Branch claude/ref05-stack-3-recovery, pushed at c384df6, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
 - Outstanding: joined program, final matrix, REF-05 text, published records with verdicts.
-- Next: judge each finished run (S/live/judge.sh and the Rust judge with VEX_LIVE_RESULTS), REF-05 text is ready: ref05-new.py FILE COMMIT, then the live table from collect.py.
+- Next: judge reread; live table for REF-05 3.1 from collect.py; decide the round limit after fix chat with 3d71415 (machine 3).
