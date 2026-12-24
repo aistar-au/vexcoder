@@ -169,22 +169,24 @@ pub(super) fn calls_and_answers(request: &Value) -> Vec<(&'static str, String)> 
 
 /// Trigger cancellation in the poll that returns EOF. On the current-thread
 /// runtime the worker finishes before the supervisor can observe either event.
+pub(super) struct CancelAtEof(pub(super) CancellationToken, pub(super) MockApiClient);
+
+impl MockStreamProducer for CancelAtEof {
+    fn create_mock_stream(&self, messages: &[ApiMessage]) -> anyhow::Result<SignalStream> {
+        let mut stream = self.1.create_mock_stream(messages)?;
+        let cancel = self.0.clone();
+        Ok(Box::pin(futures::stream::poll_fn(move |cx| {
+            let item = stream.as_mut().poll_next(cx);
+            if matches!(item, std::task::Poll::Ready(None)) {
+                cancel.cancel();
+            }
+            item
+        })))
+    }
+}
+
 #[tokio::test]
 async fn plan_00_completion_and_cancel_record_once() {
-    struct CancelAtEof(CancellationToken, MockApiClient);
-    impl MockStreamProducer for CancelAtEof {
-        fn create_mock_stream(&self, messages: &[ApiMessage]) -> anyhow::Result<SignalStream> {
-            let mut stream = self.1.create_mock_stream(messages)?;
-            let cancel = self.0.clone();
-            Ok(Box::pin(futures::stream::poll_fn(move |cx| {
-                let item = stream.as_mut().poll_next(cx);
-                if matches!(item, std::task::Poll::Ready(None)) {
-                    cancel.cancel();
-                }
-                item
-            })))
-        }
-    }
     let cancel = CancellationToken::new();
     let mock = MockApiClient::new(vec![vec![answer(ModelProtocol::ChatCompat)]; 2]);
     let client = ApiClient::new_mock(Arc::new(CancelAtEof(cancel.clone(), mock)));

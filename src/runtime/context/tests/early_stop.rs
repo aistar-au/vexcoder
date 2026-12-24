@@ -15,6 +15,7 @@ use axum::{Json, Router, routing::post};
 use serde_json::{Value, json};
 use std::sync::Mutex;
 
+mod cancel_order;
 mod round;
 
 const PROTOCOLS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];

@@ -63,6 +63,21 @@ pub(crate) fn codebase_index_names_for_tests() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Takes the lock that a file tool needs after its write and before it returns. The lock is free
+/// again when the sender is dropped.
+#[cfg(test)]
+pub(crate) fn hold_codebase_index_for_tests() -> std::sync::mpsc::Sender<()> {
+    let (held, is_held) = std::sync::mpsc::channel();
+    let (release, released) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _index = CODEBASE_INDEX.get_or_init(|| Mutex::new(Vec::new())).lock();
+        held.send(()).unwrap();
+        let _ = released.recv();
+    });
+    is_held.recv().unwrap();
+    release
+}
+
 pub(super) fn rebuild_codebase_index_with_config(
     workspace_root: &std::path::Path,
     exclude: &[String],
