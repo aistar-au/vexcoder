@@ -395,7 +395,7 @@ These runs found B18, B19, B20, B22 and B23. P08b (`5aed2b8`) and P08c (`b0afccf
 | `survey`, 4, chat-compat | pass, 584 s | pass, 686 s | 14 |
 | `survey`, 4, messages-v1 | pass, 495 s | pass, 670 s | 14 |
 
-`survey`, 3, chat-compat ran on two machines, so its folder path differs, but no path is in its prompt. More rounds do not keep the evidence in the prompt. In `survey` the model reads again what a cut had removed, and that takes the time. `fix` and `correct`, seeds 4 and 5, pass with 9 or 10 rounds on both protocols, so 24 could change nothing there. With them and `survey`, seeds 4 and 5, `3d71415` passes 55 of 60 runs with the default.
+`survey`, 3, chat-compat ran on two machines, so its folder path differs, but no path is in its prompt. More rounds do not keep the evidence in the prompt. In `survey` the model reads again what a cut had removed, and that takes the time. `fix` and `correct`, seeds 4 and 5, pass with 9 or 10 rounds on both protocols, so 24 could change nothing there. With all recorded seeds, `3d71415` passes **68 of 73** runs with the limit of 12 rounds, which was the default then. The [review guide](../tests/fixtures/runtime_contract/inference/live/REVIEW.md) names every record and how to check it.
 
 **What this shows.**
 
