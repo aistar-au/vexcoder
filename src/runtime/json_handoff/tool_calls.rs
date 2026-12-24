@@ -1,4 +1,3 @@
-use super::derived::empty_json_object;
 use super::{RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal, ToolCallId};
 use crate::pulse_evidence::note_changed_files_from_tool_call;
 use crate::runtime::delta_accumulator::AccumulationError;
@@ -39,56 +38,7 @@ pub(super) struct PendingToolCall {
     pub(super) started_at: UtcTimestamp,
 }
 
-#[derive(Debug, Clone)]
-pub(super) struct PendingToolCallContext {
-    pub(super) name: String,
-    pub(super) start_frame_id: String,
-}
-
 impl RuntimeEnvelopeNormalizer {
-    pub(super) fn normalize_grammar_tool_call(
-        &mut self,
-        tool_call_value: &serde_json::Value,
-    ) -> Option<RuntimeEnvelope> {
-        let name = tool_call_value.get("name")?.as_str()?.to_string();
-        let arguments = tool_call_value
-            .get("arguments")
-            .cloned()
-            .unwrap_or_else(empty_json_object);
-
-        let runtime_id = new_call_id();
-        let started_at = UtcTimestamp::now();
-        let envelope = self.next_envelope(RuntimeSignal::ToolCallStarted {
-            tool_call_id: runtime_id.clone(),
-            tool_name: name.clone(),
-            arguments: arguments.clone(),
-            status: ToolStatus::Pending,
-            started_at: started_at.wire_millis(),
-        });
-        self.pending_tool_calls.insert(
-            runtime_id.clone(),
-            PendingToolCall {
-                runtime_id: runtime_id.clone(),
-                name: name.clone(),
-                arguments: arguments.clone(),
-                raw_arguments: serialize_tool_arguments(&arguments),
-                start_frame_id: envelope.frame_id.clone(),
-                started_at,
-            },
-        );
-        self.pending_tool_call_contexts.insert(
-            runtime_id.clone(),
-            PendingToolCallContext {
-                name: name.clone(),
-                start_frame_id: envelope.frame_id.clone(),
-            },
-        );
-        self.start_tool_accumulator(&runtime_id, &name);
-        self.seed_tool_accumulator(&runtime_id, &arguments);
-
-        Some(envelope)
-    }
-
     pub(super) fn record_tool_call(
         &mut self,
         source_id: String,
@@ -113,13 +63,6 @@ impl RuntimeEnvelopeNormalizer {
                 raw_arguments: serialize_tool_arguments(&arguments),
                 start_frame_id: envelope.frame_id.clone(),
                 started_at,
-            },
-        );
-        self.pending_tool_call_contexts.insert(
-            runtime_id.clone(),
-            PendingToolCallContext {
-                name: name.clone(),
-                start_frame_id: envelope.frame_id.clone(),
             },
         );
         self.start_tool_accumulator(&runtime_id, &name);
@@ -184,7 +127,6 @@ impl RuntimeEnvelopeNormalizer {
         let completed_at = UtcTimestamp::now();
         let completed_at_value = completed_at.wire_millis();
         if let Some(pending) = self.pending_tool_calls.shift_remove(source_id) {
-            self.pending_tool_call_contexts.remove(&pending.runtime_id);
             self.finish_tool_accumulator(&pending.runtime_id);
             if !is_error {
                 note_changed_files_from_tool_call(
@@ -256,8 +198,9 @@ impl RuntimeEnvelopeNormalizer {
         delta: &str,
     ) -> RuntimeEnvelope {
         let (tool_name, parent_frame_id) = self
-            .pending_tool_call_contexts
-            .get(tool_call_id)
+            .pending_tool_calls
+            .values()
+            .find(|pending| pending.runtime_id == *tool_call_id)
             .map(|pending| {
                 (
                     Some(pending.name.clone()),

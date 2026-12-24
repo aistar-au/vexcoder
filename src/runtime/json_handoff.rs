@@ -19,7 +19,7 @@ use self::derived::{DerivedTurnState, turn_tokens_from_usage};
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::ProtocolIngressState;
 pub(crate) use self::protocol_ingress::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
-use self::tool_calls::{PendingToolCall, PendingToolCallContext};
+use self::tool_calls::PendingToolCall;
 
 const SYNTHETIC_FINAL_TEXT_BLOCK_START: usize = 1_000_000;
 
@@ -305,7 +305,6 @@ pub struct RuntimeEnvelopeNormalizer {
     pulse: u32,
     next_seq: u64,
     pending_tool_calls: IndexMap<String, PendingToolCall>,
-    pending_tool_call_contexts: HashMap<ToolCallId, PendingToolCallContext>,
     streaming_tool_call_blocks: HashMap<usize, ToolCallId>,
     block_sources: HashMap<usize, RuntimeEnvelopeSource>,
     turn_changed_files: BTreeSet<String>,
@@ -337,7 +336,6 @@ impl RuntimeEnvelopeNormalizer {
             pulse: 0,
             next_seq: 1,
             pending_tool_calls: IndexMap::new(),
-            pending_tool_call_contexts: HashMap::new(),
             streaming_tool_call_blocks: HashMap::new(),
             block_sources: HashMap::new(),
             turn_changed_files: BTreeSet::new(),
@@ -352,7 +350,6 @@ impl RuntimeEnvelopeNormalizer {
         self.pulse = pulse;
 
         self.pending_tool_calls.clear();
-        self.pending_tool_call_contexts.clear();
         self.streaming_tool_call_blocks.clear();
         self.block_sources.clear();
         self.turn_changed_files.clear();
@@ -474,23 +471,6 @@ impl RuntimeEnvelopeNormalizer {
                 evidence.clone(),
             )],
             StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. } => Vec::new(),
-        }
-    }
-
-    pub fn normalize_tool_call_array(
-        &mut self,
-        tool_call_value: &serde_json::Value,
-    ) -> Vec<RuntimeEnvelope> {
-        match tool_call_value {
-            serde_json::Value::Array(items) => items
-                .iter()
-                .filter_map(|item| self.normalize_grammar_tool_call(item))
-                .collect(),
-            serde_json::Value::Object(_) => self
-                .normalize_grammar_tool_call(tool_call_value)
-                .into_iter()
-                .collect(),
-            _ => Vec::new(),
         }
     }
 
@@ -630,7 +610,6 @@ impl RuntimeEnvelopeNormalizer {
             let changed_files = self.resolve_changed_files(turn_end.changed_files);
             self.finish_pending_tool_accumulations();
             self.pending_tool_calls.clear();
-            self.pending_tool_call_contexts.clear();
             self.streaming_tool_call_blocks.clear();
             self.block_sources.clear();
             envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
@@ -652,7 +631,6 @@ impl RuntimeEnvelopeNormalizer {
         let changed_files = self.resolve_changed_files(turn_end.changed_files);
         self.finish_pending_tool_accumulations();
         self.pending_tool_calls.clear();
-        self.pending_tool_call_contexts.clear();
         self.streaming_tool_call_blocks.clear();
         self.block_sources.clear();
         envelopes.push(self.next_envelope(RuntimeSignal::MaxTurnsReached { max_turns }));
@@ -685,7 +663,6 @@ impl RuntimeEnvelopeNormalizer {
         self.finish_pending_tool_accumulations();
         let mut envelopes = self.close_open_final_text_block();
         self.pending_tool_calls.clear();
-        self.pending_tool_call_contexts.clear();
         self.streaming_tool_call_blocks.clear();
         self.block_sources.clear();
         envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
