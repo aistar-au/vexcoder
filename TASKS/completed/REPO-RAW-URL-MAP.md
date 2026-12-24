@@ -564,7 +564,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 553 | `tests/runtime_integration.rs` | 236 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration.rs> |
 | 554 | `tests/runtime_integration/api.rs` | 91 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/api.rs> |
 | 555 | `tests/runtime_integration/cancel.rs` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/cancel.rs> |
-| 556 | `tests/runtime_integration/compare.rs` | 214 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/compare.rs> |
+| 556 | `tests/runtime_integration/compare.rs` | 218 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/compare.rs> |
 | 557 | `tests/runtime_integration/events.rs` | 262 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/events.rs> |
 | 558 | `tests/runtime_integration/provider.rs` | 244 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/provider.rs> |
 | 559 | `tests/runtime_integration/surfaces.rs` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/surfaces.rs> |

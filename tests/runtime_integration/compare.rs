@@ -27,10 +27,14 @@ pub fn state_of(events: &[Event], envelopes: &[RuntimeEnvelope]) -> State {
             calls.push((call.clone(), new));
             continue;
         }
-        let Some(name) = event.call() else {
+        let name = event.call();
+        // A name that no call has is reported by `check_call_names`.
+        let mut named = calls
+            .iter_mut()
+            .filter(|(call, _)| Some(call) == name.as_ref());
+        let Some((_, call)) = named.next() else {
             continue;
         };
-        let (_, call) = calls.iter_mut().find(|(known, _)| *known == *name).unwrap();
         match event {
             Event::Arguments { arguments, .. } => call.arguments = arguments.clone(),
             Event::Status { status, .. } if *status == ToolStatus::Cancelled => {
