@@ -262,7 +262,8 @@ async fn plan_05_accepted_calls_give_the_chance_again() -> Result<()> {
 async fn plan_05_a_correction_counts_as_a_tool_round() -> Result<()> {
     let most = super::super::history::resolve_max_tool_rounds(true);
     for protocol in 0..2 {
-        // The limit adds one last request. A request after that would find no answer and fail.
+        // The limit adds one last request, and no call of its answer runs. A request after that
+        // would find no answer and fail.
         let calls = std::iter::once(None).chain((0..most).map(Some));
         let left = left_behind(in_turn(calls, protocol)).await?;
         assert_eq!(
@@ -270,7 +271,8 @@ async fn plan_05_a_correction_counts_as_a_tool_round() -> Result<()> {
             "{:#}",
             left["pulse"]
         );
-        assert_eq!(left["files"], most);
+        // The correction was one of the rounds.
+        assert_eq!(left["files"], most - 1);
     }
     Ok(())
 }

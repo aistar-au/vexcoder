@@ -7,14 +7,18 @@ use crate::api::client::is_readonly_tool;
 use crate::runtime::PulseError;
 use crate::runtime::token_budget::ContextExceeded;
 use crate::runtime::token_count::token_count;
+use crate::tool_preview::ReadFileRollupCache;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::Result;
 
 const NOTE: &str = "\n\n[removed from this conversation to make room]\n";
+const OLDER: &str = "- older entries are left out. Look at the files before a change.";
 const NOTE_ENTRIES: usize = 40;
 /// As many as a local pulse has tool rounds.
 const NOTE_READS: usize = 12;
 const ENTRY_CHARS: usize = 160;
+/// Enough to know the command again. A long script is not worth its tokens in every request.
+const COMMAND_CHARS: usize = 48;
 const READ_REMOVED: &str = "-> result removed";
 /// Tokens that a chat template adds around one message.
 const MESSAGE_FRAME: usize = 6;
@@ -63,6 +67,9 @@ impl ConversationManager {
                     break;
                 }
                 self.shorten_new_results(question, chars);
+                history = self.counted_history();
+            }
+            while fixed + history > limit && forget_oldest_entry(&mut self.api_messages[question]) {
                 history = self.counted_history();
             }
             let certain = budget.known || self.refused_prompt.is_some();
@@ -146,8 +153,11 @@ impl ConversationManager {
         question
     }
 
-    /// Results that the model has not read yet. Shortening them costs no reuse.
+    /// Results that the model has not read yet. Shortening them costs no reuse. The model may
+    /// read the same part again and gets the content, not "no changes since the last read".
+    /// That read still counts as a repeat, so it cannot go on for ever.
     fn shorten_new_results(&mut self, question: usize, chars: usize) {
+        self.read_file_history_cache = ReadFileRollupCache::default();
         for message in self.api_messages.iter_mut().skip(question + 1) {
             if message.role != "user" {
                 continue;
@@ -222,8 +232,13 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                         ContentBlock::ToolUse {
                             id, name, input, ..
                         } => {
-                            let preview = tool_input_preview(name, input);
-                            calls.push((id.clone(), format!("{name}: {preview}")));
+                            let request = match name.as_str() {
+                                // The preview starts with the path.
+                                "edit_file" | "write_file" => tool_input_preview(name, input),
+                                "run_command" => command_line(input),
+                                _ => input.to_string(),
+                            };
+                            calls.push((id.clone(), format!("{name}: {request}")));
                         }
                         ContentBlock::ToolResult {
                             tool_use_id,
@@ -233,7 +248,10 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                         } => {
                             if let Some(at) = calls.iter().position(|(id, _)| id == tool_use_id) {
                                 let failed = is_error.then_some(content.as_str());
-                                entries.extend(call_entry(&calls.remove(at).1, failed));
+                                // A command that ends with a failure is a result, not an error.
+                                let exit = content.lines().find(|l| l.starts_with("exit_code: "));
+                                let exit = exit.filter(|line| *line != "exit_code: 0");
+                                entries.extend(call_entry(&calls.remove(at).1, failed.or(exit)));
                             }
                         }
                         _ => {}
@@ -281,6 +299,13 @@ fn call_entry(call: &str, failed: Option<&str>) -> Option<String> {
     Some(format!("- {} -> {outcome}", first_line(call)))
 }
 
+fn command_line(input: &serde_json::Value) -> String {
+    let args = input["args"].as_array().into_iter().flatten();
+    let words = std::iter::once(&input["command"]).chain(args);
+    let words: Vec<&str> = words.filter_map(serde_json::Value::as_str).collect();
+    words.join(" ").chars().take(COMMAND_CHARS).collect()
+}
+
 fn first_line(text: &str) -> String {
     let line = text.trim().lines().next().unwrap_or_default();
     line.chars().take(ENTRY_CHARS).collect()
@@ -308,16 +333,33 @@ fn add_note(question: &mut ApiMessage, mut entries: Vec<String>) {
         entries.remove(oldest);
     }
     while entries.len() > NOTE_ENTRIES {
-        let oldest_request = entries
-            .iter()
-            .position(|entry| entry.starts_with("- asked:"));
-        entries.remove(oldest_request.unwrap_or(1));
-        if !entries[0].starts_with("- older") {
-            entries[0] = "- older entries are left out. Look at the files before a change.".into();
-        }
+        leave_out_oldest(&mut entries);
     }
     text.push_str(NOTE);
     text.push_str(&entries.join("\n"));
+}
+
+fn leave_out_oldest(entries: &mut Vec<String>) {
+    let is_request = |entry: &String| entry.starts_with("- asked:");
+    let oldest = entries.iter().position(is_request).unwrap_or(1);
+    if oldest < entries.len() {
+        entries.remove(oldest);
+    }
+    entries[0] = OLDER.to_string();
+}
+
+/// The note grows with the task. It must not end the task when the window is small.
+fn forget_oldest_entry(question: &mut ApiMessage) -> bool {
+    let Content::Text(text) = &mut question.content else {
+        return false;
+    };
+    let Some((asked, note)) = text.split_once(NOTE).filter(|(_, note)| *note != OLDER) else {
+        return false;
+    };
+    let mut entries: Vec<String> = note.lines().map(str::to_string).collect();
+    leave_out_oldest(&mut entries);
+    *text = format!("{asked}{NOTE}{}", entries.join("\n"));
+    true
 }
 
 /// Earlier requests and reads are only background. Entries about changes stay.

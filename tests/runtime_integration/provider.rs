@@ -48,6 +48,8 @@ pub enum Step {
     /// A call that the provider ran itself, and its result for the call with this ID. Only the
     /// messages protocol has such results.
     Ran(&'static str, &'static str),
+    /// The last answer, when it is not "finished".
+    Text(&'static str),
     /// Headers and then nothing, until the client goes away.
     Silent,
 }
@@ -170,19 +172,23 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
             Protocol::ChatCompat => chat_calls(prompt, &calls, end),
             Protocol::MessagesV1 => messages_calls(prompt, &calls, end),
         },
-        None => match script.protocol {
-            Protocol::ChatCompat => {
-                chat(json!({"role": "assistant", "content": "finished"}), None)
-                    + &chat_end(prompt, "stop")
-            }
-            Protocol::MessagesV1 => {
-                let block = json!({"type": "text", "text": ""});
-                let delta = json!({"type": "text_delta", "text": "finished"});
-                message_start(prompt) + &message_block(0, block, delta) + &message_end("end_turn")
-            }
-        },
+        Some(Step::Text(text)) => last(script.protocol, prompt, text),
+        None => last(script.protocol, prompt, "finished"),
     };
     (StatusCode::OK, head, text).into_response()
+}
+
+fn last(protocol: Protocol, prompt: usize, text: &str) -> String {
+    match protocol {
+        Protocol::ChatCompat => {
+            chat(json!({"role": "assistant", "content": text}), None) + &chat_end(prompt, "stop")
+        }
+        Protocol::MessagesV1 => {
+            let block = json!({"type": "text", "text": ""});
+            let delta = json!({"type": "text_delta", "text": text});
+            message_start(prompt) + &message_block(0, block, delta) + &message_end("end_turn")
+        }
+    }
 }
 
 fn chat(delta: Value, finish: Option<&str>) -> String {

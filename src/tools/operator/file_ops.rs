@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::edit_diff::format_edit_hunks;
 
 use super::super::pulse_ledger::find_pulse_read;
-use super::{FilePart, PendingPatch, ToolOperator, WriteFileOutcome};
+use super::{FilePart, PendingPatch, ToolOperator};
 
 const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
 const MAX_EDIT_SNIPPET_LINES: usize = 80;
@@ -95,24 +95,16 @@ impl ToolOperator {
         }
     }
 
-    pub fn write_file(&self, path: &str, content: &str) -> Result<WriteFileOutcome> {
+    pub fn write_file(&self, path: &str, content: &str) -> Result<()> {
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("write_file expected a file path, got a directory: {path}");
         }
 
-        if resolved.exists() {
-            let old_content = fs::read_to_string(&resolved).unwrap_or_default();
-            return self
-                .propose_patch(path, &old_content, content)
-                .map(WriteFileOutcome::Pending);
-        }
-
         if let Some(parent) = resolved.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(resolved, content).context("Failed to write file")?;
-        Ok(WriteFileOutcome::Written)
+        fs::write(resolved, content).context("Failed to write file")
     }
 
     pub fn propose_patch(

@@ -126,6 +126,9 @@ impl ConversationManager {
                         let line = guard_line.to_string();
                         self.publish(RuntimeSignal::TranscriptLine { line }, stream_delta_tx);
                     }
+                    let max_turns = max_tool_rounds as u32;
+                    let limit = RuntimeSignal::MaxTurnsReached { max_turns };
+                    self.publish(limit, stream_delta_tx);
                     self.finish_turn_doc(PulseOutcome::MaxTurnsReached, PulseTokens::default());
                     return Ok(msg);
                 }
@@ -453,6 +456,13 @@ impl ConversationManager {
                     if let Some(reason) = refusal {
                         refused_arguments.insert(id.clone(), reason);
                     }
+                    // After this answer the pulse ends, so the model would not see a result.
+                    if final_answer_attempted {
+                        let reason = format!(
+                            "{name} did not run: the limit of {max_tool_rounds} tool rounds is reached"
+                        );
+                        refused_arguments.insert(id.clone(), reason);
+                    }
                     // Every document keeps what the tool receives, however it was written.
                     if *input != sent {
                         let corrected = RuntimeSignal::ToolCallArgumentsDelta {
@@ -468,8 +478,10 @@ impl ConversationManager {
                 }
             }
 
-            if let Some(message) =
-                wrong_again(&tool_use_blocks, &refused_arguments, &refused_before)
+            // The limit refuses all calls of the last answer. That is no failed correction.
+            if !final_answer_attempted
+                && let Some(message) =
+                    wrong_again(&tool_use_blocks, &refused_arguments, &refused_before)
             {
                 self.refuse_again(&tool_use_blocks, &refused_arguments, stream_delta_tx);
                 return Err(self.fail(PulseError::from(message), turn_tokens));

@@ -6,7 +6,7 @@ use super::*;
 use crate::config::SearchConfig;
 use crate::tools::pulse_ledger::{file_fingerprint, record_pulse_read};
 use crate::tools::search;
-use crate::tools::{ToolOperator, WriteFileOutcome, glob_files, list_dir};
+use crate::tools::{ToolOperator, glob_files, list_dir};
 use anyhow::{Result, bail};
 #[cfg(test)]
 use std::collections::HashMap;
@@ -120,14 +120,8 @@ pub(crate) fn call_tool_routing_with_config(
                 );
             }
 
-            let result = match tool_operator.write_file(path, content)? {
-                WriteFileOutcome::Written => {
-                    format!("Wrote {path} ({chars} chars, {lines} lines).")
-                }
-                WriteFileOutcome::Pending(pending) => {
-                    format!("Pending patch for {path}.\n{}", pending.diff)
-                }
-            };
+            tool_operator.write_file(path, content)?;
+            let result = format!("Wrote {path} ({chars} chars, {lines} lines).");
 
             let diff_threshold = write_file_diff_preferred_above_lines();
             let warning = if lines > diff_threshold {

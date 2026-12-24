@@ -462,8 +462,8 @@ impl RuntimeEnvelopeNormalizer {
             } => RuntimeSignal::PulseEnd {
                 status: match outcome {
                     PulseOutcome::Cancelled => "cancelled",
-                    PulseOutcome::Failed { .. } => "failed",
-                    PulseOutcome::Completed | PulseOutcome::MaxTurnsReached => "completed",
+                    PulseOutcome::Failed { .. } | PulseOutcome::MaxTurnsReached => "failed",
+                    PulseOutcome::Completed => "completed",
                 }
                 .to_string(),
                 usage: (!tokens.is_zero()).then(|| (*tokens).into()),

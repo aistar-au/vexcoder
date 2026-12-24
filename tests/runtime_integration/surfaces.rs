@@ -2,7 +2,7 @@
 
 use super::provider::{Protocol, Provider, Step};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tempfile::TempDir;
 use tokio::process::Command;
@@ -101,21 +101,8 @@ impl Workspace {
     }
 
     pub fn program(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_vex"));
-        for (key, _) in std::env::vars_os() {
-            let name = key.to_string_lossy().to_ascii_uppercase();
-            if name.starts_with("VEX_") || name.contains("PROXY") {
-                command.env_remove(&key);
-            }
-        }
-        command
-            .current_dir(self.dir.path())
-            .env("HOME", self.home.path())
-            .env("USERPROFILE", self.home.path())
-            .env("XDG_CONFIG_HOME", self.home.path())
-            .stdin(std::process::Stdio::null())
-            .kill_on_drop(true);
-        command
+        let program = env!("CARGO_BIN_EXE_vex").as_ref();
+        clean(program, self.dir.path(), self.home.path())
     }
 
     pub fn finish(&self, envelopes: Vec<RuntimeEnvelope>) -> Run {
@@ -127,6 +114,25 @@ impl Workspace {
             file: std::fs::read_to_string(self.dir.path().join("out.txt")).ok(),
         }
     }
+}
+
+/// A program in a folder, with none of the settings of the person who runs the tests.
+pub fn clean(program: &Path, folder: &Path, home: &Path) -> Command {
+    let mut command = Command::new(program);
+    for (key, _) in std::env::vars_os() {
+        let name = key.to_string_lossy().to_ascii_uppercase();
+        if name.starts_with("VEX_") || name.contains("PROXY") {
+            command.env_remove(&key);
+        }
+    }
+    command
+        .current_dir(folder)
+        .env("HOME", home)
+        .env("USERPROFILE", home)
+        .env("XDG_CONFIG_HOME", home)
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
+    command
 }
 
 pub struct Headless {
