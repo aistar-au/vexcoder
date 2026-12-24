@@ -93,3 +93,49 @@ fn plan_08_note_names_the_reads_of_this_pulse_whose_results_are_gone() {
     };
     assert!(!text.contains("read_file") && text.contains("38 -> done"));
 }
+
+#[test]
+fn plan_08_note_names_the_command_and_its_failure() {
+    let command = |id: &str, exit: u8| {
+        let call = ContentBlock::ToolUse {
+            id: id.into(),
+            name: "run_command".into(),
+            input: serde_json::json!({ "command": "python3", "args": [format!("{id}.py")] }),
+            metadata: None,
+        };
+        let result = ContentBlock::ToolResult {
+            tool_use_id: id.into(),
+            content: format!("Tool run_command completed.\nOutput:\nexit_code: {exit}\nstdout:"),
+            is_error: false,
+        };
+        [("assistant", call), ("user", result)].map(|(role, block)| ApiMessage {
+            role: role.into(),
+            content: Content::Blocks(vec![block]),
+            cache_hint: None,
+        })
+    };
+    let entries = removed_entries(&[command("bad", 1), command("good", 0)].concat());
+    let failed = "- run_command: python3 bad.py -> exit_code: 1";
+    assert_eq!(entries, [failed, "- run_command: python3 good.py -> done"]);
+}
+
+#[test]
+fn plan_08_note_gives_way_before_the_pulse_fails() {
+    let note: Vec<String> = (0..30)
+        .map(|n| format!("- run_command: sh long_script_{n}.sh --with an_option -> done"))
+        .collect();
+    let question = format!("{QUESTION}{NOTE}{}", note.join("\n"));
+    let mut messages = vec![message("user", &question)];
+    messages.extend(round(1, "run_command", "exit_code: 0", false));
+    let mut manager = manager(8_192, messages);
+    let fixed = manager.client.fixed_prompt_tokens();
+    let entry = token_count(&note[0]);
+    manager.refused_prompt = Some(fixed + manager.counted_history() - 10 * entry);
+    manager.admit_request(0, 0).unwrap();
+    let Content::Text(text) = &manager.api_messages[0].content else {
+        panic!("text");
+    };
+    assert!(text.starts_with(QUESTION) && text.contains(OLDER), "{text}");
+    assert!(!text.contains("script_1.sh") && text.contains("script_29.sh"));
+    assert!(text.contains("script_15.sh"), "only as much as needed");
+}
