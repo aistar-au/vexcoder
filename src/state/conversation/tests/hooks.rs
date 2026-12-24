@@ -32,23 +32,6 @@ fn hook_manager(temp: &TempDir, hooks: Vec<HookConfig>) -> ConversationManager {
 static HOOK_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[cfg(not(windows))]
-fn approval_responder(
-    mut rx: mpsc::UnboundedReceiver<ConversationStreamUpdate>,
-    approved: bool,
-) -> tokio::task::JoinHandle<Result<Vec<String>>> {
-    tokio::spawn(async move {
-        let mut names = Vec::new();
-        while let Some(update) = rx.recv().await {
-            if let ConversationStreamUpdate::ToolApprovalRequest(req) = update {
-                names.push(req.tool_name.clone());
-                let _ = req.response_tx.send(approved);
-            }
-        }
-        Ok(names)
-    })
-}
-
-#[cfg(not(windows))]
 #[tokio::test]
 async fn hook_post_tool_runs_after_apply_patch() -> Result<()> {
     let _guard = HOOK_TEST_LOCK.lock().await;

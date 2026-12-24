@@ -560,7 +560,6 @@ impl ConversationManager {
                 let completed_calls = self
                     .execute_parallel_tool_round(
                         &tool_use_blocks,
-                        &original_user_input,
                         tool_timeout,
                         true,
                         stream_delta_tx,
@@ -649,9 +648,6 @@ impl ConversationManager {
                         let refusal = missing_path
                             .or_else(|| missing_mutating_location_prompt(&name, &input))
                             .or_else(|| refused_arguments.remove(&id))
-                            .or_else(|| {
-                                mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
-                            })
                             .or_else(|| {
                                 tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)
                             });

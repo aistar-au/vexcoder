@@ -4,7 +4,7 @@ use super::*;
 use crate::runtime::task_document::PulseOutcome;
 
 /// One call over chat-compat. The reason says that the call is complete.
-fn chat_call(input: serde_json::Value) -> Vec<String> {
+pub(super) fn chat_call(input: serde_json::Value) -> Vec<String> {
     let frame = |delta, reason: Option<&str>| {
         let choice = json!({ "index": 0, "delta": delta, "finish_reason": reason });
         format!("data: {}", json!({ "id": "m", "choices": [choice] }))

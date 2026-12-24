@@ -35,7 +35,6 @@ impl ConversationManager {
     pub(super) async fn execute_parallel_tool_round(
         &mut self,
         blocks: &[ContentBlock],
-        original_user_input: &str,
         tool_timeout: std::time::Duration,
         use_structured_blocks: bool,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
@@ -72,7 +71,6 @@ impl ConversationManager {
                 else {
                     return None;
                 };
-                let original_user_input = original_user_input.to_string();
                 Some(async move {
                     CompletedToolCall {
                         id: id.clone(),
@@ -81,12 +79,7 @@ impl ConversationManager {
                         result: if let Some(message) =
                             missing_read_only_location_prompt(name, input)
                                 .or_else(|| missing_mutating_location_prompt(name, input))
-                                .or_else(|| {
-                                    mutating_tool_read_only_conflict_prompt(
-                                        &original_user_input,
-                                        name,
-                                    )
-                                }) {
+                        {
                             Err(anyhow!(message))
                         } else {
                             manager
@@ -112,9 +105,9 @@ impl ConversationManager {
                 }
             } else {
                 // Snapshot was captured before the validation gate (read-only/mutating
-                // location prompts, mutating-on-read-only conflicts). When the gate fires
-                // the tool never runs, so dropping the snapshot prevents `/undo` from later
-                // trying to restore a file that was never written.
+                // location prompts). When the gate fires the tool never runs, so dropping the
+                // snapshot prevents `/undo` from later trying to restore a file that was never
+                // written.
                 undo_snapshots.remove(&call.id);
             }
         }

@@ -19,25 +19,6 @@ fn missing_read_only_location_prompt_requires_explicit_paths() {
     assert!(missing_read_only_location_prompt("edit_file", &json!({})).is_none());
 }
 
-#[test]
-fn read_only_user_request_detection_and_mutating_guard() {
-    assert!(is_read_only_user_request("show me calculator.rs"));
-    assert!(is_read_only_user_request("what is in src/runtime/loop.rs"));
-    assert!(!is_read_only_user_request(
-        "add a new function and commit it"
-    ));
-
-    let guard = mutating_tool_read_only_conflict_prompt("show the git diff", "write_file");
-    assert!(guard.is_some());
-    assert!(guard.unwrap().contains("No file changes were made"));
-
-    assert!(mutating_tool_read_only_conflict_prompt("add calculator.rs", "write_file").is_none());
-    assert!(
-        mutating_tool_read_only_conflict_prompt("read-only inspect src/app.rs", "edit_file")
-            .is_some()
-    );
-}
-
 #[tokio::test]
 async fn read_file_missing_path_returns_clarification_not_loop() -> Result<()> {
     let first_sse = vec![
