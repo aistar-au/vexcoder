@@ -20,7 +20,8 @@ def is_test_module(path):
 
 
 def main(base):
-    git("rev-parse", "--verify", f"{base}^{{commit}}")
+    commit = git("rev-parse", "--verify", f"{base}^{{commit}}").decode().strip()
+    print(f"ADR-044: compared with {base}, commit {commit}.")
     old_paths = set(git("ls-tree", "-r", "--name-only", "-z", base).split(b"\0"))
     changed = git("diff", "--name-only", "--diff-filter=ACM", "--no-renames", "-z", base, "--")
     untracked = git("ls-files", "--others", "--exclude-standard", "-z")

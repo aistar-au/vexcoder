@@ -37,6 +37,8 @@ Python scripts may support inference experiments, benchmarking, evidence collect
 
 Existing Python regression cases must be migrated with equivalent assertions before their runners are removed. Preserve historical fixtures and evidence. [REF-05, section 6.5](TASKS/REF-05-16gb-local-inference.md#65-python-regression-cases-that-move-to-rust) lists the cases that are not migrated yet.
 
+`make check-test-growth` compares the size of test modules with the branch that the change goes to. `make gate`, `make gate-fast` and the hosted check run the same target. The base is `origin/main`. For a stacked pull request, name its base branch: `make check-test-growth VEX_TEST_MODULE_BASE=origin/<base branch>`. The first line of the output names the commit that was used.
+
 ---
 
 ## Planning and Audit-Only Requests
