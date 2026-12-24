@@ -54,3 +54,19 @@ d05580050069fc352b05eaa3c6ae6129474b658cb87059e56326eb77dbf2ee46  fix-3-messages
 706851e8ae6182f2a12412a809ea66ca8fe313e67850f030cdb31b1fe447a74b  survey-3-chat.record.json as published, unpacked
 d73e058231ef03b52f482e6648b8b6a99cbd515290aba08b3bc78048f2737f38  survey-3-messages.record.json as recorded
 d73e058231ef03b52f482e6648b8b6a99cbd515290aba08b3bc78048f2737f38  survey-3-messages.record.json as published, unpacked
+8ac0b9b6cd6b8f0c94a4d0c6fa16c05c86505803dda5077b66330dc107e68a60  same-3-chat.record.json as recorded
+8ac0b9b6cd6b8f0c94a4d0c6fa16c05c86505803dda5077b66330dc107e68a60  same-3-chat.record.json as published, unpacked
+d60ea2f95636b81e20c99d90f850f991eb8eb64ec2fc14c16deb998469aed245  same-3-messages.record.json as recorded
+d60ea2f95636b81e20c99d90f850f991eb8eb64ec2fc14c16deb998469aed245  same-3-messages.record.json as published, unpacked
+1fe0c5bd102cb1928c3bbd5662436b1a96f2c0c46a47d81048d1ac35c20e2751  correct-3-chat.record.json as recorded
+69268f3775a6365c3cfc4b836bdbd3e3dc689dc670fc30420bc16694f513474f  correct-3-chat.record.json as published, unpacked
+972fe564a9bd03ce6d99b8ae0612be0c8d9d3b15301da246bd458e3d2641b8cd  correct-3-messages.record.json as recorded
+a845c5605cf8414267b847a7f30639a6a88d9fc93f310be3cdb41e80be66ea8a  correct-3-messages.record.json as published, unpacked
+f75c9b86a3e8fa2bd5eb1fd555f1412cb2e18a7fbbc9ff03392ac862d45a8e4a  edit-3-chat.record.json as recorded
+f75c9b86a3e8fa2bd5eb1fd555f1412cb2e18a7fbbc9ff03392ac862d45a8e4a  edit-3-chat.record.json as published, unpacked
+292508de5c16c7b1c39c8f1a39057e85f5fa26fa8dae3478d6f6ca2833715e57  edit-3-messages.record.json as recorded
+292508de5c16c7b1c39c8f1a39057e85f5fa26fa8dae3478d6f6ca2833715e57  edit-3-messages.record.json as published, unpacked
+0b973f10f647c97f33b3341e468bade50225698bbec8b6184a42a8fa11c67492  broken-3-chat.record.json as recorded
+0b973f10f647c97f33b3341e468bade50225698bbec8b6184a42a8fa11c67492  broken-3-chat.record.json as published, unpacked
+537139b372f188ffbdaab58c3bfd2a9d86fda7c80f605b12a65d8d4fc1ac12de  broken-3-messages.record.json as recorded
+537139b372f188ffbdaab58c3bfd2a9d86fda7c80f605b12a65d8d4fc1ac12de  broken-3-messages.record.json as published, unpacked

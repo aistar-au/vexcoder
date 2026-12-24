@@ -21,6 +21,7 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `3d71415` | fix, chat, seed 3 | Passed with all 12 rounds |
 | `3d71415` | fix, messages, seed 3 | Failed: round limit |
 | `3d71415` | survey, chat and messages, seed 3 | Failed: context management |
+| `3d71415` | same, correct, edit and broken, chat and messages, seed 3 | Passed, 8 of 8 |
 
 ## `3d71415`, seeds 1 and 2
 
@@ -37,8 +38,21 @@ For one seed the two protocols made the same calls in each scene, so 24 runs are
 
 ## `3d71415`, seed 3
 
+9 of 12 runs passed. All three seeds together: 33 of 36 runs, and 16 of 18 cases, where a case is a scene with a seed and both protocols have to pass.
+
 - fix, chat: passed in 808 s. Round 11 was a command in the wrong form, which was refused. Round 12 was the last chance for the test. The note about a removed command, with its exit code, was in the prompt.
-- fix, messages: both changes are correct in the files, but the model could not test them. Rounds 7 to 10 repeated three reads and a test, the changes came in rounds 11 and 12, and call 13 was refused because the limit was reached. `check.txt` counts that refusal under admission, although the program did what it should. The answer does not claim that the tests passed.
+- fix, messages: both changes are correct in the files, but the model could not test them. Rounds 7 to 10 repeated three reads and a test, the changes came in rounds 11 and 12, and call 13 was refused because the limit was reached. `check.txt` counts that refusal under admission, although the program did what it should. The judge of this revision also reported result delivery, because it took the refused call for a test run. That was an error of the judge. `check.txt` is made with the correction: in the list of tests after the last change, only calls that ran count. The answer does not claim that the tests passed.
 - survey, chat and messages, with the same calls and the same answer: request 9 held the whole answer, and the model went on reading. The read with the default values was removed before request 11, and the search hit with the function before the last request. The answer names another function.
 
 The two protocols parted here at round 9 of fix.
+
+| Scene | Requests | Largest prompt | Results removed | Seconds, chat and messages |
+|---|---|---|---|---|
+| fix | 13, 13 | 6,331, 6,324 | 7, 7 | 808, 836 |
+| survey | 13, 13 | 6,304, 6,304 | 10, 10 | 815, 761 |
+| same | 8, 8 | 4,128, 4,128 | 0, 0 | 261, 200 |
+| correct | 10, 10 | 6,188, 6,188 | 4, 4 | 587, 623 |
+| edit | 4, 4 | 3,755, 3,755 | 0, 0 | 189, 176 |
+| broken | 6, 6 | 3,901, 3,901 | 0, 0 | 227, 237 |
+
+In this table the two values are chat and messages.
