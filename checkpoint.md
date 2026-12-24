@@ -177,3 +177,8 @@
 - The commands of arch-contracts and doc-ref-check pass here on `ee695a9` (base `20ca177`; test-targets is the hosted job).
 - Running: the whole REVIEW.md block from a fresh clone.
 - 21:15 UTC, Mac as reported: `fix` 3 messages passes with 2 layers on Metal, 640 s (cloud CPU 681 s), about 16 tokens/s read, 4.9 written.
+
+## 21:24 UTC, the exact model file on a Mac
+
+- Cause of the other sum: combined multiply-add. The conversion library here has none (x86-64 baseline), an ARM compiler uses it by default. Tested with a small model, ARM tool under emulation: default 1,015,309 bytes differ, with `-ffp-contract=off` 0 bytes differ (gcc 13). clang is being tested.
+- Releases are not allowed for this session, so no upload. The user said yes to a free upload, then rerun the Mac tests with the exact file in new folders.
