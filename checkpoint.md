@@ -32,6 +32,8 @@
 - Both judges agree on all records. Python judge corrected in three small places (judge only).
 - 24 ROUNDS, EXACT PAIR: survey chat 3 PASSES (1,121 s, 18 requests, 17 rounds). Messages of requests 1 to 12 equal to the failed run. Published on claude/ref05-stack-3-recovery.
 - Machine 3: fix, seeds 4 and 5, 12 rounds: 4 of 4 pass with 9 rounds, no 24-round partner needed (its report, records follow). fix over five seeds: 9 of 10. vex-3d71415 now 49 of 52. Machine 3 runs correct, seeds 4 and 5.
+- Machine 3: correct, seeds 4 and 5, 12 rounds: 4 of 4 pass, 9 or 10 rounds (f475ac7). correct over five seeds: 10 of 10. It now runs fix messages 3 and chat 3 with 24 rounds in the same path as its failed run, then survey messages 3 with 24.
+- survey 4, exact pairs here: passes with 12 rounds (all 12 used, 584 and 495 s) and with 24 (14 used, 686 and 670 s), chat and messages.
 - Running: bash S/live/queue8.sh = exact pairs of survey, seeds 4 and 5, 12 against 24 rounds, records in live/pair/r12 and r24. Machine 3 does the pairs of fix.
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
