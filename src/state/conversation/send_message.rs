@@ -423,9 +423,6 @@ impl ConversationManager {
                 let error = lost.unwrap_or_else(|| refused.to_string().into());
                 return Err(self.fail(error, turn_tokens));
             }
-            if let Some(cut) = &mut cut_call {
-                cut.close_when_complete(&tool_use_blocks);
-            }
             let assistant_text_for_history = assistant_text.clone();
             let use_structured_round = use_structured_tool_protocol
                 && (!self.client.is_local_endpoint() || saw_native_tool_call_block);
@@ -476,6 +473,10 @@ impl ConversationManager {
                         self.publish(corrected, stream_delta_tx);
                     }
                 }
+            }
+
+            if let Some(cut) = &mut cut_call {
+                cut.close_when_complete(&tool_use_blocks, &refused_arguments);
             }
 
             // The limit refuses all calls of the last answer. That is no failed correction.

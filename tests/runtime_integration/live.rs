@@ -5,8 +5,7 @@
 use super::live_judge::{Judge, Scene};
 use super::live_record::Record;
 use super::live_run::record;
-use super::provider::{End, Protocol, Provider, Step};
-use super::surfaces::LIMIT;
+use super::provider::Protocol;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -20,11 +19,11 @@ fn text(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-fn scenes() -> HashMap<String, Scene> {
+pub fn scenes() -> HashMap<String, Scene> {
     serde_json::from_str(&text(&folder().join("scenes.json"))).unwrap()
 }
 
-fn causes(record: &Value) -> Vec<String> {
+pub fn causes(record: &Value) -> Vec<String> {
     let record = Record::read(&record.to_string());
     let judge = Judge::of(&record, &scenes()[&record.scene]);
     let mut causes: Vec<String> = judge.causes().iter().map(|c| format!("{c:?}")).collect();
@@ -105,60 +104,6 @@ fn a_changed_record_is_noticed() {
         }
     });
     assert_eq!(wrong, 6);
-}
-
-/// The task as a good model does it.
-fn good(scene: &str) -> Vec<Step> {
-    let one = |name, input: Value| Step::Answer(vec![("p", name, input.to_string())], End::Calls);
-    let read = || one("read_file", json!({"path": "settings.toml"}));
-    let edit = || {
-        let (old, new) = ("retry_limit = 3", "retry_limit = 5");
-        one(
-            "edit_file",
-            json!({"path": "settings.toml", "old_str": old, "new_str": new}),
-        )
-    };
-    let last = Step::Text("retry_limit is now 5 and timeout_seconds is 45.");
-    match scene {
-        "edit" => vec![read(), edit(), read(), last],
-        // The recorder damages the first edit.
-        "broken" => vec![read(), edit(), edit(), read(), last],
-        "cut" => {
-            let rows = &scenes()["cut"].rows_after["data/states.jsonl"];
-            let content: String = rows.iter().map(|row| format!("{row}\n")).collect();
-            let whole = json!({"path": "data/states.jsonl", "content": content}).to_string();
-            let half = whole[..whole.len() / 2].to_string();
-            let call = |text, end| Step::Answer(vec![("p", "write_file", text)], end);
-            vec![call(half, End::Limit), call(whole, End::Calls)]
-        }
-        _ => unreachable!(),
-    }
-}
-
-async fn play(name: &str, protocol: Protocol, steps: Vec<Step>) -> Vec<String> {
-    let provider = Provider::start(protocol, Some(8_192), steps).await;
-    let program = Path::new(env!("CARGO_BIN_EXE_vex"));
-    let scene = &scenes()[name];
-    causes(&record(name, scene, protocol, &provider.url, program, LIMIT).await)
-}
-
-/// The recorder and the judge themselves: a good run is accepted, and a missing step is noticed.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_good_run_passes_and_a_missing_step_is_noticed() {
-    for protocol in Protocol::BOTH {
-        for (name, without) in [("edit", 1), ("broken", 2), ("cut", 1)] {
-            let none: [String; 0] = [];
-            assert_eq!(
-                play(name, protocol, good(name)).await,
-                none,
-                "{name} {protocol:?}"
-            );
-            let mut steps = good(name);
-            steps.remove(without);
-            let causes = play(name, protocol, steps).await;
-            assert_eq!(causes, ["Inference"], "{name} {protocol:?} without a step");
-        }
-    }
 }
 
 /// Needs a model server. `inference/live/README.md` has the command.

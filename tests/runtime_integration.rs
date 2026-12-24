@@ -36,6 +36,8 @@ mod live_record;
 mod live_relay;
 #[path = "runtime_integration/live_run.rs"]
 mod live_run;
+#[path = "runtime_integration/live_script.rs"]
+mod live_script;
 #[path = "runtime_integration/policy.rs"]
 mod policy;
 #[path = "runtime_integration/provider.rs"]

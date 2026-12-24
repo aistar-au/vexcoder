@@ -150,6 +150,21 @@ async fn the_room_for_a_cut_call_stays_until_the_call_is_complete() {
         Step::Answer(vec![(id, "write_file", half)], End::Limit)
     };
     let step = |id| calls(vec![read(id)]);
+    // Complete, but without the text for the file. That call is refused.
+    let wrong = |id| {
+        let input = json!({"path": "out.txt"}).to_string();
+        calls(vec![(id, "write_file", input)])
+    };
+    let refused = [cut("p1"), wrong("p2"), calls(vec![write("p3")]), step("p4")];
+    for protocol in Protocol::BOTH {
+        let run = headless(protocol, &script(refused.to_vec())).await.run;
+        let limits: Vec<usize> = run.requests.iter().map(limit).collect();
+        let usual = limits[0];
+        let wanted = [usual, usual * 2, usual * 2, usual, usual];
+        assert_eq!(limits, wanted, "{protocol:?}");
+        assert_eq!(run.file.as_deref(), Some("one\n"), "{protocol:?}");
+    }
+
     let recovered = [
         step("p1"),
         cut("p2"),
