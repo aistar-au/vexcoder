@@ -78,7 +78,11 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
 
 | Folder of `results` | Runs |
 | --- | --- |
-| `cf25281` | `broken`, seed 1, before the corrections |
+| `cf25281` | Before the corrections. `broken`, seed 1, as plain files. 13 more runs compressed: `fix` and `correct` fail in all eight, `cut`, `reread` and `survey` pass. `verdicts-compressed.json` has their causes, `records.sha256` the sums of the unpacked files |
 | `3d71415` | `reread` and `cut`, seeds 1 to 3, both protocols. All 12 pass. `reread` seed 1 is a plain file that the tests judge. The others are compressed to keep the repository small: unpack them into one folder with a `verdicts.json` and name it in `VEX_LIVE_RESULTS` |
+| `3d71415/again` | `fix`, messages-v1, seed 3, a second time after it had failed on another machine. It fails again. Not counted |
+| `3d71415/rounds-24` | Runs with `VEX_MAX_TOOL_ROUNDS=24`. `fix`, seed 3, passes on both protocols |
 
-Both judges gave the same verdicts for 33 records of real runs. The Rust judge has one more row: a change that is reported as done must be in the file. The Python tools stay until the Rust recorder has recorded each scene.
+The other 36 runs of `3d71415` are in commit `006f041`, folder `results/3d71415-machine-3`, with the three failures.
+
+Both judges give the same verdicts for all of these records. `scenes.py` was corrected for that in two places, only in the part that judges. The Rust judge has one more row: a change that is reported as done must be in the file. The Python tools stay until the Rust recorder has recorded each scene.

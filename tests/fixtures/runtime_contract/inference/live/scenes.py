@@ -266,12 +266,14 @@ def judge(path):
     # A right answer counts only if the model was shown what it rests on.
     never={l:ways[l] for l in scene['needed'] if not any(l in t for x in shown for _,t in x[1])}; bad=[f'{l[:60]!r}: {x[0]}' for l,x in never.items()]
     if scene.get('passes'):
-        last=max([k for k,i in enumerate(ids) if ran(i) and C[i]['name'] in CHANGES],default=-1); again=[i for i in ids[last+1:] if C[i]['name']=='run_command' and scene['passes'][1] in json.dumps(C[i].get('input'))]
-        if last<0 or not again: bad.append('the tests did not run after the last change'); never['again']=('','inference')
+        last=max([k for k,i in enumerate(ids) if ran(i) and C[i]['name'] in CHANGES],default=-1); again=[i for i in ids[last+1:] if ran(i) and C[i]['name']=='run_command' and scene['passes'][1] in json.dumps(C[i].get('input'))]
+        if not again: bad.append('the tests did not run after the last change'); never['again']=('','inference')
         else:
             seen=next((t for x in shown for i,t in x[1] if i==again[-1]),''); out=C[again[-1]].get('output','').strip().splitlines()[-1:]
             if out and out[0] not in seen: bad.append(f'the last line of the last test run, {out[0]!r}, was not shown'); never['again']=('','result delivery')
-    row('result delivery' if any(x[1]=='result delivery' for x in never.values()) else 'inference','the model was shown what its answer rests on',bad)
+    late='the tests did not run after the last change'; lost_on_the_way=any(x[1]=='result delivery' for x in never.values())
+    if lost_on_the_way and late in bad: bad.remove(late); row('inference','the tests ran after the last change',[late])
+    row('result delivery' if lost_on_the_way else 'inference','the model was shown what its answer rests on',bad)
     # Was the hard part of the scene really there?
     hard=[]; what=''
     if r['scene']=='broken':

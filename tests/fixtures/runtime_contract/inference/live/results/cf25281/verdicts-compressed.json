@@ -1,0 +1,36 @@
+{
+ "correct-1-chat": [
+  "Admission",
+  "Inference"
+ ],
+ "correct-1-messages": [
+  "Admission",
+  "Inference"
+ ],
+ "correct-2-chat": [
+  "Admission",
+  "Inference"
+ ],
+ "correct-3-chat": [
+  "Admission",
+  "Inference"
+ ],
+ "cut-1-chat": [],
+ "cut-1-messages": [],
+ "fix-1-chat": [
+  "ResultDelivery"
+ ],
+ "fix-1-messages": [
+  "ResultDelivery"
+ ],
+ "fix-2-chat": [
+  "ResultDelivery"
+ ],
+ "fix-3-chat": [
+  "Inference",
+  "ResultDelivery"
+ ],
+ "reread-1-chat": [],
+ "survey-1-chat": [],
+ "survey-1-messages": []
+}
