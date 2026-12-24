@@ -622,6 +622,12 @@ A recorded task of the 3-bit coder, two mistakes in two files with a failing tes
 - **The same in `survey`, seed 5.** Request 12 had every needed line. Request 13, for the final answer, would have had about 6,770 tokens of 6,656. The oldest exchange goes first, and it was the one with the answer. A smaller cut would not have saved it. **Option, not done:** that request still carries the tool definitions, about 2,500 tokens, although no call may run there (B31). Without them nothing had to go. The price is that the start of the prompt changes and is read again, and the chat templates have to be checked for a history with calls and no tools.
 - **Known limit: `changed_files` of `pulse_end`** holds the files that the file tools changed. A file that a command changed is not in it. In scene `same` four commands made `marks.txt`, and the list was empty. The model is not affected, because it gets the output of each command. A client must not take the list as complete.
 
+**Found with the integrated program, 24 rounds.** Records: [`results/88105d6`](../tests/fixtures/runtime_contract/inference/live/results/88105d6), and `results/99e0caf-machine-3` in commit `6ff29f99`. Both commits have the same product source.
+
+- **24 rounds were needed once.** `correct`, seed 1, messages-v1 used 17 rounds and passed. The first change of a file came with call 13, so with 12 rounds the pulse would have ended with nothing corrected.
+- **Open, a decision: a cut final text after finished work.** `cut`, seed 1, messages-v1 and seed 2, chat-compat failed with "The answer is incomplete". The cut call did not run, the second one ran once, and the file is right. Then the model repeated the file in its answer and reached the 800 tokens of this scene. Section 3.2 gives cut text no second request, so this is the specified end. One request for a shorter answer would report such work as completed. It must not run a tool again. Not built.
+- **Open: an error names the full path.** `list_directory` on a missing folder tells the model `Failed to read directory /full/path/of/the/workspace/data`. A path inside the workspace is shorter, and it is the form that the tools take. It is also why equal runs in two folders differ after such an error.
+
 ## 4. Tool calls
 
 **Broad at the ingress, strict before a tool runs, one JSON contract after that.**
