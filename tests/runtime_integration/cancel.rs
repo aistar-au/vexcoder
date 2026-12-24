@@ -1,7 +1,9 @@
 //! The rows that cancel the pulse.
 
 use super::compare::{Runs, end};
-use super::provider::{Protocol, Step};
+#[cfg(unix)]
+use super::provider::Protocol;
+use super::provider::Step;
 use super::surfaces::{Cancel, Script};
 use super::{calls, ends, row, script, write};
 use vexcoder::runtime::TaskStatus;

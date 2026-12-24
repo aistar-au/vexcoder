@@ -96,7 +96,13 @@ async fn play(name: &str, protocol: Protocol, steps: Vec<Step>) -> Vec<String> {
     let provider = Provider::start(protocol, Some(8_192), steps).await;
     let program = Path::new(env!("CARGO_BIN_EXE_vex"));
     let scene = &scenes()[name];
-    causes(&record(name, scene, protocol, &provider.url, program, LIMIT).await)
+    let mut record = record(name, scene, protocol, &provider.url, program, LIMIT).await;
+    // Python writes this file, and it ends the lines as the system does.
+    if cfg!(windows) && name == "same" {
+        let marks = &mut record["changed"]["marks.txt"];
+        *marks = json!(marks.as_str().unwrap().replace("\r\n", "\n"));
+    }
+    causes(&record)
 }
 
 /// A good run of the scene is accepted. A run without one step is not, for the given cause.
