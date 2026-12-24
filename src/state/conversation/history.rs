@@ -86,6 +86,7 @@ impl ConversationManager {
 
         let removed = boundary;
         self.api_messages.drain(0..boundary);
+        self.results_left_the_prompt();
 
         if !summary_text.is_empty()
             && let Some(first_message) = self.api_messages.first_mut()

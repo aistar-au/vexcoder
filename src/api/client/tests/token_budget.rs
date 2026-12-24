@@ -14,6 +14,18 @@ fn output(window: u32, prompt: usize) -> usize {
     budget.reply_limit(prompt, client.requested_output())
 }
 
+/// The props server reports the length of a chat prompt only when it is asked to. Without it the
+/// budget counts too few tokens.
+#[test]
+fn local_chat_stream_asks_for_the_length_of_the_prompt() {
+    let mut body = serde_json::Map::new();
+    super::super::apply_local_chat_compat_stream_flags(&mut body);
+    assert_eq!(
+        body["stream_options"],
+        serde_json::json!({ "include_usage": true })
+    );
+}
+
 #[test]
 fn output_limit_is_the_free_room_up_to_the_profile() {
     let guard = ENV_LOCK.blocking_lock();
