@@ -36,9 +36,14 @@ pub(super) struct Admitted {
 impl ConversationManager {
     /// `wanted` is the room that the answer should have. Old exchanges are removed for it,
     /// but the request is also sent when it cannot have that much.
-    pub(super) fn admit_request(&mut self, question: usize, wanted: usize) -> Result<Admitted> {
+    pub(super) fn admit_request(
+        &mut self,
+        question: usize,
+        wanted: usize,
+        final_answer: bool,
+    ) -> Result<Admitted> {
         let budget = self.client.budget();
-        let fixed = self.client.fixed_prompt_tokens();
+        let fixed = self.client.fixed_prompt_tokens(final_answer);
         let mut limit = self.token_ratio.counted_tokens(budget.prompt);
         if let Some(refused) = self.refused_prompt {
             limit = limit.min(refused.saturating_sub(1));

@@ -37,7 +37,7 @@ fn a_cut_leaves_a_user_message_first() {
         },
     ];
     put_under_pressure(&mut manager);
-    assert_eq!(manager.admit_request(3, 0).unwrap().question, 0);
+    assert_eq!(manager.admit_request(3, 0, false).unwrap().question, 0);
     assert_eq!(manager.api_messages.len(), 2);
     assert_eq!(manager.api_messages[0].role, "user");
     assert_eq!(manager.api_messages[1].role, "assistant");
@@ -68,7 +68,7 @@ fn a_cut_never_leaves_more_than_the_window_holds() {
         };
         text.push_str(&" word".repeat(600));
     }
-    let admitted = manager.admit_request(4, 0).unwrap();
+    let admitted = manager.admit_request(4, 0, false).unwrap();
     assert!(admitted.prompt <= manager.client.budget().prompt);
     let question = &manager.api_messages[admitted.question].content;
     assert!(matches!(question, Content::Text(text) if text.starts_with("msg-4 word")));
@@ -122,7 +122,7 @@ fn a_cut_keeps_the_question_and_the_newest_exchange() {
     ];
 
     put_under_pressure(&mut manager);
-    assert_eq!(manager.admit_request(0, 0).unwrap().question, 0);
+    assert_eq!(manager.admit_request(0, 0, false).unwrap().question, 0);
     let text = |index: usize| format!("{:?}", manager.api_messages[index].content);
     assert!(text(0).contains("original prompt"));
     let last = manager.api_messages.len() - 1;

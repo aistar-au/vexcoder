@@ -12,7 +12,7 @@ fn plan_08_earlier_pulses_go_first_and_leave_their_changes() {
     messages.push(message("user", QUESTION));
     messages.extend(round(4, "read_file", "short", false));
     let mut manager = manager(8_192, messages);
-    let admitted = manager.admit_request(8, 0).unwrap();
+    let admitted = manager.admit_request(8, 0, false).unwrap();
     assert_eq!((admitted.question, admitted.cut), (0, Some((11, 3))));
     let Content::Text(text) = &manager.api_messages[0].content else {
         panic!("text");
@@ -65,7 +65,7 @@ fn plan_08_note_names_the_reads_of_this_pulse_whose_results_are_gone() {
         manager.format_tool_result_for_history("read_file", &input, &Ok("content".into()), true)
     };
     assert!(read(&mut manager).contains("content") && read(&mut manager).contains("No changes"));
-    manager.admit_request(0, 0).unwrap();
+    manager.admit_request(0, 0, false).unwrap();
     // The content left the prompt, so the next read has to bring it back.
     assert!(read(&mut manager).contains("Content for model context:"));
     let Content::Text(text) = &manager.api_messages[0].content else {
@@ -128,10 +128,10 @@ fn plan_08_note_gives_way_before_the_pulse_fails() {
     let mut messages = vec![message("user", &question)];
     messages.extend(round(1, "run_command", "exit_code: 0", false));
     let mut manager = manager(8_192, messages);
-    let fixed = manager.client.fixed_prompt_tokens();
+    let fixed = manager.client.fixed_prompt_tokens(false);
     let entry = token_count(&note[0]);
     manager.refused_prompt = Some(fixed + manager.counted_history() - 10 * entry);
-    manager.admit_request(0, 0).unwrap();
+    manager.admit_request(0, 0, false).unwrap();
     let Content::Text(text) = &manager.api_messages[0].content else {
         panic!("text");
     };

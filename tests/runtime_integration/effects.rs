@@ -5,7 +5,7 @@ use super::envelopes::document;
 use super::provider::{Protocol, Step};
 use super::surfaces::{LIMIT, TASK, Workspace};
 use super::{calls, script, write};
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// The second call finds the file of the first. "Completed" has to mean that the new text is in the file.
 #[tokio::test(flavor = "multi_thread")]
@@ -62,5 +62,28 @@ async fn a_local_model_gets_24_rounds() {
         let run = local_api(protocol, &script(steps)).await;
         assert_eq!(run.requests.len(), 25, "{protocol:?}");
         assert_eq!(run.file.as_deref(), Some("one\n"), "{protocol:?}");
+    }
+}
+
+/// No tool can run after the limit, so the last request has room for results instead.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_final_answer_request_has_no_tools_but_all_calls() {
+    for protocol in Protocol::BOTH {
+        let mut steps: Vec<Step> = (0..24).map(look).collect();
+        steps.push(Step::Text("done"));
+        let run = local_api(protocol, &script(steps)).await;
+        let (last, before) = run.requests.split_last().unwrap();
+        assert_eq!(before.len(), 24, "{protocol:?}");
+        assert!(
+            before
+                .iter()
+                .all(|sent| sent["tools"] == before[0]["tools"])
+        );
+        assert!(before[0]["tools"].is_array(), "{protocol:?}");
+        assert!(last.get("tools").is_none(), "{protocol:?}");
+        assert!(last.get("tool_choice").is_none(), "{protocol:?}");
+        // The start of the history is the same: nothing had to go.
+        let sent = |request: &Value| request["messages"].as_array().unwrap().clone();
+        assert!(sent(last).starts_with(&sent(&before[23])), "{protocol:?}");
     }
 }

@@ -77,7 +77,7 @@ fn plan_08_every_request_fits_from_4k_to_128k() {
             manager
                 .api_messages
                 .extend(round(id, tool, &long_result(id), false));
-            let admitted = manager.admit_request(question, 0).unwrap();
+            let admitted = manager.admit_request(question, 0, false).unwrap();
             question = admitted.question;
             let reply = budget.reply_limit(admitted.prompt, 4_096);
             assert!(admitted.prompt + reply <= budget.window, "{window} {id}");
@@ -115,7 +115,7 @@ fn plan_08_shortened_result_can_be_read_again() {
     manager
         .api_messages
         .extend(round(1, "read_file", &first.repeat(20), false));
-    manager.admit_request(0, 0).unwrap();
+    manager.admit_request(0, 0, false).unwrap();
     assert!(json(&manager)[2].contains("chars omitted"));
     assert!(read(&mut manager).contains("Content for model context:"));
 }
@@ -125,7 +125,7 @@ fn plan_08_new_results_are_shortened_before_the_pulse_fails() {
     let mut messages = vec![message("user", QUESTION)];
     messages.extend(round(1, "read_file", &"word ".repeat(9_000), false));
     let mut manager = manager(8_192, messages);
-    let admitted = manager.admit_request(0, 0).unwrap();
+    let admitted = manager.admit_request(0, 0, false).unwrap();
     assert!(admitted.cut.is_none() && admitted.prompt <= manager.client.budget().prompt);
     assert!(json(&manager)[2].contains("chars omitted"));
 }
@@ -141,7 +141,7 @@ fn plan_08_room_is_made_for_a_larger_answer_only_when_it_is_missing() {
     };
     for (rounds, wanted, cut) in [(2, 4_096, false), (9, 0, false), (9, 8_192, true)] {
         let mut manager = build(rounds);
-        let admitted = manager.admit_request(0, wanted).unwrap();
+        let admitted = manager.admit_request(0, wanted, false).unwrap();
         assert_eq!(admitted.cut.is_some(), cut, "{rounds} {wanted}");
         let reply = manager.client.reply_limit(admitted.prompt, wanted);
         assert!(admitted.prompt + reply <= 16_384);
@@ -149,7 +149,7 @@ fn plan_08_room_is_made_for_a_larger_answer_only_when_it_is_missing() {
     }
     // The question and the newest exchange alone leave less. The request is sent all the same.
     let mut manager = manager(8_192, vec![message("user", "word ".repeat(2_500))]);
-    assert!(manager.admit_request(0, 8_192).is_ok());
+    assert!(manager.admit_request(0, 8_192, false).is_ok());
 }
 
 #[test]
@@ -161,16 +161,16 @@ fn plan_08_history_leaves_only_when_the_real_prompt_needs_the_room() {
     let surplus = 2_000;
     let actual = |counted: usize| counted + surplus;
     let (mut question, mut cuts) = (0, 0);
-    let first = manager.admit_request(question, 0).unwrap();
+    let first = manager.admit_request(question, 0, false).unwrap();
     let mut counted = first.counted;
     manager.token_ratio.observe(actual(counted) as u64, counted);
     for id in 0..40 {
         manager
             .api_messages
             .extend(round(id, "read_file", &long_result(id), false));
-        let before = actual(manager.client.fixed_prompt_tokens() + manager.counted_history());
+        let before = actual(manager.client.fixed_prompt_tokens(false) + manager.counted_history());
         let new = before - actual(counted);
-        let admitted = manager.admit_request(question, 0).unwrap();
+        let admitted = manager.admit_request(question, 0, false).unwrap();
         (question, counted) = (admitted.question, admitted.counted);
         if admitted.cut.is_some() {
             cuts += 1;

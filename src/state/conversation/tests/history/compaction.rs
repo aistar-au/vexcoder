@@ -47,11 +47,11 @@ fn a_cut_keeps_recent_messages_and_nothing_happens_without_pressure() {
         },
     ];
     let before = manager.api_messages.len();
-    let calm = manager.admit_request(6, 0).unwrap();
+    let calm = manager.admit_request(6, 0, false).unwrap();
     assert!(calm.cut.is_none() && manager.api_messages.len() == before);
 
     put_under_pressure(&mut manager);
-    let admitted = manager.admit_request(6, 0).unwrap();
+    let admitted = manager.admit_request(6, 0, false).unwrap();
     assert_eq!(manager.api_messages[0].role, "user");
     assert!(manager.api_messages.len() < before && manager.api_messages.len() > 1);
     let text = |index: usize| format!("{:?}", manager.api_messages[index].content);
@@ -59,7 +59,7 @@ fn a_cut_keeps_recent_messages_and_nothing_happens_without_pressure() {
     assert!(text(admitted.question - 1).contains("recent-a2"));
 
     let kept = manager.api_messages.len();
-    let next = manager.admit_request(admitted.question, 0).unwrap();
+    let next = manager.admit_request(admitted.question, 0, false).unwrap();
     assert!(next.cut.is_none() && manager.api_messages.len() == kept);
 }
 
@@ -106,7 +106,7 @@ fn a_cut_preserves_the_current_question() {
     ];
 
     put_under_pressure(&mut manager);
-    let preserved_index = manager.admit_request(2, 0).unwrap().question;
+    let preserved_index = manager.admit_request(2, 0, false).unwrap().question;
 
     assert_eq!(preserved_index, 0);
     assert_eq!(manager.api_messages[0].role, "user");

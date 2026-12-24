@@ -42,6 +42,6 @@ fn put_under_pressure(manager: &mut ConversationManager) {
             text.push_str(&" word".repeat(60));
         }
     }
-    let now = manager.client.fixed_prompt_tokens() + manager.counted_history();
+    let now = manager.client.fixed_prompt_tokens(false) + manager.counted_history();
     manager.refused_prompt = Some(now);
 }

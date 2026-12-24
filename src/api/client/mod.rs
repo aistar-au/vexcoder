@@ -484,9 +484,15 @@ impl ApiClient {
         }
     }
 
-    /// Local count of what every request carries besides the history.
-    pub(crate) fn fixed_prompt_tokens(&self) -> usize {
-        let tools = match self.supports_structured_tool_protocol() {
+    /// No call may run after the final answer request, so its prompt has no use for the tools.
+    /// Some remote servers refuse calls in the history without them.
+    fn offers_tools(&self, final_answer: bool) -> bool {
+        self.supports_structured_tool_protocol() && !(final_answer && self.is_local_endpoint())
+    }
+
+    /// Local count of what a request carries besides the history.
+    pub(crate) fn fixed_prompt_tokens(&self, final_answer: bool) -> usize {
+        let tools = match self.offers_tools(final_answer) {
             true => tool_definitions_for_policy(self.tool_policy, &self.extra_tool_definitions)
                 .to_string(),
             false => String::new(),
@@ -657,7 +663,7 @@ impl ApiClient {
     }
 
     pub async fn create_stream(&self, messages: &[ApiMessage]) -> Result<SignalStream> {
-        self.create_stream_limited(messages, self.reply_limit(0, 0))
+        self.create_stream_limited(messages, self.reply_limit(0, 0), false)
             .await
     }
 
@@ -676,6 +682,7 @@ impl ApiClient {
         &self,
         messages: &[ApiMessage],
         max_tokens: usize,
+        final_answer: bool,
     ) -> Result<SignalStream> {
         #[cfg(test)]
         {
@@ -699,7 +706,7 @@ impl ApiClient {
                     "system": system_prompt.clone(),
                     "messages": messages,
                 });
-                if self.supports_structured_tool_protocol() {
+                if self.offers_tools(final_answer) {
                     let payload_object = payload
                         .as_object_mut()
                         .expect("payload must be a JSON object");
@@ -732,7 +739,7 @@ impl ApiClient {
                         .expect("payload must be a JSON object");
                     apply_local_chat_compat_stream_flags(payload_object);
                 }
-                if self.supports_structured_tool_protocol() {
+                if self.offers_tools(final_answer) {
                     let payload_object = payload
                         .as_object_mut()
                         .expect("payload must be a JSON object");

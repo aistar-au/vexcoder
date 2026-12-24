@@ -109,7 +109,11 @@ impl ConversationManager {
             let retry = cut_call.as_ref().filter(|cut| cut.round + 1 == rounds);
             let wanted_output = cut_call.as_ref().map_or(0, CutCall::wanted_output);
             let (mut stream, counted_prompt, reply_limit) = loop {
-                let admitted = match self.admit_request(turn_user_anchor_index, wanted_output) {
+                let admitted = match self.admit_request(
+                    turn_user_anchor_index,
+                    wanted_output,
+                    final_answer_attempted,
+                ) {
                     Ok(admitted) => admitted,
                     Err(error) => {
                         let message = error.to_string();
@@ -136,9 +140,11 @@ impl ConversationManager {
                 if let Some(cut) = retry {
                     self.ask_for_cut_call_again(cut, reply_limit);
                 }
-                let request = self
-                    .client
-                    .create_stream_limited(&self.api_messages, reply_limit);
+                let request = self.client.create_stream_limited(
+                    &self.api_messages,
+                    reply_limit,
+                    final_answer_attempted,
+                );
                 match request.await {
                     Ok(stream) => break (stream, admitted.counted, reply_limit),
                     Err(error) if crate::api::client::is_context_refusal(&error) => {
