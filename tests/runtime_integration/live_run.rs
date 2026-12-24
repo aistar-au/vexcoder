@@ -61,6 +61,28 @@ fn git(root: &Path, args: &[&str]) {
     assert!(done.status.success(), "{done:?}");
 }
 
+/// The scene asks for the default of 12 and 24 rounds that the source had in the first records.
+/// The answer has to stay the same for all of them, so the copy gets the old lines back.
+fn as_recorded(root: &Path) {
+    for (path, now, then) in [
+        (
+            "src/state/conversation/history.rs",
+            "resolve_max_tool_rounds() -> usize {\n    env_override_usize(\"VEX_MAX_TOOL_ROUNDS\", 24, 2, 64)\n",
+            "resolve_max_tool_rounds(is_local_endpoint: bool) -> usize {\n    let default_rounds = if is_local_endpoint { 12 } else { 24 };\n    env_override_usize(\"VEX_MAX_TOOL_ROUNDS\", default_rounds, 2, 64)\n",
+        ),
+        (
+            "src/state/conversation/send_message.rs",
+            "resolve_max_tool_rounds()",
+            "resolve_max_tool_rounds(self.client.is_local_endpoint())",
+        ),
+    ] {
+        let path = root.join(path);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches(now).count(), 1, "{path:?}");
+        std::fs::write(&path, text.replace(now, then)).unwrap();
+    }
+}
+
 fn prepare(root: &Path, scene: &Scene) {
     match &scene.files {
         Start::Files(start) => {
@@ -75,6 +97,7 @@ fn prepare(root: &Path, scene: &Scene) {
             for path in ["src", "Cargo.toml", "README.md"] {
                 copy(&repository().join(path), &root.join(path));
             }
+            as_recorded(root);
         }
     }
     copy(&repository().join("models"), &root.join("models"));

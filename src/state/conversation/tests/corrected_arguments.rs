@@ -236,7 +236,7 @@ fn in_turn(calls: impl Iterator<Item = Option<usize>>, protocol: usize) -> Vec<V
 
 #[tokio::test]
 async fn plan_05_accepted_calls_give_the_chance_again() -> Result<()> {
-    let most = super::super::history::resolve_max_tool_rounds(true);
+    let most = super::super::history::resolve_max_tool_rounds();
     for protocol in 0..2 {
         let calls = [None, Some(0), Some(1), Some(2), None, Some(3)];
         let mut sent = in_turn(calls.into_iter(), protocol);
@@ -260,7 +260,7 @@ async fn plan_05_accepted_calls_give_the_chance_again() -> Result<()> {
 
 #[tokio::test]
 async fn plan_05_a_correction_counts_as_a_tool_round() -> Result<()> {
-    let most = super::super::history::resolve_max_tool_rounds(true);
+    let most = super::super::history::resolve_max_tool_rounds();
     for protocol in 0..2 {
         // The limit adds one last request, and no call of its answer runs. A request after that
         // would find no answer and fail.

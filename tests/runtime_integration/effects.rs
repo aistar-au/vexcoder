@@ -1,9 +1,9 @@
 //! What a call says and what it did are the same.
 
-use super::api::local_api;
+use super::api::{Api, local_api};
 use super::envelopes::document;
 use super::provider::{Protocol, Step};
-use super::surfaces::Run;
+use super::surfaces::{LIMIT, Run, TASK, Workspace};
 use super::{calls, end, kinds, script, write};
 use serde_json::json;
 
@@ -21,42 +21,60 @@ async fn a_write_replaces_a_file_that_exists() {
     }
 }
 
+fn look(round: usize) -> Step {
+    let input = json!({"path": "in.txt", "limit": round + 1}).to_string();
+    calls(vec![("p", "read_file", input)])
+}
+
+/// `rounds` different reads, then a call that comes too late.
+async fn beyond(protocol: Protocol, rounds: usize, setting: Option<&str>) {
+    let mut steps: Vec<Step> = (0..rounds).map(look).collect();
+    steps.push(calls(vec![write("late")]));
+    let space = Workspace::new(protocol, &script(steps)).await;
+    let mut program = space.program();
+    program.envs(setting.map(|rounds| ("VEX_MAX_TOOL_ROUNDS", rounds)));
+    let api = Api::start(program).await;
+    let envelopes = api.pulse(TASK, LIMIT, async |_: &_| {}).await;
+    let mut run = space.finish(envelopes);
+    assert_eq!(run.requests.len(), rounds + 1, "{protocol:?}");
+    assert_eq!(run.file, None, "{protocol:?}: the call ran");
+    let told = json!(document(&run.envelopes)).to_string();
+    let reason = format!("write_file did not run: the limit of {rounds} tool rounds is reached");
+    assert!(told.contains(&reason), "{told}");
+    the_limit_is_the_end(&mut run);
+}
+
 /// The model gets no request after the last one, so a call in it must not run.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_call_after_the_round_limit_does_not_run() {
-    let look = |round: usize| {
-        let input = json!({"path": "in.txt", "limit": round + 1}).to_string();
-        calls(vec![("p", "read_file", input)])
-    };
     for protocol in Protocol::BOTH {
-        let mut steps: Vec<Step> = (0..12).map(look).collect();
-        steps.push(calls(vec![write("p13")]));
-        let mut run = local_api(protocol, &script(steps)).await;
-        assert_eq!(run.requests.len(), 13, "{protocol:?}");
-        assert_eq!(run.file, None, "{protocol:?}: the call ran");
-        let last = document(&run.envelopes);
-        let told = json!(last).to_string();
-        assert!(
-            told.contains("write_file did not run: the limit of 12"),
-            "{told}"
-        );
-        the_limit_is_the_end(&mut run);
+        beyond(protocol, 24, None).await;
+        beyond(protocol, 3, Some("3")).await;
+    }
+}
+
+/// Recorded runs needed a 13th round to test their last change, and a local model got only 12.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_local_model_gets_24_rounds() {
+    for protocol in Protocol::BOTH {
+        let mut steps: Vec<Step> = (0..23).map(look).collect();
+        steps.push(calls(vec![write("p24")]));
+        steps.push(Step::Text("done"));
+        let run = local_api(protocol, &script(steps)).await;
+        assert_eq!(run.requests.len(), 25, "{protocol:?}");
+        assert_eq!(run.file.as_deref(), Some("one\n"), "{protocol:?}");
     }
 }
 
 /// The last request allows no call. Its refusal does not make a second mistake of a first one.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_mistake_before_the_round_limit_does_not_hide_the_limit() {
-    let look = |round: usize| {
-        let input = json!({"path": "in.txt", "limit": round + 1}).to_string();
-        calls(vec![("p", "read_file", input)])
-    };
     for protocol in Protocol::BOTH {
-        let mut steps: Vec<Step> = (0..11).map(look).collect();
-        steps.push(calls(vec![("p12", "write_file", "{}".to_string())]));
-        steps.push(calls(vec![write("p13")]));
+        let mut steps: Vec<Step> = (0..23).map(look).collect();
+        steps.push(calls(vec![("p24", "write_file", "{}".to_string())]));
+        steps.push(calls(vec![write("p25")]));
         let mut run = local_api(protocol, &script(steps)).await;
-        assert_eq!((run.requests.len(), &run.file), (13, &None), "{protocol:?}");
+        assert_eq!((run.requests.len(), &run.file), (25, &None), "{protocol:?}");
         the_limit_is_the_end(&mut run);
     }
 }

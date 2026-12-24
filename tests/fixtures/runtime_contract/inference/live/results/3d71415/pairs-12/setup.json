@@ -1,0 +1,48 @@
+{
+ "source_commit": "3d71415a0dd6a586bc938219c346d0391699c4d2",
+ "program": {
+  "file": "bin/vex-3d71415",
+  "bytes": 117129440,
+  "build": "cargo build --offline --bin vex, dev profile without debug info",
+  "compiler": "rustc 1.97.0 (2d8144b78 2026-07-07)"
+ },
+ "model": {
+  "file": "coder30-q3ks.gguf",
+  "bytes": 13292481120,
+  "sha256": "8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0",
+  "made_from": "public 4-bit file, converted with the quantize tool of the server project: --allow-requantize IN OUT Q3_K_S 4"
+ },
+ "server": {
+  "source_commit": "b73db588ec6e54fec6a08850c596d951e0731901",
+  "build": "Release, GGML_NATIVE=ON",
+  "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "options": "--alias local/default --host 127.0.0.1 --port 8080 --device none --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja --seed SEED -lv 4"
+ },
+ "request": {
+  "profile": "models/local-balanced.toml",
+  "temperature": 0.25,
+  "top_p": 0.9,
+  "max_tokens": 4096
+ },
+ "host": {
+  "system": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cores": 4,
+  "memory_mib": 16087,
+  "limit_for_commands_mib": 13673,
+  "swap_mib": 0
+ },
+ "sha256": {
+  "program": "3922bb9f9f621773e32f5610ae853267fc456e03e6efa1d6beecea841c842868",
+  "server": {
+   "libggml-base.so": "4bd651a7536fcf0fe598182dd3d0dcc6c9a06d9ca7ecb5a1fc9be0699f0f5768",
+   "libggml-cpu.so": "4c8c7cd50dbffc5df0b8b94edae8bb6b4ba91f7e36ee8278a29dd57cf1c453a1",
+   "libggml.so": "f3e7412ff0dae0ad7e9e21ba9f6c4a9b03e935b53785e2de75d1af248dab5ea8",
+   "libmtmd.so": "82955ba330315fdfa8c1d1b164c60edf153e358d9b885aa45700d0da9dfac675",
+   "server program": "aeb0c24399d2a4fb8749ed91bfeacb7fc0e6458789088f7df3e754338cb84957"
+  },
+  "profile": "3ba95244fa54c57dd3503036a9bb88572e5c7896472e5c4294c737609e3759ca",
+  "system_text": "d65d77f86355dc2aa81aeb3bcaa7b284c6dd45e4110dc33a7d923f8a8b9010b6"
+ },
+ "note": "survey, seeds 4 and 5, with the default of 12 rounds"
+}

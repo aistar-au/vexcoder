@@ -76,7 +76,7 @@ impl ConversationManager {
             core_policy.request_requires_tool_evidence(&original_user_input);
         let limits = resolve_history_limits(self.client.is_local_endpoint());
         let tool_timeout = resolve_tool_timeout(self.client.is_local_endpoint());
-        let max_tool_rounds = resolve_max_tool_rounds(self.client.is_local_endpoint());
+        let max_tool_rounds = resolve_max_tool_rounds();
         let require_tool_approval = tool_approval_enabled(self.client.is_local_endpoint());
         let mut rounds = 0usize;
         let mut forced_tool_retry_count = 0usize;

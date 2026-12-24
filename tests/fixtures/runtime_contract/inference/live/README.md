@@ -46,6 +46,8 @@ VEX=../../../../../target/debug/vex python3 live.py mock /tmp/trial chat
 
 ## Whole tasks
 
+[How to check these records without a model](REVIEW.md).
+
 `scenes.py` records a whole task and judges it from the record. `tasks.py` holds the tasks, `runs.sh` starts a fresh server for each run, `setup.py` keeps the SHA-256 of the program, model, server and recorder. These are research tools. The rules they found are tests in `tests/runtime_integration/`.
 
 | Scene | What is hard |
@@ -84,7 +86,8 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
 | `3d71415/rounds-24` | Runs with `VEX_MAX_TOOL_ROUNDS=24`. `fix`, seed 3, passes on both protocols, `survey`, seed 3, on chat-compat. The first 12 requests of `survey` have the same messages as in the failed run |
 | `137ddd1` | All eight scenes with the canonical runtime API joined, seed 1, both protocols, recorded by the Rust recorder. All 16 pass |
 | `4d784a3` | The same with the correction of the cut call, limit of 12 rounds: all scenes with seed 1, `fix` and `survey` with seed 3 on both protocols, `cut` with seed 3 on chat-compat. All 21 pass. Three of them needed the last of the 12 rounds: `correct` seed 1 on messages-v1 and `survey` seed 3 on both |
+| `3d71415/pairs-12`, `3d71415/pairs-24` | `survey`, seeds 4 and 5, both protocols, with 12 and with 24 rounds in the same folder path. Messages of requests 1 to 12 are equal. With 12, seed 5 fails on both. With 24, all pass |
 
-The other 36 runs of `3d71415` are in commit `006f041`, folder `results/3d71415-machine-3`, with the three failures.
+The other runs of `3d71415`, 44 with the default limit, are in commit `f475ac7`, folder `results/3d71415-machine-3`, with the three failures.
 
 Both judges give the same verdicts for all of these records. `scenes.py` was corrected for that in two places, only in the part that judges. The Rust judge has one more row: a change that is reported as done must be in the file. The Python tools stay until the Rust recorder has recorded each scene.
