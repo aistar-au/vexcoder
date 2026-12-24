@@ -104,3 +104,11 @@
 - 24 tool rounds for a local model are decided. The change, tests, ADR-023 and REF-05 are written in the worktree of `stack-3-recovery`, not compiled yet: a live run is still going.
 - Machine 2 may push its branch. Its session needs the answer of the user there.
 - Second correction, separate commit: a final answer request to a local server has no tool definitions. Written, not compiled. To measure: `survey`, seed 5, both protocols, limit 12.
+
+## 18:55 UTC
+
+- **24 rounds**: `2ca4226`, pushed. Machine 2 joined it in `99e0caf` (pushed, nothing in main) and runs the acceptance with 24 rounds. Program SHA-256 `d9f25bab...`. Hosted run 51647720297: the two known Windows failures are expected, both in test code.
+- `stack-3-recovery` head `c224acc`: review guide, `hardware.sh` for the Mac, Windows fixes of the tests, judge correction (lines printed by a command). Of 87 records one verdict changed: `same` 5 chat.
+- **Final request without tool definitions** (`stack-4-final-request`): `survey` 5 chat passes with 12 rounds, exact pair, failed before. Last prompt 4,231 tokens, nothing cut. Cost 1,906 more tokens to read, 33 s. Running: `survey` 5 messages, then the full suite, then `survey` 4 on both. Runs: `live/final-r12/out`, chain `between2.sh`.
+- Uncommitted in the worktree of stack-4: the rule of both judges for a last request without tools.
+- The user may run `hardware.sh` on a Mac. No answer yet.
