@@ -34,6 +34,9 @@
 - Machine 3: fix, seeds 4 and 5, 12 rounds: 4 of 4 pass with 9 rounds, no 24-round partner needed (its report, records follow). fix over five seeds: 9 of 10. vex-3d71415 now 49 of 52. Machine 3 runs correct, seeds 4 and 5.
 - Machine 3: correct, seeds 4 and 5, 12 rounds: 4 of 4 pass, 9 or 10 rounds (f475ac7). correct over five seeds: 10 of 10. It now runs fix messages 3 and chat 3 with 24 rounds in the same path as its failed run, then survey messages 3 with 24.
 - survey 4, exact pairs here: passes with 12 rounds (all 12 used, 584 and 495 s) and with 24 (14 used, 686 and 670 s), chat and messages.
+- FAILURE: survey chat 5 with 12 rounds (733 s, 13 requests, 12 rounds used, a 13th call refused). Causes: admission (the limit), context management. All needed lines were in request 12 (5,947 tokens) and had left in request 13. Request 13 would have had about 6,770 of 6,656 tokens. The oldest exchange goes first and it held the lines with 12 and 24, so a smaller cut would NOT have saved it. Its 24-round partner runs.
+- Idea, NOT done: the request for the final answer still carries the tool definitions (about 2,500 tokens), although no call may run there (B31). Without them nothing would have been cut. Price: the start of the prompt changes and is read again. Needs a decision and a check of the chat templates.
+- The pairs of survey 4 are exact on both protocols (messages of requests 1 to 12 equal, ids ignored).
 - Running: bash S/live/queue8.sh = exact pairs of survey, seeds 4 and 5, 12 against 24 rounds, records in live/pair/r12 and r24. Machine 3 does the pairs of fix.
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
