@@ -135,6 +135,38 @@ fn plan_08_room_is_made_for_a_larger_answer_only_when_it_is_missing() {
     assert!(manager.admit_request(0, 8_192).is_ok());
 }
 
+#[test]
+fn plan_08_history_leaves_only_when_the_real_prompt_needs_the_room() {
+    // Measured with a 3-bit coder: the server turns the tool list into 1.6 times the local
+    // count, so every prompt has a fixed surplus. The history has almost none.
+    let mut manager = manager(16_384, vec![message("user", QUESTION)]);
+    let budget = manager.client.budget();
+    let surplus = 2_000;
+    let actual = |counted: usize| counted + surplus;
+    let (mut question, mut cuts) = (0, 0);
+    let first = manager.admit_request(question, 0).unwrap();
+    let mut counted = first.counted;
+    manager.token_ratio.observe(actual(counted) as u64, counted);
+    for id in 0..40 {
+        manager
+            .api_messages
+            .extend(round(id, "read_file", &long_result(id), false));
+        let before = actual(manager.client.fixed_prompt_tokens() + manager.counted_history());
+        let new = before - actual(counted);
+        let admitted = manager.admit_request(question, 0).unwrap();
+        (question, counted) = (admitted.question, admitted.counted);
+        if admitted.cut.is_some() {
+            cuts += 1;
+            // The factor is at most 3, and only the new exchange is estimated with it.
+            assert!(before + 2 * new > budget.prompt, "{id}: cut at {before}");
+        }
+        assert!(actual(counted) <= budget.prompt, "{id}");
+        assert!(admitted.prompt >= actual(counted), "{id}: counted too low");
+        manager.token_ratio.observe(actual(counted) as u64, counted);
+    }
+    assert!(cuts > 0);
+}
+
 type Seen = Arc<Mutex<Vec<String>>>;
 
 /// Refuses every prompt with more than `most` messages. Keeps what it was sent.

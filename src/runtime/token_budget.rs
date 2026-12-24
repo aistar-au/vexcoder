@@ -49,28 +49,59 @@ fn margin(window: usize) -> usize {
     window / 16
 }
 
-/// Tokens of the model for one locally counted token.
+/// Turns the local count of a prompt into tokens of the model and back.
+///
+/// The server expands instructions and tool definitions more than the history, so one factor
+/// for the whole prompt counts a growing history too high. What the server has counted is
+/// therefore taken as it is, and the factor is for the text after it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct TokenRatio(Option<f64>);
+pub(crate) struct TokenRatio(Option<Reported>);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Reported {
+    /// The last prompt that the server counted, in tokens of the model and as counted here.
+    model: f64,
+    counted: f64,
+    /// The highest number of model tokens for one counted token so far.
+    ratio: f64,
+}
 
 impl TokenRatio {
     pub(crate) const UNKNOWN: Self = Self(None);
 
-    /// The first answer sets it. Later it only grows, so that the limit does not move back
-    /// and forth.
     pub(crate) fn observe(&mut self, reported: u64, counted: usize) {
         if reported > 0 && counted > 0 {
-            let seen = (reported as f64 / counted as f64).clamp(0.5, 3.0);
-            self.0 = Some(self.0.map_or(seen, |known| known.max(seen)));
+            let counted = counted as f64;
+            let seen = (reported as f64 / counted).clamp(0.5, 3.0);
+            self.0 = Some(Reported {
+                model: seen * counted,
+                counted,
+                ratio: self.0.map_or(seen, |known| known.ratio.max(seen)),
+            });
         }
     }
 
     pub(crate) fn model_tokens(self, counted: usize) -> usize {
-        (counted as f64 * self.0.unwrap_or(1.0)).ceil() as usize
+        let Some(last) = self.0 else { return counted };
+        let more = counted as f64 - last.counted;
+        let tokens = if more >= 0.0 {
+            last.model + more * last.ratio
+        } else {
+            last.model.min(counted as f64 * last.ratio)
+        };
+        tokens.ceil() as usize
     }
 
+    /// The longest local count that has at most `model` tokens.
     pub(crate) fn counted_tokens(self, model: usize) -> usize {
-        (model as f64 / self.0.unwrap_or(1.0)) as usize
+        let Some(last) = self.0 else { return model };
+        let more = model as f64 - last.model;
+        let counted = if more >= 0.0 {
+            last.counted + more / last.ratio
+        } else {
+            model as f64 / last.ratio
+        };
+        counted as usize
     }
 }
 
@@ -137,15 +168,56 @@ mod tests {
     }
 
     #[test]
-    fn plan_08_ratio_only_grows() {
+    fn plan_08_reported_prompt_is_not_estimated_again() {
         let mut ratio = TokenRatio::UNKNOWN;
-        assert_eq!(ratio.model_tokens(100), 100);
-        ratio.observe(80, 100);
-        assert_eq!(ratio.model_tokens(100), 80);
-        ratio.observe(120, 100);
-        ratio.observe(90, 100);
-        assert_eq!(ratio.model_tokens(100), 120);
-        assert_eq!(ratio.counted_tokens(120), 100);
+        assert_eq!(ratio.model_tokens(2_200), 2_200);
+        // Instructions and tools: half as much again. The history after them: a tenth more.
+        ratio.observe(3_300, 2_200);
+        assert_eq!(ratio.model_tokens(2_200), 3_300);
+        for history in [500, 1_000, 2_000, 3_000] {
+            let counted = 2_200 + history;
+            let actual = 3_300 + history * 11 / 10;
+            assert!(ratio.model_tokens(counted) >= actual, "new text: {history}");
+            ratio.observe(actual as u64, counted);
+            assert!(ratio.model_tokens(counted).abs_diff(actual) <= 1);
+            // One factor for all of it said 1.5 times the count.
+            assert!(ratio.model_tokens(counted) < counted * 3 / 2);
+        }
+    }
+
+    #[test]
+    fn plan_08_new_text_has_the_highest_ratio_seen() {
+        let mut ratio = TokenRatio::UNKNOWN;
+        ratio.observe(150, 100);
+        ratio.observe(240, 200);
+        assert_eq!(ratio.model_tokens(300), 240 + 150);
+        // A shorter prompt may have lost the text that counted least.
+        assert_eq!(ratio.model_tokens(120), 180);
+        assert_eq!(ratio.model_tokens(190), 240);
+    }
+
+    #[test]
+    fn plan_08_limit_and_estimate_fit_together() {
+        let mut ratio = TokenRatio::UNKNOWN;
+        for (reported, counted) in [(3_293, 2_190), (5_400, 4_100), (4_000, 2_700), (1, 900)] {
+            ratio.observe(reported, counted);
+            let mut before = 0;
+            for model in (0..9_000).step_by(7) {
+                let limit = ratio.counted_tokens(model);
+                assert!(limit >= before);
+                assert!(ratio.model_tokens(limit) <= model + 1);
+                before = limit;
+            }
+        }
+    }
+
+    #[test]
+    fn plan_08_impossible_report_is_limited() {
+        for (reported, tokens) in [(1, 500), (50_000, 3_000)] {
+            let mut ratio = TokenRatio::UNKNOWN;
+            ratio.observe(reported, 1_000);
+            assert_eq!(ratio.model_tokens(1_000), tokens);
+        }
     }
 
     #[test]
