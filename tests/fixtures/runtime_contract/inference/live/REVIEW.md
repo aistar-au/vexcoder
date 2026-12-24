@@ -12,7 +12,7 @@ git checkout REVISION_OF_THIS_FILE
 git worktree add ../machine-3 40d5d90e8308588e354f64975ff6dfa45dc6d8ea
 R=tests/fixtures/runtime_contract/inference/live
 $R/review.sh /tmp/review $R/results/cf25281 $R/results/3d71415 $R/results/3d71415/pairs-12 \
-  $R/results/3d71415/pairs-24 $R/results/3d71415/rounds-24 $R/results/3d71415/again \
+  $R/results/3d71415/pairs-24 $R/results/3d71415/rounds-24 $R/results/3d71415/again $R/results/88105d6 \
   ../machine-3/$R/results/3d71415-machine-3 ../machine-3/$R/results/3d71415-rounds-24-machine-3
 ```
 
@@ -21,7 +21,7 @@ It compares the SHA-256 sums and judges each run again. **Failed runs are part o
 The second judge is written in Rust and shares no code with the first one. It says whether its verdicts are the published ones.
 
 ```bash
-for name in cf25281 3d71415 3d71415-pairs-12 3d71415-pairs-24 3d71415-rounds-24 3d71415-again \
+for name in cf25281 3d71415 3d71415-pairs-12 3d71415-pairs-24 3d71415-rounds-24 3d71415-again 88105d6 \
   3d71415-machine-3 3d71415-rounds-24-machine-3; do
   VEX_LIVE_RESULTS=/tmp/review/$name/flat cargo test --quiet --test runtime_integration every_record_has
 done
@@ -34,6 +34,7 @@ done
 | `cf25281`, before the corrections | 12 rounds | 7 of 15 | `fix` and `correct`, all 8 |
 | `3d71415`, corrected | 12 rounds | 68 of 73 | `fix` 3 messages-v1, `survey` 3 and 5 on both protocols |
 | `3d71415`, the five failed runs again | 24 rounds | 5 of 5 | none |
+| `88105d6`, integrated, machine 1 | 24 rounds | 7 of 8 | `cut` 2 chat-compat |
 
 - The 73 runs are `3d71415` (13), `3d71415-machine-3` (56) and `pairs-12` (4).
 - Two of them, `same` 5 on both protocols, failed at first. The model read the file with `cat`, and the judge knew only the form of `read_file`. The judge was corrected for this form, and no other verdict changed. `check.txt` of machine 3 has the first verdicts, `check-corrected.txt` the new ones.
