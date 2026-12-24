@@ -81,3 +81,51 @@ peak anon 541 rss 13231 HWM 13231 cgroup-anon 560 MiB oom 0
     NAME_kv_cache:        CPU KV buffer size =   384.00 MiB
     sched_reserve:        CPU compute buffer size =    92.02 MiB
 ## 09:58:14 row-coder-32768-code
+## 18:55:40 row-coder-12288
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 12288 --parallel 1 --jinja
+start s 3.1 rest anon 1217.1 file 12259.2 MiB
+warm: read 8 tok 1.2 s 6.73 t/s | write 8 tok 7.52 t/s | disk 195 MiB | anon 1222 file 12255 MiB
+short1: read 8 tok 0.4 s 18.07 t/s | write 40 tok 9.71 t/s | disk 89 MiB | anon 1222 file 12254 MiB
+short2: read 8 tok 0.4 s 18.46 t/s | write 40 tok 10.83 t/s | disk 0 MiB | anon 1222 file 12253 MiB
+read500: read 500 tok 7.1 s 69.96 t/s | write 1 tok 0.00 t/s | disk 103 MiB | anon 1303 file 12130 MiB
+long: read 12000 tok 520.4 s 23.06 t/s | write 20 tok 2.44 t/s | disk 61 MiB | anon 1319 file 12031 MiB
+peak anon 1319 rss 13476 HWM 13479 cgroup-anon 1339 MiB oom 0
+    common_params_fit_impl: projected to use 13923 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: will leave 2164 >= 1024 MiB of system memory, no changes needed
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 12288
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =  1152.00 MiB
+    sched_reserve:        CPU compute buffer size =   100.02 MiB
+## 19:04:50 row-coder-24320
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 24320 --parallel 1 --jinja
+start s 13.3 rest anon 2346.2 file 11080.0 MiB
+warm: read 8 tok 2.7 s 3.00 t/s | write 8 tok 3.74 t/s | disk 467 MiB | anon 2351 file 11094 MiB
+short1: read 8 tok 0.5 s 17.78 t/s | write 40 tok 8.08 t/s | disk 172 MiB | anon 2351 file 11095 MiB
+short2: read 8 tok 0.4 s 18.45 t/s | write 40 tok 10.55 t/s | disk 0 MiB | anon 2351 file 11095 MiB
+read500: read 500 tok 9.0 s 55.85 t/s | write 1 tok 0.00 t/s | disk 407 MiB | anon 2432 file 11013 MiB
+peak anon 2432 rss 13445 HWM 13446 cgroup-anon 2459 MiB oom 0
+    common_params_fit_impl: projected to use 15062 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: will leave 1024 >= 1024 MiB of system memory, no changes needed
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 24320
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =  2280.00 MiB
+    sched_reserve:        CPU compute buffer size =   111.77 MiB
+## 19:05:27 row-coder-32768
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 32768 --parallel 1 --jinja
+start s 33.6 rest anon 3138.2 file 10302.8 MiB
+warm: read 8 tok 7.2 s 1.12 t/s | write 8 tok 1.89 t/s | disk 880 MiB | anon 3143 file 10354 MiB
+short1: read 8 tok 0.5 s 17.38 t/s | write 40 tok 5.62 t/s | disk 275 MiB | anon 3143 file 10354 MiB
+short2: read 8 tok 0.5 s 16.15 t/s | write 40 tok 10.47 t/s | disk 0 MiB | anon 3143 file 10353 MiB
+read500: read 500 tok 12.1 s 41.20 t/s | write 1 tok 0.00 t/s | disk 730 MiB | anon 3224 file 10306 MiB
+peak anon 3224 rss 13536 HWM 13536 cgroup-anon 3269 MiB oom 0
+    common_params_fit_impl: projected to use 15863 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: cannot meet free memory target of 1024 MiB, need to reduce device memory by 799 MiB
+    common_params_fit_impl: context size set by user to 32768 -> no change
+    common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 32768
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =  3072.00 MiB
+    sched_reserve:        CPU compute buffer size =   120.02 MiB

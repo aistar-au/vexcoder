@@ -17,6 +17,31 @@ Measured on 2026-12-24. The tools here are research tools and no part of the pro
 | Server options | `--device none --no-repack --cache-ram 0 --parallel 1 --jinja`, and `--ctx-size` as named |
 | Other models | "dense8b" and "moe20b" only served to check the formula |
 
+## All windows in one table
+
+"Private" is the memory that the system cannot give back: cache, compute buffers and the process. "Resident" also counts the part of the model file that was in memory. The limit was 13,674 MiB for all measured rows, and no program was stopped for lack of memory. Speeds are tokens per second.
+
+| Window | Kind | Private peak, MiB | Resident peak, MiB | Read | Write | Test text |
+| ---: | --- | ---: | ---: | ---: | ---: | --- |
+| 4,096 | measured, filled | 541 | 13,231 | 43.0 | 4.86 | 3,800 tokens, 88 s |
+| 8,192 | measured, filled | 930 | 13,610 | 28.7 | 2.49 | 7,700 tokens, 268 s |
+| 12,288 | measured, filled | 1,319 | 13,479 | 23.1 | 2.44 | 12,000 tokens, 520 s |
+| 16,384 | measured, filled | 1,708 | 13,609 | 19.2 | 1.41 | 15,800 tokens, 824 s |
+| 24,320 | measured, memory only | 2,432 | 13,446 | not measured | not measured | 500 tokens |
+| 32,768 | measured, memory only | 3,224 | 13,536 | not measured | not measured | 500 tokens |
+| 65,536 | calculated | 6,361 | 19,033 | not measured | not measured | |
+| 131,072 | calculated | 12,569 | 25,241 | not measured | not measured | |
+| 262,144 | calculated | 24,985 | 37,657 | not measured | not measured | |
+
+- Calculated rows: `calculate.py`, weights and output 12,672 MiB plus private memory. They say what is needed for the whole model to stay in memory.
+- **Machines with more memory and machines with a graphics processor: not measured.** The calculated rows are no evidence for their speed.
+- The measured rows with 24,320 and 32,768 started although the whole model did not fit: 10,306 MiB of the model file were resident at 32,768, of 12,671. The rest is read from the disk again when it is needed. The first short text at 32,768 was read at 1.1 tokens/s, later ones at 16 to 17. With 32,768 the server warned that it "cannot meet free memory target" and kept the window, because it was named.
+- With a filled window the private memory at 24,320 and 32,768 is higher by a small amount: in the filled rows the difference to a text of 500 tokens was 6 to 24 MiB.
+- The reading time at 12,288 checks the formula, which was made before from 7,700 and 15,800 tokens: calculated 528 s, measured 520 s.
+- Each filled row is one run. Row for row the reading speed falls with the length of the text, so the rows compare filled windows, not equal texts. Equal texts of 7,700 tokens gave 27.2 at 8,192 and 27.6 at 16,384.
+
+Command of each row, with the number of the window: `NAME-server -m MODEL_FILE --device none --no-repack --cache-ram 0 -lv 4 --ctx-size WINDOW --parallel 1 --jinja`, started by `tools/row.py`. Records: `memory-coder.txt` and `server/memory-WINDOW.log`. SHA-256 of the server program: `0ed9d6b8d6ba28cb1629e963b16ecc797b8c3b5407610e5e1e8e160cee4d9981`. SHA-256 of the model: `8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0`.
+
 ## Memory of the coder, measured
 
 `memory-coder.txt`, `server/`. Peak MiB. No program was stopped for lack of memory: the counter of the kernel stayed at 0.
@@ -100,7 +125,7 @@ One factor learned from the first prompt is too high for code and prose and too 
 
 - The first benchmark overlapped with a search on the disk. It was discarded and repeated.
 - `bench-other-1.txt` ends early at a time limit. `bench-other-2.txt` continues without the warm-up.
-- The row at 32,768 was stopped by request before it had a result.
+- The first row at 32,768 with a long text was stopped by request before it had a result. A long text at 24,320 and 32,768 was not measured: by the formula 32,768 tokens take about 48 minutes, and the live runs had priority.
 - Nothing was measured on other machines or on machines with a graphics processor.
 
 ## Changes to the records

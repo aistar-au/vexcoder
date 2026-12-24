@@ -16,7 +16,7 @@ for n in ('run', 'row', 'rounds', 'ctxm'):
     FILES[f'tools/{n}.py'] = f'v2/{n}.py'
 for n in ('slots-1', 'slots-2', 'slots-auto', 'slots-2-of-8192', 'cpu-moe'):
     FILES[f'server/{n}.log'] = f'logs/{n}.log'
-for n in ('4096', '8192', '8192-code', '16384', '16384-code'):
+for n in ('4096', '8192', '8192-code', '12288', '16384', '16384-code', '24320', '32768'):
     FILES[f'server/memory-{n}.log'] = f'logs/row-coder30-q3ks-{n}.log'
 RULES = [(re.escape(W) + r'/models/[\w.-]+\.gguf', 'MODEL_FILE'), (r'models/[\w.-]+\.gguf', 'MODEL_FILE'), (re.escape(W), 'PATH'),
          (r'/home/user/vexcoder', 'REPO'), (r'/tmp/[^\s"\',]*', 'PATH'), (r'coder30-q3ks', 'coder'), (r'\boss20\b', 'moe20b'), (r'\boss_', 'moe20b_'),
