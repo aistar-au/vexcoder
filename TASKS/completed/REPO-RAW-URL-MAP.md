@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 624
+- Total tracked files: 653
 
 | # | Path | Lines | Raw URL |
 | ---: | :--- | ---: | :--- |
@@ -56,7 +56,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 45 | `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
 | 46 | `TASKS/TASKS-WORK-MAP.md` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
 | 47 | `TASKS/completed/PL-01-pre-post-tool-hooks.md` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
-| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 635 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
+| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 664 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
 | 49 | `TASKS/transcript-first-task-state.md` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
 | 50 | `adr/ADR-013-tui-completion-deployment-plan.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
 | 51 | `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
@@ -521,7 +521,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 510 | `tests/fixtures/runtime_contract/planted-parser.patch` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/planted-parser.patch> |
 | 511 | `tests/fixtures/runtime_contract/P00.md` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/P00.md> |
 | 512 | `tests/fixtures/runtime_contract/results-p00.txt` | 145 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-p00.txt> |
-| 513 | `TASKS/REF-05-16gb-local-inference.md` | 1054 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-16gb-local-inference.md> |
+| 513 | `TASKS/REF-05-16gb-local-inference.md` | 1122 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-16gb-local-inference.md> |
 | 514 | `src/runtime/context/tests/early_stop.rs` | 294 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop.rs> |
 | 515 | `src/runtime/context/tests/early_stop/round.rs` | 256 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/round.rs> |
 | 516 | `src/state/conversation/tests/abandon.rs` | 272 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/abandon.rs> |
@@ -563,8 +563,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 552 | `tests/fixtures/runtime_contract/inference/requests.py` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/requests.py> |
 | 553 | `src/state/conversation/admission_note_tests.rs` | 141 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
 | 554 | `tests/fixtures/runtime_contract/ingress/results-p08b.txt` | 159 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/results-p08b.txt> |
-| 555 | `tests/fixtures/runtime_contract/inference/SHA256SUMS` | 30 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/SHA256SUMS> |
-| 556 | `tests/fixtures/runtime_contract/inference/live/README.md` | 84 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/README.md> |
+| 555 | `tests/fixtures/runtime_contract/inference/SHA256SUMS` | 59 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/SHA256SUMS> |
+| 556 | `tests/fixtures/runtime_contract/inference/live/README.md` | 88 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/README.md> |
 | 557 | `tests/fixtures/runtime_contract/inference/live/chat.record.json` | 351 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/chat.record.json> |
 | 558 | `tests/fixtures/runtime_contract/inference/live/check.txt` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/check.txt> |
 | 559 | `tests/fixtures/runtime_contract/inference/live/live.py` | 176 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/live.py> |
@@ -600,7 +600,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 589 | `tests/runtime_integration/window.rs` | 111 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/window.rs> |
 | 590 | `tests/runtime_integration/policy.rs` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/policy.rs> |
 | 591 | `tests/fixtures/runtime_contract/inference/live/runs.sh` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/runs.sh> |
-| 592 | `tests/fixtures/runtime_contract/inference/live/scenes.py` | 364 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/scenes.py> |
+| 592 | `tests/fixtures/runtime_contract/inference/live/scenes.py` | 366 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/scenes.py> |
 | 593 | `tests/fixtures/runtime_contract/inference/live/setup.py` | 17 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/setup.py> |
 | 594 | `tests/fixtures/runtime_contract/inference/live/tasks.py` | 176 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/tasks.py> |
 | 595 | `tests/runtime_integration/readbacks.rs` | 220 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/readbacks.rs> |
@@ -633,3 +633,32 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 622 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/runs.jsonl` | 12 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/runs.jsonl> |
 | 623 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/setup.json` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/setup.json> |
 | 624 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/verdicts.json` | 4 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/verdicts.json> |
+| 625 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/again/fix-3-messages.record.json.gz` | 681 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/again/fix-3-messages.record.json.gz> |
+| 626 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/again/records.sha256` | 1 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/again/records.sha256> |
+| 627 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/again/runs.jsonl` | 1 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/again/runs.jsonl> |
+| 628 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/again/setup.json` | 48 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/again/setup.json> |
+| 629 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/again/verdicts-compressed.json` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/again/verdicts-compressed.json> |
+| 630 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/fix-3-chat.record.json.gz` | 1054 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/fix-3-chat.record.json.gz> |
+| 631 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/fix-3-messages.record.json.gz` | 918 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/fix-3-messages.record.json.gz> |
+| 632 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/records.sha256` | 3 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/records.sha256> |
+| 633 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/runs.jsonl` | 3 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/runs.jsonl> |
+| 634 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/setup.json` | 49 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/setup.json> |
+| 635 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/survey-3-chat.record.json.gz` | 1449 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/survey-3-chat.record.json.gz> |
+| 636 | `tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/verdicts-compressed.json` | 5 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/3d71415/rounds-24/verdicts-compressed.json> |
+| 637 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-1-chat.record.json.gz` | 794 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-1-chat.record.json.gz> |
+| 638 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-1-messages.record.json.gz` | 288 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-1-messages.record.json.gz> |
+| 639 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-2-chat.record.json.gz` | 785 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-2-chat.record.json.gz> |
+| 640 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-3-chat.record.json.gz` | 1093 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/correct-3-chat.record.json.gz> |
+| 641 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/cut-1-chat.record.json.gz` | 1121 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/cut-1-chat.record.json.gz> |
+| 642 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/cut-1-messages.record.json.gz` | 696 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/cut-1-messages.record.json.gz> |
+| 643 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-1-chat.record.json.gz` | 638 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-1-chat.record.json.gz> |
+| 644 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-1-messages.record.json.gz` | 323 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-1-messages.record.json.gz> |
+| 645 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-2-chat.record.json.gz` | 949 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-2-chat.record.json.gz> |
+| 646 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-3-chat.record.json.gz` | 943 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/fix-3-chat.record.json.gz> |
+| 647 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/records.sha256` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/records.sha256> |
+| 648 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/reread-1-chat.record.json.gz` | 247 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/reread-1-chat.record.json.gz> |
+| 649 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/runs.jsonl` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/runs.jsonl> |
+| 650 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/setup.json` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/setup.json> |
+| 651 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/survey-1-chat.record.json.gz` | 999 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/survey-1-chat.record.json.gz> |
+| 652 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/survey-1-messages.record.json.gz` | 405 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/survey-1-messages.record.json.gz> |
+| 653 | `tests/fixtures/runtime_contract/inference/live/results/cf25281/verdicts-compressed.json` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/results/cf25281/verdicts-compressed.json> |

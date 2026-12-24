@@ -132,7 +132,7 @@ Vexcoder does not start the server. The [Mac guide](../docs/src/macos-16gb.md) g
 | `--device none` | CPU only | `-ngl 0` alone still lets the server send large prompt batches to a graphics processor. `op_offload` is on by default (**Source** · `ggml/src/ggml-backend.cpp` L1436-1443) |
 | `--no-repack` | No second copy | See 2.1. The 20B model read prompts at 24 tokens per second with the copy and 23 without. On a processor where the difference is large and memory is free, leave it out |
 | `--ctx-size 8192` | Fixes the cache | The window grows until 1 GiB of total memory is left |
-| `--parallel 1` | One slot, one full window | Four slots |
+| `--parallel 1` | One slot, one full window. `--ctx-size` is the total: measured with 8,192, two slots get 4,096 each and four get 2,048, less than the 3,247 tokens of instructions and tools | Four slots that share one cache. Each reports 8,192, together they have 8,192 |
 | `--cache-ram 0` | No copies of old prompts. The slot still reuses the start of its last prompt | Up to 8,192 MiB |
 
 A graphics processor, a CPU with large batches offloaded and a CPU alone are three setups. Record which one a receipt used.
@@ -330,6 +330,73 @@ These runs found B18, B19, B20, B22 and B23. P08b (`5aed2b8`) and P08c (`b0afccf
 **The failed run, again with P08b.** messages-v1 seed 2 with the program of `5aed2b8`, every request recorded: correct, 7 requests, 369 s. The question named the reads that had left the prompt. One run, and not a part of the table.
 
 **Two recorded runs through the local API** with the program of `5aed2b8`, one for each protocol: read a file, change one value, read it again, answer from the file. Both are correct in 4 requests and 3 calls, and every check of the records passes. They show that a real model works with the contract, not how often it succeeds. [Records and their limits](../tests/fixtures/runtime_contract/inference/live/README.md).
+
+**Whole tasks before and after the corrections.** Eight tasks through the local API with the 3-bit coder, window 8,192, same server options and recorder. `cf25281` is the program before B25 to B33, `3d71415` the one after. A run passes only if every row of the check is ok and the hard part really happened. Two judges, one in Python and one in Rust, read every record and agree on all of them. The Python judge was corrected twice on the way: it took a refused test call for a test run, and it named one cause where a check had two. [Tasks and records](../tests/fixtures/runtime_contract/inference/live/README.md).
+
+**`3d71415`: 45 of 48 runs pass**, eight tasks with three seeds on two protocols. `edit`, `broken`, `cut`, `same`, `correct` and `reread` pass each time, `fix` 5 of 6, `survey` 4 of 6.
+
+| Scene, seed | Result, chat / messages | Requests | Largest prompt | Prompt tokens read | Time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `edit`, 1 | pass / pass | 4 / 4 | 3,755 / 3,755 | 3,648 / 3,648 | 174 s / 176 s |
+| `edit`, 2 | pass / pass | 4 / 4 | 3,755 / 3,755 | 3,648 / 3,648 | 206 s / 161 s |
+| `edit`, 3 | pass / pass | 4 / 4 | 3,755 / 3,755 | 3,648 / 3,648 | 189 s / 176 s |
+| `broken`, 1 | pass / pass | 6 / 6 | 3,920 / 3,920 | 3,769 / 3,769 | 203 s / 183 s |
+| `broken`, 2 | pass / pass | 6 / 6 | 3,902 / 3,902 | 3,712 / 3,712 | 191 s / 213 s |
+| `broken`, 3 | pass / pass | 6 / 6 | 3,901 / 3,901 | 3,712 / 3,712 | 227 s / 237 s |
+| `cut`, 1 | pass / pass | 6 / 5 | 4,818 / 4,777 | 4,673 / 4,628 | 775 s / 748 s |
+| `cut`, 2 | pass / pass | 6 / 4 | 4,895 / 4,635 | 4,680 / 4,536 | 816 s / 648 s |
+| `cut`, 3 | pass / pass | 4 / 6 | 4,635 / 4,863 | 4,536 / 4,673 | 619 s / 724 s |
+| `same`, 1 | pass / pass | 8 / 8 | 4,092 / 4,092 | 3,875 / 3,875 | 216 s / 213 s |
+| `same`, 2 | pass / pass | 9 / 9 | 4,273 / 4,273 | 3,986 / 3,986 | 260 s / 297 s |
+| `same`, 3 | pass / pass | 8 / 8 | 4,128 / 4,128 | 3,875 / 3,875 | 261 s / 200 s |
+| `fix`, 1 | pass / pass | 9 / 9 | 6,423 / 6,423 | 5,900 / 5,900 | 414 s / 368 s |
+| `fix`, 2 | pass / pass | 9 / 9 | 6,385 / 6,385 | 5,889 / 5,889 | 494 s / 482 s |
+| `fix`, 3 | pass / **fail**: admission, inference | 13 / 13 | 6,331 / 6,324 | 9,686 / 10,510 | 808 s / 836 s |
+| `correct`, 1 | pass / pass | 11 / 11 | 6,297 / 6,297 | 8,103 / 8,040 | 582 s / 527 s |
+| `correct`, 2 | pass / pass | 11 / 11 | 6,273 / 6,273 | 8,077 / 8,021 | 697 s / 656 s |
+| `correct`, 3 | pass / pass | 10 / 10 | 6,188 / 6,188 | 7,990 / 7,990 | 587 s / 622 s |
+| `reread`, 1 | pass / pass | 5 / 5 | 6,024 / 6,024 | 8,636 / 8,636 | 389 s / 369 s |
+| `reread`, 2 | pass / pass | 5 / 5 | 6,021 / 6,021 | 8,636 / 8,636 | 392 s / 420 s |
+| `reread`, 3 | pass / pass | 5 / 5 | 6,023 / 6,023 | 8,636 / 8,636 | 395 s / 374 s |
+| `survey`, 1 | pass / pass | 8 / 8 | 6,242 / 6,242 | 7,878 / 7,878 | 433 s / 428 s |
+| `survey`, 2 | pass / pass | 13 / 13 | 6,283 / 6,283 | 11,512 / 11,512 | 660 s / 724 s |
+| `survey`, 3 | **fail**: context / **fail**: context | 13 / 13 | 6,304 / 6,304 | 12,760 / 12,760 | 815 s / 761 s |
+
+**`cf25281`, the same tasks and seeds where run.** All eight runs of `fix` and `correct` fail. `3d71415` passes these eight.
+
+| Scene, seed | Result, chat / messages | Requests | Largest prompt | Prompt tokens read | Time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `cut`, 1 | pass / pass | 5 / 5 | 4,774 / 4,792 | 4,639 / 4,639 | 670 s / 701 s |
+| `fix`, 1 | **fail**: result delivery / **fail**: result delivery | 13 / 13 | 5,373 / 5,722 | 8,150 / 8,902 | 411 s / 636 s |
+| `fix`, 2 | **fail**: result delivery / not run | 11 / not run | 5,529 / not run | 6,861 / not run | 615 s / not run |
+| `fix`, 3 | **fail**: inference, result delivery / not run | 13 / not run | 5,625 / not run | 8,643 / not run | 698 s / not run |
+| `correct`, 1 | **fail**: admission, inference / **fail**: admission, inference | 13 / 13 | 5,637 / 5,637 | 8,662 / 8,662 | 564 s / 559 s |
+| `correct`, 2 | **fail**: admission, inference / not run | 13 / not run | 5,640 / not run | 8,731 / not run | 556 s / not run |
+| `correct`, 3 | **fail**: admission, inference / not run | 13 / not run | 5,652 / not run | 10,467 / not run | 806 s / not run |
+| `reread`, 1 | pass / not run | 5 / not run | 6,026 / not run | 8,636 / not run | 357 s / not run |
+| `survey`, 1 | pass / pass | 13 / 13 | 5,765 / 5,765 | 9,629 / 9,629 | 659 s / 645 s |
+
+"Prompt tokens read" is the sum over all requests of what the server had to read, without the part that it still had. The cause names are those of the check.
+
+**The three failures of `3d71415`.** All with seed 3.
+
+- **`fix`, messages-v1: the limit of 12 rounds.** Both changes were right, made in rounds 11 and 12. The limit refused the test run after them, so the task was not proven. The same task failed the same way on a second machine.
+- **`survey`, both protocols: context.** The lines with the answer were in the prompt at request 9 and had left it at request 11. The model did not find them again. Section 3.8 has both cases and what is open. With `VEX_MAX_TOOL_ROUNDS=24` both tasks pass with this seed, `survey` run on chat-compat only.
+
+**What this shows.**
+
+- **The corrections decide the coding task.** With `cf25281` the model saw 5 of the 38 lines of the failing test run and changed nothing (`fix`, B25). In `correct` the change and the test run were refused as `appears read-only`, without asking the user (B27).
+- **The other tasks do not tell the programs apart.** `cut`, `reread` and `survey` pass with both where both ran, and so do earlier runs of `edit` and `broken`. `same` was not run with `cf25281`. The tests over HTTP show those corrections, not these runs.
+- **B29 and B32** had no visible effect on a result here. B30 was never reached: the model did not overwrite a file. B31 was reached once, in the failed run of `fix`: the call after the limit did not run and the record says why. The corrected note of B33 was used in `fix`, seed 3.
+
+**Limits.**
+
+- Two protocols are not two tries. Within one seed the model mostly made the same calls on both. So these are about as many independent tries as there are seeds.
+- Three seeds show that the tasks can be done, not how often. `reread` made the same calls with each seed.
+- The name of the work folder is in the output of a failed test. Another name is enough for other calls, so an exact pair needs the same path.
+- The tasks are small: four files at most to change or read, one failing test. Longer work at 8,192 is not shown.
+- The check does not read every sentence. In `fix`, seed 3, the final text describes one mistake the wrong way round, while the change is right.
+- `3d71415` is not the final program. It has two tool paths, which REF-05 4 brings together, and not the correction `18e698d`.
 
 ### 3.2 A call that is cut (D4)
 
@@ -536,7 +603,8 @@ A recorded task of the 3-bit coder, two mistakes in two files with a failing tes
 
 - **The note can grow until nothing fits.** With better entries a window of 5,400 tokens ended with `context_too_small`, because the note is part of the question and nothing removed it. Now its oldest entries go first, only as many as needed: `plan_08_note_gives_way_before_the_pulse_fails`.
 - **Known limit: a server that never reports the length of a prompt.** The tool definitions are then counted too low for the whole pulse (3.7). In `cut_call.py`, chat-compat, window 8,192 without a report, prompt and answer limit together are 8,179 with eight long results. With six or nine they are over 8,192 by up to 392 tokens, before this change by up to 271. The answer then ends early and D4 handles it. The pinned server always reports the length.
-- **The limit of 12 rounds** (ADR-023) assumes that no useful pulse needs more. Both failed runs still made progress in round 12. With `3d71415` the same task needed 9 requests, so the limit stays. It is open again if a later run ends there while it still makes progress. `VEX_MAX_TOOL_ROUNDS` sets another limit.
+- **The limit of 12 rounds** (ADR-023) assumes that no useful pulse needs more. Both failed runs still made progress in round 12. With `3d71415` the same task needed 9 requests, with seeds 1 and 2. With seed 3 it needed all 12 rounds, and the last three made progress: the second change, a refused command, and the test run that proved both changes. It passed with nothing to spare. **On messages-v1 the same task and seed failed:** both changes were right, made in rounds 11 and 12, and the limit refused the test run that should prove them. A second run on another machine ended the same way. With `VEX_MAX_TOOL_ROUNDS=24`, the same program and seed, it passed: changes in rounds 11 and 12, the test run in round 13, the answer after round 15. That is one run and not an exact pair: requests 1 to 6 are equal, then the output of the failed test names the work folder, whose name was longer in the second run, and the model answered differently. **Open decision:** 24 rounds for a local model too, as for all others. It is one constant and an amendment of ADR-023. The rule against three rounds without progress stays in any case. The price is time: a pulse that wanders may take twice as long. `VEX_MAX_TOOL_ROUNDS` sets another limit.
+- **Open: a cut before the final answer removes more than needed.** Scene `survey`, seed 3, failed on both protocols with the same calls. Request 9 had every line that the answer needs. The model read on, a cut removed those lines before request 11, and the last two rounds read other parts again. The answer was wrong. The cut follows the rule in section 3. It goes down to half also for the request that asks for the final answer, although no next cut follows in that pulse: 5,164 of 6,656 tokens were used there. That is not the cause here, because the lines were gone two requests earlier, so nothing was changed. **With 24 rounds the same run passes** on chat-compat. This is an exact pair: the messages of requests 1 to 12 are equal to those of the failed run on another machine. The model read the lost parts again in rounds 13 to 17 and answered right after 1,121 s, against 815 s for the wrong answer.
 - **Known limit: `changed_files` of `pulse_end`** holds the files that the file tools changed. A file that a command changed is not in it. In scene `same` four commands made `marks.txt`, and the list was empty. The model is not affected, because it gets the output of each command. A client must not take the list as complete.
 
 ## 4. Tool calls
