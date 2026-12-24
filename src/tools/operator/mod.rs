@@ -28,11 +28,6 @@ pub struct PendingPatch {
     pub path: PathBuf,
 }
 
-pub enum WriteFileOutcome {
-    Written,
-    Pending(PendingPatch),
-}
-
 pub struct SearchMatch {
     pub file: PathBuf,
     pub line_number: usize,

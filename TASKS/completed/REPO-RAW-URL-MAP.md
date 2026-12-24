@@ -603,4 +603,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 592 | `tests/runtime_integration/live_record.rs` | 231 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_record.rs> |
 | 593 | `tests/runtime_integration/live_relay.rs` | 195 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_relay.rs> |
 | 594 | `tests/runtime_integration/live_run.rs` | 172 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_run.rs> |
-| 595 | `tests/runtime_integration/effects.rs` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/effects.rs> |
+| 595 | `tests/runtime_integration/effects.rs` | 43 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/effects.rs> |

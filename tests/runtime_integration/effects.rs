@@ -6,6 +6,20 @@ use super::provider::{Protocol, Step};
 use super::{calls, script, write};
 use serde_json::json;
 
+/// The second call finds the file of the first. "Completed" has to mean that the new text is in the file.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_replaces_a_file_that_exists() {
+    let whole = |text| json!({"path": "out.txt", "content": text}).to_string();
+    let second = calls(vec![("p2", "write_file", whole("two\n"))]);
+    let steps = vec![calls(vec![write("p1")]), second];
+    for protocol in Protocol::BOTH {
+        let run = local_api(protocol, &script(steps.clone())).await;
+        assert_eq!(run.file.as_deref(), Some("two\n"), "{protocol:?}");
+        let told = run.requests[2]["messages"].to_string();
+        assert!(!told.contains("Pending"), "{told}");
+    }
+}
+
 /// The model gets no request after the last one, so a call in it must not run.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_call_after_the_round_limit_does_not_run() {
