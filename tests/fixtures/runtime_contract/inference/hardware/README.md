@@ -148,4 +148,18 @@ One factor learned from the first prompt is too high for code and prose and too 
 
 - "Searched first": the model called `search_files` in place of `edit_file`. The chat ended there, so these two rows show neither a right nor a wrong change.
 - With one read both questions name the same number. The first version of the tool expected it once and wrote `"ok": false` for source code and command output. The answers name it twice and are right. The rows are kept as they were written.
-- One read of the number table does not fit in 4,600 local tokens, so it has one row. 16,384 was not measured.
+- One read of the number table does not fit in 4,600 local tokens, so it has one row.
+
+## Answers in a window of 16,384, temperature 0, seed 1
+
+`chats-16384.txt`, made by the same tool with chats that do not fit in a window of 8,192.
+
+| Text | Reads | Prompt tokens | Numbers | Change | Seconds, numbers and change |
+|---|---|---|---|---|---|
+| Source code | 9 | 11,732 | right | right | 492, 57 |
+| Command output | 8 | 11,426 | right | right | 327, 44 |
+
+- One number was in the first read and one in the last. The change was in a read in the middle.
+- The first question reads the whole chat: 11,732 tokens in 487 s, 24.1 tokens/s. The second one continues it and reads 38 tokens. For the command output 3,268 tokens were still in the cache.
+- Peak: 1,694 MiB private, 13,530 MiB resident, no program stopped for lack of memory.
+- Four answers show that this model can use a longer chat here. They are no measure of how often it does. Number tables, prose and deeper chats were not measured. Vexcoder itself did not run with 16,384: the live runs all have a window of 8,192.
