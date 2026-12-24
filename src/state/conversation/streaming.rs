@@ -7,8 +7,8 @@ use crate::runtime::tokio::sync::mpsc;
 use crate::tool_evidence::{Evidence, Source};
 
 const MAX_INLINE_PAD_GAP: usize = 2048;
-/// The block of a text that the runtime says itself. No provider block has this index.
-pub(super) const OWN_TEXT_INDEX: usize = 1_000_000;
+/// The index of the first text that the runtime says itself. No provider block has it.
+pub(crate) const OWN_TEXT_INDEX: usize = 1_000_000;
 
 impl ConversationManager {
     pub(super) fn emit_stream_block_start_update(

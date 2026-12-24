@@ -86,3 +86,68 @@ pub(super) fn git_success(path: &std::path::Path, args: &[&str]) {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+/// Sends one block as the conversation does: a text in pieces, a call with its state, a result.
+pub(super) fn show(mode: &mut TuiMode, ctx: &mut RuntimeContext, index: usize, block: StreamBlock) {
+    let signals = match block {
+        StreamBlock::FinalText { content: delta } => {
+            let content = String::new();
+            let block = StreamBlock::FinalText { content };
+            vec![
+                RuntimeSignal::TranscriptBlockStart { index, block },
+                RuntimeSignal::TranscriptBlockDelta { index, delta },
+            ]
+        }
+        StreamBlock::ToolCall {
+            id: tool_call_id,
+            name: tool_name,
+            input: arguments,
+            status,
+        } => vec![
+            RuntimeSignal::ToolCallStarted {
+                tool_call_id: tool_call_id.clone(),
+                tool_name,
+                arguments,
+                status: crate::state::ToolStatus::Pending,
+                started_at: String::new(),
+            },
+            RuntimeSignal::ToolCallStatusUpdated {
+                tool_call_id,
+                status,
+            },
+        ],
+        StreamBlock::ToolResult {
+            evidence,
+            tool_call_id,
+            output,
+            is_error: false,
+        } => vec![RuntimeSignal::ToolCallCompleted {
+            evidence,
+            tool_call_id,
+            tool_name: None,
+            status: crate::state::ToolStatus::Complete,
+            started_at: None,
+            completed_at: String::new(),
+            duration_ms: None,
+            output,
+        }],
+        StreamBlock::ToolResult {
+            evidence,
+            tool_call_id,
+            output,
+            is_error: true,
+        } => vec![RuntimeSignal::ToolCallFailed {
+            evidence,
+            tool_call_id,
+            tool_name: None,
+            status: crate::state::ToolStatus::Error,
+            started_at: None,
+            completed_at: String::new(),
+            duration_ms: None,
+            output,
+        }],
+        StreamBlock::Thinking { .. } => unreachable!("no test shows a thought"),
+    };
+    for signal in signals {
+        mode.on_model_update(UiUpdate::Signal(signal.into()), ctx);
+    }
+}

@@ -22,10 +22,8 @@ fn stream_delta_appears_in_transcript_output_rows() {
     let mut mode = TuiMode::new();
     let mut ctx = setup_ctx();
     mode.on_user_input("describe the project layout".to_string(), &mut ctx);
-    mode.on_model_update(
-        UiUpdate::StreamDelta("the project has three modules".to_string()),
-        &mut ctx,
-    );
+    let content = "the project has three modules".to_string();
+    show(&mut mode, &mut ctx, 0, StreamBlock::FinalText { content });
     let state = mode.task_layout_state().expect("task layout state");
     assert_eq!(
         state.output_rows,
@@ -136,17 +134,13 @@ fn a_call_that_did_not_run_is_not_labelled_failed() {
     let mut mode = TuiMode::new();
     let mut ctx = setup_ctx();
     mode.on_user_input("write it".to_string(), &mut ctx);
-    let call = |status| UiUpdate::StreamBlockStart {
-        index: 1,
-        block: crate::state::StreamBlock::ToolCall {
-            id: "tc1".to_string(),
-            name: "write_file".to_string(),
-            input: serde_json::json!({"path":"a.txt"}),
-            status,
-        },
+    let call = StreamBlock::ToolCall {
+        id: "tc1".to_string(),
+        name: "write_file".to_string(),
+        input: serde_json::json!({"path":"a.txt"}),
+        status: crate::state::ToolStatus::Cancelled,
     };
-    mode.on_model_update(call(crate::state::ToolStatus::Pending), &mut ctx);
-    mode.on_model_update(call(crate::state::ToolStatus::Cancelled), &mut ctx);
+    show(&mut mode, &mut ctx, 1, call);
     let state = mode.task_layout_state().expect("layout");
     let labels: Vec<_> = state.timeline_entries.iter().map(|e| &e.label).collect();
     assert!(

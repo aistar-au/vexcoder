@@ -5,7 +5,8 @@ fn stream_delta_appends_to_assistant_line_not_user_line() {
     let mut mode = TuiMode::new();
     let mut ctx = setup_ctx();
     mode.on_user_input("describe the error".to_string(), &mut ctx);
-    mode.on_model_update(UiUpdate::StreamDelta("assistant".to_string()), &mut ctx);
+    let content = "assistant".to_string();
+    show(&mut mode, &mut ctx, 0, StreamBlock::FinalText { content });
     let hl = mode.history_lines();
     assert_eq!(hl[0], "> describe the error");
     assert!(hl[1].starts_with("assistant"), "got: {:?}", hl.get(1));
@@ -21,7 +22,8 @@ fn scrollback_retains_position_during_streaming() {
     }
     mode.on_user_input("fix the import error".to_string(), &mut ctx);
     mode.transcript_scroll_offset = 5;
-    mode.on_model_update(UiUpdate::StreamDelta(" assistant".to_string()), &mut ctx);
+    let content = " assistant".to_string();
+    show(&mut mode, &mut ctx, 0, StreamBlock::FinalText { content });
     assert!(
         mode.transcript_scroll_offset > 0,
         "scrollback must not force bottom while user has scrolled up"

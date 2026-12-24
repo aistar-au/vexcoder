@@ -35,9 +35,6 @@ async fn cancel_after_a_result() {
 /// Known (#495): a cancel also answers the open approval with no. The worker may see that before
 /// it is stopped, record a denied call and ask the model again. How far it gets is a matter of
 /// time, on the TUI too. What follows the approval must be the start of what follows a denial.
-///
-/// Until the TUI applies the signals of the conversation, this row can fail now and then with "TUI
-/// state": the TUI leaves out text that comes after a cancel, and its events have that text.
 #[tokio::test(flavor = "multi_thread")]
 async fn cancel_before_a_result() {
     // The second request gets no answer, so nothing can follow the denial.

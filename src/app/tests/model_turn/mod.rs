@@ -18,13 +18,7 @@ fn tool_result_records_changed_files_only_on_success() {
         input: serde_json::json!({"path": "src/main.rs", "content": "fn main() {}\n"}),
         status: crate::state::ToolStatus::Executing,
     };
-    mode.on_model_update(
-        UiUpdate::StreamBlockStart {
-            index: 0,
-            block: tool_call,
-        },
-        &mut ctx,
-    );
+    show(&mut mode, &mut ctx, 0, tool_call);
     assert!(
         mode.task_doc
             .active_pulse
@@ -33,17 +27,16 @@ fn tool_result_records_changed_files_only_on_success() {
         "tool calls must not record changed files until they succeed"
     );
 
-    mode.on_model_update(
-        UiUpdate::StreamBlockStart {
-            index: 1,
-            block: StreamBlock::ToolResult {
-                evidence: None,
-                tool_call_id: "tool-1".to_string(),
-                output: "ok".to_string(),
-                is_error: false,
-            },
-        },
+    show(
+        &mut mode,
         &mut ctx,
+        1,
+        StreamBlock::ToolResult {
+            evidence: None,
+            tool_call_id: "tool-1".to_string(),
+            output: "ok".to_string(),
+            is_error: false,
+        },
     );
     assert!(
         mode.task_doc
@@ -55,29 +48,27 @@ fn tool_result_records_changed_files_only_on_success() {
     let mut mode2 = TuiMode::new();
     let mut ctx2 = setup_ctx();
     mode2.on_user_input("task".to_string(), &mut ctx2);
-    mode2.on_model_update(
-        UiUpdate::StreamBlockStart {
-            index: 0,
-            block: StreamBlock::ToolCall {
-                id: "tool-2".to_string(),
-                name: "write_file".to_string(),
-                input: serde_json::json!({"path": "src/main.rs", "content": ""}),
-                status: crate::state::ToolStatus::Executing,
-            },
-        },
+    show(
+        &mut mode2,
         &mut ctx2,
+        0,
+        StreamBlock::ToolCall {
+            id: "tool-2".to_string(),
+            name: "write_file".to_string(),
+            input: serde_json::json!({"path": "src/main.rs", "content": ""}),
+            status: crate::state::ToolStatus::Executing,
+        },
     );
-    mode2.on_model_update(
-        UiUpdate::StreamBlockStart {
-            index: 1,
-            block: StreamBlock::ToolResult {
-                evidence: None,
-                tool_call_id: "tool-2".to_string(),
-                output: "permission denied".to_string(),
-                is_error: true,
-            },
-        },
+    show(
+        &mut mode2,
         &mut ctx2,
+        1,
+        StreamBlock::ToolResult {
+            evidence: None,
+            tool_call_id: "tool-2".to_string(),
+            output: "permission denied".to_string(),
+            is_error: true,
+        },
     );
     assert!(
         mode2

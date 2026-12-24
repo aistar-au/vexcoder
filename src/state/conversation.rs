@@ -15,6 +15,7 @@ pub use state::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, ToolApprovalRequest,
     UndoCheckpoint,
 };
+pub(crate) use streaming::OWN_TEXT_INDEX;
 #[cfg(test)]
 pub(crate) use tools::{clear_codebase_index_for_tests, codebase_index_names_for_tests};
 pub(crate) use tools::{force_full_reindex_with_config, warm_codebase_index_with_config};

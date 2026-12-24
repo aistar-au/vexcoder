@@ -64,7 +64,6 @@ impl TuiMode {
             task_doc,
             task_doc_condenser,
             pre_session_notices: Vec::new(),
-            stream_uses_structured_final_output: false,
             read_only_turn_active: false,
             active_edit_loop: None,
             selected_timeline_index: 0,

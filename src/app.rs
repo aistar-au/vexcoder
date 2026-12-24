@@ -8,7 +8,6 @@ use crate::prompts::{
 };
 #[cfg(test)]
 use crate::pulse_evidence::ToolInvocationSummary;
-use crate::pulse_evidence::note_changed_files_from_tool_call;
 #[cfg(test)]
 use crate::runtime::CommandResult;
 #[cfg(test)]
@@ -403,8 +402,6 @@ pub struct TuiMode {
     task_doc_condenser: TaskDocumentCondenser,
 
     pre_session_notices: Vec<String>,
-
-    stream_uses_structured_final_output: bool,
 
     read_only_turn_active: bool,
     active_edit_loop: Option<EditLoop>,

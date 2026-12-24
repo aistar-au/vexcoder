@@ -11,7 +11,8 @@ fn waiting_indicator_appears_on_turn_start_and_clears_on_stream_delta() {
             .any(|l| l == "[thinking] Mapping adjacent sectors...")
     );
 
-    mode.on_model_update(UiUpdate::StreamDelta("Hello".to_string()), &mut ctx);
+    let content = "Hello".to_string();
+    show(&mut mode, &mut ctx, 0, StreamBlock::FinalText { content });
     assert!(
         !mode
             .history_lines()
@@ -26,17 +27,16 @@ fn waiting_indicator_cleared_when_tool_block_starts() {
     let mut mode = TuiMode::new();
     let mut ctx = setup_ctx();
     mode.on_user_input("test prompt".to_string(), &mut ctx);
-    mode.on_model_update(
-        UiUpdate::StreamBlockStart {
-            index: 0,
-            block: StreamBlock::ToolCall {
-                id: "tc-1".to_string(),
-                name: "list_files".to_string(),
-                input: serde_json::json!({}),
-                status: crate::state::ToolStatus::Executing,
-            },
-        },
+    show(
+        &mut mode,
         &mut ctx,
+        0,
+        StreamBlock::ToolCall {
+            id: "tc-1".to_string(),
+            name: "list_files".to_string(),
+            input: serde_json::json!({}),
+            status: crate::state::ToolStatus::Executing,
+        },
     );
     assert!(
         !mode
@@ -53,17 +53,16 @@ fn duplicate_tool_calls_fold_to_repeated_indicator() {
     mode.on_user_input("run check".to_string(), &mut ctx);
 
     for id in ["tc-1", "tc-2"] {
-        mode.on_model_update(
-            UiUpdate::StreamBlockStart {
-                index: 0,
-                block: StreamBlock::ToolCall {
-                    id: id.to_string(),
-                    name: "read_file".to_string(),
-                    input: serde_json::json!({"path": "src/main.rs"}),
-                    status: crate::state::ToolStatus::Complete,
-                },
-            },
+        show(
+            &mut mode,
             &mut ctx,
+            0,
+            StreamBlock::ToolCall {
+                id: id.to_string(),
+                name: "read_file".to_string(),
+                input: serde_json::json!({"path": "src/main.rs"}),
+                status: crate::state::ToolStatus::Complete,
+            },
         );
     }
 
@@ -82,17 +81,16 @@ fn verb_first_read_file_renders_path_in_label() {
     let mut mode = TuiMode::new();
     let mut ctx = setup_ctx();
     mode.on_user_input("read a file".to_string(), &mut ctx);
-    mode.on_model_update(
-        UiUpdate::StreamBlockStart {
-            index: 0,
-            block: StreamBlock::ToolCall {
-                id: "tc-read".to_string(),
-                name: "read_file".to_string(),
-                input: serde_json::json!({"path": "src/lib.rs"}),
-                status: crate::state::ToolStatus::Executing,
-            },
-        },
+    show(
+        &mut mode,
         &mut ctx,
+        0,
+        StreamBlock::ToolCall {
+            id: "tc-read".to_string(),
+            name: "read_file".to_string(),
+            input: serde_json::json!({"path": "src/lib.rs"}),
+            status: crate::state::ToolStatus::Executing,
+        },
     );
     let lines = mode.history_lines();
     assert!(
@@ -102,22 +100,32 @@ fn verb_first_read_file_renders_path_in_label() {
 }
 
 #[test]
-fn structured_final_text_reuses_provisional_stream_delta_block() {
+fn final_text_that_becomes_the_answer_is_shown_once() {
     let mut mode = TuiMode::new();
     let mut ctx = setup_ctx();
     mode.on_user_input("answer once".to_string(), &mut ctx);
 
-    mode.on_model_update(UiUpdate::StreamDelta("Hello".to_string()), &mut ctx);
-    mode.on_model_update(
-        UiUpdate::StreamBlockStart {
+    for signal in [
+        RuntimeSignal::TranscriptBlockStart {
             index: 0,
-            block: StreamBlock::FinalText {
-                content: "Hello".to_string(),
+            block: StreamBlock::Thinking {
+                content: String::new(),
+                collapsed: false,
             },
         },
-        &mut ctx,
-    );
-    mode.on_model_update(UiUpdate::StreamBlockComplete { index: 0 }, &mut ctx);
+        RuntimeSignal::TranscriptBlockDelta {
+            index: 0,
+            delta: "Hello".to_string(),
+        },
+        RuntimeSignal::TranscriptBlockComplete { index: 0 },
+        RuntimeSignal::TranscriptBlockPhaseUpdated {
+            index: 0,
+            phase: crate::runtime::AssistantPhase::Final,
+            streaming: false,
+        },
+    ] {
+        mode.on_model_update(UiUpdate::Signal(signal.into()), &mut ctx);
+    }
 
     let assistant_lines: Vec<_> = mode
         .history_lines()
@@ -127,6 +135,8 @@ fn structured_final_text_reuses_provisional_stream_delta_block() {
     assert_eq!(
         assistant_lines,
         vec!["Hello".to_string()],
-        "structured final text must not duplicate provisional stream deltas"
+        "the answer must not repeat the text that was shown"
     );
+    let ttft = mode.task_doc.active_pulse.as_ref().unwrap().ttft_ms;
+    assert!(mode.ttft.is_some() && ttft.is_some());
 }

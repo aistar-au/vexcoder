@@ -1,6 +1,7 @@
 use super::*;
-use crate::runtime::{AssistantPhase, NoticeSeverity, PulseEntry, PulseError};
-use crate::state::StreamBlock;
+use crate::runtime::json_handoff::RuntimeSignal;
+use crate::runtime::{NoticeSeverity, PulseEntry, PulseError};
+use crate::state::{OWN_TEXT_INDEX, StreamBlock};
 
 fn compact_preview_text(text: &str) -> String {
     const MAX_SUMMARY_WIDTH: usize = 60;
@@ -24,9 +25,17 @@ fn compact_preview_text(text: &str) -> String {
     format!("{}\u{2026}", &compact[..end])
 }
 
-impl TuiMode {
-    fn scrub_materialized_tool_markup(&mut self) {}
+fn clip_transcript_line(line: &mut String) {
+    const MAX_TRANSCRIPT_LINE_CHARS: usize = 512;
+    if line.len() > MAX_TRANSCRIPT_LINE_CHARS {
+        let end = line.floor_char_boundary(MAX_TRANSCRIPT_LINE_CHARS);
+        let omitted = line.len() - end;
+        line.truncate(end);
+        line.push_str(&format!("... (+{omitted} more chars omitted)"));
+    }
+}
 
+impl TuiMode {
     fn alloc_step_id(&mut self) -> u64 {
         let id = self.task_doc.info.next_step_id;
         self.task_doc.info.next_step_id = self.task_doc.info.next_step_id.saturating_add(1);
@@ -52,363 +61,87 @@ impl TuiMode {
         }
     }
 
+    /// Applies what the conversation applied to its own document. What is done here besides that
+    /// is about the screen only.
+    fn on_runtime_signal(&mut self, mut signal: RuntimeSignal) {
+        if let RuntimeSignal::TranscriptLine { line } = &mut signal {
+            clip_transcript_line(line);
+        }
+        // These come often and add no row by themselves.
+        let adds_rows = !matches!(
+            signal,
+            RuntimeSignal::TranscriptBlockDelta { .. } | RuntimeSignal::ServerMetadata { .. }
+        );
+        let previous_output_len = adds_rows.then(|| self.expanded_output_row_count());
+        if let Some(active) = self.task_doc.active_pulse.as_mut() {
+            match &signal {
+                RuntimeSignal::ServerMetadata { .. } if active.cancel_pending => return,
+                RuntimeSignal::TranscriptBlockStart {
+                    index,
+                    block: StreamBlock::FinalText { .. },
+                } => {
+                    let answered = active.entries.iter().any(|entry| match entry {
+                        PulseEntry::AssistantBlock { block, .. } => {
+                            block.block_index < OWN_TEXT_INDEX && !block.content.is_empty()
+                        }
+                        _ => false,
+                    });
+                    if *index >= OWN_TEXT_INDEX && answered {
+                        // The result of the call says the same.
+                        return;
+                    }
+                }
+                _ => {}
+            }
+            let says_answer = matches!(
+                signal,
+                RuntimeSignal::TranscriptBlockStart {
+                    block: StreamBlock::FinalText { .. },
+                    ..
+                } | RuntimeSignal::TranscriptBlockPhaseUpdated {
+                    phase: crate::runtime::AssistantPhase::Final,
+                    ..
+                }
+            );
+            if says_answer && self.ttft.is_none() {
+                self.ttft = self.turn_started_at.map(|started| started.elapsed());
+                let millis = self.ttft.map(|ttft| ttft.as_millis());
+                active.ttft_ms = millis.and_then(|millis| millis.try_into().ok());
+            }
+            if adds_rows {
+                self.task_doc.info.status = TaskStatus::Running;
+            }
+            let follows_call = self.timeline_follow_mode
+                && matches!(signal, RuntimeSignal::ToolCallStarted { .. });
+            if matches!(signal, RuntimeSignal::ToolCallCompleted { .. }) {
+                self.invalidate_file_prompt_entries();
+            }
+            self.task_doc_condenser
+                .apply_runtime_signal(&mut self.task_doc, signal);
+            if follows_call {
+                self.selected_timeline_index = self.timeline_entry_count().saturating_sub(1);
+                self.inspector_scroll_offset = 0;
+            }
+        } else if let RuntimeSignal::TranscriptLine { line } = signal {
+            self.pre_session_notices.push(line);
+        }
+        self.clamp_transcript_after_mutation();
+        if let Some(previous) = previous_output_len {
+            self.preserve_transcript_scroll_on_growth(previous);
+        }
+    }
+
     pub(super) fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         match update {
-            UiUpdate::Signal(_) => {}
-            UiUpdate::TranscriptLine(line) => {
-                let previous_output_len = self.expanded_output_row_count();
-                if self.task_doc.active_pulse.is_some() {
-                    self.task_doc.info.status = TaskStatus::Running;
-                }
-                const MAX_TRANSCRIPT_LINE_CHARS: usize = 512;
-                let clipped = if line.len() > MAX_TRANSCRIPT_LINE_CHARS {
-                    format!(
-                        "{}... (+{} more chars omitted)",
-                        &line[..MAX_TRANSCRIPT_LINE_CHARS],
-                        line.len() - MAX_TRANSCRIPT_LINE_CHARS
-                    )
-                } else {
-                    line
-                };
-                self.push_document_notice(clipped, NoticeSeverity::Info);
-                self.preserve_transcript_scroll_on_growth(previous_output_len);
-            }
-
-            UiUpdate::StreamDelta(text) => {
-                let previous_output_len = self.expanded_output_row_count();
-                if self
-                    .task_doc
-                    .active_pulse
-                    .as_ref()
-                    .is_some_and(|t| t.cancel_pending)
-                {
-                    return;
-                }
-
-                if self.stream_uses_structured_final_output {
-                    return;
-                }
-                if self.task_doc.active_pulse.is_some() {
-                    self.task_doc.info.status = TaskStatus::Running;
-                }
-                if self.ttft.is_none()
-                    && let Some(started) = self.turn_started_at
-                {
-                    self.ttft = Some(started.elapsed());
-                    if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                        active.ttft_ms =
-                            Some(started.elapsed().as_millis().try_into().unwrap_or(u64::MAX));
-                    }
-                }
-                let appended = if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                    active.entries.iter_mut().rev().any(|e| {
-                        if let PulseEntry::AssistantBlock { block, .. } = e
-                            && block.streaming
-                            && block.phase == AssistantPhase::Final
-                        {
-                            block.content.push_str(&text);
-                            return true;
-                        }
-                        false
-                    })
-                } else {
-                    false
-                };
-                if !appended && self.task_doc.active_pulse.is_some() {
-                    let step_id = self.alloc_step_id();
-                    self.append_turn_entry(PulseEntry::AssistantBlock {
-                        step_id,
-                        block: crate::runtime::AssistantBlockEntry {
-                            block_index: usize::MAX,
-                            phase: AssistantPhase::Final,
-                            content: text,
-                            collapsed: false,
-                            streaming: true,
-                        },
-                    });
-                }
-                self.scrub_materialized_tool_markup();
-                self.clamp_transcript_after_mutation();
-                self.preserve_transcript_scroll_on_growth(previous_output_len);
-            }
-
-            UiUpdate::ServerMetadata(metadata) => {
-                let metadata = *metadata;
-                if self
-                    .task_doc
-                    .active_pulse
-                    .as_ref()
-                    .is_some_and(|t| t.cancel_pending)
-                {
-                    return;
-                }
-                if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                    if let Some(progress) = metadata.prompt_progress {
-                        active.prompt_progress = Some(progress);
-                    }
-                    if let Some(timings) = metadata.timings {
-                        active.timings = Some(timings);
-                    }
-                }
-            }
-
-            UiUpdate::StreamBlockStart { index, block } => {
-                if self.task_doc.active_pulse.is_some() {
-                    self.task_doc.info.status = TaskStatus::Running;
-                }
-                let previous_output_len = self.expanded_output_row_count();
-                match block {
-                    StreamBlock::FinalText { content } => {
-                        self.stream_uses_structured_final_output = true;
-                        if self.ttft.is_none()
-                            && let Some(started) = self.turn_started_at
-                        {
-                            self.ttft = Some(started.elapsed());
-                            if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                                active.ttft_ms = Some(
-                                    started.elapsed().as_millis().try_into().unwrap_or(u64::MAX),
-                                );
-                            }
-                            self.scrub_materialized_tool_markup();
-                        }
-                        let updated_existing =
-                            if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                                if let Some(PulseEntry::AssistantBlock { block, .. }) =
-                                    active.entries.last_mut()
-                                {
-                                    if block.block_index == index
-                                        || (block.block_index == usize::MAX
-                                            && block.phase == AssistantPhase::Final)
-                                    {
-                                        block.phase = AssistantPhase::Final;
-                                        block.block_index = index;
-                                        block.collapsed = false;
-                                        block.streaming = true;
-                                        if !content.is_empty() {
-                                            block.content = content.clone();
-                                        }
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                } else {
-                                    false
-                                }
-                            } else {
-                                false
-                            };
-                        if updated_existing {
-                            self.clamp_transcript_after_mutation();
-                            self.preserve_transcript_scroll_on_growth(previous_output_len);
-                            return;
-                        }
-                        let step_id = self.alloc_step_id();
-                        self.append_turn_entry(PulseEntry::AssistantBlock {
-                            step_id,
-                            block: crate::runtime::AssistantBlockEntry {
-                                block_index: index,
-                                phase: AssistantPhase::Final,
-                                content,
-                                collapsed: false,
-                                streaming: true,
-                            },
-                        });
-                        self.scrub_materialized_tool_markup();
-                    }
-                    StreamBlock::Thinking { content, collapsed } => {
-                        let updated_existing =
-                            if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                                if let Some(PulseEntry::AssistantBlock { block, .. }) =
-                                    active.entries.last_mut()
-                                {
-                                    if block.block_index == index {
-                                        block.phase = AssistantPhase::Thinking;
-                                        block.collapsed = collapsed;
-                                        block.streaming = true;
-                                        if !content.is_empty() {
-                                            block.content = content.clone();
-                                        }
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                } else {
-                                    false
-                                }
-                            } else {
-                                false
-                            };
-                        if updated_existing {
-                            self.clamp_transcript_after_mutation();
-                            self.preserve_transcript_scroll_on_growth(previous_output_len);
-                            return;
-                        }
-                        let step_id = self.alloc_step_id();
-                        self.append_turn_entry(PulseEntry::AssistantBlock {
-                            step_id,
-                            block: crate::runtime::AssistantBlockEntry {
-                                block_index: index,
-                                phase: AssistantPhase::Thinking,
-                                content,
-                                collapsed,
-                                streaming: true,
-                            },
-                        });
-                    }
-                    StreamBlock::ToolCall {
-                        id,
-                        name,
-                        input,
-                        status,
-                    } => {
-                        self.scrub_materialized_tool_markup();
-                        let exists = if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                            active.entries.iter_mut().any(|e| {
-                                if let PulseEntry::ToolCall {
-                                    id: existing_id,
-                                    status: existing_status,
-                                    ..
-                                } = e
-                                    && *existing_id == id
-                                {
-                                    *existing_status = status.clone();
-                                    return true;
-                                }
-                                false
-                            })
-                        } else {
-                            false
-                        };
-                        if !exists {
-                            let step_id = self.alloc_step_id();
-                            self.append_turn_entry(PulseEntry::ToolCall {
-                                step_id,
-                                id,
-                                name,
-                                input,
-                                status: crate::state::ToolStatus::Pending,
-                            });
-                            if self.timeline_follow_mode {
-                                let total = self.timeline_entry_count();
-                                self.selected_timeline_index = total.saturating_sub(1);
-                                self.inspector_scroll_offset = 0;
-                            }
-                        }
-                    }
-                    StreamBlock::ToolResult {
-                        evidence: _,
-                        tool_call_id,
-                        output,
-                        is_error,
-                    } => {
-                        if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                            for entry in &mut active.entries {
-                                if let PulseEntry::ToolCall { id, status, .. } = entry
-                                    && *id == tool_call_id
-                                {
-                                    *status = if is_error {
-                                        crate::state::ToolStatus::Error
-                                    } else {
-                                        crate::state::ToolStatus::Complete
-                                    };
-                                    break;
-                                }
-                            }
-                        }
-                        if !is_error {
-                            let name_and_input =
-                                self.task_doc.active_pulse.as_ref().and_then(|a| {
-                                    a.entries.iter().rev().find_map(|e| {
-                                        if let PulseEntry::ToolCall {
-                                            id, name, input, ..
-                                        } = e
-                                            && *id == tool_call_id
-                                        {
-                                            return Some((name.clone(), input.clone()));
-                                        }
-                                        None
-                                    })
-                                });
-                            if let Some((name, input)) = name_and_input {
-                                let mut changed = std::collections::BTreeSet::new();
-                                note_changed_files_from_tool_call(&mut changed, &name, &input);
-                                if !changed.is_empty() {
-                                    self.invalidate_file_prompt_entries();
-                                    if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                                        active.changed_files.extend(changed);
-                                    }
-                                }
-                            }
-                        }
-                        let step_id = self.alloc_step_id();
-                        self.append_turn_entry(PulseEntry::ToolResult {
-                            step_id,
-                            tool_call_id,
-                            tool_name: None,
-                            output,
-                            is_error,
-                        });
-                    }
-                }
-                self.clamp_transcript_after_mutation();
-                self.preserve_transcript_scroll_on_growth(previous_output_len);
-            }
-
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                    active.entries.iter_mut().rev().any(|e| {
-                        if let PulseEntry::AssistantBlock { block, .. } = e
-                            && block.block_index == index
-                        {
-                            block.content.push_str(&delta);
-                            self.stream_uses_structured_final_output = true;
-                            return true;
-                        }
-                        false
-                    });
-                }
-                self.scrub_materialized_tool_markup();
-                self.clamp_transcript_after_mutation();
-            }
-
-            UiUpdate::ToolCallArgumentsUpdated {
-                tool_call_id,
-                tool_name,
-                arguments,
-            } => {
-                let previous_output_len = self.expanded_output_row_count();
-                if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                    for entry in active.entries.iter_mut().rev() {
-                        if let PulseEntry::ToolCall {
-                            id, name, input, ..
-                        } = entry
-                            && *id == tool_call_id
-                        {
-                            if let Some(updated_name) = tool_name {
-                                *name = updated_name;
-                            }
-                            *input = arguments;
-                            break;
-                        }
-                    }
-                }
-                self.clamp_transcript_after_mutation();
-                self.preserve_transcript_scroll_on_growth(previous_output_len);
-            }
-
-            UiUpdate::StreamBlockComplete { index } => {
-                if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                    for entry in active.entries.iter_mut().rev() {
-                        if let PulseEntry::AssistantBlock { block, .. } = entry
-                            && block.block_index == index
-                        {
-                            block.streaming = false;
-                            break;
-                        }
-                    }
-                }
-            }
-
+            UiUpdate::Signal(signal) => self.on_runtime_signal(*signal),
+            // Each of these says again what a signal says.
+            UiUpdate::TranscriptLine(_)
+            | UiUpdate::StreamDelta(_)
+            | UiUpdate::ServerMetadata(_)
+            | UiUpdate::StreamBlockStart { .. }
+            | UiUpdate::StreamBlockDelta { .. }
+            | UiUpdate::StreamBlockComplete { .. }
+            | UiUpdate::ToolCallArgumentsUpdated { .. } => {}
             UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
                 tool_name,
                 input_preview,
