@@ -1,3 +1,4 @@
+use crate::api::client::is_readonly_tool;
 use crate::edit_diff::DEFAULT_EDIT_DIFF_CONTEXT_LINES;
 use crate::tool_preview::{ToolPreviewStyle, preview_tool_input};
 use crate::types::ContentBlock;
@@ -125,36 +126,12 @@ pub(crate) fn render_loop_guard_message(last_assistant_text: &str, reason: Strin
     format!("{summary}\n\n[loop guard] {reason}")
 }
 
-pub(crate) fn is_read_only_tool_name(name: &str) -> bool {
-    matches!(
-        name,
-        "read_file"
-            | "search"
-            | "search_files"
-            | "search_content"
-            | "find_files"
-            | "codebase_search"
-            | "list_files"
-            | "list_directory"
-            | "list_dir"
-            | "glob_files"
-            | "git_status"
-            | "git_diff"
-            | "git_log"
-            | "git_show"
-    )
-}
-
-pub(crate) fn tool_can_run_in_parallel(name: &str) -> bool {
-    is_read_only_tool_name(name)
-}
-
 pub(crate) fn is_parallel_safe_tool_round(blocks: &[ContentBlock]) -> bool {
     !blocks.is_empty()
         && blocks.iter().all(|block| {
             matches!(
                 block,
-                ContentBlock::ToolUse { name, .. } if tool_can_run_in_parallel(name)
+                ContentBlock::ToolUse { name, .. } if is_readonly_tool(name)
             )
         })
 }
@@ -166,24 +143,9 @@ pub(crate) fn should_parallelize_tool_round(
     !require_tool_approval && blocks.len() > 1 && is_parallel_safe_tool_round(blocks)
 }
 
+/// Everything that is not known to only read.
 pub(crate) fn tool_requires_confirmation(name: &str) -> bool {
-    if name.starts_with("mcp.") {
-        return true;
-    }
-    matches!(
-        name,
-        "write_file"
-            | "apply_patch"
-            | "edit_file"
-            | "rename_file"
-            | "git_add"
-            | "git_commit"
-            | "run_command"
-            | "run_shell_command"
-            | "bash"
-            | "call_command"
-            | "call_bash"
-    )
+    !is_readonly_tool(name)
 }
 
 pub(crate) fn builtin_supported_git_tools_response(input: &str) -> Option<String> {

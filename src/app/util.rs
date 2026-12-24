@@ -94,18 +94,6 @@ pub(super) fn parse_review_args(input: &str) -> std::result::Result<ReviewArgs, 
     Ok(parsed)
 }
 
-pub fn capability_to_kebab(cap: Capability) -> &'static str {
-    match cap {
-        Capability::ReadFile => "read-file",
-        Capability::WriteFile => "write-file",
-        Capability::ApplyPatch => "apply-patch",
-        Capability::RunCommand => "run-command",
-        Capability::McpTool => "mcp-tool",
-        Capability::Network => "network",
-        Capability::Browser => "browser",
-    }
-}
-
 pub fn kebab_to_capability(s: &str) -> Option<Capability> {
     match s {
         "read-file" => Some(Capability::ReadFile),
@@ -115,19 +103,6 @@ pub fn kebab_to_capability(s: &str) -> Option<Capability> {
         "mcp-tool" => Some(Capability::McpTool),
         "network" => Some(Capability::Network),
         "browser" => Some(Capability::Browser),
-        _ => None,
-    }
-}
-
-pub(super) fn capability_for_tool_name(tool_name: &str) -> Option<Capability> {
-    match tool_name {
-        "read_file" | "list_files" | "list_directory" | "list_dir" | "glob_files" | "search"
-        | "search_files" | "search_content" | "find_files" | "git_status" | "git_diff"
-        | "git_log" | "git_show" => Some(Capability::ReadFile),
-        "write_file" | "edit_file" | "rename_file" => Some(Capability::WriteFile),
-        "apply_patch" | "git_add" | "git_commit" => Some(Capability::ApplyPatch),
-        "run_command" => Some(Capability::RunCommand),
-        _ if tool_name.starts_with("mcp.") => Some(Capability::McpTool),
         _ => None,
     }
 }

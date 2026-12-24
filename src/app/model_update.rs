@@ -438,16 +438,14 @@ impl TuiMode {
                     );
                     return;
                 }
-                if let Some((capability, scope)) =
-                    capability_for_tool_name(&tool_name).and_then(|cap| {
-                        self.task_doc
-                            .info
-                            .active_grants
-                            .get(&cap)
-                            .copied()
-                            .map(|scope| (cap, scope))
-                    })
-                {
+                if let Some((capability, scope)) = tool_capability(&tool_name).and_then(|cap| {
+                    self.task_doc
+                        .info
+                        .active_grants
+                        .get(&cap)
+                        .copied()
+                        .map(|scope| (cap, scope))
+                }) {
                     if matches!(scope, ApprovalScope::Once) {
                         self.task_doc.info.active_grants.remove(&capability);
                     }

@@ -415,4 +415,13 @@ mod required_text_tests {
         assert_eq!(file, "and this");
         assert!(call("write_file", json!({"path": "f", "content": ""})).0);
     }
+
+    #[test]
+    fn plan_05_every_defined_tool_is_dispatched() {
+        for (name, _) in crate::api::client::builtin_tool_schemas() {
+            let output = call(&name, json!({})).1;
+            assert!(!output.contains("Unknown tool"), "{name}: {output}");
+        }
+        assert!(call("shell", json!({})).1.contains("Unknown tool"));
+    }
 }

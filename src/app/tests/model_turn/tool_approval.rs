@@ -57,3 +57,32 @@ async fn tool_approval_accept_deny_and_session_grant_auto_approve() {
         "session grant must auto-approve"
     );
 }
+
+#[tokio::test]
+async fn plan_05_session_grant_covers_every_tool_of_its_class() {
+    let grants = [
+        (Capability::ReadFile, "codebase_search"),
+        (Capability::ReadFile, "search_content"),
+        (Capability::RunCommand, "bash"),
+    ];
+    for (capability, tool) in grants {
+        for granted in [true, false] {
+            let mut ctx = setup_ctx();
+            let mut mode = TuiMode::new();
+            let grants = &mut mode.task_doc.info.active_grants;
+            // A grant of another class must not help.
+            grants.insert(Capability::WriteFile, ApprovalScope::Session);
+            if granted {
+                grants.insert(capability, ApprovalScope::Session);
+            }
+            let (response_tx, mut answer) = tokio::sync::oneshot::channel::<bool>();
+            let request = ToolApprovalRequest {
+                tool_name: tool.to_string(),
+                input_preview: "{}".to_string(),
+                response_tx,
+            };
+            mode.on_model_update(UiUpdate::ToolApprovalRequest(request), &mut ctx);
+            assert_eq!(answer.try_recv().is_ok(), granted, "{tool}");
+        }
+    }
+}

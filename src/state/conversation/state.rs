@@ -1,4 +1,5 @@
 use crate::api::ApiClient;
+use crate::api::client::{ToolKind, tool_kind};
 use crate::config::{CompactionConfig, HookConfig, HttpHookConfig, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::ConfiguredSandbox;
@@ -616,8 +617,5 @@ impl ConversationManager {
 }
 
 fn is_turn_mutation_tool(name: &str) -> bool {
-    matches!(
-        name,
-        "write_file" | "apply_patch" | "edit_file" | "rename_file"
-    )
+    matches!(tool_kind(name), Some(ToolKind::Write | ToolKind::Patch))
 }

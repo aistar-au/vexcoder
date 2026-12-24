@@ -1,4 +1,5 @@
 use super::{RuntimeSignal, TokenUsageEnvelope};
+use crate::api::client::tool_capability;
 use crate::pulse_evidence::TurnEvidenceRecord;
 use crate::runtime::task_state::CommandEvidence;
 use crate::state::ToolApprovalRequest;
@@ -31,23 +32,11 @@ pub(super) fn turn_tokens_from_usage(usage: &TokenUsageEnvelope) -> PulseTokens 
 }
 
 pub fn approval_request_signal(request: &ToolApprovalRequest) -> RuntimeSignal {
-    let capability = capability_name_for_tool(&request.tool_name).unwrap_or("unknown");
+    let capability = tool_capability(&request.tool_name).map_or("unknown", |known| known.label());
     RuntimeSignal::ApprovalRequest {
         capability: capability.to_string(),
         scope: "once".to_string(),
         tool_name: Some(request.tool_name.clone()),
-    }
-}
-
-fn capability_name_for_tool(tool_name: &str) -> Option<&'static str> {
-    match tool_name {
-        "read_file" | "list_files" | "list_directory" | "list_dir" | "glob_files" | "search"
-        | "search_files" | "search_content" | "find_files" | "git_status" | "git_diff"
-        | "git_log" | "git_show" => Some("read-file"),
-        "write_file" | "edit_file" | "rename_file" => Some("write-file"),
-        "apply_patch" | "git_add" | "git_commit" => Some("apply-patch"),
-        "run_command" => Some("run-command"),
-        _ => None,
     }
 }
 

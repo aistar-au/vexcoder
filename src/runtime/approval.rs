@@ -14,6 +14,20 @@ pub enum Capability {
     Browser,
 }
 
+impl Capability {
+    pub fn label(self) -> &'static str {
+        match self {
+            Capability::ReadFile => "read-file",
+            Capability::WriteFile => "write-file",
+            Capability::ApplyPatch => "apply-patch",
+            Capability::RunCommand => "run-command",
+            Capability::McpTool => "mcp-tool",
+            Capability::Network => "network",
+            Capability::Browser => "browser",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ApprovalScope {
     Once,

@@ -1,3 +1,4 @@
+use crate::api::client::{ToolKind, tool_kind};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SlashCommandId {
     Quit,
@@ -484,33 +485,24 @@ pub(super) fn slash_command_mode_summary(id: SlashCommandId) -> &'static str {
 }
 
 pub(super) fn builtin_tool_menu_group(name: &str) -> &'static str {
-    match name {
-        "list_files" | "list_directory" | "list_dir" | "glob_files" | "find_files" | "search"
-        | "search_files" | "search_content" | "codebase_search" | "read_file" => "retrieve",
-        "write_file" | "edit_file" | "apply_patch" | "rename_file" => "mutate",
-        "git_status" | "git_diff" | "git_log" | "git_show" | "git_add" | "git_commit" => "git",
-        _ => "other",
+    use ToolKind::*;
+    match tool_kind(name) {
+        Some(Read | List | Find | Search) => "retrieve",
+        Some(Write | Patch) => "mutate",
+        Some(GitRead | GitWrite) => "git",
+        Some(Command) | None => "other",
     }
 }
 
 pub(super) fn builtin_tool_usage_hint(name: &str) -> &'static str {
-    match name {
-        "list_files" | "list_directory" | "list_dir" => {
-            "start broad at the workspace or directory level"
-        }
-        "glob_files" => "find files by name pattern across the workspace",
-        "find_files" => "build a selected file list before reading content",
-        "search" | "search_content" => "scan exact text or regex hits across files",
-        "codebase_search" => {
-            "rank functions, types, and filtered code snippets before opening files"
-        }
-        "read_file" => "read exact paths once discovery yields a selected target",
-        "write_file" | "edit_file" | "apply_patch" | "rename_file" => {
-            "make targeted workspace mutations"
-        }
-        "git_status" | "git_diff" | "git_log" | "git_show" | "git_add" | "git_commit" => {
-            "inspect and record repository state"
-        }
-        _ => "built-in tool",
+    use ToolKind::*;
+    match tool_kind(name) {
+        Some(Read) => "read exact paths once discovery yields a selected target",
+        Some(List) => "start broad at the workspace or directory level",
+        Some(Find) => "build a selected file list before reading content",
+        Some(Search) => "locate text, code or symbols before opening files",
+        Some(Write | Patch) => "make targeted workspace mutations",
+        Some(GitRead | GitWrite) => "inspect and record repository state",
+        Some(Command) | None => "built-in tool",
     }
 }

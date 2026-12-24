@@ -13,6 +13,7 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `results-p05a.txt` | The same runs with P05a. Four cases still fail |
 | `results-p05b.txt` | With P05b. All 47 cases pass |
 | `results-p08a.txt` | With P08a, all suites. Also `budget.py` with P05b |
+| `results-p05c.txt` | With the single tool registry, all suites |
 | `SHA256SUMS` | Checksums |
 
 ## Run

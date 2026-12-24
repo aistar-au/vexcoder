@@ -17,7 +17,7 @@ impl TuiMode {
                         .info
                         .active_grants
                         .insert(capability, ApprovalScope::Task);
-                    granted.push(capability_to_kebab(capability));
+                    granted.push(capability.label());
                 }
             }
         }

@@ -1,4 +1,5 @@
 use super::ConversationManager;
+use crate::api::client::{ToolKind, is_readonly_tool, tool_kind};
 use crate::config::CompactionConfig;
 use crate::edit_diff::DEFAULT_EDIT_DIFF_CONTEXT_LINES;
 use crate::state::conversation::tools::routing::missing_read_only_location_prompt;
@@ -298,22 +299,7 @@ fn should_enrich_tool_result(name: &str, output: &str) -> bool {
         return true;
     }
 
-    matches!(
-        name,
-        "list_files"
-            | "list_directory"
-            | "list_dir"
-            | "glob_files"
-            | "find_files"
-            | "search_files"
-            | "search"
-            | "search_content"
-            | "codebase_search"
-            | "git_status"
-            | "git_diff"
-            | "git_log"
-            | "git_show"
-    )
+    is_readonly_tool(name) && tool_kind(name) != Some(ToolKind::Read)
 }
 
 fn format_generic_tool_result_for_model_context(
@@ -387,20 +373,21 @@ fn preferred_tool_error_message(name: &str, input: &serde_json::Value, error: &s
 }
 
 fn tool_error_hint(name: &str) -> Option<&'static str> {
-    match name {
-        "read_file" | "list_files" | "list_directory" | "list_dir" | "glob_files" => Some(
+    use ToolKind::*;
+    match tool_kind(name)? {
+        Read | List | Find => Some(
             "Locate the workspace-relative target first, then retry with an explicit path or pattern.",
         ),
-        "search_files" | "search" | "search_content" | "codebase_search" => Some(
+        Search => Some(
             "Retry with a focused query or a concrete path scope so the next search result is easier to use.",
         ),
-        "write_file" | "apply_patch" | "edit_file" | "rename_file" => Some(
+        Write | Patch => Some(
             "Re-read the target path and retry with a streamlined file edit or patch that preserves local style; for Rust, keep the diff rustfmt-consistent.",
         ),
-        "git_status" | "git_diff" | "git_log" | "git_show" => {
+        GitRead => {
             Some("Retry with a focused git target if the repository state is larger than expected.")
         }
-        _ => None,
+        GitWrite | Command => None,
     }
 }
 

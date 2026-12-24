@@ -1,3 +1,4 @@
+use crate::api::client::{ToolKind, tool_kind};
 use crate::runtime::CommandEvidence;
 use crate::usage::PulseTokens;
 use serde::{Deserialize, Serialize};
@@ -104,18 +105,14 @@ pub fn note_changed_files_from_tool_call(
 }
 
 pub fn command_evidence_from_tool_result(name: &str, is_error: bool) -> Option<CommandEvidence> {
-    let program = match name {
-        "git_status" => Some("git status"),
-        "git_diff" => Some("git diff"),
-        "git_log" => Some("git log"),
-        "git_show" => Some("git show"),
-        "git_add" => Some("git add"),
-        "git_commit" => Some("git commit"),
-        _ => None,
-    }?;
-
+    if !matches!(
+        tool_kind(name),
+        Some(ToolKind::GitRead | ToolKind::GitWrite)
+    ) {
+        return None;
+    }
     Some(CommandEvidence {
-        program: program.to_string(),
+        program: name.replace('_', " "),
         exit_code: Some(if is_error { 1 } else { 0 }),
         interrupted: false,
     })

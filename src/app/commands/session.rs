@@ -187,7 +187,7 @@ impl TuiMode {
     pub(crate) fn handle_permissions_command(&mut self) {
         self.push_history_line("[permissions]".to_string());
         for &cap in ALL_CAPABILITIES {
-            let cap_name = capability_to_kebab(cap);
+            let cap_name = cap.label();
             let scope_label = self
                 .task_doc
                 .info

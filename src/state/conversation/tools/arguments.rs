@@ -60,7 +60,7 @@ pub(crate) fn check_arguments(
     untyped: bool,
     extra_tools: &[Value],
 ) -> Result<(), String> {
-    let tool = super::normalize_shell_tool_alias(tool);
+    let tool = crate::api::client::canonical_tool_name(tool);
     let refuse = |reason: String| Err(format!("{tool} did not run: {reason}"));
     let Some(fields) = input.as_object_mut() else {
         return refuse("its arguments must be one JSON object".into());

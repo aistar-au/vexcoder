@@ -1,5 +1,5 @@
 use super::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, ToolApprovalRequest};
-use crate::api::client::is_readonly_tool;
+use crate::api::client::{canonical_tool_name, is_readonly_tool};
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::{
@@ -86,7 +86,7 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
-        let name = normalize_shell_tool_alias(name);
+        let name = canonical_tool_name(name);
 
         let policy = self.client.tool_policy();
         match policy {
@@ -394,13 +394,6 @@ async fn execute_mcp_tool(
         Ok(Ok(record)) => record,
         Ok(Err(_)) => Evidence::new(Source::Mcp, Outcome::Transport),
         Err(_) => Evidence::new(Source::Mcp, Outcome::Timeout),
-    }
-}
-
-fn normalize_shell_tool_alias(name: &str) -> &str {
-    match name {
-        "run_shell_command" | "bash" | "call_command" | "call_bash" => "run_command",
-        other => other,
     }
 }
 
