@@ -33,6 +33,8 @@ FAIL messages then wrong arguments, then right   requests  1, output limits [102
 FAIL messages a cut commit is no command         requests  1, output limits [1024], Failed Failed, exit 1; the file is wrong; 1 requests
 ok   messages text cut, no call                  requests  1, output limits [], Failed
 ok   messages connection lost, no limit          requests  1, output limits [], Failed
+28 cases fail. The suite stops at the first local API case: the HTTP listener of this program ends the connection.
+4 cases that expect no second request pass.
 
 == cut-call
 ok   chat     8192, 0 long results before        requests  3, output limits [1024, 2048], Completed

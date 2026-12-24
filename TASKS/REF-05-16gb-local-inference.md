@@ -1,390 +1,637 @@
 # Local inference on a 16 GB host
 
-**Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · Amends [the runtime contract](REF-04-runtime-contract.md) · [Patch plan](REF-03-runtime-implementation.md)
+**Built in part, for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · Amends [the runtime contract](REF-04-runtime-contract.md) · [Patch plan](REF-03-runtime-implementation.md) · [Mac setup guide](../docs/src/macos-16gb.md)
 
-Source links are pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). Contract sections refer to REF-04 at [34653600674ab74b950e0e006300710dc1881bac](https://github.com/aistar-au/vexcoder/blob/34653600674ab74b950e0e006300710dc1881bac/TASKS/REF-04-runtime-contract.md). The props server is pinned to `b73db588ec6e54fec6a08850c596d951e0731901`.
+The target is one host with 16 GB that runs the model server **on the CPU only**, Vexcoder, an editor and the project's builds. The model is a tool-calling mixture-of-experts coder. No internet inference. 16 GB is the floor: section 3 describes how larger hosts scale up without a table of memory sizes. This file wins over REF-04 where the two differ.
 
-REF-04 covers hosts with 16 to 32 GB. This file sets the smaller target: one host with 16 GB that runs the model server, Vexcoder, an editor and the project's builds, with no internet inference. It wins over REF-04 only for the rows in section 2. Everything else in REF-04 stands. 16 GB is the floor. On larger hosts Vexcoder scales up by itself, as section 3.4 describes.
+**Rule for every patch: subtract.** A new owner names the paths it replaces and removes them in the same patch.
 
-- **Source**: read at the pin. **Run**: executed for this review. **Report**: stated by users or maintainers upstream. **Planning value**: chosen here and not measured.
-- No model was run for this file. Section 8 lists the receipts that are still needed.
+- **Source**: read at the pin. **Run**: executed for this work. **Planning value**: chosen and not measured.
+- Links to code are pinned: what is built at [1e3784a91829d110146024619d8e62a0148bd3b6](https://github.com/aistar-au/vexcoder/commit/1e3784a91829d110146024619d8e62a0148bd3b6), what it replaced at P00, [7e90e02ab3af3d242d9cc39484b76e88329d3c41](https://github.com/aistar-au/vexcoder/commit/7e90e02ab3af3d242d9cc39484b76e88329d3c41). The props server is `b73db588ec6e54fec6a08850c596d951e0731901`.
+- Runs used 4 virtual x86 cores, 16,087 MiB, no swap and no graphics processor. **No Mac was measured.**
 
-## 1. Audit result
+| Sections | Contents |
+| --- | --- |
+| 1 | Implementation ledger and defect register |
+| 2 to 4 | Production architecture: memory, budget, tool calls |
+| 5 | Consolidation accounting |
+| 6 | Outstanding implementation. **Nothing in it is built** |
+| 7 | Deferred findings. Recorded once, not to be worked on now |
+| 8 | Acceptance evidence, limits of it, and when this file is done |
+| 9 | Sources |
 
-The direction of REF-04 holds: one ingress, one owner per task, a fixed prompt start and rare cuts. The props server claims in its section 14 match the pinned source. Seven gaps matter on a 16 GB host.
+## 1. Implementation ledger
 
-| ID | Gap | Evidence | Closed by |
+| Patch | What it does | Commit | Tests that pass | State |
+| --- | --- | --- | ---: | --- |
+| P00 | Cancellation and recovery | `7e90e02a`, merged as `40e29cc` | 912 | Built |
+| P05a | The question stays, an answer ends honestly, one run per call, required texts, commands | `505f9d6` | 924 | Built |
+| D3 | No stop text at a code fence, in all four profiles | `2483a13` | 927 | Built |
+| P05b | One parser for written calls, one argument check, one refusal path | `3555bca` | 939 | Built |
+| P08a | One token budget, window from the server | `8ff79a7`, `43ceb00` | 950 | Built |
+| P05c | One classification of the built-in tools | `ab3699a` | 953 | Built |
+| P05d | Complete arguments in the task document | `765f203` | 956 | Built |
+| Identity | One name for each call from the ingress to the client of the local API. The HTTP listener answers | `39b36c7` | 894 in the library | Built |
+| D4 | A cut call is asked for once more, with more room | `1e3784a`, evidence in `b3723bd` | 963 | Built |
+| | Sections 6 and 7 | | | **Open** |
+
+One more test fails in the build container only, because it cannot sign commits: `operator_respects_configured_signing`. It passes in the hosted checks.
+
+### 1.1 Defect register
+
+**Run** on the real program over HTTP with a scripted model server. [Cases and results of every patch](../tests/fixtures/runtime_contract/ingress/README.md).
+
+| ID | Priority | Defect | State |
 | --- | --- | --- | --- |
-| G1 | The server's own defaults are too large for this host. It keeps up to 8,192 MiB of old prompts in host memory and opens four slots. REF-04 budgets only the Vexcoder process | **Source** · `common/common.h` L688, `tools/server/server.cpp` L156-160 | Section 3 |
-| G2 | REF-04 4.7 takes `total_slots` permits. With automatic slots the cache is one shared pool and each slot reports the whole pool as its window. Four full requests need four times the memory that exists, so the server pauses and recomputes them. `/props` does not say that the pool is shared | **Source** · the context source L467-471, `tools/server/server-context.cpp` L5109 and L6101-6140 | 2, D1 |
-| G3 | `reasoning_budget = 0` sends no field, and the server's default is no limit. REF-04 5 then drops the reasoning, so a round can spend its whole output on text nobody sees and end as `empty_answer`. A positive value is sent as a number in `reasoning_effort`, where the server expects text and ignores it | **Source** · [create_stream](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L680-L686), `tools/server/server-common.cpp` L1708-1709 and L1740-1751, `common/arg.cpp` L3946 | 2, D2 |
-| G4 | Both local profiles stop at a closing code fence. The server reports that stop as a normal end, so an answer is cut after its first code block and the run reports success. A call written as text that writes a Markdown file is cut in the same way | **Source** · [local-balanced.toml](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/models/local-balanced.toml#L6), [local-tagged.toml](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/models/local-tagged.toml#L6), `tools/server/server-task.cpp` L385 and L467 | 2, D3 |
-| G5 | At 8,192 tokens an answer has at most 2,048. A `write_file` call that is longer is cut, and the pulse fails at once, with no chance to send a smaller one | **Source** · [incomplete reply with calls](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L407-L416) | 2, D4 |
-| G6 | `http://[::1]:8080` is treated as an internet endpoint. The URL library returns the host with brackets, so neither the text comparison nor the address parser accepts it. None of the local rules would apply | **Run** · `url` 2 returns `"[::1]"` and parsing it fails · [is_local_endpoint_url](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/util.rs#L69-L99) | 2, D5 |
-| G7 | REF-04 4.1 reads the refused prompt's numbers from the body, but main turns the body into a message and keeps at most 300 characters. REF-04 4.1 and 13 also disagree on `VEX_CONTEXT_TOKENS` when the server reports no window | **Source** · [map_api_status_error](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L963-L1039) | 2, D6 and D7 |
+| B1 | P0 | A call inside reasoning ran | P05a |
+| B2 | P0 | A call quoted in a code block or inline code ran | P05b |
+| B3 | P0 | One call ran twice, as text and as a native call, or with a repeated ID | P05a |
+| B4 | P0 | An early end of the connection was reported as success, and a complete call before it ran | P05a |
+| B5 | P0 | A missing text emptied a file or deleted a snippet | P05a |
+| B6 | P0 | JSON in `<tool_call>` was lost when it arrived in small parts | P05b |
+| B7, B8 | P1 | `cargo test` as one text could not run. The only shell helper was in the TUI | P05a |
+| B9 | P1 | Eight lists of tool names, two of them had drifted | P05c |
+| B10, B11 | P1 | Tagged values were typed by their look. Unknown fields were ignored | P05b |
+| B12 | P0 | An equal command in the next round never ran, and the pulse reported success | P05a |
+| B13 | P1 | Vexcoder's own call ID can repeat inside one task | `39b36c7`. All calls of a pulse had the number 1 and 16 random bits. Calculated: 2% for 50 calls, 7% for 100 |
+| B14, B15 | P0 | Prompts grew until the window was full. After 14 messages every round dropped the oldest exchange | P08a |
+| B16 | P0 | From the eighth request on, the model no longer saw the question | P05a |
+| B17 | P0 | **Made by P05a**: the task document kept no arguments, so different commands without output counted as repeats and the pulse failed after four | P05d |
+| D3 | P0 | Answers and calls were cut at a closing code fence, and the run reported success | `2483a13` |
+| D4 | P0 | A call that reached the output limit ended the pulse | `1e3784a` |
+| L1 | P0 | The HTTP listener of the local API ended every connection with a panic | `39b36c7` |
+| L2 | P0 | Every change of state of a call was sent to clients as a new started call, and `cancelled` was never sent | `39b36c7` |
+| L3 | P0 | Blocks and events of one call had different names | `39b36c7` |
+| L4 | P1 | The TUI showed a call that did not run as `failed` | `1e3784a` |
+| H1 | P0 | Headless saves no task and restores only its ID | **Open**, O1 |
 
-**What a smaller Vexcoder ceiling can and cannot do.** The server allocates its cache for the full window when it loads the model (its cache source, L263-264). C8 and `VEX_CONTEXT_TOKENS` limit prompt processing time. They free no memory. Memory is decided by the server's start options, so section 3 sets those.
+## 2. Memory and speed on the CPU
 
-## 2. Decisions
+### 2.1 What uses memory
 
-D1, D5, D6 and D7 are corrections. **D2, D3, D4 and D8 change what users see. D8 also changes C8 above 16 GB. They extend the 20 choices of REF-04 section 3. They are proposed.** Merging this file accepts them. If the owner rejects one, delete its row and its test. No other row depends on it.
+With no graphics processor, everything is in the same memory: weights, cache, compute buffers, the system and every other program.
 
-| ID | Decision | Replaces | Patch | Test |
-| --- | --- | --- | --- | --- |
-| D1 | `ModelSlots` always has one permit, whatever `total_slots` says. It is released before an approval wait, as in REF-04 | 4.7, number of permits | P06 | `plan_06_one_model_request` |
-| D2 | Local requests always state the reasoning limit from the profile. 0 means none. Section 5 has the fields | Nothing. New | P08a | `plan_08_reasoning_limit` |
-| D3 | `stop_sequences = []` in both local profiles. The setting stays for users who add their own | Nothing. New | P08a | `plan_08_local_profiles` |
-| D4 | A call cut by the output limit does not run. The model is told once per pulse and may send a smaller one. A second one ends the pulse with `incomplete_response`. Local endpoints only | 7.3, row "Incomplete reply with calls" | P08a | `plan_08_cut_call` |
-| D5 | `is_local_endpoint_url` matches on `Url::host()` and not on `host_str()`. IPv6 loopback, link-local and unique-local addresses become local | Nothing. New | P08a | `plan_08_ipv6_loopback` |
-| D6 | A refused prompt is a typed error, `ContextExceeded`, read from the whole body | 4.1, "Overflow answer", how it is read | P08a | `plan_08_budget` |
-| D7 | `VEX_CONTEXT_TOKENS` is the window when the server reports none. When the server reports one, the smaller wins | 4.1, "Unknown window" | P08a | `plan_08_budget` |
-| D8 | Without `VEX_CONTEXT_TOKENS`, the ceiling follows the memory of the host: 16,384 at 16 GB, 32,768 from 24 GB, 65,536 from 48 GB. Section 3.4 | C8, the fixed default ceiling | P08a | `plan_08_host_scale` |
+| Model, one slot, `--cache-ram 0` | File | Window | Private | of which second copy | Cache | Compute | Mapped file in memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **30B coder, 3B active, 3-bit** | 12,671 | 8,192 | **834** | 0 | 768 | 96 | 11,861 |
+| Same | | 16,384 | 1,602 | 0 | 1,536 | 104 | 11,981 |
+| Same | | 32,768 | 3,139 | 0 | 3,072 | 120 | 10,465 |
+| 20B, mixture of experts, 4-bit | 11,310 | 8,192 | 10,103 | 9,771 | 210 | 104 | 3,479 |
+| Same, `--no-repack` | | 8,192 | **333** | 0 | 210 | 104 | 11,327 |
+| 8B, all parameters active, 4-bit | 4,789 | 8,192 | 4,446 | 3,200 | 1,152 | 120 | 4,766 |
+| Same, `--no-repack` | | 8,192 | 1,214 | 0 | 1,152 | 120 | 4,809 |
+| Same | | 32,768 | 7,869 | 3,200 | 4,608 | 144 | 4,782 |
 
-**Unchanged, checked for this host**
+MiB. **Run.** "Private" cannot be reclaimed without swap. The mapped file can be dropped and read again, at the cost of speed.
 
-- At 16 GB the default ceiling stays 16,384 (C8) and the minimum 2,048 (C9). A lower ceiling frees no memory.
-- The local read timeout stays [600 seconds](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/net/http_client.rs#L6). It counts silence and not total time. Chat-compat requests already ask for progress events, which end the silence during a long prompt.
-- Exact token count routes stay unused. The ratio corrects itself from the first response.
-- No quantized cache, disk cache or context shift is required or assumed.
-- Non-local endpoints keep their present behavior and get no new work.
+- **Active parameters are not memory.** The 30B coder computes with 3B parameters per token, but all 30B are read during a session, so all 12.4 GiB must stay in memory.
+- **The cache depends on the window and not on the file.** 96 KiB per token for the coder, 144 KiB for the 8B model, 24 KiB for the 20B model. It is allocated at start for the whole window.
+- **Which weights are copied depends on their format and the processor.** At the pin the list has 4-bit, 2-bit, 5-bit, 6-bit and 8-bit formats, and no 3-bit format (`ggml/src/ggml-cpu/repack.cpp` L4978-5149).
 
-## 3. Memory plan
+**What fits.** Keep 4 GiB for the system and small builds and 0.25 GiB for Vexcoder:
 
-### 3.1 Whole host
+`weights + second copy + cache + compute <= 11.75 GiB`
 
-| Part | GiB | Basis |
+| Case | Need at 8,192 | Result |
 | --- | ---: | --- |
-| System, editor, browser and builds | 5.0 | Planning value |
-| Vexcoder | 0.25 | Planning value. Section 6 checks it |
-| Model server | 10.75 | The rest |
+| 30B coder, 3-bit | 13.2 GiB | **Too large.** It ran, but read 27 GB from the disk in a session of about 100 seconds |
+| 25B pruned coder, 3-bit | About 11.2 GiB | **Fits.** Estimated: 25/30 of the file above. Not measured, because its download host was not reachable |
+| 20B, 4-bit, `--no-repack` | 11.4 GiB | Fits |
+| 20B, 4-bit, default | 20.9 GiB, of which the mapped 11.0 can be dropped | Runs. 9.9 GiB cannot be reclaimed |
 
-The model server's share holds weights, cache and compute buffers. With 0.75 GiB planned for buffers:
+### 2.2 Server start options
 
-`largest weights = 10.75 - 0.75 - cache`
-
-The cache takes `2 x layers x KV heads x head size x bytes x tokens`. REF-04 section 14 gives 144 KiB per token for one 8B example at 16 bits. Use the value the server logs at start for any other model.
-
-| Window | Cache at 144 KiB per token | Largest weights file | Fits |
-| ---: | ---: | ---: | --- |
-| 4,096 | 0.56 GiB | 9.4 GiB | Only when a larger model is worth the short window |
-| **8,192** | 1.13 GiB | 8.8 GiB | **Default.** 7B to 14B at about 4 bits |
-| 16,384 | 2.25 GiB | 7.7 GiB | 7B to 8B at about 4 to 6 bits |
-| 32,768 | 4.50 GiB | 5.5 GiB | Not recommended. Vexcoder uses 16,384 of it unless told otherwise |
-
-On Macs the graphics processor may use only part of the memory. Reports put it at about 75 percent, and one 16 GB machine reported 11.8 GB. The 10.75 GiB share stays below that. Do not raise the system limit to fit a larger model.
-
-### 3.2 Server start options
-
-Vexcoder does not start the server. `docs/src/quick-start.md` gets a section "16 GB hosts" with these options:
+Vexcoder does not start the server. The [Mac guide](../docs/src/macos-16gb.md) gives these options:
 
 ```text
---parallel 1 --ctx-size 8192 --cache-ram 0 --jinja
+--device none --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja
 ```
 
 | Option | Why | Without it |
 | --- | --- | --- |
-| `--parallel 1` | One slot and one full window. Vexcoder sends one request at a time (D1) | Four slots |
-| `--ctx-size 8192` | Fixes the cache size | The model's training window, which may be reduced to fit |
-| `--cache-ram 0` | Turns off the copy of old prompts in host memory. The slot still reuses the start of its last prompt, and that is the reuse REF-04 4.2 relies on | Up to 8,192 MiB. Before a fix merged on July 7, 2026, one entry could exceed even that |
-| `--jinja` | The server needs the model's template to read native calls. On by default at the pin. Older builds need it | REF-04 5.2 reads written calls instead |
+| `--device none` | CPU only | `-ngl 0` alone still lets the server send large prompt batches to a graphics processor. `op_offload` is on by default (**Source** · `ggml/src/ggml-backend.cpp` L1436-1443) |
+| `--no-repack` | No second copy | See 2.1. The 20B model read prompts at 24 tokens per second with the copy and 23 without. On a processor where the difference is large and memory is free, leave it out |
+| `--ctx-size 8192` | Fixes the cache | The window grows until 1 GiB of total memory is left |
+| `--parallel 1` | One slot, one full window | Four slots |
+| `--cache-ram 0` | No copies of old prompts. The slot still reuses the start of its last prompt | Up to 8,192 MiB |
 
-The cost of `--cache-ram 0`: two tasks that take turns process their prompts again. That is accepted, because one task at a time is the normal case here.
+A graphics processor, a CPU with large batches offloaded and a CPU alone are three setups. Record which one a receipt used.
 
-### 3.3 Startup check
+### 2.3 Speed
 
-Add `total_slots: u32` to `LocalServerProps` and `ServerInfo` in [mod.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L25-L62) with a serde default of 0. After discovery, `startup_notes(&ServerInfo, &ModelBudget) -> Vec<String>` in `model_budget.rs` returns these lines. Each surface shows them once: the TUI as a notice, headless and API on stderr. None stops the run.
+| Model | Prompt | First read | Prompt speed | Answer speed | Second request |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 30B coder, 3-bit | 3,764 | 135 s | 28/s | 3.2/s | 3,764 reused, 18 read, 4.6 s |
+| Same, newest server kernels | 3,764 | 91 s | 41/s | 5.0/s | 3,764 reused, 18 read, 2.7 s |
+| 20B, 4-bit | 3,503 | 149 s | 24/s | 5.3/s | 3,504 reused, 17 read, 2.0 s |
+| Same, `--no-repack` | 3,503 | 154 s | 23/s | 4.6/s | 3,504 reused, 17 read, 2.1 s |
+| 8B, 4-bit | 3,615 | 185 s | 20/s | 2.8/s | 3,615 reused, 18 read, 3.3 s |
 
-| Condition | Line |
+**Run.** The 30B rows include reading weights again from the disk. Reuse decides whether the tool is usable: the same request takes minutes or seconds.
+
+**Ways to stay inside the window.** One scripted session, ten files read one after the other, window 8,192, 0.6B model. Only the token counts carry over to other models.
+
+| Way | Read again | Reused | Removals | What the model still has |
+| --- | ---: | ---: | ---: | --- |
+| Remove one old result when full | 21,849 | 12,320 | 7 | The newest two or three |
+| Remove many at once, down to half | 10,640 | 17,081 | 3 | One to three |
+| Remove all old results every round | 10,053 | 6,040 | 9 | Only the newest |
+| Smaller results, remove many at once | 6,203 | 21,053 | 1 | Most, shortened |
+| **Smaller results, no removal** | **3,683** | 20,831 | 0 | All, shortened |
+
+**Run.** This settles the order in which Vexcoder saves context:
+
+1. Do not send anything twice: tools, results, instructions.
+2. Limit each result when it is made. The rest stays readable through `result:N` (REF-04 4.3, open).
+3. Never change the start of the prompt.
+4. When it is still too long, remove many old results at once (REF-04 4.2). They stay in the store and can be read again.
+5. A summary by the model is the last step and only on `/compact`. It costs a full read and an answer.
+
+The 0.6B model made no usable call in this session, so it says nothing about correct calls. Section 8.1 lists that as not known.
+
+## 3. The budget (P08a)
+
+One rule before every request, the first one included: **`prompt + output + margin <= window`**. [ModelBudget::resolve](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/token_budget.rs#L21) is the only place that decides it, and [admit_request](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/admission.rs#L32) the only place that shortens history.
+
+| Value | Rule |
 | --- | --- |
-| Always, local | `Context: 8192 tokens, 6656 for the prompt, 1024 for the answer.` |
-| `total_slots > 1` | `The model server has 4 slots. Vexcoder uses one. On a 16 GB host start it with --parallel 1.` |
-| No window reported and no setting | `The model server reports no context size. Using 4096. Set VEX_CONTEXT_TOKENS to the size it was started with.` |
-| Reported window above the ceiling, no setting | `The model server has 32768 tokens. Using 16384. A smaller --ctx-size frees memory.` |
-| Reported window below half the ceiling, server on this host, 22 GiB or more | `This host has 31 GiB. The model server may have room for --ctx-size 32768.` |
-| Host memory below 14 GiB | `This host has 7 GiB. Vexcoder is tuned for 16 GB or more.` |
+| Window | What the server reports for **one request**. The pinned server reports it per slot, so it is not divided again, and the size the model was trained with is not used |
+| `VEX_CONTEXT_TOKENS` | The window when the server reports none. Otherwise the smaller of the two |
+| No report, no setting | 8,192 for a local server, 131,072 for others |
+| Output that is always kept free | The smaller of what the profile asks for and an eighth of the window, at least 256. Reasoning, calls and answer share it, because the server has one limit for the three |
+| Margin | A sixteenth of the window |
+| Output limit that is sent | All free room, up to what the profile asks for |
+| Local count | The local tokenizer, corrected by the count that the server returns. The factor only grows, so the limit does not move back and forth |
 
-`--cache-ram` is not visible in `/props`, so only the document covers it.
+| Window | Kept for the answer | Longest prompt |
+| ---: | ---: | ---: |
+| 4,096 | 512 | 3,328 |
+| 8,192 | 1,024 | 6,656 |
+| 16,384 | 2,048 | 13,312 |
+| 32,768 | 4,096 | 26,624 |
+| 65,536 | 4,096 | 57,344 |
+| 131,072 | 4,096 | 118,784 |
 
-### 3.4 Scaling up from the floor (D8)
+Calculated, for a profile that asks for 4,096.
 
-At startup Vexcoder reads the memory of the host once and picks the ceiling. The user sets nothing. The effective window is the smaller of this ceiling and the window the server reports, so a larger host never sends more than the server accepts.
+**Scaling up is automatic.** The user starts the server with a larger window, or leaves its size to the server. Vexcoder reads the size and uses it. Host memory is not read, and CPU only, offload to a graphics processor and unified memory take the same path. After a switch of the model or its address the old size is forgotten and a local server is asked again before the next request.
 
-| Host | Memory read | Ceiling | Kept for the rest | Suggested `--ctx-size` | Largest weights at that size |
-| ---: | --- | ---: | ---: | ---: | ---: |
-| **16 GB, the floor** | Below 22 GiB, or unknown | 16,384 | 5 GiB | 8,192 | 8.8 GiB |
-| 24 GB | 22 to 44 GiB | 32,768 | 6 GiB | 32,768 | 12.5 GiB |
-| 32 GB | 22 to 44 GiB | 32,768 | 8 GiB | 32,768 | 18.5 GiB |
-| 48 GB | 44 GiB or more | 65,536 | 12 GiB | 65,536 | 26.0 GiB |
-| 64 GB or more | 44 GiB or more | 65,536 | 16 GiB | 65,536 | 38.0 GiB |
+**What a cut does.** Only when the rule fails, whole finished exchanges go, the oldest first, until half of the free room is free again. So cuts are rare, and between two cuts the server reads only what is new.
 
-The weights use the formula and the example cache of 3.1, with 0.25 GiB for Vexcoder. All limits here are planning values. The model server's share stays at or below 75 percent of the host in every row.
+| Part of the prompt | On a cut |
+| --- | --- |
+| System text and tools | Stay, byte for byte |
+| The question of the pulse | Stays complete |
+| The newest exchange | Stays. New results are shortened if nothing else helps |
+| A call and its result | Go together or stay together |
+| A write, a command, an unknown outcome | One line of it stays with the question |
+| The task document | Is never cut |
 
-**Follows by itself** from the window, with no further setting:
+If it still does not fit, nothing is sent. The pulse ends as `failed` with `context_too_small` and all numbers. A prompt that the server refused is never sent again. Removing context never changes the state of the task.
 
-| Part | At 8,192 | At 16,384 | At 32,768 and above |
+**Why the limit of 14 messages had to go.** **Run**, P00 with the 3-bit coder on the CPU, window 8,192, one question:
+
+| Request | Prompt | Reused | Read | Lost | Reading, s | Generated | Generating, s | Left | Ended |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 4,709 | 0, 0.0% | 4,709 | - | 116.5 | 49 | 13.0 | 3,435 | by the model |
+| 2 | 4,814 | 4,745, 98.6% | 69 | 12 | 3.8 | 38 | 10.2 | 3,341 | by the model |
+| 3 | 5,587 | 4,828, 86.4% | 759 | 23 | 30.5 | 51 | 14.3 | 2,555 | by the model |
+| 4 | 6,392 | 5,613, 87.8% | 779 | 24 | 38.3 | 45 | 16.9 | 1,756 | by the model |
+| 5 | 6,496 | 6,436, 99.1% | 60 | 0 | 13.4 | 31 | 11.0 | 1,666 | by the model |
+| 6 | 6,580 | 6,526, 99.2% | 54 | 0 | 13.9 | 35 | 13.6 | 1,578 | by the model |
+| 7 | 6,674 | 6,614, 99.1% | 60 | 0 | 13.9 | 50 | 17.8 | 1,469 | by the model |
+| 8 | 7,387 | 4,691, 63.5% | 2,696 | 2,032 | 120.8 | 61 | 21.5 | 745 | by the model |
+| 9 | 8,126 | 4,693, 57.8% | 3,433 | 2,754 | 153.1 | 41 | 15.1 | 26 | by the model |
+| 10 | 7,453 | 4,693, 63.0% | 2,760 | 3,473 | 124.7 | 31 | 15.0 | 709 | by the model |
+| 11 | 6,873 | 4,695, 68.3% | 2,178 | 2,788 | 111.8 | 33 | 14.2 | 1,287 | by the model |
+| 12 | 6,849 | 4,696, 68.6% | 2,153 | 2,209 | 104.2 | 31 | 12.4 | 1,313 | by the model |
+
+"Lost" are tokens that the server had read and has to read again. Requests 5 to 7 only grow and reuse 99 percent. Request 8 is the first with more than 14 messages. [The message limit](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L15) drops the oldest exchange, and reuse ends where the history begins. The next request drops again. So the growth explains about 670 tokens and the drop explains the rest.
+
+The prompt also grew, so the share alone proves nothing. The column "Lost" separates the two. This compares small cuts with no cut. It does not prove that one half is the best value. Request 9 ended at 8,166 of 8,192 tokens. The table is made from the server log by [requests.py](../tests/fixtures/runtime_contract/inference/requests.py), which is a research tool and no part of the program.
+
+"Lost" are tokens that the server had read and has to read again. Requests 5 to 7 only grow and reuse 99 percent. Request 8 is the first with more than 14 messages. The prompt also grew, so the share alone proves nothing. The column "Lost" separates the two.
+
+### 3.1 Live runs
+
+**Live runs.** One question, `Read Cargo.toml and tell me the package name.`, same model file, server, window of 8,192 and settings. The answer is in line 283 of the file. [Records](../tests/fixtures/runtime_contract/inference/README.md).
+
+| | A: P00, chat-compat | B: patch, chat-compat | C: patch, messages-v1 |
+| --- | ---: | ---: | ---: |
+| Time | 17 min 0 s | 12 min 57 s | 7 min 36 s |
+| Requests | 12 | 11 | 7 |
+| Tokens read after the first request | 15,001 | 8,211 | 3,322 |
+| Time for reading and generating | 845 s and 175 s | 557 s and 220 s | 332 s and 124 s |
+| Cuts by the 14-message limit | 5 | 4 | 0 |
+| Smallest room left before an answer, after it | 66, 26 | 1,181, 1,151 | **29, 1** |
+| Peak memory of the server | 13,313 MiB | 13,519 MiB | 13,514 MiB |
+| Question in the prompt until the end | **No**, gone after request 7 | Yes | Yes |
+| Answer | **None** | Correct, but it stops before a code block | None |
+| Status | **`Completed`** | `Completed` | `Failed`, correct: the window was full and the cut call did not run |
+
+One run each, at temperature 0.25. The runs fit the corrections and do not prove them. The cases over HTTP prove them. Run C shows that native calls work over the second protocol, and that B14 alone is enough to lose a task. The end of B looks like the stop text of G6, which D3 removes; the server log does not name the stop, so this is not proven.
+
+**Fixed history against the budget. Running, no result yet.** Five seeds, both protocols, the same question, model, server options and files.
+
+| Program | Source | Program SHA-256 |
+| --- | --- | --- |
+| Fixed history | `3555bca` with `ab3699a`, `4e6b684` and `765f203`. All fixes, but the old limit of 14 messages | `70aa3bd2…` |
+| Budget | `765f203` | `d935c646…` |
+
+In `src` and `models` the two differ by the lines of the two P08a commits and nothing else. This was compared line by line. Neither has the identity fix or D4. Headless `exec` uses neither the listener nor the local API, so the identity fix cannot change these runs. D4 will be measured alone. An earlier run that compared with P00 was stopped, because it would have measured every fix together. It is not counted.
+
+### 3.2 A call that is cut (D4)
+
+The stop reason decides, never the presence of a call. A cut call never starts, so asking for it once more repeats nothing. [record_cut_calls](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/cut_call.rs#L52)
+
+| Case | Do |
+| --- | --- |
+| **First cut call of a pulse** | The document marks it `cancelled` and gets the line `[cut call] <tool> was cut at N tokens and did not run.` The call has **no result**, so no surface can show a failed command, a changed file or an unknown outcome. The pulse goes on. The next request may answer with twice the limit. Old exchanges are removed only if that room is missing, and never more than half of the window is asked for |
+| The model is told, when it has more room | `Your tool call was cut at 1024 tokens and did not run. You now have 2048 tokens. Send the complete call again.` |
+| When it has not | `Send a smaller one.` For `write_file` with a number of lines, and the rest with `edit_file` |
+| **Second cut call** | The pulse ends as `failed` with `incomplete_tool_call` and both limits |
+| **The user cancels before the second answer** | No further request. Earlier results stay (P00) |
+| **The second call has wrong arguments** | Refused by the argument check like any other call |
+| **Cut text without a call, or a lost connection** | Not a cut call, no second request. The text stays. The pulse ends as `failed`. The user can write `continue` |
+| `VEX_MAX_TOKENS` is set, or the server is not local | The limit does not grow |
+
+**Run**, 3-bit coder, the same request for a file with 50 states, output limit 500 tokens: the call was cut. Asked for smaller parts, it was cut again. Asked for the whole call with more room, it came complete: valid JSON, 108 lines, 1,074 tokens, 496 of the prompt tokens reused. So more room comes first and smaller parts second.
+
+A half-written call cannot be continued. The server refuses to continue an answer that has calls (**Source** · `tools/server/server-common.cpp` L1669-1674).
+
+## 4. Tool calls
+
+**Broad at the ingress, strict before a tool runs, one JSON contract after that.**
+
+| Layer | Owner | Must not do |
+| --- | --- | --- |
+| 1. Transport: bytes to frames to fragments | `StreamParser` in `src/api/stream/sse_framing.rs` and the two protocol decoders | Interpret text |
+| 2. Model syntax: marked text to a call | [text_normaliser.rs](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/api/stream/text_normaliser.rs#L1), only when the server sent no native call | Guess types, run anything |
+| 3. Arguments: names, types, limits | [check_arguments](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/tools/arguments.rs#L57), once per call, before the user is asked | Fill in a missing value |
+| 4. Record | The task document takes the checked arguments. Progress, changed files and recovery read them there | Keep a second copy |
+| 5. Permission and dispatch | [tool_kind](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/api/client/tools.rs#L324) and the operator | Accept an unknown name |
+
+After that there is one `RuntimeEnvelope` stream with one outbound SSE writer, `runtime_sse_response`.
+
+### 4.1 Life of a call
+
+| Step | Enters when | A failure or an end here |
+| --- | --- | --- |
+| Receiving | First fragment | No run |
+| Assembled | Its block closed and its arguments are one object | No run |
+| Eligible | The answer is finished: `[DONE]`, a stop reason or `message_stop`, and not a limit or a refusal | No run. Section 3.2 for a limit |
+| Checked | The arguments fit the schema | No run. The error is the result for the model |
+| Authorized | Policy or the user | No run |
+| Running | The operator started | From here P00 decides: the recorded result, or "outcome unknown" |
+| Resolved | One result per call | Kept, whatever happens to the answer after it |
+
+| Case | Runs |
+| --- | ---: |
+| Same ID twice in one answer, equal arguments | 1 |
+| Same ID twice in one answer, different arguments | 0, the pulse fails |
+| Native call and the same call as text in one answer | 1, the native one |
+| Different IDs, equal arguments | 2 |
+| Equal call in a later answer, new or old ID | Runs again |
+| Three rounds in a row in which no call brought a new result | The third runs, then the pulse ends as `failed` |
+| Different calls with equal results | Never count as repeats |
+
+**Names.** The ingress names a call once, `tx_` and a version 4 UUID, in [new_call_id](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/json_handoff/tool_calls.rs#L21). No other place makes a name. Egress keeps it, also in the older form `tx_N_hhhh`. The provider's ID is only a key inside one answer, and a provider can never choose Vexcoder's name. The next request carries Vexcoder's name in the call and in its result. Both protocols need the two to match, and they do. The provider's own ID is not kept after the answer: section 6.1.
+
+The check for progress is [round_made_progress](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/state.rs#L543). It reads the document, compares name, arguments and output, and keeps no state of its own.
+
+### 4.2 Transport
+
+**Run**, with streams captured from the 20B model at the pin:
+
+| Stream | Changed how | Result |
+| --- | --- | --- |
+| Two calls with interleaved arguments, 1,090 bytes, chat-compat | Split at every byte, whole and byte by byte | Same signals |
+| Same, 1,319 bytes, messages-v1 | Same | Same signals |
+| Same two | Ended at every byte | What arrived before the end is unchanged |
+| Three captured streams, 71,019, 22,752 and 85,747 bytes | 40 random splits each, fixed seed 7 | Same signals |
+| First two of them | Byte by byte, LF, CRLF and CR | Same signals |
+
+"Same signals" compares everything except times and generated IDs.
+
+| Case | State | Do |
+| --- | --- | --- |
+| LF, CRLF, CR, comments, several `data:` lines, `event`, `id`, `retry`, byte order mark | Handled | Keep |
+| Characters of several bytes that are split | Handled. Frames are decoded only when complete | Keep |
+| Several calls at once | Handled by index in chat-compat and by block in messages-v1 | Keep |
+| A frame without an end | 1 MiB, then an error | Keep |
+| Arguments of one call | No limit of their own. Every fragment parses all earlier text again, so the time grows with the square of the size | Parse once, when the call closes. Limit 1 MiB |
+| A valid object in the middle of a stream | Kept as the arguments before the call has closed [append_pending_tool_delta](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/tool_calls.rs#L298-L314) | Same change |
+| Broken arguments in chat-compat | Error `incomplete_tool_arguments` | Do the same in messages-v1 |
+| The connection ends early | Fixed in P05a: no call of that answer runs, the pulse is `failed` | Keep |
+| A slow reader of the local API | REF-04 bounds the frame log | Keep |
+
+A network read is not a frame, a frame is not an argument object, and an argument object is not a finished call. A call is finished when its block closes **and** the stop reason is not the output limit.
+
+### 4.3 Model syntax
+
+The props server reads the model's own marks and sends normal calls. Its test suite at the pin names 75 model templates and checks the calls of 57 of them.
+
+**Run** of that suite at the pin: `test-chat` without a filter ends with `All tests passed!`, exit code 0. Single families pass too: twelve of the listed families, among them the coder family used here. The filters `GLM` and `GLM-4.7` **abort**, exit code 134, `ggml_abort` in `test_template_output_peg_parsers`. That block runs only with a filter, and the cause is not known. FunctionGemma has no template in the suite. The suite says something about the server and nothing about Vexcoder.
+
+| Family | Marks | Read by the server at the pin | Read by Vexcoder in text |
 | --- | --- | --- | --- |
-| Prompt, output and cut size | Section 4 | Section 4 | Section 4 |
-| One tool result | 704 to 832 | 1,408 to 1,792 | 2,048, the maximum |
-| Advertised tools and system text | Six tools, short text | All, full text | All, full text |
-| Project instructions and notes | One eighth of the prompt | Same | Same |
+| Coder XML, also the pruned 25B | `<function=x><parameter=y>` | Yes. **Run** with a real model | Yes |
+| JSON in tags | `<tool_call>{...}</tool_call>` | Yes. **Run** with two real models | Yes, since P05b |
+| Channels and recipients, 20B | `to=functions.x`, a message, a call mark | Yes. **Run** with a real model | No |
+| Special tokens with JSON, several families | `[TOOL_CALLS]`, `<|python_tag|>` and similar | Yes, in the suite | No |
+| Keys and values in tags | `<arg_key>`, `<arg_value>` | Yes, in the suite | No |
+| `<invoke name="x">` in various wrappers | | Yes, in the suite | No |
+| Function-call syntax of small models | `call:x{...}`, `[x(a="b")]` | Yes, in the suite | No |
 
-**Does not follow**
+**No second set of parsers.** A family that the server reads needs nothing here. Copying its rules would create the duplicate that this file removes. "No" in the last column matters only for a server that does not know the template. The call then shows as text, nothing runs, and REF-04 5.2 tells the user once and names the template. When a user needs such a form, it becomes one row in `forms()` in the one parser, with fixtures.
 
-- The server's own window. Vexcoder does not start or restart the server. It prints the suggestion of 3.3, and the user changes `--ctx-size`.
-- Parallel requests. One permit at every size (D1), because memory for a second window is better spent on the first.
-- The process limits of REF-04 4.6.
+**Results for text at P00, whole and one character at a time. Run.** P05b fixed the rows with a defect number:
 
-**Rules**
-
-1. `VEX_CONTEXT_TOKENS` always replaces the ceiling, up or down. Above 65,536 it is the only way.
-2. Use the host's memory only when the model endpoint is loopback. For any other address, private networks included, the ceiling is 16,384, because the memory belongs to another machine.
-3. Read memory with `sysinfo` 0.38.4 (MIT), `default-features = false`, feature `system`. It is already in `Cargo.lock` through `human-panic`, so it adds a direct dependency and no new package. Declare it in `[workspace.dependencies]` and inherit it. Use the container's limit when it is lower.
-4. Read it once per process. Nothing changes size during a task because free memory changed, since a new window or tool set would lose the reused prompt start.
-
-`plan_08_host_scale` passes memory values as arguments and covers: every row, unknown memory, a private network address on a 64 GB host, a server window below the ceiling, and a setting above and below it.
-
-## 4. Budget module
-
-This replaces `src/runtime/model_budget.rs` in the prototype, which has no ceiling, host scale, minimum, ratio or typed refusal. **Run**: it compiles as shown and its tests pass for the values in this section. The tests move with it.
-
-```rust
-pub(crate) const ASSUMED_WINDOW: usize = 4_096;
-pub(crate) const MINIMUM_WINDOW: usize = 2_048;
-pub(crate) const COMPACT_WINDOW: usize = 8_192;
-/// The floor of the scale: hosts with 16 GB, and servers on another machine.
-pub(crate) const BASE_CEILING: usize = 16_384;
-
-/// Default ceiling for a model server on this host. `total_mib` is 0 when it is unknown.
-pub(crate) fn host_ceiling(total_mib: u64) -> usize {
-    match total_mib / 1024 {
-        0..22 => BASE_CEILING,
-        22..44 => 32_768,
-        _ => 65_536,
-    }
-}
-
-/// Physical memory, or the container's limit when that is lower.
-pub(crate) fn host_memory_mib() -> u64 {
-    let mut system = sysinfo::System::new();
-    system.refresh_memory();
-    let physical = system.total_memory();
-    let limit = system.cgroup_limits().map_or(physical, |c| c.total_memory);
-    let bytes = if limit == 0 {
-        physical
-    } else {
-        physical.min(limit)
-    };
-    bytes / (1024 * 1024)
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ModelBudget {
-    pub window: usize,
-    pub output: usize,
-    pub prompt: usize,
-    pub after_cut: usize,
-    pub result: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct WindowTooSmall(pub usize);
-
-impl ModelBudget {
-    /// `reported` is 0 when the server names no window. `setting` is `VEX_CONTEXT_TOKENS`.
-    /// `ceiling` is `host_ceiling`, or `BASE_CEILING` when the server is not on this host.
-    pub(crate) fn resolve(
-        reported: usize,
-        setting: Option<usize>,
-        ceiling: usize,
-        requested_output: usize,
-    ) -> Result<Self, WindowTooSmall> {
-        let window = match reported {
-            0 => setting.unwrap_or(ASSUMED_WINDOW),
-            known => known.min(setting.unwrap_or(ceiling)),
-        };
-        if window < MINIMUM_WINDOW {
-            return Err(WindowTooSmall(window));
-        }
-        let output = requested_output.min(window / 4).max(256);
-        let prompt = window - output - window / 16;
-        Ok(Self {
-            window,
-            output,
-            prompt,
-            after_cut: prompt * 7 / 10,
-            result: (prompt / 8).clamp(256, 2_048),
-        })
-    }
-
-    pub(crate) fn compact(&self) -> bool {
-        self.window <= COMPACT_WINDOW
-    }
-}
-
-/// Model tokens per locally counted token. It only grows.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct TokenRatio(f32);
-
-impl Default for TokenRatio {
-    fn default() -> Self {
-        Self(1.0)
-    }
-}
-
-impl TokenRatio {
-    pub(crate) fn observe(&mut self, reported: usize, counted: usize) {
-        if reported > 0 && counted > 0 {
-            self.0 = (reported as f32 / counted as f32)
-                .max(self.0)
-                .clamp(1.0, 2.0);
-        }
-    }
-
-    pub(crate) fn apply(self, counted: usize) -> usize {
-        (counted as f32 * self.0).ceil() as usize
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
-pub(crate) struct ContextExceeded {
-    pub n_prompt_tokens: usize,
-    pub n_ctx: usize,
-}
-
-impl ContextExceeded {
-    /// Reads the whole body, before it is shortened for display.
-    pub(crate) fn from_body(body: &str) -> Option<Self> {
-        let root: serde_json::Value = serde_json::from_str(body).ok()?;
-        let error = root.get("error")?;
-        if error.get("type")?.as_str()? != "exceed_context_size_error" {
-            return None;
-        }
-        serde_json::from_value(error.clone()).ok()
-    }
-}
-```
-
-`requested_output` is `VEX_MAX_TOKENS` or the profile's `max_tokens`. The built-in local default is [1,024](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/types/model_profile.rs#L39-L42). The shipped local profiles say 4,096. REF-04's table shows only the second case:
-
-| Window | Requested | Output | Prompt | After a cut | One result |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 2,048 | 1,024 | 512 | 1,408 | 985 | 256 |
-| 4,096 | 1,024 | 1,024 | 2,816 | 1,971 | 352 |
-| 8,192 | 1,024 | 1,024 | 6,656 | 4,659 | 832 |
-| 8,192 | 4,096 | 2,048 | 5,632 | 3,942 | 704 |
-| 16,384 | 1,024 | 1,024 | 14,336 | 10,035 | 1,792 |
-| 16,384 | 4,096 | 4,096 | 11,264 | 7,884 | 1,408 |
-| 32,768 | 4,096 | 4,096 | 26,624 | 18,636 | 2,048 |
-| 65,536 | 4,096 | 4,096 | 57,344 | 40,140 | 2,048 |
-
-**Where each value lives**
-
-| Value | Owner | Changes |
+| Form in the text | Whole | In small parts |
 | --- | --- | --- |
-| Reported window, slots | `ApiClient::server_info` | Discovery, a refused prompt |
-| Ceiling | `ApiClient`, set in its constructor | Never |
-| `ModelBudget` | Computed by `ApiClient::budget()`. Not stored | With the window |
-| Tool set and system text | `ApiClient`, chosen with `budget().compact()` | Only when the window crosses 8,192 |
-| `TokenRatio` | `ConversationManager`, one per task | After each response with usage. Reset when the model name changes |
-| Token count of a message | Beside the message in `ConversationManager` | When a cut rewrites that message |
+| Tagged XML of the coder family, also without the opening `<tool_call>` | Runs | Runs |
+| Two `<function=...>` in one block | Two calls | Two calls |
+| `<tool_call>` with JSON, `arguments` | Runs | **Lost.** B6 |
+| The same with `parameters` instead of `arguments` | **Call with empty arguments** | **Lost** |
+| The same with broken JSON | **Disappears without a message** | **Lost** |
+| Tagged XML in a code block or in inline code | **Runs.** B2 | **Runs** |
+| A value that contains `</function>` | **Cut there.** B10 | **Cut there** |
+| `&lt;` and other entities in a value | Kept as written. Correct, the coder family does not escape | Same |
+| `arg_key`, channel marks, `[TOOL_CALLS]`, `python_tag`, `invoke`, `<function name=`, `call:` and list forms | Shown as text, nothing runs | Same |
+| Bare JSON and JSON in a code block | Shown as text, nothing runs. Correct | Same |
 
-**Refused prompt.** In [map_api_status_error](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L963-L1039) call `ContextExceeded::from_body(body)` before the text check. On a match return `anyhow::Error::new(exceeded).context(message)`, which needs `Display` and `Error` on the type. The worker asks `error.downcast_ref::<ContextExceeded>()`, then in this order:
+**What may never run**, whatever it looks like: bare JSON, code blocks, inline code, reasoning, tool results, and a call that was cut.
 
-1. Set the reported window to `n_ctx`. Call `ratio.observe(n_prompt_tokens, counted)`.
-2. Resolve the budget again. `WindowTooSmall` ends the pulse with `context_too_small`.
-3. Run `fit_history` with a forced cut, even if the new count seems to fit.
-4. Send once more. A second refusal ends the pulse with `context_too_small` and both numbers.
+**Values.** A tagged value is text. The type comes from the tool's schema and never from how the value looks. The server does the same (**Source** · `common/chat-auto-parser-generator.cpp` L390-399).
 
-[is_context_overflow](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L1041-L1048) stays for local servers that send no numbers. They get one forced cut and one more attempt. Non-local endpoints keep the present three-step retry.
-
-## 5. Request fields for local endpoints
-
-All of this is in [create_stream](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L600-L826). `n` is the profile's `reasoning_budget`, limited to `output / 2` so an answer always has room.
-
-| Field | Chat-compat | Messages-v1 |
+| Text | Schema type | Value |
 | --- | --- | --- |
-| Output limit | `max_tokens`: `budget.output` | Same |
-| Reasoning limit (D2) | `reasoning_budget_tokens: n` | `thinking: {"type": "enabled", "budget_tokens": n}` |
-| Usage | `stream_options: {"include_usage": true}` | Always sent by the server |
-| Prompt reuse | `cache_prompt: true`, as today | On by default |
-| Progress and timings | As today | Not requested |
-| `reasoning_effort` | No longer sent | Never sent |
+| `42`, `false`, `null`, `00123`, `["a"]` | string | The same characters |
+| `42` | integer | 42 |
+| `false` | boolean | false |
+| `["a","b"]` | array | The array |
+| Nothing | string | `""` |
+| Nothing | integer, boolean, array or object | Error |
+| Anything | The schema does not know the parameter | Text, and then an error in layer 3 |
 
-- `n = 0` is sent. At the pin the server then ends reasoning at once. A template without reasoning tags ignores the field.
-- A server that does not know these fields may ignore them. Then REF-04 5 still drops the reasoning, and `empty_answer` names the profile setting.
-- Add `reasoning_budget_tokens` to the names that [logging.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/logging.rs#L90-L100) reports. It is a number and holds no content.
+A native JSON value already has a type and is never converted: `"content": 42` is an error.
 
-**Cut call (D4).** The condition is: local endpoint, stop reason `length` or `max_tokens` as `RoundFacts` reports it, and at least one call in the round. Other incomplete reasons still fail at once.
+**Bytes.** **Run** at P00, before the fix, `write_file` as tagged text, one character at a time. Unchanged: indentation, spaces at the ends, empty lines at the end, characters of several bytes, empty text, text in quotes. Changed: `\r\n`, `00123`, `false`, `null`, `["a"]`, and a text that contains `<parameter=`.
 
-1. Store the assistant text of the round, or `[tool call cut at the output limit]` when there is none. Do not store the partial call.
-2. Add one user message: `Your tool call was cut at 1024 tokens and did not run. Send a smaller one. Use edit_file, or write the file in parts.` The number is `budget.output`.
-3. Finish the started call in the document as an error with the text `Cut at the output limit. Not run.`
-4. Ask again. The round counts toward the round limit. This allowance is separate from the one for a broken written call (C17).
+Rules since P05b: remove one line break after the opening tag and one before the closing tag, because the template adds them. Change nothing else: no `\r\n` conversion, no trimming. Do not decode `&lt;`, because the models of this family do not encode it, and a file may contain it. `parameters` is read as `arguments` in JSON. The end of a function is the last `</function>` before the next opening tag or the end of the block.
 
-## 6. Vexcoder's own memory
+### 4.4 Commands
 
-REF-04 4.6 limits each holder. This adds one check of the total: peak resident memory of a release build stays at or below 256 MiB for the ten-file run of REF-04 4.2, with this repository as the workspace. That is a planning value. Record the measured number in the P08a pull request and lower the limit to twice that number, never raise it without a decision.
+| | Program | Shell |
+| --- | --- | --- |
+| Call | `{"command": "cargo", "args": ["test", "--locked"]}` | `{"command": "cargo test 2>&1 \| tail", "shell": true}` |
+| Meaning | Starts the program. Every argument is passed on unchanged | One line for `sh -c`, or `cmd /C` on Windows |
 
-- Load the token vocabulary (about 29 MiB in the REF-04 receipts) once, through [default_encoder](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/token_count.rs#L17-L19).
-- Build the search index on the first `codebase_search` call and not at startup when the budget is compact. That tool is not advertised at or below 8,192 tokens (C5). The calls to move are in [facade.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L49) and [batch_mode.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L471) with [its copy](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L545).
-- Vexcoder does not limit the memory of commands it runs. The 5 GiB share covers them. Capture stays capped at [50 KiB](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/config.rs#L1).
+A text with a space and without `args` or `shell` is refused before anything starts, and the message shows both forms. Vexcoder never moves a text into a shell by itself. [shell_command_request](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/command.rs#L62) is the only shell helper.
 
-## 7. P08a as commits
+### 4.5 What the tools cost
 
-One pull request, seven commits, in this order. Each compiles and passes the gate. P00 lands first. Names marked * come from the prototype.
+**Run**, counted with the coder family's tokenizer and template:
 
-| # | Files | Do | Done when |
-| ---: | --- | --- | --- |
-| 1 | `src/util.rs`, `models/local-*.toml` | D5 and D3 | `plan_08_ipv6_loopback`: `http://[::1]:8080/v1`, `http://[fe80::1]:8080` and `http://[fd00::1]:8080` are local, `http://[2001:db8::1]:8080` is not. `plan_08_local_profiles`: both files load with no stop text |
-| 2 | `src/runtime/model_budget.rs`, `src/runtime.rs`, `src/config.rs`, `src/config/load/`, `Cargo.toml` | Sections 3.4 and 4, `context_tokens` and `VEX_CONTEXT_TOKENS` (2,048 or more, else a configuration error) | The unit tests of section 4 and `plan_08_host_scale` pass |
-| 3 | `src/api/client/mod.rs`, `src/api/client/tools.rs`, `src/api/logging.rs` | `budget()`*, `advertised_for_local`*, `COMPACT_SYSTEM_PROMPT`*, section 5 fields, `ContextExceeded`, `total_slots` | `plan_08_reasoning_limit` reads the JSON body for 0, 512 and 4,096 in both protocols. A non-local body is the same bytes as before |
-| 4 | `src/runtime/context.rs`, `src/app/facade.rs`, `src/batch_mode.rs` | Discovery before the first request on all three surfaces, startup notes, index on first use | One `/props` request per process and surface. The API uses the reported window (S4) |
-| 5 | `src/state/conversation/results.rs`*, `state.rs`, `history.rs` | `ResultStore`*, `local_result`*, `request_messages`* | Result cases of REF-04 4.9 |
-| 6 | `history.rs`, `send_message.rs` | `fit_history`* with the ratio, `CutNote`*, forced cut, refused prompt, D4, nudge answers (S2). Local calls to the old pruning, condensing and compaction go away | `plan_08_budget`, `plan_08_cut_call`, ten-file run: no request over the window |
-| 7 | `src/tools/operator/file_ops.rs`, `docs/src/configuration.md`, `docs/src/quick-start.md`, ADR-047 amendment | Reads through a 64 KiB buffer, documents, section 3.2 | A 300 MiB file read at line 5 adds less than 2 MiB. File map updated |
+| Tools sent | Tokens | Share of the 6,656 prompt tokens at 8,192 | First read at 24/s |
+| --- | ---: | ---: | ---: |
+| All 21 | 2,051 | 31% | 85 s |
+| 19, without the doubles | 1,866 | 28% | 78 s |
+| 19, with `additionalProperties: false` | 1,963 | 29% | 82 s |
+| 13, also without the Git tools | 1,510 | 23% | 63 s |
+| The compact set of REF-04 | 774 | 12% | 32 s |
 
-Change these parts of the prototype while porting:
+The compact set is open (O4). The list is fixed for a task: changing it would make the server read everything after it again, which costs more than a shorter list saves. Order and text of the list never change within a task.
 
-- `fit_history` compares plain counts. Use `ratio.apply(total)` in every comparison.
-- `fit_history` counts every message again for each request. Keep the count beside the message.
-- `budget()` passes `max_tokens` through `resolve_max_tokens`, which applies the old three-quarter rule. For local endpoints pass the requested value directly.
-- Mock streams return before the body is built, so a test with a mock cannot check fields. Use the scripted HTTP server of `contract_probe_budget.rs`.
+## 5. Consolidation accounting
 
-**`plan_08_cut_call`.** The server sends half of a `write_file` call and stops with the length reason. Assert: no file, one correction, and the second request holds no partial call. Then a complete smaller call runs once. In the second case the server cuts twice: the pulse fails with `incomplete_response` and no file exists. Both protocols.
+| Capability | Before | Now | Patch |
+| --- | --- | --- | --- |
+| Parsing of calls written as text | Two paths, one lost JSON in small parts | One | P05b |
+| Refusal of wrong arguments | Four places | One | P05b |
+| Lists of tool names | Eight | One classification. Names in `definitions` and in dispatch are held together by `plan_05_every_defined_tool_is_dispatched` | P05c |
+| Repetition guards | Two, with five variables | One, one counter, no copy of results | P05a |
+| Rules that shorten history | Message limit, condensing, compaction, overflow retry | One | P08a |
+| Places that name a call | Two, ingress and egress, with a counter for each request | One, no counter | Identity |
+| Shell helpers | One, in the TUI | One, in the runtime | P05a |
+| Outbound SSE writers | One | One | |
+| Dependencies | | None added. `uuid` 1.23.0 to 1.30.0 drops two indirect ones | |
 
-**`plan_06_one_model_request`.** The server reports four slots. Two API tasks start together. Assert: never two open model requests, both finish, and a task that waits for approval does not hold the permit.
+| Patch | Production lines, net |
+| --- | ---: |
+| P05b | -83 |
+| P08a and model switch | +86, +14 |
+| P05c | -60 |
+| P05d | +26 |
+| Identity | +47 |
+| D4 | +127 |
 
-## 8. Receipts from a real 16 GB host
+Lines without comments, blank lines and tests. P08a and D4 add lines because the old program did not discover a window, admit a request, keep room for the answer or ask again.
 
-These need hardware and a model, so an implementer cannot replace them with a mock. P08a does not merge without rows 1 to 4. This is the run that REF-04 section 17 already asks for, with the options of 3.2.
+## 6. Outstanding implementation
 
-| # | Run | Record | Pass |
-| ---: | --- | --- | --- |
-| 1 | Ten-file case at 8,192 | `timings.cache_n` and `timings.prompt_n` for each request | No refusal. Between cuts, `prompt_n` is below 1,500 |
-| 2 | Same run | Peak resident memory of Vexcoder and of the server, swap use before and after | Vexcoder within section 6. No growth in swap |
-| 3 | A reasoning model with `reasoning_budget = 0` | Generated tokens and visible text of three answers | No `empty_answer` |
-| 4 | An answer with two code blocks, `local-balanced` | The answer | Both blocks are complete |
-| 5 | Row 1 with the server's default options | Same as rows 1 and 2 | None. It shows what 3.2 saves |
+In this order. Each row is one pull request or commit with its own evidence and no new dependency. The eight `plan_00_` tests stay unchanged.
 
-The limit of 1,500 in row 1 is a planning value: one result of at most 832 tokens, the call and the template text. Use a model with ordinary attention for it. A model with sliding-window or recurrent layers can reuse a changed prompt only from a server checkpoint, so record such a model separately.
+| ID | Work | Issues |
+| --- | --- | --- |
+| **O1** | **Saved tasks and resume on the disk**, with the name of every call. Section 6.1 | #460, #453 |
+| **O2** | **Git worktrees and Git operations as part of the runtime.** Section 6.2 | #463, #464, #465, #467 |
+| **O3** | **GitHub operations that read back what they changed.** Section 6.2 | #463, #466, #468, #469, #474 |
+| O4 | Local model: reasoning level, IPv6 loopback, shorter tool list. Section 6.3 | |
+| O5 | One schema and the same events for the TUI, the local API and headless. Section 6.4 | #451, #457, #495 |
 
-Row 1 on a host with 32 GB or more checks D8. It is wanted, and it does not block P08a.
+### 6.1 Saved tasks and resume (O1)
 
-Write to each receipt: machine, system version, server revision, model file with size and SHA-256, full start command, and Vexcoder commit. If row 1 or 2 fails, change the window in 3.2 first and not the formulas in section 4.
+**Run** with the real program:
+
+| Finding | Result |
+| --- | --- |
+| A headless run that executed a command, then `-r` | No file was saved. `no saved tasks found`, exit code 1 |
+| A saved task, resumed headless | Only its ID is used. Objective, results, open questions, plan and next action are not sent, and nothing is written |
+| The same task, resumed in the TUI | All five are sent, both files are updated |
+| `vex exec -r` | The option is ignored without a message |
+
+**Source.** The TUI has two restore paths that differ, `src/app/pulse.rs` and `src/app/runtime_build.rs`. The local API saves and restores nothing. All three surfaces already share one document, `ConversationManager::task_doc`.
+
+**Source.** A call does not survive saving. [ToolInvocationSummary](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/task_document/task_state_bridge.rs#L290) keeps the step, the name and one word for the outcome. Restoring makes the name `restored-<step>` and empty arguments. The word comes from the text of the output, so an error that contains `cancel` is saved as cancelled.
+
+**Contract of a call.** One name, one set of arguments and one life, also after a restart.
+
+| Requirement | State |
+| --- | --- |
+| Named once, kept through arguments, approval, cancel, result and the local API | Built |
+| Older names are kept as they are | Built at egress. Nothing saves a name yet |
+| A saved and restored call has its name, arguments and status | **Open** |
+| The outcome is saved from the status, never from words | **Open** |
+| The provider's own ID is stored next to Vexcoder's name | **Open**, #453. Two fields, later two Rust types |
+| An interrupted Git or GitHub change is looked up before it is repeated | **Open**, 6.2 |
+
+**Do**, as REF-04 11 describes, with the formats that exist:
+
+1. One save and one restore function in the runtime layer. The TUI's two restore paths go away.
+2. Headless and API save the shared document at the start of a pulse, after each result and at the end. A task stopped in the middle can then go on.
+3. A call that started and has no result becomes an open question: check it before you repeat it.
+4. `exec` accepts `-r`. The run inside `pr-summary` saves nothing.
+5. `task_id` of the API becomes a file name. Accept only names that `is_filesystem_safe` accepts, refuse a task of another repository, and test `../x`.
+6. IDs are the time in milliseconds today, `task-<ms>`. Two programs can get the same one. New tasks get a UUID. Old names still load.
+
+### 6.2 Git worktrees and Git operations (O2), GitHub (O3)
+
+**Vexcoder is a Git-native coding CLI.** Git and GitHub are not an optional extension. A task belongs to a repository and a worktree that stay on the disk, and it can go on there with another model or another surface. The runtime API must know these objects itself and not through free text of a shell.
+
+**What exists. Source.**
+
+| Capability | State |
+| --- | --- |
+| `git_status`, `git_diff`, `git_log`, `git_show`, `git_add`, `git_commit` | Tools for the model, in `src/tools/operator/git_ops.rs` |
+| Worktrees with owner, lease, base commit, lock, repair and a release that refuses dirty, ignored or unintegrated work | `src/runtime/worktree_lease.rs`. Delegated tasks and team subtasks use it. **The main task does not** |
+| GitHub account, host and repository check through the user's own `gh` | `src/git/admission.rs`. Read only, used by `vex doctor` |
+| Issues, pull requests, checks, workflow logs, push | **None** |
+
+**Rules for every new Git or GitHub operation**
+
+1. It is a built-in tool: a definition, one row in `tool_kind`, arguments checked by `check_arguments`, permission through the approval path that exists. No second Git runner, approval engine or history.
+2. Git runs through `git::run`, GitHub through the installed `gh` and `src/git/admission.rs`. Vexcoder stores no token.
+3. Reads are `GitRead`. Commit, push and every change on GitHub ask first.
+4. **An operation with an unknown outcome is never repeated by itself.** After an interrupted commit, compare `HEAD` with the recorded base. After a push, `git ls-remote`. After a GitHub change, read the object. Then record what was found.
+5. Results are short and typed: number, state, URL, commit. Logs of workflows are read from the end and limited like any result.
+
+| Step | Contents | Issues |
+| ---: | --- | --- |
+| 1 | Branch, switch, restore, stash list, blame, merge base, fetch, push. Conflict state in `git_status` | #465, #467, P13 |
+| 2 | The main task records repository, worktree, branch and base commit in the fields that exist and are empty today, `worktree_path` and `branch_name` | #464, P14 |
+| 3 | Read issues, pull requests, reviews, checks and workflow logs | #466, #468, P15 |
+| 4 | Create and update a pull request, comment, run failed jobs again | #468, P15 |
+| 5 | From an issue to a pull request: read, plan, change, verify, commit, push, open, read checks, correct | #469, #474 |
+
+| Kind of task | Worktree |
+| --- | --- |
+| Interactive | The user's own. It is never moved, cleaned or replaced |
+| Work on an issue without a user | A managed one, from `WorktreeLeaseManager` |
+| Delegated and team tasks | As today |
+| Resumed | The one it had. If it is gone or its branch has changed, say so and ask. Never create a new one silently |
+
+### 6.3 Local model (O4)
+
+Also here: the IPv6 loopback address counts as local, and at 8,192 a shorter tool list is sent, section 4.5.
+
+**Reasoning.** `medium` is a common default and not a standard. One widely used open model family falls back to it in its own template, others use a different level or have none.
+
+**Run**, one bug fix with `edit_file`:
+
+| Request | Reasoning tokens | Total | Result |
+| --- | ---: | ---: | --- |
+| 20B, `low` | 15 | 113 | Correct call |
+| 20B, `medium` | 145 | 243 | Correct call |
+| 20B, `high` | 203 | 229 | A call |
+| 20B, no field | 145 | 243 | Same as `medium` |
+| 20B, `medium`, limit 60 | 60 | 158 | Correct call. The limit holds |
+| 20B, `xhigh` | | | HTTP 400, with the list of known levels |
+
+1. Replace `reasoning_budget: u32` in the profile with `reasoning: Reasoning`, an enum with `Off`, `Low`, `Medium` and `High`. The default is `Medium`. A profile that still has `reasoning_budget` loads: 0 gives `Medium`, any other number gives `Medium` with that limit. Remove the old field from the four shipped profiles.
+2. `/props` gives `chat_template_caps.reasoning_effort_levels`. Send an effort only if it is in the list. If the list is empty or missing, send no effort. The limit is sent either way.
+3. `Off` sends `reasoning_effort: "none"`, which the server accepts for every template, and a limit of 0.
+4. The limit exists so that reasoning cannot use the whole output. At most half of `budget.output`.
+5. Add `reasoning_budget_tokens` to the names that [logging.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/logging.rs#L90-L100) reports.
+6. The server counts reasoning, call and answer in one number. Report one number. Do not guess a split.
+
+### 6.4 Equal events on all surfaces (O5)
+
+One scripted stream per row, both protocols, read by all three surfaces. Compare the events after removing times, durations and generated IDs. Do not compare what a surface draws.
+
+Rows: one call, two calls in one answer, refused arguments, a denied call, a cut call that succeeds on the second try, a repeated round, a cancel before and after a result, an early end, `context_too_small`. Equal means: same calls with the same arguments, same results, same changed files, same outcome, same exit status for headless. Put the test into `tests/runtime_integration.rs` (REF-04 12, P20).
+
+## 7. Deferred findings
+
+Not part of the work above. Do not open one of these because another task comes close to it.
+
+| Finding | Decision | Issue |
+| --- | --- | --- |
+| Where tasks and worktrees live | `.vex/state` and `VEX_STATE_DIR` stay as they are. Research below | #463 |
+| Rust types for the two kinds of call ID | With O1, not alone | #453 |
+| An approval of the local API that is not delivered | Separate contract | #459 |
+| Updates to a surface that are lost | Separate contract | #458 |
+| Drawing and scrollback of the TUI | Needs O5 first | #449 |
+| Contract checks in CI | After O5 | #455 |
+| A cut call that worked the second time is not shown in headless output | With O5 | #495 |
+| Features only for headless | Not now. It stays the test and measuring surface | |
+| More MCP features | Frozen | |
+
+**Where should tasks and worktrees live?** Two widely used coding agents were read at fixed commits, [named in the pull request](https://github.com/aistar-au/vexcoder/pull/498).
+
+| Question | Agent A | Agent B | Vexcoder today |
+| --- | --- | --- | --- |
+| Identity | Session UUID | Session ID in a database | `task-<ms>`. Leases have UUIDs |
+| Where | Sessions and worktrees in **two separate roots** in the user's home | A database, and a separate root for worktrees | `<worktree>/.vex/state`, or `VEX_STATE_DIR` |
+| Creation | `git worktree add --detach`, only when asked for | `git worktree add`, by strategy | Leases use `git worktree add` with a lock |
+| Ownership | A file in Git's own folder for the worktree names the session | A table. No strategy means that the user owns it | Lease file with owner, lease and base commit |
+| Resume | Opens the recorded folder. Never creates another worktree | Session keeps its folder | TUI only, without a worktree |
+| What is stored | Every event | Messages and parts | Summary, finished pulses, working set |
+| Two users of one task | A second owner is refused | A claim that is written first | Leases only |
+| After a crash | The recorded events | The claim and a counter of attempts | Pulse is lost. O1 |
+| Removal | Refused for changed or ignored files | Changed ones need force. The session stays | Refused for changed, ignored or unintegrated work |
+| Other machine, moved folder | Not supported | Project ID from the origin address | `repair` for leases |
+| Repository identity | Git's common folder | Origin address, then first commit | Path only |
+| Settings | Root for worktrees | Root for worktrees | `VEX_STATE_DIR` |
+
+**Result.** In both, the session ID is the identity and the worktree is a resource that is bound to it. Neither puts the session and its worktree into one folder named after the ID. Separate roots mean that removing a worktree cannot remove the record of the task.
+
+**Recommendation, not decided:** keep `.vex/state` as the default and `VEX_STATE_DIR` as it is. When O1 is done, add the repository's identity to saved tasks. Only then can one folder outside the repositories hold the tasks of many of them. The lease manager stays the owner of worktrees.
+
+## 8. Acceptance evidence
+
+| Evidence | Result | Kind |
+| --- | --- | --- |
+| Rust tests | 963 pass. One fails in the build container only | Fixed input |
+| `cases.py` over HTTP | 50 of 50 | Fixed input |
+| Streams ended at every byte, both protocols | 1,335 positions, no early run, no false success | Fixed input |
+| `budget.py`, windows from 4,096 to 131,072 | 32 of 32 | Fixed input |
+| `cut_call.py`, with the local API | 34 of 34 | Fixed input |
+| Fixed history against the budget, live model | Section 3.1 | Live model |
+
+[All results and the commands](../tests/fixtures/runtime_contract/ingress/README.md)
+
+### 8.1 Not known
+
+- Speed, memory and swap on a Mac. The [guide](../docs/src/macos-16gb.md) has the commands. Record machine, system, start command, model file with SHA-256 and commit.
+- The pruned 25B file. Its size is an estimate, and its calls were not tested. The unpruned 30B model of the same family was, and it is too large to be comfortable on 16 GB.
+- Correct calls over a long session with many files.
+- The TUI with a live model. Tests cover it with scripted answers.
+
+### 8.2 Done when
+
+1. Every request fits its window without a setting. History is cut only when it must be.
+2. No ended connection and no cut answer is reported as a completed pulse.
+3. No recorded result is lost, and no operation with an unknown outcome is repeated by itself.
+4. No call runs that is quoted, in reasoning, cut, unknown or not valid.
+5. The same call has the same record in every form, and the same events on every surface.
+6. A task goes on in its worktree, on every surface, with any model.
+7. Git and GitHub operations use the same registry, permission and history as every other tool.
+8. Every replaced path is gone from `src/`. No new dependency.
+9. The commands of the Mac guide were run on a 16 GB host.
 
 ## 9. Sources
 
-Links to the props server stay in the pull request body, because the naming gate excludes that project's name.
+Links to the props server and to model pages stay in the pull request body, because the naming gate excludes those names. Paths are at the pin.
 
 | Claim | Source | Kind |
 | --- | --- | --- |
+| Automatic window without a graphics processor uses total memory minus 1,024 MiB | `common/fit.cpp` L443-456 | Source, run |
 | Four slots and a shared pool when the number is automatic | `tools/server/server.cpp` L156-160 and upstream issue 17989 | Source, report |
 | A shared pool gives every slot the whole window | `n_ctx_seq` in the context source, L467-471 | Source |
-| 8,192 MiB of host memory for old prompts, and it is optional | `common/common.h` L688, `common/arg.cpp` L1759-1767 | Source |
-| That limit was not strict before July 7, 2026 | Upstream pull request 25070 | Report |
-| The cache is allocated for the whole window at load | The cache source, L263-264 | Source |
-| Reasoning limit per request, both protocols | `tools/server/server-common.cpp` L1740-1751, `tools/server/server-chat.cpp` L660-666 | Source |
+| 8,192 MiB for old prompts, and it is optional | `common/common.h` L688, `common/arg.cpp` L1759-1767 | Source |
+| The cache is allocated for the whole window at load | The cache source, L263-264 | Source, run |
+| Which weight formats are rearranged | `ggml/src/ggml-cpu/repack.cpp` L4978-5149. The doubled memory is also upstream issue 19578, closed without an answer | Source, run, report |
+| Work of layers on the CPU can still go to a graphics processor | `ggml/src/ggml-backend.cpp` L1436-1443, `--no-op-offload` | Source |
+| Reasoning levels are read from the template and an unknown one is refused | `/props`, `chat_template_caps` | Source, run |
+| Reasoning limit per request, both protocols | `tools/server/server-common.cpp` L1740-1751, `tools/server/server-chat.cpp` L660-666 | Source, run |
 | A text field with a number in it falls back to its default | `tools/server/server-common.h` L46-58 | Source |
 | A stop text ends with the normal reason | `tools/server/server-task.cpp` L385 and L467 | Source |
 | Refusal is HTTP 400 with both numbers under `error` | `tools/server/server-common.cpp` L133-136, `tools/server/server-task.cpp` L1640-1648 | Source |
-| Graphics memory is about 75 percent of a Mac's memory, 11.8 GB on one 16 GB machine | User guides. The system vendor publishes no figure | Report |
+| Text parameters are read as text by schema | `common/chat-auto-parser-generator.cpp` L390-399 | Source |
+| Schema keywords that the server reads | `common/json-schema.cpp` L149-330 | Source |
+| Frames, line ends and comments of an event stream | The HTML standard, section "Server-sent events" | Standard |
+| Schema language | JSON Schema, Draft 2020-12 | Standard |
+| Channels, recipients and the call mark of the 20B model | `docs/format.md` of its format repository at `abd677f7ac962629c808197caa1feb9e3e95d2b0`, L195-222 and L397-402 | Source |
+
+**Run setup.** Props server built from the pin. Models from a public container registry, SHA-256 checked: the 20B 4-bit file `10fe673d…`, the 8B 4-bit file `120307ba…`, and the 30B coder 4-bit file `2841aa31…`, which was converted here to 3 bits (`Q3_K_S`, 3.48 bits per weight). Options as in 2.2, `--ctx-size 8192`.
