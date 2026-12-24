@@ -23,6 +23,7 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `3d71415` | survey, chat and messages, seed 3 | Failed: context management |
 | `3d71415` | same, correct, edit and broken, chat and messages, seed 3 | Passed, 8 of 8 |
 | `3d71415` | fix and correct, chat and messages, seeds 4 and 5 | Passed, 8 of 8 |
+| `3d71415` with 24 rounds | fix, chat and messages, and survey messages, seed 3 | Passed, 3 of 3 |
 
 ## `3d71415`, seeds 1 and 2
 
@@ -70,3 +71,19 @@ These runs ask whether the limit of 12 rounds matters beyond seed 3. The plan wa
 | correct 5 | 9, 9 | 10, 10 | 6,204, 6,523 | 4, 5 | 548, 523 |
 
 With 12 rounds and five seeds, fix passed 9 of 10 runs and correct 10 of 10. All runs of this program together: 41 of 44, and 20 of 22 cases.
+
+## `3d71415` with 24 rounds, seed 3
+
+Folder: `3d71415-rounds-24-machine-3`. The program is the same. A script sets `VEX_MAX_TOOL_ROUNDS=24`, because the recorder removes such variables. The folder path was the same as in the runs with 12 rounds, because paths are part of the test output. The runs with 12 rounds stay in `3d71415-machine-3`.
+
+| Run | 12 rounds | 24 rounds | Rounds used of 24 | Equal requests from the start |
+|---|---|---|---|---|
+| fix messages 3 | Failed, 836 s | Passed, 947 s | 13 | 12 of 12, an exact pair |
+| survey messages 3 | Failed, 761 s | Passed, 1,088 s | 17 | 12 of 12, an exact pair |
+| fix chat 3 | Passed | Passed, 904 s | 11 | 6, not an exact pair |
+
+Requests are compared after the random ids of the calls are replaced by their order.
+
+- In the two exact pairs only the limit is different, so the limit decided the result.
+- survey messages 3 passes because it reads again. Rounds 11 to 17 repeat calls whose results had been removed from the prompt. More rounds do not change that removal.
+- The runs of fix chat 3 part at request 7. The test output says `Ran 12 tests in 0.003s` in one and `0.002s` in the other. The same seed, program and path do not give the same run once a test duration is in the prompt. A single result of fix or correct carries that chance.
