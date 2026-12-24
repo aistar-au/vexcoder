@@ -107,7 +107,7 @@ impl ConversationManager {
             }
 
             let retry = cut_call.as_ref().filter(|cut| cut.round + 1 == rounds);
-            let wanted_output = retry.map_or(0, |cut| cut.limit * 2);
+            let wanted_output = cut_call.as_ref().map_or(0, CutCall::wanted_output);
             let (mut stream, counted_prompt, reply_limit) = loop {
                 let admitted = match self.admit_request(turn_user_anchor_index, wanted_output) {
                     Ok(admitted) => admitted,
@@ -430,6 +430,9 @@ impl ConversationManager {
                     turn_tokens,
                 );
                 anyhow::bail!(message);
+            }
+            if let Some(cut) = &mut cut_call {
+                cut.close_when_complete(&tool_use_blocks);
             }
             let assistant_text_for_history = assistant_text.clone();
             let use_structured_round = use_structured_tool_protocol

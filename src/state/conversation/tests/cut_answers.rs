@@ -166,15 +166,20 @@ async fn plan_08_cut_call_is_asked_for_once_more() -> Result<()> {
         let answers = vec![
             write(cut, "max_tokens"),
             write(cut, "max_tokens"),
+            write(cut, "max_tokens"),
+            write(whole, "tool_use"),
             done.clone(),
         ];
-        let (dir, _, outcome) = run(answers).await?;
+        let (dir, mut manager, outcome) = run(answers).await?;
         let error = outcome.expect_err("the second cut ends the pulse");
         assert!(
             error.to_string().starts_with("incomplete_tool_call"),
             "{error}"
         );
         assert!(!dir.path().join("a.txt").exists());
+        // The next pulse starts without the earlier cut.
+        manager.send_message("Write a.txt".into(), None).await?;
+        assert_eq!(std::fs::read_to_string(dir.path().join("a.txt"))?, "new");
     }
     Ok(())
 }
