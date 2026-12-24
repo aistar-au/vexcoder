@@ -47,6 +47,7 @@ These keys are read by the current runtime from config files:
 | `model_profile` | Path to a repo-tracked profile under `models/` | default profile for the selected API backend |
 | `max_project_instructions_tokens` | Project instructions token budget | `4096` |
 | `max_memory_tokens` | Notes token budget | `2048` |
+| `context_tokens` | Upper limit for the model's window, 2048 or more. A smaller window reported by the server applies | unset |
 | `sandbox` | Command sandbox driver: `passthrough`, `macos-exec`, `container`, or `bubblewrap` | `passthrough` |
 | `sandbox_profile` | Sandbox profile path, container image name, or extra bubblewrap arguments | unset |
 | `sandbox_require` | Abort startup instead of falling back to passthrough when the sandbox probe fails | `false` |
@@ -467,14 +468,36 @@ Controls startup fallback when the selected sandbox probe fails.
 - When `false`, startup emits a warning and falls back to `passthrough`.
 - When `true`, startup aborts instead of running without containment.
 
+### `VEX_CONTEXT_TOKENS`
+
+Upper limit for the model's window, in tokens. Not needed in normal use: a local
+server reports the window of one request, and VexCoder uses that number at any
+size. The setting can lower the reported window and never raises it. A value that
+is not a number, or below 2048, stops the start with an error.
+
+Without a report and without this setting VexCoder assumes 8,192 tokens for a
+local server and 131,072 for other endpoints. If the server refuses a prompt and
+names its window, that number is used from then on.
+
+| Window | Kept for the answer | Longest prompt |
+| ---: | ---: | ---: |
+| 4,096 | 512 | 3,328 |
+| 8,192 | 1,024 | 6,656 |
+| 16,384 | 2,048 | 13,312 |
+| 32,768 | 4,096 | 26,624 |
+| 65,536 | 4,096 | 57,344 |
+| 131,072 | 4,096 | 118,784 |
+
+The table is calculated for a profile that asks for 4,096 tokens. The rest is a
+margin of one sixteenth. History is removed only when the prompt would be longer,
+oldest exchanges first. The current question, the newest exchange and a list of
+the changes already made stay. If those do not fit, nothing is sent and the pulse
+fails with `context_too_small`.
+
 ### `VEX_MAX_TOKENS`
 
-Upper bound override for the per-pulse generation budget. When set, the value
-is treated as the maximum `max_tokens` for a single pulse. The runtime also
-polls the local inference server's context size at startup and derives an
-effective ceiling of 75% of `n_ctx`; the actual `max_tokens` sent is
-`min(VEX_MAX_TOKENS, n_ctx × 0.75)`. When not set, the model profile's
-`max_tokens` value serves as the default, still bounded by the server cap.
+Longest answer that is asked for, instead of the model profile's `max_tokens`. The
+value that is sent is smaller when the window has less room left.
 The runtime also derives per-file read limits and search result budgets from
 the effective token budget when explicit overrides are not set.
 
@@ -546,13 +569,6 @@ the embedding endpoint when required; the runtime does not fall back to
 ### `VEX_EMBEDDING_BATCH_SIZE`
 
 Number of texts sent per embedding API call. Default: `32`.
-
-### `VEX_HISTORY_KEEP_TURNS`
-
-Number of recent conversation pulses kept at full fidelity. Older pulses are
-condensed: tool results keep their first 5 lines plus a
-`(N more lines)` indicator, keeping the conversation within the context
-budget without losing the thread of earlier work. Default: `10`.
 
 ### `VEX_MCP_TIMEOUT`
 

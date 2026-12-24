@@ -7,6 +7,8 @@ use crate::runtime::backend::{
     ModelBackend, ModelBackendKind, ModelProtocol, SignalStream, ToolCallMode, ToolPolicy,
 };
 use crate::runtime::multiplex_prefix::{SharedPrefix, ToolDescriptor};
+use crate::runtime::token_budget::{ContextExceeded, LOCAL_WINDOW, ModelBudget, REMOTE_WINDOW};
+use crate::runtime::token_count::token_count;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::util::{
     is_local_endpoint_url, preferred_loopback_url_for_local_endpoint,
@@ -293,6 +295,7 @@ pub struct ApiClient {
     temperature: f32,
     top_p: f32,
     max_tokens: u32,
+    context_tokens: Option<usize>,
     stop_sequences: Vec<String>,
     reasoning_budget: u32,
 
@@ -339,6 +342,7 @@ impl ApiClient {
             temperature: config.model_profile.temperature,
             top_p: config.model_profile.top_p,
             max_tokens: config.model_profile.max_tokens,
+            context_tokens: config.context_tokens,
             stop_sequences: config.model_profile.stop_sequences.clone(),
             reasoning_budget: config.model_profile.reasoning_budget,
             project_instructions: None,
@@ -371,6 +375,7 @@ impl ApiClient {
             temperature: 0.3,
             top_p: 1.0,
             max_tokens: 4096,
+            context_tokens: None,
             stop_sequences: Vec::new(),
             reasoning_budget: 0,
             project_instructions: None,
@@ -435,11 +440,41 @@ impl ApiClient {
             .clone()
     }
 
-    pub fn context_window_tokens(&self) -> usize {
-        self.server_info()
-            .map(|i| i.n_ctx as usize)
-            .filter(|&n| n > 0)
-            .unwrap_or(8192)
+    /// The largest answer that is asked for: `VEX_MAX_TOKENS` or the profile.
+    fn requested_output(&self) -> usize {
+        let setting = std::env::var("VEX_MAX_TOKENS").ok();
+        let setting = setting.and_then(|value| value.trim().parse::<u32>().ok());
+        setting.unwrap_or(self.max_tokens).max(128) as usize
+    }
+
+    pub fn budget(&self) -> ModelBudget {
+        let assumed = match self.is_local_endpoint() {
+            true => LOCAL_WINDOW,
+            false => REMOTE_WINDOW,
+        };
+        ModelBudget::resolve(
+            self.server_info().map_or(0, |info| info.n_ctx as usize),
+            self.context_tokens,
+            assumed,
+            self.requested_output(),
+        )
+    }
+
+    /// The server named its window when it refused a prompt.
+    pub(crate) fn learn_window(&self, n_ctx: u32) {
+        let mut info = self.server_info().unwrap_or_default();
+        info.n_ctx = n_ctx;
+        self.set_server_info(info);
+    }
+
+    /// Local count of what every request carries besides the history.
+    pub(crate) fn fixed_prompt_tokens(&self) -> usize {
+        let tools = match self.supports_structured_tool_protocol() {
+            true => tool_definitions_for_policy(self.tool_policy, &self.extra_tool_definitions)
+                .to_string(),
+            false => String::new(),
+        };
+        token_count(&self.system_prompt()) + token_count(&tools)
     }
 
     pub fn with_project_instructions(mut self, instructions: Option<String>) -> Self {
@@ -602,6 +637,16 @@ impl ApiClient {
     }
 
     pub async fn create_stream(&self, messages: &[ApiMessage]) -> Result<SignalStream> {
+        self.create_stream_after(messages, 0).await
+    }
+
+    /// `prompt_tokens` is the length of the whole prompt. The answer may use the room that is
+    /// left.
+    pub(crate) async fn create_stream_after(
+        &self,
+        messages: &[ApiMessage],
+        prompt_tokens: usize,
+    ) -> Result<SignalStream> {
         #[cfg(test)]
         {
             if let Some(producer) = &self.mock_stream_producer {
@@ -610,8 +655,9 @@ impl ApiClient {
         }
 
         let request_url = self.request_url();
-        let server_n_ctx = self.server_info().map(|si| si.n_ctx).unwrap_or(0);
-        let max_tokens = resolve_max_tokens(self.max_tokens, server_n_ctx);
+        let max_tokens = self
+            .budget()
+            .reply_limit(prompt_tokens, self.requested_output());
         let api_protocol = self.api_protocol();
         let model = self.model_name();
         let system_prompt = self.system_prompt();
@@ -787,7 +833,7 @@ impl ApiClient {
                 gen_ai_operation_name(api_protocol),
             ),
             KeyValue::new(semconv::GEN_AI_REQUEST_MODEL, model.clone()),
-            KeyValue::new(semconv::GEN_AI_REQUEST_MAX_TOKENS, i64::from(max_tokens)),
+            KeyValue::new(semconv::GEN_AI_REQUEST_MAX_TOKENS, max_tokens as i64),
             KeyValue::new(semconv::GEN_AI_REQUEST_TEMPERATURE, self.temperature as f64),
             KeyValue::new(semconv::GEN_AI_REQUEST_TOP_P, self.top_p as f64),
             KeyValue::new(semconv::GEN_AI_SYSTEM, gen_ai_system_name(api_protocol)),
@@ -995,6 +1041,12 @@ pub(crate) fn map_api_status_error(
         );
     }
 
+    if let Some(exceeded) = ContextExceeded::from_body(body) {
+        return anyhow::Error::new(exceeded).context(format!(
+            "API endpoint '{request_url}' refused the prompt: {exceeded}"
+        ));
+    }
+
     if is_context_overflow(body) {
         let ctx_hint = if is_local {
             "\n  The conversation has exceeded the server's context window. \
@@ -1042,6 +1094,11 @@ pub(crate) fn map_api_status_error(
     )
 }
 
+/// The server read the prompt and found it too long. Nothing was generated.
+pub(crate) fn is_context_refusal(error: &anyhow::Error) -> bool {
+    error.is::<ContextExceeded>() || is_context_overflow(&error.to_string())
+}
+
 pub fn is_context_overflow(body: &str) -> bool {
     let lower = body.to_ascii_lowercase();
     lower.contains("exceeds the available context size")
@@ -1055,29 +1112,6 @@ fn local_plain_http_hint(request_url: &str) -> String {
     preferred_plain_http_url_for_local_endpoint(request_url)
         .map(|http_url| format!(" Try '{}'.", http_url))
         .unwrap_or_default()
-}
-
-fn resolve_max_tokens(default_max_tokens: u32, server_n_ctx: u32) -> u32 {
-    let base = if let Some(value) = std::env::var("VEX_MAX_TOKENS")
-        .ok()
-        .and_then(|v| v.trim().parse::<u32>().ok())
-    {
-        value
-    } else {
-        default_max_tokens
-    };
-
-    let ceiling = if server_n_ctx > 0 {
-        ((server_n_ctx as u64 * 3) / 4).min(u32::MAX as u64) as u32
-    } else {
-        16384
-    };
-
-    if ceiling < 128 {
-        base.min(ceiling)
-    } else {
-        base.clamp(128, ceiling)
-    }
 }
 
 fn model_protocol_to_api_protocol(protocol: ModelProtocol) -> ApiProtocol {

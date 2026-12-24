@@ -16,9 +16,8 @@ mod test_support {
             }
         }
         pub async fn lock(&self) -> EnvLockGuard<'_> {
-            EnvLockGuard {
-                _guard: self.0.lock().await,
-            }
+            let _guard = self.0.lock().await;
+            EnvLockGuard { _guard }
         }
     }
     pub struct EnvLockGuard<'a> {
@@ -51,6 +50,7 @@ fn make_local_config(temp: &std::path::Path) -> Config {
         model_profile: ModelProfile::default_for_backend(ModelBackendKind::LocalRuntime),
         max_project_instructions_tokens: 4096,
         max_memory_tokens: 2048,
+        context_tokens: None,
         sandbox: vexcoder::runtime::SandboxConfig::default(),
         model_headers: HeaderMap::new(),
         mcp_servers: Vec::new(),

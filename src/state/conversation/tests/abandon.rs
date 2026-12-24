@@ -239,11 +239,14 @@ fn plan_05_question_stays_when_history_is_shortened() {
         manager
             .api_messages
             .push(message("user", format!("result {index}")));
-        anchor = manager.prune_message_history_preserving(14, anchor);
-        assert!(manager.api_messages.len() <= 14);
+        if index % 5 == 4 {
+            put_under_pressure(&mut manager);
+        }
+        anchor = manager.admit_request(anchor).unwrap().question;
         assert!(
-            matches!(&manager.api_messages[anchor].content, Content::Text(t) if t == "question")
+            matches!(&manager.api_messages[anchor].content, Content::Text(t) if t.starts_with("question"))
         );
         assert_eq!(manager.api_messages[anchor + 1].role, "assistant");
     }
+    assert!(manager.api_messages.len() < 43, "something was removed");
 }

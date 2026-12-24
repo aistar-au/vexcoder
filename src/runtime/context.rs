@@ -242,7 +242,7 @@ impl RuntimeContext {
     }
 
     pub fn set_model_name(&self, name: String) -> Result<(), &'static str> {
-        let conversation = self
+        let mut conversation = self
             .conversation
             .try_lock()
             .map_err(|_| "model switch unavailable while runtime state is busy")?;

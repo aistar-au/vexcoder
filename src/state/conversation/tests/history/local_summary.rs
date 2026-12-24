@@ -1,7 +1,16 @@
 use super::*;
 
+fn always_compact() -> crate::config::CompactionConfig {
+    crate::config::CompactionConfig {
+        enabled: true,
+        threshold_percent: 0,
+        keep_recent_turns: 1,
+        summary_max_tokens: 384,
+    }
+}
+
 #[tokio::test]
-async fn local_endpoint_second_large_turn_uses_proactive_summary_by_default() -> Result<()> {
+async fn local_endpoint_second_large_turn_uses_a_summary_when_compaction_is_on() -> Result<()> {
     let calls = Arc::new(std::sync::Mutex::new(0));
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
     let client = ApiClient::new_mock(Arc::new(CaptureMessagesThenSuccessProducer {
@@ -9,7 +18,7 @@ async fn local_endpoint_second_large_turn_uses_proactive_summary_by_default() ->
         seen: Arc::clone(&seen),
     }));
     client.set_server_info(crate::api::client::ServerInfo {
-        n_ctx: 1024,
+        n_ctx: 16_384,
         ..Default::default()
     });
     let mut mock_tool_responses = HashMap::new();
@@ -17,7 +26,8 @@ async fn local_endpoint_second_large_turn_uses_proactive_summary_by_default() ->
         "nightly.yml".to_string(),
         "nightly workflow body".to_string(),
     );
-    let mut manager = ConversationManager::new_mock(client, mock_tool_responses);
+    let mut manager = ConversationManager::new_mock(client, mock_tool_responses)
+        .with_compaction_config(always_compact());
     manager.api_messages = vec![
         ApiMessage {
             role: "user".to_string(),
@@ -65,7 +75,7 @@ async fn local_endpoint_second_large_turn_uses_proactive_summary_by_default() ->
 }
 
 #[tokio::test]
-async fn local_endpoint_second_turn_compacts_even_below_token_threshold() -> Result<()> {
+async fn local_endpoint_second_turn_keeps_history_that_fits() -> Result<()> {
     let calls = Arc::new(std::sync::Mutex::new(0));
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
     let client = ApiClient::new_mock(Arc::new(CaptureMessagesThenSuccessProducer {
@@ -107,17 +117,10 @@ async fn local_endpoint_second_turn_compacts_even_below_token_threshold() -> Res
 
     assert_eq!(result, "done");
     let seen = seen.lock().unwrap().clone();
-    assert_eq!(
-        seen.len(),
-        1,
-        "local second-turn handoff should compact even below the nominal token threshold"
-    );
-    let Content::Text(text) = &seen[0].content else {
-        panic!("expected compacted current prompt as text message");
-    };
-    assert!(text.contains("[conversation summary]"));
-    assert!(text.contains("[current request]"));
-    assert!(text.contains(".github/workflows/nightly.yml"));
+    assert_eq!(seen.len(), 3, "history that fits is not touched");
+    let texts: Vec<String> = seen.iter().map(|m| format!("{:?}", m.content)).collect();
+    assert!(texts[0].contains("release.yml") && texts[1].contains("release summary"));
+    assert!(texts[2].contains("nightly.yml") && !texts[2].contains("[conversation summary]"));
     Ok(())
 }
 
@@ -138,7 +141,8 @@ async fn local_second_turn_summary_omits_prior_tool_result_headers() -> Result<(
         "nightly.yml".to_string(),
         "nightly workflow body".to_string(),
     );
-    let mut manager = ConversationManager::new_mock(client, mock_tool_responses);
+    let mut manager = ConversationManager::new_mock(client, mock_tool_responses)
+        .with_compaction_config(always_compact());
     manager.api_messages = vec![
         ApiMessage {
             role: "user".to_string(),
@@ -211,7 +215,8 @@ async fn local_second_turn_summary_reuses_prior_current_request_line() -> Result
         "nightly.yml".to_string(),
         "nightly workflow body".to_string(),
     );
-    let mut manager = ConversationManager::new_mock(client, mock_tool_responses);
+    let mut manager = ConversationManager::new_mock(client, mock_tool_responses)
+        .with_compaction_config(always_compact());
     manager.api_messages = vec![
         ApiMessage {
             role: "user".to_string(),

@@ -108,6 +108,7 @@ fn native_protocol_overrides_configured_for_bare_base_url() {
         temperature: 0.3,
         top_p: 1.0,
         max_tokens: 4096,
+        context_tokens: None,
         stop_sequences: Vec::new(),
         reasoning_budget: 0,
         project_instructions: None,

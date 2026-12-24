@@ -8,9 +8,11 @@ A scripted model server sends fixed streams to the real program. The command of 
 | --- | --- |
 | `cases.py` | 47 cases for both protocols. `cuts` ends a stream at every byte. `long` checks long pulses |
 | `fallback.py` | Streams that stop early, and a question that is too long. Prints, does not judge |
+| `budget.py` | 32 window cases for both protocols: windows from 4,096 to 131,072, no reported window, refusals, settings |
 | `results-p00.txt` | P00. **The failures are the defects of the specification, section 1.1** |
 | `results-p05a.txt` | The same runs with P05a. Four cases still fail |
 | `results-p05b.txt` | With P05b. All 47 cases pass |
+| `results-p08a.txt` | With P08a, all suites. Also `budget.py` with P05b |
 | `SHA256SUMS` | Checksums |
 
 ## Run
@@ -21,6 +23,7 @@ VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cases.py
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cases.py long
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cases.py cuts
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/fallback.py
+VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/budget.py
 ```
 
 Needs Python 3.9 or later, Git and `sh`. Exit code 1 means that a case failed. The program runs in temporary folders with approvals switched off, and the only commands are `echo`, `date` and `cat`.
@@ -30,6 +33,14 @@ Needs Python 3.9 or later, Git and `sh`. Exit code 1 means that a case failed. T
 - A case that fails stays here. The contract decides what is correct, not the parser.
 - `runs 1 of 0` means: ran once, should not run.
 - Values between tags have no type, so the tool's schema gives them one. JSON keeps its types, also when the model wrote it as text.
+
+## Window cases
+
+`budget.py` plays a server that counts four characters as one token, so the token numbers are not those of a real model. Each case runs 11 tool calls with long results and then an answer.
+
+- `start unchanged 9 of 11` means: 9 of 11 follow-up requests began with the whole request before them, so a server can reuse its cache.
+- Every request must hold the question, no refused request is sent again, and prompt plus answer must fit the window.
+- At 4,096, and at about 5,000 without a reported window, the instructions and the tools leave too little room. The pulse must fail with `context_too_small`, exit code 1 and no second try of the same prompt.
 
 ## A defect that only these cases found
 

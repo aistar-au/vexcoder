@@ -1,0 +1,145 @@
+Program: P08a, SHA-256 a49d38e8f19458e7532ec7211fb1ab983ee1ac8c65927b7163f4a14484585a7e
+
+== corpus
+ok   chat     one native call                  runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     two calls, equal arguments       runs 2 of 2, Completed, expected Completed, requests 2
+ok   chat     native then same as text         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     text then same as native         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     tagged text only                 runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     reasoning only                   runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     code block                       runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     inline code                      runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     bare JSON                        runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     full call, reason length         runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     full call, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages one native call                  runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages two calls, equal arguments       runs 2 of 2, Completed, expected Completed, requests 2
+ok   messages native then same as text         runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages text then same as native         runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages tagged text only                 runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages reasoning only                   runs 0 of 0, Completed, expected Completed, requests 1
+ok   messages code block                       runs 0 of 0, Completed, expected Completed, requests 1
+ok   messages full call, reason length         runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages full call, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     finish reason, no [DONE]         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     full call, then half a frame     runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     half arguments, connection ends  runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     text only, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     nothing, connection ends         runs 0 of 0, Failed, expected Failed, requests 2
+ok   messages block not closed, ends           runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages text only, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     same ID, same arguments          runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages same ID, same arguments          runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     same ID, other arguments         runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages same ID, other arguments         runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     command is a number              runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     extra field                      runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     one text with a space            runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     shell line                       runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     unknown tool                     runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     done, then final answer cut      runs 1 of 1, Failed, expected Failed, requests 2
+ok   chat     next round, same ID, equal       runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     next round, new ID, equal        runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     next round, same ID, other       runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages done, then final answer cut      runs 1 of 1, Failed, expected Failed, requests 2
+ok   messages next round, same ID, equal       runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages next round, new ID, equal        runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages next round, same ID, other       runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     same command for ever            runs 4 of 4, Failed, expected Failed, requests 4
+ok   chat     changing output, 6 rounds        runs 6 of 6, Completed, expected Completed, requests 7
+ok   chat     test, edit, test, edit, test     runs 3 of 3, Completed, expected Completed, requests 6
+47 of 47 cases pass
+
+== long
+chat: 12 requests, 11 runs. Without the question: []. Call and result not together: []
+messages: 12 requests, 11 runs. Without the question: []. Call and result not together: []
+
+== cuts-chat
+chat: 472 positions, stop reason complete at 456. Runs before it: 0 []. Success before it: 0 []
+
+== cuts-messages
+messages: 863 positions, stop reason complete at 809. Runs before it: 0 []. Success before it: 0 []
+
+== fallback
+header only                    {'ran': 0, 'exit': 0, 'stream': [True, False], 'status': 'Completed', 'text': 'from fallback', 'err': '', 'sizes': None}
+header only, fallback fails    {'ran': 0, 'exit': 1, 'stream': [True, False], 'status': 'Failed', 'text': "API endpoint 'http://127.0.0.1:PORT/v1/messages' returned H", 'err': '', 'sizes': None}
+header and half an answer      {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'Half an ansstream error (incomplete_stream): The connection ', 'err': '', 'sizes': None}
+header and a whole call        {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'stream error (incomplete_stream): The connection ended befor', 'err': '', 'sizes': None}
+header and half a call         {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'stream error (incomplete_sse_frame): Stream ended inside an ', 'err': '', 'sizes': None}
+question too long              {'ran': 0, 'exit': 1, 'stream': [], 'status': 'Failed', 'text': 'context_too_small: the question and the newest results need ', 'err': '', 'sizes': []}
+
+== budget
+ok   chat     window 4096                        requests  1, refused 0, start unchanged  0 of  0, longest prompt   3831, smallest answer room  1024
+ok   chat     window 8192                        requests 12, refused 0, start unchanged  9 of 11, longest prompt   5661, smallest answer room  1024
+ok   chat     window 16384                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6713, smallest answer room  1024
+ok   chat     window 32768                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6713, smallest answer room  1024
+ok   chat     window 65536                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6713, smallest answer room  1024
+ok   chat     window 131072                      requests 12, refused 0, start unchanged 11 of 11, longest prompt   6713, smallest answer room  1024
+ok   chat     question longer than the window    requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   chat     window too small for the tools     requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   chat     no window reported, 8192           requests 12, refused 0, start unchanged  9 of 11, longest prompt   5661, smallest answer room  1024
+ok   chat     no window, refusal without numbers requests 13, refused 1, start unchanged  8 of 11, longest prompt   4948, smallest answer room  1024
+ok   chat     no window, refusal with numbers    requests 13, refused 1, start unchanged  6 of 11, longest prompt   5399, smallest answer room   676
+ok   chat     refused, and too small to go on    requests  6, refused 1, start unchanged  4 of  4, longest prompt   4877, smallest answer room  1024
+ok   chat     setting lowers the window          requests 12, refused 0, start unchanged  9 of 11, longest prompt   5661, smallest answer room  1024
+ok   chat     setting above the window           requests 12, refused 0, start unchanged  9 of 11, longest prompt   5661, smallest answer room  1024
+ok   chat     setting is not a number            requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   chat     setting is too small               requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages window 4096                        requests  1, refused 0, start unchanged  0 of  0, longest prompt   3596, smallest answer room  1024
+ok   messages window 8192                        requests 12, refused 0, start unchanged 10 of 11, longest prompt   5702, smallest answer room  1024
+ok   messages window 16384                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6499, smallest answer room  1024
+ok   messages window 32768                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6499, smallest answer room  1024
+ok   messages window 65536                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6499, smallest answer room  1024
+ok   messages window 131072                      requests 12, refused 0, start unchanged 11 of 11, longest prompt   6499, smallest answer room  1024
+ok   messages question longer than the window    requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages window too small for the tools     requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages no window reported, 8192           requests 12, refused 0, start unchanged 10 of 11, longest prompt   5702, smallest answer room  1024
+ok   messages no window, refusal without numbers requests 13, refused 1, start unchanged  9 of 11, longest prompt   4987, smallest answer room  1024
+ok   messages no window, refusal with numbers    requests 13, refused 1, start unchanged  6 of 11, longest prompt   5176, smallest answer room   945
+ok   messages refused, and too small to go on    requests  6, refused 1, start unchanged  4 of  4, longest prompt   4649, smallest answer room  1024
+ok   messages setting lowers the window          requests 12, refused 0, start unchanged 10 of 11, longest prompt   5702, smallest answer room  1024
+ok   messages setting above the window           requests 12, refused 0, start unchanged 10 of 11, longest prompt   5702, smallest answer room  1024
+ok   messages setting is not a number            requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages setting is too small               requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+32 of 32 cases pass
+
+== budget with P05b, SHA-256 ab0cd1d4ab9ec73ad354286f7de86af2eb3745feeefcb3c9e0927af9231d14c6
+FAIL chat     window 4096                        requests 32, refused 20, start unchanged  1 of 11, longest prompt   4092, smallest answer room  1024 the same request twice; a request without the question; prompt and answer do not fit; Completed, 11 runs, d":false,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+{"summary":true,"status":"Completed","task_id":"batch-1798077361271","total_turns":1,"instructions_path":null,"changed_files":[]}
+ok   chat     window 8192                        requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+ok   chat     window 16384                       requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+ok   chat     window 32768                       requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+ok   chat     window 65536                       requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+ok   chat     window 131072                      requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+FAIL chat     question longer than the window    requests  4, refused 4, start unchanged  0 of  0, longest prompt      0, smallest answer room     0 the same request twice; Failed, 0 runs, ated":false,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+{"summary":true,"status":"Failed","task_id":"batch-1798077362393","total_turns":1,"instructions_path":null,"changed_files":[]}
+FAIL chat     window too small for the tools     requests  4, refused 4, start unchanged  0 of  0, longest prompt      0, smallest answer room     0 the same request twice; Failed, 0 runs, ated":false,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+{"summary":true,"status":"Failed","task_id":"batch-1798077362830","total_turns":1,"instructions_path":null,"changed_files":[]}
+ok   chat     no window reported, 8192           requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+FAIL chat     no window, refusal without numbers requests 15, refused 3, start unchanged  8 of 11, longest prompt   4877, smallest answer room  1024 a request without the question
+FAIL chat     no window, refusal with numbers    requests 13, refused 1, start unchanged  7 of 11, longest prompt   5399, smallest answer room  1024 a request without the question; prompt and answer do not fit
+FAIL chat     refused, and too small to go on    requests 15, refused 3, start unchanged  8 of 11, longest prompt   4877, smallest answer room  1024 a request without the question; Completed, exit 0, 3 refused
+ok   chat     setting lowers the window          requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+ok   chat     setting above the window           requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024
+FAIL chat     setting is not a number            requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024 exit 0, 12 requests
+FAIL chat     setting is too small               requests 12, refused 0, start unchanged  6 of 11, longest prompt   5406, smallest answer room  1024 exit 0, 12 requests
+FAIL messages window 4096                        requests 32, refused 20, start unchanged  1 of 11, longest prompt   3858, smallest answer room  1024 the same request twice; a request without the question; prompt and answer do not fit; Completed, 11 runs, d":false,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+{"summary":true,"status":"Completed","task_id":"batch-1798077365025","total_turns":1,"instructions_path":null,"changed_files":[]}
+ok   messages window 8192                        requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+ok   messages window 16384                       requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+ok   messages window 32768                       requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+ok   messages window 65536                       requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+ok   messages window 131072                      requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+FAIL messages question longer than the window    requests  4, refused 4, start unchanged  0 of  0, longest prompt      0, smallest answer room     0 the same request twice; Failed, 0 runs, ated":false,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+{"summary":true,"status":"Failed","task_id":"batch-1798077366725","total_turns":1,"instructions_path":null,"changed_files":[]}
+FAIL messages window too small for the tools     requests  4, refused 4, start unchanged  0 of  0, longest prompt      0, smallest answer room     0 the same request twice; Failed, 0 runs, ated":false,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+{"summary":true,"status":"Failed","task_id":"batch-1798077366837","total_turns":1,"instructions_path":null,"changed_files":[]}
+ok   messages no window reported, 8192           requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+FAIL messages no window, refusal without numbers requests 14, refused 2, start unchanged  9 of 11, longest prompt   4912, smallest answer room  1024 a request without the question
+FAIL messages no window, refusal with numbers    requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024 Completed, nothing refused
+FAIL messages refused, and too small to go on    requests 15, refused 3, start unchanged  8 of 11, longest prompt   4649, smallest answer room  1024 a request without the question; Completed, exit 0, 3 refused
+ok   messages setting lowers the window          requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+ok   messages setting above the window           requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024
+FAIL messages setting is not a number            requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024 exit 0, 12 requests
+FAIL messages setting is too small               requests 12, refused 0, start unchanged  6 of 11, longest prompt   5182, smallest answer room  1024 exit 0, 12 requests
+16 of 32 cases pass

@@ -360,12 +360,14 @@ at `.vex/index/`.
 
 ### Context-overflow recovery
 
-When the conversation exceeds the server's context window, VexCoder detects
-the overflow from the HTTP 400 response body and provides actionable guidance:
+VexCoder counts every request before it is sent and removes the oldest exchanges
+when it would not fit. If the server still refuses the prompt, VexCoder sends a
+shorter one. It never sends the refused prompt again. When nothing more can be
+removed the pulse ends with `context_too_small` and the numbers:
 
-- **Local endpoints:** suggests restarting the server with a larger context
-  size (e.g. `--ctx-size 8192`) or using `/compact` to reset the conversation.
-- **Remote endpoints:** suggests using `/compact` to reset the conversation.
+- **Local endpoints:** restart the server with a larger context size, or ask for
+  less at once. `/compact` resets the conversation.
+- **Remote endpoints:** use `/compact` to reset the conversation.
 
 The server's error message is shown verbatim, capped at 300 characters.
 

@@ -1,0 +1,283 @@
+//! Admits a request only when it fits the window. History is cut here and nowhere else, and
+//! only when the prompt would not fit: an unchanged start of the prompt is read once.
+use super::ConversationManager;
+use super::history::{message_contains_tool_result, truncate_for_history};
+use super::tools::tool_input_preview;
+use crate::api::client::is_readonly_tool;
+use crate::runtime::token_budget::ContextExceeded;
+use crate::runtime::token_count::token_count;
+use crate::types::{ApiMessage, Content, ContentBlock};
+use anyhow::{Result, bail};
+
+const NOTE: &str = "\n\n[removed from this conversation to make room]\n";
+const NOTE_ENTRIES: usize = 40;
+const ENTRY_CHARS: usize = 160;
+/// Tokens that a chat template adds around one message.
+const MESSAGE_FRAME: usize = 6;
+
+pub(super) struct Admitted {
+    /// Where the question of the pulse is now.
+    pub question: usize,
+    /// Local count of the prompt.
+    pub counted: usize,
+    /// The same in tokens of the model.
+    pub prompt: usize,
+    /// Messages before and after a cut.
+    pub cut: Option<(usize, usize)>,
+}
+
+impl ConversationManager {
+    pub(super) fn admit_request(&mut self, question: usize) -> Result<Admitted> {
+        let budget = self.client.budget();
+        let fixed = self.client.fixed_prompt_tokens();
+        let mut limit = self.token_ratio.counted_tokens(budget.prompt);
+        if let Some(refused) = self.refused_prompt {
+            limit = limit.min(refused.saturating_sub(1));
+        }
+        let before = self.api_messages.len();
+        let mut question = question;
+        let mut history = self.counted_history();
+        if fixed + history > limit {
+            question = self.cut_history(question, limit.saturating_sub(fixed));
+            history = self.counted_history();
+            if fixed + history > limit {
+                forget_earlier_requests(&mut self.api_messages[question]);
+                history = self.counted_history();
+            }
+            for chars in [1_200, 600, 300] {
+                if fixed + history <= limit {
+                    break;
+                }
+                self.shorten_new_results(question, chars);
+                history = self.counted_history();
+            }
+            let certain = budget.known || self.refused_prompt.is_some();
+            if certain && fixed + history > limit {
+                let tokens = |counted| self.token_ratio.model_tokens(counted);
+                bail!(
+                    "context_too_small: the question and the newest results need {} tokens, the instructions and tools {}. The window of {} tokens has room for {} together and keeps {} for the answer. Nothing was sent. Start the model server with a larger window, or ask for less at once.",
+                    tokens(history),
+                    tokens(fixed),
+                    budget.window,
+                    tokens(limit),
+                    budget.output
+                );
+            }
+        }
+        let after = self.api_messages.len();
+        Ok(Admitted {
+            question,
+            counted: fixed + history,
+            prompt: self.token_ratio.model_tokens(fixed + history),
+            cut: (after != before).then_some((before, after)),
+        })
+    }
+
+    /// The server refused a prompt of this length. A prompt that long is never sent again.
+    pub(super) fn learn_from_refusal(&mut self, error: &anyhow::Error, counted: usize) {
+        if let Some(exceeded) = error.downcast_ref::<ContextExceeded>() {
+            self.client.learn_window(exceeded.n_ctx);
+            self.token_ratio.observe(exceeded.n_prompt_tokens, counted);
+        }
+        self.refused_prompt = Some(counted);
+    }
+
+    pub(super) fn counted_history(&self) -> usize {
+        self.api_messages.iter().map(counted_message).sum()
+    }
+
+    /// Removes whole exchanges, the oldest first, until half of the free room is free again.
+    /// So the next cut is far away. The question and the newest exchange stay.
+    fn cut_history(&mut self, question: usize, room: usize) -> usize {
+        let messages = &self.api_messages;
+        let is_reply = |index: &usize| messages[*index].role == "assistant";
+        let newest = (question + 1..messages.len())
+            .rfind(is_reply)
+            .unwrap_or(messages.len());
+        let count = |part: &[ApiMessage]| part.iter().map(counted_message).sum::<usize>();
+        let kept = counted_message(&messages[question]) + count(&messages[newest..]);
+        let target = kept + room.saturating_sub(kept) / 2;
+        let total = count(messages);
+
+        // Earlier pulses.
+        let asks = |index: &usize| {
+            messages[*index].role == "user" && !message_contains_tool_result(&messages[*index])
+        };
+        let earlier = (0..question)
+            .filter(asks)
+            .chain([question])
+            .find(|end| total - count(&messages[..*end]) <= target)
+            .unwrap_or(question);
+        let total = total - count(&messages[..earlier]);
+        // Finished exchanges of this pulse.
+        let first = question + 1;
+        let finished = (first..newest)
+            .filter(is_reply)
+            .chain([newest.max(first)])
+            .find(|end| total - count(&messages[first..*end]) <= target)
+            .unwrap_or(newest.max(first));
+
+        let mut entries = Vec::new();
+        entries.extend(removed_entries(&messages[..earlier]));
+        entries.extend(removed_entries(&messages[first..finished]));
+        self.api_messages.drain(first..finished);
+        self.api_messages.drain(..earlier);
+        let question = question - earlier;
+        add_note(&mut self.api_messages[question], entries);
+        question
+    }
+
+    /// Results that the model has not read yet. Shortening them costs no reuse.
+    fn shorten_new_results(&mut self, question: usize, chars: usize) {
+        for message in self.api_messages.iter_mut().skip(question + 1) {
+            if message.role != "user" {
+                continue;
+            }
+            match &mut message.content {
+                Content::Blocks(blocks) => {
+                    for block in blocks {
+                        if let ContentBlock::ToolResult { content, .. } = block {
+                            *content = truncate_for_history(content, chars);
+                        }
+                    }
+                }
+                Content::Text(text) if is_result_text(text) => {
+                    *text = truncate_for_history(text, chars);
+                }
+                Content::Text(_) => {}
+            }
+        }
+    }
+}
+
+fn counted_message(message: &ApiMessage) -> usize {
+    let block = |block: &ContentBlock| match block {
+        ContentBlock::Text { text, .. } => token_count(text),
+        ContentBlock::ToolUse { name, input, .. } => {
+            token_count(name) + token_count(&input.to_string()) + MESSAGE_FRAME
+        }
+        ContentBlock::ToolResult { content, .. } => token_count(content) + MESSAGE_FRAME,
+        _ => 0,
+    };
+    MESSAGE_FRAME
+        + match &message.content {
+            Content::Text(text) => token_count(text),
+            Content::Blocks(blocks) => blocks.iter().map(block).sum(),
+        }
+}
+
+fn is_result_text(text: &str) -> bool {
+    text.starts_with("tool_result ") || text.starts_with("tool_error ")
+}
+
+/// What the model must still know: earlier requests, and calls that may have changed something.
+fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
+    let mut entries = Vec::new();
+    let mut calls: Vec<(String, String)> = Vec::new();
+    for message in messages {
+        match &message.content {
+            Content::Text(text) if message.role == "assistant" => {
+                calls = text
+                    .lines()
+                    .filter_map(|line| line.strip_prefix("[tool call] "))
+                    .map(|call| (String::new(), call.to_string()))
+                    .collect();
+            }
+            Content::Text(text) if is_result_text(text) => {
+                let results = text.lines().filter(|line| is_result_text(line));
+                for ((_, call), result) in calls.drain(..).zip(results) {
+                    let failed = result.starts_with("tool_error ").then_some(result);
+                    entries.extend(call_entry(&call, failed));
+                }
+            }
+            Content::Text(text) => {
+                let (asked, note) = text.split_once(NOTE).unwrap_or((text, ""));
+                entries.extend(note.lines().map(str::to_string));
+                entries.push(format!("- asked: {}", first_line(asked)));
+            }
+            Content::Blocks(blocks) => {
+                for block in blocks {
+                    match block {
+                        ContentBlock::ToolUse {
+                            id, name, input, ..
+                        } => {
+                            let preview = tool_input_preview(name, input);
+                            calls.push((id.clone(), format!("{name}: {preview}")));
+                        }
+                        ContentBlock::ToolResult {
+                            tool_use_id,
+                            content,
+                            is_error,
+                            ..
+                        } => {
+                            if let Some(at) = calls.iter().position(|(id, _)| id == tool_use_id) {
+                                let failed = is_error.then_some(content.as_str());
+                                entries.extend(call_entry(&calls.remove(at).1, failed));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    entries
+}
+
+fn call_entry(call: &str, failed: Option<&str>) -> Option<String> {
+    let name = call.split([':', ' ']).next().unwrap_or(call);
+    if is_readonly_tool(name) {
+        return None;
+    }
+    let outcome = failed.map_or("done".to_string(), first_line);
+    Some(format!("- {} -> {outcome}", first_line(call)))
+}
+
+fn first_line(text: &str) -> String {
+    let line = text.trim().lines().next().unwrap_or_default();
+    line.chars().take(ENTRY_CHARS).collect()
+}
+
+fn add_note(question: &mut ApiMessage, mut entries: Vec<String>) {
+    let Content::Text(text) = &mut question.content else {
+        return;
+    };
+    if entries.is_empty() {
+        return;
+    }
+    if let Some((asked, note)) = text.split_once(NOTE) {
+        entries.splice(0..0, note.lines().map(str::to_string));
+        *text = asked.to_string();
+    }
+    while entries.len() > NOTE_ENTRIES {
+        let oldest_request = entries
+            .iter()
+            .position(|entry| entry.starts_with("- asked:"));
+        entries.remove(oldest_request.unwrap_or(1));
+        if !entries[0].starts_with("- older") {
+            entries[0] = "- older entries are left out. Look at the files before a change.".into();
+        }
+    }
+    text.push_str(NOTE);
+    text.push_str(&entries.join("\n"));
+}
+
+/// Earlier requests are only background. Entries about changes stay.
+fn forget_earlier_requests(question: &mut ApiMessage) {
+    if let Content::Text(text) = &mut question.content
+        && let Some((asked, note)) = text.split_once(NOTE)
+    {
+        let changes: Vec<&str> = note
+            .lines()
+            .filter(|entry| !entry.starts_with("- asked:"))
+            .collect();
+        *text = match changes.is_empty() {
+            true => asked.to_string(),
+            false => format!("{asked}{NOTE}{}", changes.join("\n")),
+        };
+    }
+}
+
+#[cfg(test)]
+#[path = "admission_tests.rs"]
+mod tests;

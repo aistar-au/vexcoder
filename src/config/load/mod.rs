@@ -331,6 +331,16 @@ pub(super) fn read_env_layer() -> Result<(ConfigLayer, Option<String>)> {
         .ok()
         .and_then(|value| value.trim().parse::<usize>().ok())
         .filter(|budget| *budget > 0);
+    let context_tokens = std::env::var("VEX_CONTEXT_TOKENS")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .map(|value| {
+            let tokens = value.trim().parse::<usize>();
+            tokens.map_err(|_| {
+                anyhow::anyhow!("Invalid VEX_CONTEXT_TOKENS '{value}': expected a number")
+            })
+        })
+        .transpose()?;
     let api_transport = match std::env::var("VEX_API_TRANSPORT") {
         Ok(v) if !v.trim().is_empty() => {
             if parse_api_transport(v.clone()).is_none() {
@@ -404,6 +414,7 @@ pub(super) fn read_env_layer() -> Result<(ConfigLayer, Option<String>)> {
             .map(PathBuf::from),
         max_project_instructions_tokens,
         max_memory_tokens,
+        context_tokens,
         mcp_servers: None,
         compaction: None,
         undo: None,

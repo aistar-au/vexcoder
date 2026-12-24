@@ -12,161 +12,18 @@ use std::time::Duration;
 
 const LOCAL_DEFAULT_MAX_ASSISTANT_HISTORY_CHARS: usize = 1_200;
 const LOCAL_DEFAULT_MAX_TOOL_RESULT_HISTORY_CHARS: usize = 2_500;
-const LOCAL_DEFAULT_MAX_API_MESSAGES: usize = 14;
 const LOCAL_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 20;
-const LOCAL_IMPLICIT_COMPACTION_THRESHOLD_PERCENT: u8 = 60;
-const LOCAL_IMPLICIT_COMPACTION_KEEP_RECENT_TURNS: usize = 1;
-const LOCAL_IMPLICIT_COMPACTION_SUMMARY_MAX_TOKENS: usize = 384;
 const REMOTE_DEFAULT_MAX_ASSISTANT_HISTORY_CHARS: usize = 3_000;
 const REMOTE_DEFAULT_MAX_TOOL_RESULT_HISTORY_CHARS: usize = 6_000;
-const REMOTE_DEFAULT_MAX_API_MESSAGES: usize = 32;
 const REMOTE_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 60;
 
 #[derive(Clone, Copy)]
 pub(super) struct HistoryLimits {
     pub(super) max_assistant_history_chars: usize,
     pub(super) max_tool_result_history_chars: usize,
-    pub(super) max_api_messages: usize,
 }
 
 impl ConversationManager {
-    #[cfg(test)]
-    pub(super) fn prune_message_history(&mut self, max_api_messages: usize) {
-        if self.api_messages.len() <= max_api_messages {
-            return;
-        }
-
-        let len = self.api_messages.len();
-        let target_keep_start = len.saturating_sub(max_api_messages);
-        let mut keep_start = target_keep_start;
-
-        while keep_start < len {
-            let message = &self.api_messages[keep_start];
-            if message.role == "user" && !message_contains_tool_result(message) {
-                break;
-            }
-            keep_start += 1;
-        }
-
-        if keep_start >= len {
-            keep_start = target_keep_start;
-        }
-
-        if keep_start > 0 {
-            self.api_messages.drain(0..keep_start);
-        }
-    }
-
-    pub(super) fn prune_message_history_preserving(
-        &mut self,
-        max_api_messages: usize,
-        preserve_index: usize,
-    ) -> usize {
-        if self.api_messages.is_empty() {
-            return 0;
-        }
-        if self.api_messages.len() <= max_api_messages {
-            return preserve_index.min(self.api_messages.len().saturating_sub(1));
-        }
-
-        // The question of the pulse stays. After it, whole exchanges go, oldest first.
-        self.api_messages.drain(0..preserve_index);
-        let excess = self.api_messages.len().saturating_sub(max_api_messages);
-        let next = (excess + 1..self.api_messages.len())
-            .find(|index| self.api_messages[*index].role == "assistant");
-        if excess > 0
-            && let Some(next) = next
-        {
-            self.api_messages.drain(1..next);
-        }
-        0
-    }
-
-    #[cfg(test)]
-    pub(super) fn compact_for_context_overflow(&mut self) {
-        let _ = self.compact_for_context_overflow_inner(4, None);
-    }
-
-    pub(super) fn compact_for_context_overflow_preserving(
-        &mut self,
-        keep_messages: usize,
-        preserve_index: usize,
-    ) -> usize {
-        self.compact_for_context_overflow_inner(keep_messages, Some(preserve_index))
-    }
-
-    fn compact_for_context_overflow_inner(
-        &mut self,
-        keep_messages: usize,
-        preserve_index: Option<usize>,
-    ) -> usize {
-        if self.api_messages.is_empty() {
-            return 0;
-        }
-
-        let keep_messages = keep_messages.max(1);
-        self.condense_all_tool_results_for_overflow();
-        if self.api_messages.len() <= keep_messages {
-            return preserve_index
-                .unwrap_or(0)
-                .min(self.api_messages.len().saturating_sub(1));
-        }
-        let len = self.api_messages.len();
-        let target_keep_start = len.saturating_sub(keep_messages);
-        let preserve_index = preserve_index.map(|index| index.min(len.saturating_sub(1)));
-        let keep_preserve_anchor = preserve_index.is_some_and(|index| index < target_keep_start);
-        let mut keep_start = if keep_preserve_anchor {
-            preserve_index.expect("preserve index must exist when preserving anchor")
-        } else {
-            target_keep_start
-        };
-        let fallback_keep_start = keep_start;
-
-        while keep_start < len {
-            if keep_preserve_anchor && preserve_index == Some(keep_start) {
-                break;
-            }
-            let msg = &self.api_messages[keep_start];
-            if msg.role == "user" && !message_contains_tool_result(msg) {
-                break;
-            }
-            keep_start += 1;
-        }
-
-        if keep_start >= len {
-            keep_start = fallback_keep_start.min(len.saturating_sub(1));
-        }
-
-        if keep_start > 0 && keep_start < len {
-            self.api_messages.drain(0..keep_start);
-            preserve_index.unwrap_or(0).saturating_sub(keep_start)
-        } else {
-            preserve_index.unwrap_or(0)
-        }
-    }
-
-    fn condense_all_tool_results_for_overflow(&mut self) {
-        for message in &mut self.api_messages {
-            if message.role != "user" {
-                continue;
-            }
-            match &mut message.content {
-                Content::Blocks(blocks) => {
-                    for block in blocks.iter_mut() {
-                        if let ContentBlock::ToolResult { content, .. } = block {
-                            *content = truncate_to_lines(content, CONDENSED_TOOL_RESULT_LINES);
-                        }
-                    }
-                }
-                Content::Text(text) => {
-                    if text_protocol_tool_result_message(text) {
-                        *text = condense_text_protocol_tool_results(text);
-                    }
-                }
-            }
-        }
-    }
-
     pub(super) fn estimate_history_tokens(&self) -> usize {
         self.api_messages
             .iter()
@@ -196,37 +53,6 @@ impl ConversationManager {
         }
         let threshold = context_window_tokens * (config.threshold_percent as usize) / 100;
         self.estimate_history_tokens() > threshold
-    }
-
-    fn effective_proactive_compaction_config(
-        &self,
-        requires_tool_evidence: bool,
-    ) -> CompactionConfig {
-        if self.compaction_config.enabled
-            || !self.client.is_local_endpoint()
-            || !requires_tool_evidence
-        {
-            return self.compaction_config.clone();
-        }
-
-        // Local endpoints with small context windows degrade quickly when a
-        // read-heavy prior turn is carried forward verbatim into the next file-
-        // inspection request. In that lane, prefer a one-turn checkpoint so the
-        // current prompt remains dominant and the older turn is preserved only as
-        // a concise handoff summary.
-        CompactionConfig {
-            enabled: true,
-            threshold_percent: LOCAL_IMPLICIT_COMPACTION_THRESHOLD_PERCENT,
-            keep_recent_turns: LOCAL_IMPLICIT_COMPACTION_KEEP_RECENT_TURNS,
-            summary_max_tokens: LOCAL_IMPLICIT_COMPACTION_SUMMARY_MAX_TOKENS,
-        }
-    }
-
-    fn should_force_local_handoff_compaction(&self, requires_tool_evidence: bool) -> bool {
-        !self.compaction_config.enabled
-            && self.client.is_local_endpoint()
-            && requires_tool_evidence
-            && self.api_messages.len() >= 2
     }
 
     pub(super) fn compact_with_summary(
@@ -274,16 +100,13 @@ impl ConversationManager {
         removed
     }
 
+    /// Only when the user switched `compaction` on. Fitting the window is not its task.
     pub(super) fn run_proactive_compaction(
         &mut self,
         context_window_tokens: usize,
-        requires_tool_evidence: bool,
     ) -> Option<(usize, usize, String)> {
-        let config = self.effective_proactive_compaction_config(requires_tool_evidence);
-        let force_local_handoff =
-            self.should_force_local_handoff_compaction(requires_tool_evidence);
-        if !force_local_handoff && !self.should_compact_proactively(&config, context_window_tokens)
-        {
+        let config = self.compaction_config.clone();
+        if !self.should_compact_proactively(&config, context_window_tokens) {
             return None;
         }
         let messages_before = self.api_messages.len();
@@ -295,48 +118,6 @@ impl ConversationManager {
         }
         let messages_after = self.api_messages.len();
         Some((messages_before, messages_after, summary))
-    }
-
-    pub(super) fn condense_old_tool_results(&mut self, keep_turns: usize) {
-        let len = self.api_messages.len();
-        if len == 0 {
-            return;
-        }
-
-        let mut user_count = 0usize;
-        let mut boundary = len;
-        for i in (0..len).rev() {
-            if self.api_messages[i].role == "user" {
-                user_count += 1;
-                if user_count >= keep_turns {
-                    boundary = i;
-                    break;
-                }
-            }
-        }
-        if boundary >= len || boundary == 0 {
-            return;
-        }
-
-        for message in &mut self.api_messages[..boundary] {
-            if message.role != "user" {
-                continue;
-            }
-            match &mut message.content {
-                Content::Blocks(blocks) => {
-                    for block in blocks.iter_mut() {
-                        if let ContentBlock::ToolResult { content, .. } = block {
-                            *content = truncate_to_lines(content, CONDENSED_TOOL_RESULT_LINES);
-                        }
-                    }
-                }
-                Content::Text(text) => {
-                    if text.contains("tool_result ") || text.contains("tool_error ") {
-                        *text = condense_text_protocol_tool_results(text);
-                    }
-                }
-            }
-        }
     }
 
     pub(super) fn format_tool_result_for_history(
@@ -420,13 +201,11 @@ pub(super) fn resolve_history_limits(is_local_endpoint: bool) -> HistoryLimits {
         HistoryLimits {
             max_assistant_history_chars: LOCAL_DEFAULT_MAX_ASSISTANT_HISTORY_CHARS,
             max_tool_result_history_chars: LOCAL_DEFAULT_MAX_TOOL_RESULT_HISTORY_CHARS,
-            max_api_messages: LOCAL_DEFAULT_MAX_API_MESSAGES,
         }
     } else {
         HistoryLimits {
             max_assistant_history_chars: REMOTE_DEFAULT_MAX_ASSISTANT_HISTORY_CHARS,
             max_tool_result_history_chars: REMOTE_DEFAULT_MAX_TOOL_RESULT_HISTORY_CHARS,
-            max_api_messages: REMOTE_DEFAULT_MAX_API_MESSAGES,
         }
     };
 
@@ -442,12 +221,6 @@ pub(super) fn resolve_history_limits(is_local_endpoint: bool) -> HistoryLimits {
             defaults.max_tool_result_history_chars,
             200,
             40_000,
-        ),
-        max_api_messages: env_override_usize(
-            "VEX_MAX_API_MESSAGES",
-            defaults.max_api_messages,
-            4,
-            128,
         ),
     }
 }
@@ -484,33 +257,9 @@ pub(super) fn env_override_usize(key: &str, default: usize, min: usize, max: usi
         .unwrap_or(default)
 }
 
-const DEFAULT_HISTORY_KEEP_TURNS: usize = 10;
-const CONDENSED_TOOL_RESULT_LINES: usize = 5;
 const ENRICHED_TOOL_RESULT_PREVIEW_LINES: usize = 5;
 const ENRICHED_TOOL_RESULT_INLINE_CHARS: usize = 240;
 const ENRICHED_TOOL_RESULT_PREVIEW_LINE_CHARS: usize = 160;
-
-pub(super) fn resolve_history_keep_turns() -> usize {
-    env_override_usize("VEX_HISTORY_KEEP_TURNS", DEFAULT_HISTORY_KEEP_TURNS, 2, 64)
-}
-
-pub(super) fn truncate_to_lines(text: &str, max_lines: usize) -> String {
-    if text
-        .lines()
-        .last()
-        .is_some_and(|l| l.ends_with("more lines)"))
-    {
-        return text.to_string();
-    }
-    let lines: Vec<&str> = text.lines().collect();
-    if lines.len() <= max_lines {
-        return text.to_string();
-    }
-    let remaining = lines.len() - max_lines;
-    let mut out: String = lines[..max_lines].join("\n");
-    out.push_str(&format!("\n({remaining} more lines)"));
-    out
-}
 
 pub(super) fn truncate_for_history(text: &str, max_chars: usize) -> String {
     if max_chars == 0 {
@@ -542,62 +291,6 @@ pub(super) fn truncate_for_history(text: &str, max_chars: usize) -> String {
         .skip(total.saturating_sub(keep_suffix))
         .collect();
     format!("{head}{indicator}{suffix}")
-}
-
-fn condense_text_protocol_tool_results(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut content_lines_since_header = 0usize;
-    let mut total_remaining = 0usize;
-    let mut in_tool_result = false;
-
-    for line in text.lines() {
-        let is_header = line.starts_with("tool_result ") || line.starts_with("tool_error ");
-
-        if line.ends_with("more lines)") && line.starts_with('(') {
-            if in_tool_result {
-                out.push('\n');
-                out.push_str(line);
-            } else {
-                if !out.is_empty() {
-                    out.push('\n');
-                }
-                out.push_str(line);
-            }
-            continue;
-        }
-        if is_header {
-            if in_tool_result && total_remaining > 0 {
-                out.push_str(&format!("\n({total_remaining} more lines)"));
-                total_remaining = 0;
-            }
-            in_tool_result = true;
-            content_lines_since_header = 0;
-            out.push('\n');
-            out.push_str(line);
-            continue;
-        }
-        if in_tool_result {
-            content_lines_since_header += 1;
-            if content_lines_since_header <= CONDENSED_TOOL_RESULT_LINES {
-                out.push('\n');
-                out.push_str(line);
-            } else {
-                total_remaining += 1;
-            }
-        } else {
-            if !out.is_empty() {
-                out.push('\n');
-            }
-            out.push_str(line);
-        }
-    }
-    if in_tool_result && total_remaining > 0 {
-        out.push_str(&format!("\n({total_remaining} more lines)"));
-    }
-    if out.starts_with('\n') && !text.starts_with('\n') {
-        out.remove(0);
-    }
-    out
 }
 
 fn should_enrich_tool_result(name: &str, output: &str) -> bool {

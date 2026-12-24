@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn compact_for_context_overflow_keeps_recent_messages_and_is_noop_when_small() {
+fn a_cut_keeps_recent_messages_and_nothing_happens_without_pressure() {
     let executor = ToolOperator::new(std::path::PathBuf::from("."));
     let mut manager = ConversationManager::new(
         ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
@@ -46,29 +46,25 @@ fn compact_for_context_overflow_keeps_recent_messages_and_is_noop_when_small() {
             cache_hint: None,
         },
     ];
-    manager.compact_for_context_overflow();
-    assert_eq!(manager.api_messages[0].role, "user");
-    assert!(format!("{:?}", manager.api_messages.last().unwrap().content).contains("current-u3"));
-
-    manager.api_messages = vec![
-        ApiMessage {
-            role: "user".to_string(),
-            content: Content::Text("u0".to_string()),
-            cache_hint: None,
-        },
-        ApiMessage {
-            role: "assistant".to_string(),
-            content: Content::Text("a0".to_string()),
-            cache_hint: None,
-        },
-    ];
     let before = manager.api_messages.len();
-    manager.compact_for_context_overflow();
-    assert_eq!(manager.api_messages.len(), before);
+    let calm = manager.admit_request(6).unwrap();
+    assert!(calm.cut.is_none() && manager.api_messages.len() == before);
+
+    put_under_pressure(&mut manager);
+    let admitted = manager.admit_request(6).unwrap();
+    assert_eq!(manager.api_messages[0].role, "user");
+    assert!(manager.api_messages.len() < before && manager.api_messages.len() > 1);
+    let text = |index: usize| format!("{:?}", manager.api_messages[index].content);
+    assert!(text(admitted.question).contains("current-u3 word"));
+    assert!(text(admitted.question - 1).contains("recent-a2"));
+
+    let kept = manager.api_messages.len();
+    let next = manager.admit_request(admitted.question).unwrap();
+    assert!(next.cut.is_none() && manager.api_messages.len() == kept);
 }
 
 #[test]
-fn compact_for_context_overflow_preserves_current_user_anchor() {
+fn a_cut_preserves_the_current_question() {
     let executor = ToolOperator::new(std::path::PathBuf::from("."));
     let mut manager = ConversationManager::new(
         ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
@@ -109,7 +105,8 @@ fn compact_for_context_overflow_preserves_current_user_anchor() {
         },
     ];
 
-    let preserved_index = manager.compact_for_context_overflow_preserving(2, 2);
+    put_under_pressure(&mut manager);
+    let preserved_index = manager.admit_request(2).unwrap().question;
 
     assert_eq!(preserved_index, 0);
     assert_eq!(manager.api_messages[0].role, "user");

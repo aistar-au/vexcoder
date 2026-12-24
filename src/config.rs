@@ -290,6 +290,8 @@ pub struct Config {
     pub max_project_instructions_tokens: usize,
 
     pub max_memory_tokens: usize,
+    /// Upper limit for the model's window. The server's own window applies when it is smaller.
+    pub context_tokens: Option<usize>,
     pub sandbox: SandboxConfig,
     #[serde(skip)]
     pub model_headers: HeaderMap,
@@ -353,6 +355,7 @@ struct ConfigLayer {
     model_profile: Option<PathBuf>,
     max_project_instructions_tokens: Option<usize>,
     max_memory_tokens: Option<usize>,
+    context_tokens: Option<usize>,
     notes_path: Option<PathBuf>,
     api: Option<ApiConfigLayer>,
     hooks: Option<Vec<HookConfig>>,
@@ -436,6 +439,7 @@ impl Config {
             model_profile: ModelProfile::default_for_backend(ModelBackendKind::LocalRuntime),
             max_project_instructions_tokens: 4096,
             max_memory_tokens: 2048,
+            context_tokens: None,
             sandbox: SandboxConfig::default(),
             model_headers: HeaderMap::new(),
             notes_path: None,

@@ -14,7 +14,7 @@ async fn context_overflow_retries_even_after_proactive_compaction() -> Result<()
         crate::config::CompactionConfig {
             enabled: true,
             threshold_percent: 1,
-            keep_recent_turns: 1,
+            keep_recent_turns: 2,
             summary_max_tokens: 32,
         },
     );
@@ -44,7 +44,7 @@ async fn context_overflow_retries_even_after_proactive_compaction() -> Result<()
 }
 
 #[tokio::test]
-async fn context_overflow_retries_with_smaller_keep_window_when_needed() -> Result<()> {
+async fn context_overflow_retries_with_a_shorter_history_until_it_fits() -> Result<()> {
     let calls = Arc::new(std::sync::Mutex::new(0));
     let initial = MockApiClient::new(vec![structured_tool_call_response("file.txt")]);
     let success = MockApiClient::new(vec![vec![
@@ -52,13 +52,25 @@ async fn context_overflow_retries_with_smaller_keep_window_when_needed() -> Resu
     ]]);
     let client = ApiClient::new_mock(Arc::new(ToolCallThenOverflowUntilMessageCountProducer {
         calls: Arc::clone(&calls),
-        max_messages: 2,
+        max_messages: 3,
         initial,
         success,
     }));
     let mut mock_tool_responses = HashMap::new();
     mock_tool_responses.insert("file.txt".to_string(), "hello".to_string());
     let mut manager = ConversationManager::new_mock(client, mock_tool_responses);
+    for pulse in 0..6 {
+        manager.api_messages.push(ApiMessage {
+            role: "user".to_string(),
+            content: Content::Text(format!("request {pulse}{}", " word".repeat(200))),
+            cache_hint: None,
+        });
+        manager.api_messages.push(ApiMessage {
+            role: "assistant".to_string(),
+            content: Content::Text("answer".to_string()),
+            cache_hint: None,
+        });
+    }
 
     let result = manager
         .send_message("What is in file.txt?".to_string(), None)
@@ -68,9 +80,15 @@ async fn context_overflow_retries_with_smaller_keep_window_when_needed() -> Resu
     assert_eq!(
         *calls.lock().unwrap(),
         4,
-        "must retry again with a smaller keep window after the first overflow compaction"
+        "must cut again when the first cut was not enough"
     );
-    assert!(manager.api_messages.len() <= 3);
+    assert_eq!(
+        manager.api_messages.len(),
+        4,
+        "question, call, result and answer"
+    );
+    let question = format!("{:?}", manager.api_messages[0].content);
+    assert!(question.contains("What is in file.txt?"));
     Ok(())
 }
 
@@ -86,6 +104,18 @@ async fn context_overflow_retries_reset_after_successful_tool_rounds() -> Result
     mock_tool_responses.insert("file3.txt".to_string(), "three".to_string());
     mock_tool_responses.insert("file4.txt".to_string(), "four".to_string());
     let mut manager = ConversationManager::new_mock(client, mock_tool_responses);
+    for pulse in 0..6 {
+        manager.api_messages.push(ApiMessage {
+            role: "user".to_string(),
+            content: Content::Text(format!("request {pulse}{}", " word".repeat(200))),
+            cache_hint: None,
+        });
+        manager.api_messages.push(ApiMessage {
+            role: "assistant".to_string(),
+            content: Content::Text("answer".to_string()),
+            cache_hint: None,
+        });
+    }
 
     let result = manager
         .send_message("What is in file1.txt?".to_string(), None)

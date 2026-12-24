@@ -52,7 +52,6 @@ impl ConversationManager {
         let tool_timeout = resolve_tool_timeout(self.client.is_local_endpoint());
         let max_tool_rounds = resolve_max_tool_rounds(self.client.is_local_endpoint());
         let require_tool_approval = tool_approval_enabled(self.client.is_local_endpoint());
-        let history_keep_turns = resolve_history_keep_turns();
         let mut rounds = 0usize;
         let mut forced_tool_retry_count = 0usize;
         let mut saw_any_tool_round = false;
@@ -61,15 +60,11 @@ impl ConversationManager {
         let mut last_read_file_anchor: Option<(String, Option<u64>)> = None;
         let mut last_assistant_text_for_history = String::new();
         let mut turn_tokens = PulseTokens::default();
-        let mut overflow_retry_count = 0usize;
-        let mut preserve_current_user_on_overflow = false;
-        self.condense_old_tool_results(history_keep_turns);
 
-        let ctx_window = self.client.context_window_tokens();
-        if let Some((before, after, _heuristic_content)) =
-            self.run_proactive_compaction(ctx_window, requires_tool_evidence)
+        let ctx_window = self.client.budget().window;
+        if let Some((before, after, _heuristic_content)) = self.run_proactive_compaction(ctx_window)
         {
-            preserve_current_user_on_overflow = true;
+            turn_user_anchor_index = self.api_messages.len().saturating_sub(1);
             let display_summary = format!("{before} → {after} messages (proactive)");
             emit_stream_update(
                 stream_delta_tx,
@@ -83,8 +78,6 @@ impl ConversationManager {
 
         loop {
             self.advance_round_start();
-            turn_user_anchor_index = self
-                .prune_message_history_preserving(limits.max_api_messages, turn_user_anchor_index);
             rounds += 1;
             if rounds > max_tool_rounds {
                 if !final_answer_attempted {
@@ -110,57 +103,43 @@ impl ConversationManager {
                 }
             }
 
-            let mut stream = match self.client.create_stream(&self.api_messages).await {
-                Ok(s) => {
-                    overflow_retry_count = 0;
-                    s
-                }
-                Err(e)
-                    if overflow_retry_count < 3
-                        && crate::api::client::is_context_overflow(&e.to_string()) =>
-                {
-                    let keep_messages = match overflow_retry_count {
-                        0 => 4,
-                        1 => 2,
-                        _ => 1,
-                    };
-                    let before = self.api_messages.len();
-                    if preserve_current_user_on_overflow {
-                        turn_user_anchor_index = self.compact_for_context_overflow_preserving(
-                            keep_messages,
-                            turn_user_anchor_index,
-                        );
-                    } else {
-                        let _ = self.compact_for_context_overflow_preserving(
-                            keep_messages,
-                            self.api_messages.len(),
-                        );
+            let (mut stream, counted_prompt) = loop {
+                let admitted = match self.admit_request(turn_user_anchor_index) {
+                    Ok(admitted) => admitted,
+                    Err(error) => {
+                        let message = error.to_string();
+                        self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
+                        return Err(error);
                     }
-                    let after = self.api_messages.len();
-                    overflow_retry_count += 1;
+                };
+                turn_user_anchor_index = admitted.question;
+                if let Some((messages_before, messages_after)) = admitted.cut {
                     let summary = format!(
-                        "compacted {} → {} messages to fit server window (keep {})",
-                        before, after, keep_messages
+                        "removed {} of {messages_before} messages to fit the window",
+                        messages_before - messages_after
                     );
                     emit_stream_update(
                         stream_delta_tx,
                         ConversationStreamUpdate::ContextCompacted {
-                            messages_before: before,
-                            messages_after: after,
+                            messages_before,
+                            messages_after,
                             summary,
                         },
                     );
-                    rounds -= 1;
-                    continue;
                 }
-                Err(e) => {
-                    self.finish_turn_doc(
-                        PulseOutcome::Failed {
-                            message: e.to_string(),
-                        },
-                        turn_tokens,
-                    );
-                    return Err(e);
+                let request = self
+                    .client
+                    .create_stream_after(&self.api_messages, admitted.prompt);
+                match request.await {
+                    Ok(stream) => break (stream, admitted.counted),
+                    Err(error) if crate::api::client::is_context_refusal(&error) => {
+                        self.learn_from_refusal(&error, admitted.counted);
+                    }
+                    Err(error) => {
+                        let message = format!("{error:#}");
+                        self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
+                        return Err(error);
+                    }
                 }
             };
             let mut assistant_text = String::new();
@@ -398,6 +377,10 @@ impl ConversationManager {
             }
 
             accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
+            if let Some(usage) = stream_usage.as_ref().filter(|usage| !usage.estimated) {
+                let read = usage.input + usage.cache_read_input + usage.cache_creation_input;
+                self.token_ratio.observe(read, counted_prompt);
+            }
             tool_use_blocks.retain(|block| {
                 if let ContentBlock::ToolUse { id, .. } = block {
                     !completed_tool_call_ids.contains(id)

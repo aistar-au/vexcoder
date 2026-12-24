@@ -18,6 +18,7 @@ fn make_config(temp: &std::path::Path) -> Config {
         ),
         max_project_instructions_tokens: 4096,
         max_memory_tokens: 2048,
+        context_tokens: None,
         sandbox: crate::runtime::SandboxConfig::default(),
         model_headers: reqwest::header::HeaderMap::new(),
         mcp_servers: Vec::new(),

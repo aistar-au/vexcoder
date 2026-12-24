@@ -139,6 +139,9 @@ pub(super) fn resolve_config(
     };
     let max_project_instructions_tokens = merged.max_project_instructions_tokens.unwrap_or(4096);
     let max_memory_tokens = merged.max_memory_tokens.unwrap_or(2048);
+    if merged.context_tokens.is_some_and(|tokens| tokens < 2048) {
+        bail!("context_tokens (VEX_CONTEXT_TOKENS) must be 2048 or more");
+    }
     let sandbox = SandboxConfig {
         kind: merged
             .sandbox
@@ -163,6 +166,7 @@ pub(super) fn resolve_config(
         model_profile,
         max_project_instructions_tokens,
         max_memory_tokens,
+        context_tokens: merged.context_tokens,
         sandbox,
         model_headers: parse_model_headers_json()?,
         notes_path: merged.notes_path.map(expand_home),

@@ -9,6 +9,7 @@ use crate::runtime::task_document::{
 };
 use crate::runtime::task_state::{TaskStatus, WorkingSetRecord};
 use crate::runtime::timestamp::UtcTimestamp;
+use crate::runtime::token_budget::TokenRatio;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
 use crate::tool_preview::ReadFileRollupCache;
 use crate::tools::ToolOperator;
@@ -104,6 +105,9 @@ pub struct ConversationManager {
     pub(super) max_undo_checkpoints: usize,
     pub(super) undo_enabled: bool,
     pub(super) compaction_config: CompactionConfig,
+    pub(super) token_ratio: TokenRatio,
+    /// Local count of the shortest prompt that the server refused.
+    pub(super) refused_prompt: Option<usize>,
     pub(super) working_set: Option<WorkingSetRecord>,
     #[cfg(test)]
     pub(super) mock_tool_operator_responses: Option<Arc<Mutex<HashMap<String, String>>>>,
@@ -148,6 +152,8 @@ impl ConversationManager {
             max_undo_checkpoints: 20,
             undo_enabled: true,
             compaction_config: CompactionConfig::default(),
+            token_ratio: TokenRatio::UNKNOWN,
+            refused_prompt: None,
             working_set: None,
             #[cfg(test)]
             mock_tool_operator_responses: None,
@@ -234,6 +240,8 @@ impl ConversationManager {
             max_undo_checkpoints: 20,
             undo_enabled: true,
             compaction_config: CompactionConfig::default(),
+            token_ratio: TokenRatio::UNKNOWN,
+            refused_prompt: None,
             working_set: None,
             mock_tool_operator_responses: Some(Arc::new(Mutex::new(tool_operator_responses))),
         }
@@ -290,8 +298,11 @@ impl ConversationManager {
         self.client.model_name()
     }
 
-    pub fn set_model_name(&self, name: impl Into<String>) {
+    pub fn set_model_name(&mut self, name: impl Into<String>) {
         self.client.set_model_name(name);
+        // Both were learned from the model before.
+        self.token_ratio = TokenRatio::UNKNOWN;
+        self.refused_prompt = None;
     }
 
     pub fn client(&self) -> Arc<ApiClient> {

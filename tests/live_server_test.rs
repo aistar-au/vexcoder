@@ -22,9 +22,8 @@ mod test_support {
             Self(tokio::sync::Mutex::const_new(()))
         }
         pub async fn lock(&self) -> EnvLockGuard<'_> {
-            EnvLockGuard {
-                _guard: self.0.lock().await,
-            }
+            let _guard = self.0.lock().await;
+            EnvLockGuard { _guard }
         }
     }
     pub struct EnvLockGuard<'a> {
@@ -142,6 +141,7 @@ fn make_config(
         },
         max_project_instructions_tokens: 0,
         max_memory_tokens: 0,
+        context_tokens: None,
         sandbox: vexcoder::runtime::SandboxConfig::default(),
         model_headers: HeaderMap::new(),
         mcp_servers: Vec::new(),
