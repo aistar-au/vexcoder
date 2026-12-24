@@ -14,9 +14,11 @@
 - Finished: cut and reread with vex-3d71415, seeds 1 to 3, both protocols, 12 of 12 pass. Published on the recovery branch, live/results/3d71415.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
   To resume: bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
-- Machine 3, vex-3d71415: seed 1 complete, 12 of 12 pass, records on claude/ref05-equal-events, results/3d71415-machine-3. Since 12:49: seed 2 of all six scenes, fix first, then seed 3.
+- Machine 3, vex-3d71415: seeds 1 and 2 complete, 24 of 24 pass, records at 80fe9ce on claude/ref05-equal-events. Since 14:14: seed 3.
 - Tracker with 3d71415: 14 of 14 pass with seed 1, each record accepted by the Python and the Rust judge. reread also passes with vex-cf25281, so it does not tell the two apart.
-- Seed 2 so far with 3d71415: cut and reread pass on both protocols (both judges), fix on both and survey chat pass (report of machine 3). survey chat 2 used all 12 rounds, the last three without progress, and answered completely.
+- Seed 2 with 3d71415 complete: 16 of 16 pass (both judges). survey 2 used all 12 rounds on both protocols, the last three without progress, and answered completely.
+- COMPARISON, vex-cf25281 (uncorrected), seed 1, chat: correct FAILS (admission: the change is refused as 'appears read-only', and the test run too), fix FAILS (result delivery: 5 of 38 lines of the test run reached the model, no change was made), survey passes (13 requests against 8; 55 of 201 lines of a read arrived). vex-3d71415 passes all three.
+- Found, open, no defect of correctness: codebase_search ranks common words as high as a rare name (30 hits without VEX_MAX_TOOL_ROUNDS in survey 2), and of its 10 hits only the first two and the last fit into one result of 2,500 characters.
 - Decided: the limit of 12 tool rounds stays, fix needed 9 requests with 3d71415.
 - Machine 2: claude/ref05-one-path 137ddd1 (joined with 3d71415), not pushed, its push question is open. Live with 137ddd1, seed 1, Rust recorder: 12 of 16 done, all pass (edit, broken, cut, same, fix, correct on both protocols; its report). Then it joins 18e698d and d900881.
 - Branch claude/ref05-stack-3-recovery, pushed at b585cae, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
@@ -28,11 +30,20 @@
 | Scene, seed | Result, chat / messages | Requests | Largest prompt | Prompt tokens read | Time |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `edit`, 1 | pass / pass | 4 / 4 | 3,755 / 3,755 | 3,648 / 3,648 | 174 s / 176 s |
+| `edit`, 2 | pass / pass | 4 / 4 | 3,755 / 3,755 | 3,648 / 3,648 | 206 s / 161 s |
 | `broken`, 1 | pass / pass | 6 / 6 | 3,920 / 3,920 | 3,769 / 3,769 | 203 s / 183 s |
+| `broken`, 2 | pass / pass | 6 / 6 | 3,902 / 3,902 | 3,712 / 3,712 | 191 s / 213 s |
 | `cut`, 1 | pass / pass | 6 / 5 | 4,818 / 4,777 | 4,673 / 4,628 | 775 s / 748 s |
+| `cut`, 2 | pass / pass | 6 / 4 | 4,895 / 4,635 | 4,680 / 4,536 | 816 s / 648 s |
+| `cut`, 3 | pass / pass | 4 / 6 | 4,635 / 4,863 | 4,536 / 4,673 | 619 s / 724 s |
 | `same`, 1 | pass / pass | 8 / 8 | 4,092 / 4,092 | 3,875 / 3,875 | 216 s / 213 s |
+| `same`, 2 | pass / pass | 9 / 9 | 4,273 / 4,273 | 3,986 / 3,986 | 260 s / 297 s |
 | `fix`, 1 | pass / pass | 9 / 9 | 6,423 / 6,423 | 5,900 / 5,900 | 414 s / 368 s |
+| `fix`, 2 | pass / pass | 9 / 9 | 6,385 / 6,385 | 5,889 / 5,889 | 494 s / 482 s |
 | `correct`, 1 | pass / pass | 11 / 11 | 6,297 / 6,297 | 8,103 / 8,040 | 582 s / 527 s |
+| `correct`, 2 | pass / pass | 11 / 11 | 6,273 / 6,273 | 8,077 / 8,021 | 697 s / 656 s |
 | `reread`, 1 | pass / pass | 5 / 5 | 6,024 / 6,024 | 8,636 / 8,636 | 389 s / 369 s |
 | `reread`, 2 | pass / pass | 5 / 5 | 6,021 / 6,021 | 8,636 / 8,636 | 392 s / 420 s |
+| `reread`, 3 | pass / pass | 5 / 5 | 6,023 / 6,023 | 8,636 / 8,636 | 395 s / 374 s |
 | `survey`, 1 | pass / pass | 8 / 8 | 6,242 / 6,242 | 7,878 / 7,878 | 433 s / 428 s |
+| `survey`, 2 | pass / pass | 13 / 13 | 6,283 / 6,283 | 11,512 / 11,512 | 660 s / 724 s |
