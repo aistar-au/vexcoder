@@ -8,7 +8,7 @@ A scripted model server sends fixed streams to the real program. The command of 
 | --- | --- |
 | `cases.py` | 50 cases for both protocols. `cuts` ends a stream at every byte. `long` checks long pulses |
 | `fallback.py` | Streams that stop early, and a question that is too long. Prints, does not judge |
-| `budget.py` | 32 window cases for both protocols: windows from 4,096 to 131,072, no reported window, refusals, settings |
+| `budget.py` | 34 window cases for both protocols: windows from 4,096 to 131,072, no reported window, refusals, settings, files that are read again. On the chat route it reports the prompt length only when asked, as the props server does |
 | `cut_call.py` | 34 cases for a tool call that the output limit cuts. Two of them read the events of the local API |
 | `results-p00.txt` | P00. **The failures are the defects of the specification, section 1.1** |
 | `results-p05a.txt` | The same runs with P05a. Four cases still fail |
@@ -17,6 +17,7 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `results-p05c.txt` | With the single tool registry, all suites |
 | `results-p05d.txt` | With complete arguments in the task document, all suites |
 | `results-d4.txt` | With the second request for a cut call, all suites. `cut_call.py` also with the program before it |
+| `results-p08b.txt` | With removed results that can be read again, all suites. `budget.py` also with the program before it |
 | `SHA256SUMS` | Checksums |
 
 ## Run

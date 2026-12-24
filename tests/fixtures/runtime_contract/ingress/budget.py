@@ -3,13 +3,14 @@
 VEX=target/debug/vex python3 budget.py     prints one line per case, exit code 1 if one fails
 
 The scripted server counts 3 characters of the request as one token. It reports that count, and it
-refuses a prompt that does not fit. Do not change an expected value to make a case pass.
+refuses a prompt that does not fit. On the chat route it reports the count only when the request
+asks for it, as the props server does. Do not change an expected value to make a case pass.
 """
 import concurrent.futures as cf,http.server,json,os,shutil,subprocess,sys,threading; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import cases as h
 QUESTION='Which file sets the temperature?'
 def tokens(b): return len(json.dumps([b['messages'],b.get('system',''),b.get('tools',[])]))//3
-def pulse(proto,window,report=True,numbers=True,setting=None,question=QUESTION,rounds=11,lines=60):
+def pulse(proto,window,report=True,numbers=True,setting=None,question=QUESTION,rounds=11,lines=60,pages=0):
     log=[]
     class H(http.server.BaseHTTPRequestHandler):
         protocol_version='HTTP/1.1'
@@ -26,17 +27,19 @@ def pulse(proto,window,report=True,numbers=True,setting=None,question=QUESTION,r
                 e={"code":400,"message":"the request exceeds the available context size, try increasing it","type":"exceed_context_size_error"}
                 if numbers: e.update(n_prompt_tokens=n,n_ctx=window)
                 return s.send(400,'application/json',json.dumps({"error":e}).encode())
-            k=sum(not x[2] for x in log); a=json.dumps({"command":"sh","args":["-c",f"echo ran >> log.txt; i=0; while [ $i -lt {lines} ]; do echo \"src/{k}.rs:$i: let value = {k};\"; i=$((i+1)); done"]})
+            k=sum(not x[2] for x in log); a=json.dumps({"command":"sh","args":["-c",f"echo ran >> log.txt; i=0; while [ $i -lt {lines} ]; do echo \"src/{k}.rs:$i: let value = {k};\"; i=$((i+1)); done"]}); tool={}
+            if pages: a=json.dumps({"path":f"page{(k-1)%pages}.txt"}); tool={'name':'read_file'}
             if proto=='chat':
                 use=h.sse({"id":"m","object":"chat.completion.chunk","created":1,"model":"m","choices":[],"usage":{"prompt_tokens":n,"completion_tokens":9,"total_tokens":n+9}})
-                d=(h.tc(0,f'c{k}',a)+h.ch({},'tool_calls') if k<=rounds else h.ch({"content":"finished"})+h.ch({},'stop'))+use+h.DONE
+                d=(h.tc(0,f'c{k}',a,**tool)+h.ch({},'tool_calls') if k<=rounds else h.ch({"content":"finished"})+h.ch({},'stop'))+(use if (b.get("stream_options") or {}).get("include_usage") else b"")+h.DONE
             else:
                 start=h.MS.replace(b'"input_tokens": 1',b'"input_tokens": %d'%n)
-                d=start+(h.mtool(0,f'c{k}',a)+h.mend() if k<=rounds else h.mtext(0,'finished')+h.mend('end_turn'))
+                d=start+(h.mtool(0,f'c{k}',a,**tool)+h.mend() if k<=rounds else h.mtext(0,'finished')+h.mend('end_turn'))
             s.send(200,'text/event-stream',d)
     srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
     with h.L: h.N[0]+=1; w=f'{h.ROOT}/b{h.N[0]}'
     os.makedirs(w+'/.vex'); os.makedirs(w+'/home'); subprocess.run(['git','init','-q',w])
+    for n in range(pages): open(f'{w}/page{n}.txt','w').write(f'start of page {n}\n'+f'text of page {n}\n'*150)
     path='/v1/chat/completions' if proto=='chat' else '/v1/messages'
     open(w+'/.vex/config.toml','w').write(f'model_url = "http://127.0.0.1:{srv.server_port}{path}"\nmodel_name = "local/default"\n')
     env={k:v for k,v in os.environ.items() if 'proxy' not in k.lower()}; env['HOME']=w+'/home'
@@ -54,6 +57,10 @@ def check(name,kw,want,limit=None):
     # Without a reported window the numbers of a refusal bring it.
     after=next((i for i,x in enumerate(log) if x[2]),len(log)) if not kw.get('report',True) else 0
     if kw.get('numbers',True) and (kw.get('report',True) or want=='refused') and any(n+b['max_tokens']>window for b,n,no in log[after+1:] if not no): bad.append('prompt and answer do not fit')
+    if kw.get('pages'):
+        # The model must be able to see the page that it asked for last.
+        ran=len(good)-1; lost=[n for n in range(1,len(good)) if f"start of page {(n-1)%kw['pages']}" not in json.dumps(good[n][0]['messages'])]
+        if lost: bad.append(f'the page just read is missing in {lost}')
     if any(b['max_tokens']<256 for b,_,_ in log): bad.append('no room for an answer')
     if want=='Completed' and (status!=want or ran!=11): bad.append(f'{status}, {ran} runs')
     if want=='small' and (status!='Failed' or 'context_too_small' not in out or ran): bad.append(f'{status}, {ran} runs, {out[-200:]}')
@@ -74,6 +81,8 @@ def main():
             ('no window, refusal without numbers',dict(proto=pr,window=5000,report=False,numbers=False),'refused',None),
             ('no window, refusal with numbers',dict(proto=pr,window=5400,report=False),'refused',None),
             ('refused, and too small to go on',dict(proto=pr,window=5000 if pr=='chat' else 4700,report=False),'stops',None),
+            # The model needs a page again after its result was removed. That is no repeat.
+            ('reads 5 pages again and again',dict(proto=pr,window=8192,pages=5),'Completed',None),
             ('setting lowers the window',dict(proto=pr,window=32768,setting='8192'),'Completed',8192),
             ('setting above the window',dict(proto=pr,window=8192,setting='65536'),'Completed',None),
             ('setting is not a number',dict(proto=pr,window=8192,setting='big'),'setting',None),

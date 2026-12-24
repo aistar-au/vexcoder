@@ -1,0 +1,21 @@
+== chat, 152.2 s
+ok   objective and the newest results in every request: 4 requests; older results removed by the budget: none
+ok   raw calls and runtime calls agree (comparison only): 3 calls in [7, 67, 7] pieces, 0 written as text
+ok   arguments fit the schema that was sent: [('read_file', {'path': 'settings.toml'}), ('edit_file', {'new_str': '# Requests that are denied or cancelled count as an error.\nretry_limit = 5\ntimeout_seconds = 45\nregion = "north"', 'old_str': '# Requests that are denied or cancelled count as an error.\nretry_limit = 3\ntimeout_seconds = 45\nregion = "north"', 'path': 'settings.toml'}), ('read_file', {'path': 'settings.toml'})]
+ok   one runtime name from start to result, API and next request: 3 calls. The provider's own ID is not kept: #453, not covered
+ok   status is typed, the model gets the same result: ['complete', 'complete', 'complete'], 2 outputs contain denied, cancelled and error
+ok   read, edit, read again, then an answer from the file: ['read_file', 'edit_file', 'read_file']; answer: "Based on the file content I've read and edited:\n\n1. The new retry_limit is 5\n2. The timeout_seconds is 45\n\nBoth values have been successfully updated in the settings.toml file. The retry_limit was changed from 3 to 5, and the timeout_seconds remains at 45."
+ok   the file on disk has this one change: 1	1	settings.toml
+ok   every event fits the envelope schema, one completed end: 333 events
+note approvals [('write-file', 200)]. No approval names its call: #453, not covered
+== messages, 141.8 s
+ok   objective and the newest results in every request: 4 requests; older results removed by the budget: none
+ok   raw calls and runtime calls agree (comparison only): 3 calls in [7, 67, 7] pieces, 0 written as text
+ok   arguments fit the schema that was sent: [('read_file', {'path': 'settings.toml'}), ('edit_file', {'new_str': '# Requests that are denied or cancelled count as an error.\nretry_limit = 5\ntimeout_seconds = 45\nregion = "north"', 'old_str': '# Requests that are denied or cancelled count as an error.\nretry_limit = 3\ntimeout_seconds = 45\nregion = "north"', 'path': 'settings.toml'}), ('read_file', {'path': 'settings.toml'})]
+ok   one runtime name from start to result, API and next request: 3 calls. The provider's own ID is not kept: #453, not covered
+ok   status is typed, the model gets the same result: ['complete', 'complete', 'complete'], 2 outputs contain denied, cancelled and error
+ok   read, edit, read again, then an answer from the file: ['read_file', 'edit_file', 'read_file']; answer: "Based on the file content I've read and edited:\n\n1. The new retry_limit is 5\n2. The timeout_seconds is 45\n\nBoth values have been successfully updated in the settings.toml file. The retry_limit was changed from 3 to 5, and the timeout_seconds remains at 45."
+ok   the file on disk has this one change: 1	1	settings.toml
+ok   every event fits the envelope schema, one completed end: 333 events
+note approvals [('write-file', 200)]. No approval names its call: #453, not covered
+failed rows 0

@@ -1344,6 +1344,11 @@ use tools::{tool_definitions_chat_compat_for_policy, tool_definitions_for_policy
 fn apply_local_chat_compat_stream_flags(payload_object: &mut serde_json::Map<String, Value>) {
     payload_object.insert("return_progress".to_string(), json!(true));
     payload_object.insert("timings_per_token".to_string(), json!(true));
+    // Without it a chat stream does not say how long the prompt was.
+    payload_object.insert(
+        "stream_options".to_string(),
+        json!({ "include_usage": true }),
+    );
 
     payload_object.insert("cache_prompt".to_string(), json!(true));
 }

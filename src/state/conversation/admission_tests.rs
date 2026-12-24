@@ -5,9 +5,9 @@ use crate::runtime::backend::SignalStream;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-const QUESTION: &str = "Which file sets the default temperature?";
+pub(super) const QUESTION: &str = "Which file sets the default temperature?";
 
-fn message(role: &str, text: impl Into<String>) -> ApiMessage {
+pub(super) fn message(role: &str, text: impl Into<String>) -> ApiMessage {
     ApiMessage {
         role: role.into(),
         content: Content::Text(text.into()),
@@ -15,7 +15,7 @@ fn message(role: &str, text: impl Into<String>) -> ApiMessage {
     }
 }
 
-fn round(id: usize, tool: &str, result: &str, is_error: bool) -> [ApiMessage; 2] {
+pub(super) fn round(id: usize, tool: &str, result: &str, is_error: bool) -> [ApiMessage; 2] {
     let input = serde_json::json!({ "path": format!("src/{id}.rs"), "content": "x" });
     let call = ContentBlock::ToolUse {
         id: id.to_string(),
@@ -35,7 +35,7 @@ fn round(id: usize, tool: &str, result: &str, is_error: bool) -> [ApiMessage; 2]
     })
 }
 
-fn manager(window: u32, messages: Vec<ApiMessage>) -> ConversationManager {
+pub(super) fn manager(window: u32, messages: Vec<ApiMessage>) -> ConversationManager {
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
     client.set_server_info(ServerInfo {
         n_ctx: window,
@@ -101,57 +101,6 @@ fn plan_08_every_request_fits_from_4k_to_128k() {
         }
         assert!(cuts <= most_cuts, "{window}: {cuts} cuts");
     }
-}
-
-#[test]
-fn plan_08_earlier_pulses_go_first_and_leave_their_changes() {
-    let mut messages = vec![message("user", "Create a.txt\nplease")];
-    messages.extend(round(1, "write_file", "written", false));
-    messages.extend(round(2, "run_command", "outcome unknown. Verify", true));
-    messages.extend(round(3, "read_file", &"word ".repeat(9_000), false));
-    messages.push(message("assistant", "Done."));
-    messages.push(message("user", QUESTION));
-    messages.extend(round(4, "read_file", "short", false));
-    let mut manager = manager(8_192, messages);
-    let admitted = manager.admit_request(8, 0).unwrap();
-    assert_eq!((admitted.question, admitted.cut), (0, Some((11, 3))));
-    let Content::Text(text) = &manager.api_messages[0].content else {
-        panic!("text");
-    };
-    assert!(text.starts_with(QUESTION));
-    for part in [
-        "- asked: Create a.txt",
-        "write_file",
-        "-> done",
-        "outcome unknown",
-    ] {
-        assert!(text.contains(part), "{part}: {text}");
-    }
-    assert!(
-        !text.contains("read_file"),
-        "a read changes nothing: {text}"
-    );
-}
-
-#[test]
-fn plan_08_note_survives_the_next_cut_and_stays_short() {
-    let mut first = message("user", "one");
-    add_note(&mut first, vec!["- write_file: a -> done".into()]);
-    let entries = removed_entries(&[first]);
-    assert_eq!(entries, ["- write_file: a -> done", "- asked: one"]);
-    let mut question = message("user", QUESTION);
-    for n in 0..100 {
-        add_note(&mut question, vec![format!("- write_file: {n} -> done")]);
-    }
-    let Content::Text(text) = &question.content else {
-        panic!("text");
-    };
-    assert_eq!(text.matches(NOTE).count(), 1);
-    assert_eq!(
-        text.split_once(NOTE).unwrap().1.lines().count(),
-        NOTE_ENTRIES
-    );
-    assert!(text.contains("- older entries") && text.contains("99 -> done"));
 }
 
 #[test]

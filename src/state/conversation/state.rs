@@ -1,5 +1,5 @@
 use crate::api::ApiClient;
-use crate::api::client::{ToolKind, tool_kind};
+use crate::api::client::{ToolKind, is_readonly_tool, tool_kind};
 use crate::config::{CompactionConfig, HookConfig, HttpHookConfig, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::ConfiguredSandbox;
@@ -98,6 +98,8 @@ pub struct ConversationManager {
     pub(super) task_doc: Option<TaskDocument>,
     pub(super) condenser: TaskDocumentCondenser,
     pub(super) current_round_entry_start: usize,
+    /// Reads of the pulse before this entry may be repeated: the model lost results.
+    pub(super) progress_start: usize,
     pub(super) current_round_stream_block_count: usize,
     pub(super) tool_call_started_at: HashMap<String, UtcTimestamp>,
     pub(super) last_turn_tokens: PulseTokens,
@@ -145,6 +147,7 @@ impl ConversationManager {
             task_doc: None,
             condenser: TaskDocumentCondenser::new(),
             current_round_entry_start: 0,
+            progress_start: 0,
             current_round_stream_block_count: 0,
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
@@ -233,6 +236,7 @@ impl ConversationManager {
             task_doc: None,
             condenser: TaskDocumentCondenser::new(),
             current_round_entry_start: 0,
+            progress_start: 0,
             current_round_stream_block_count: 0,
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
@@ -274,6 +278,7 @@ impl ConversationManager {
         self.api_messages.clear();
         self.task_doc = None;
         self.current_round_entry_start = 0;
+        self.progress_start = 0;
         self.current_round_stream_block_count = 0;
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
@@ -389,6 +394,7 @@ impl ConversationManager {
             let now = now_millis();
             self.condenser.begin_turn(doc, input, now, tool_policy);
         }
+        self.progress_start = 0;
         self.current_round_stream_block_count = 0;
         self.tool_call_started_at.clear();
     }
@@ -537,9 +543,21 @@ impl ConversationManager {
         self.undo_stack.len()
     }
 
+    /// Called when results leave the prompt. The model may read them again: that is no repeat,
+    /// and it gets the content, not "no changes since the last read".
+    pub(super) fn results_left_the_prompt(&mut self) {
+        self.read_file_history_cache = ReadFileRollupCache::default();
+        self.progress_start = self
+            .task_doc
+            .as_ref()
+            .and_then(|doc| doc.active_pulse.as_ref())
+            .map_or(0, |pulse| pulse.entries.len());
+    }
+
     /// True when a call of this round has a result that the same call did not have
-    /// before in this pulse. Reads the document and compares whole entries. Call IDs,
-    /// times and durations take no part.
+    /// before in this pulse. A read is compared only with reads since results last left the
+    /// prompt. Reads the document and compares whole entries. Call IDs, times and durations
+    /// take no part.
     pub(super) fn round_made_progress(&self) -> bool {
         let Some(pulse) = self
             .task_doc
@@ -574,7 +592,11 @@ impl ConversationManager {
         };
         calls(start, pulse.entries.len()).any(|(position, id, name, input)| {
             let result = result_after(position, id);
-            !calls(0, position).any(|(earlier, old_id, old_name, old_input)| {
+            let from = match is_readonly_tool(name) {
+                true => self.progress_start.min(position),
+                false => 0,
+            };
+            !calls(from, position).any(|(earlier, old_id, old_name, old_input)| {
                 old_name == name && old_input == input && result_after(earlier, old_id) == result
             })
         })

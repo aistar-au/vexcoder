@@ -130,6 +130,8 @@ fn non_stream_payload(payload: &serde_json::Value) -> serde_json::Value {
     let mut payload = payload.clone();
     if let Some(object) = payload.as_object_mut() {
         object.insert("stream".to_string(), Value::Bool(false));
+        // It is only allowed together with a stream.
+        object.remove("stream_options");
     }
     payload
 }
@@ -659,4 +661,12 @@ fn evidence_tests_stream_and_fallback_agree_on_result() {
     assert_eq!((left.len(), right.len()), (1, 1));
     assert_eq!(left, right);
     assert!(left[0].to_string().contains("cite-1"));
+}
+
+#[cfg(test)]
+#[test]
+fn fallback_request_has_no_stream_options() {
+    let sent = json!({ "stream": true, "stream_options": { "include_usage": true }, "n": 1 });
+    let plain = non_stream_payload(&sent);
+    assert_eq!(plain, json!({ "stream": false, "n": 1 }));
 }

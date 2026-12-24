@@ -11,7 +11,10 @@ use anyhow::{Result, bail};
 
 const NOTE: &str = "\n\n[removed from this conversation to make room]\n";
 const NOTE_ENTRIES: usize = 40;
+/// As many as a local pulse has tool rounds.
+const NOTE_READS: usize = 12;
 const ENTRY_CHARS: usize = 160;
+const READ_REMOVED: &str = "-> result removed";
 /// Tokens that a chat template adds around one message.
 const MESSAGE_FRAME: usize = 6;
 
@@ -130,8 +133,12 @@ impl ConversationManager {
         let mut entries = Vec::new();
         entries.extend(removed_entries(&messages[..earlier]));
         entries.extend(removed_entries(&messages[first..finished]));
+        entries.extend(removed_reads(&messages[first..finished]));
         self.api_messages.drain(first..finished);
         self.api_messages.drain(..earlier);
+        if finished > first || earlier > 0 {
+            self.results_left_the_prompt();
+        }
         let question = question - earlier;
         add_note(&mut self.api_messages[question], entries);
         question
@@ -202,7 +209,9 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
             }
             Content::Text(text) => {
                 let (asked, note) = text.split_once(NOTE).unwrap_or((text, ""));
-                entries.extend(note.lines().map(str::to_string));
+                // What an earlier pulse has read does not matter any more.
+                let kept = note.lines().filter(|line| !line.ends_with(READ_REMOVED));
+                entries.extend(kept.map(str::to_string));
                 entries.push(format!("- asked: {}", first_line(asked)));
             }
             Content::Blocks(blocks) => {
@@ -234,9 +243,36 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
     entries
 }
 
+/// Reads of this pulse whose results are gone. Without them the model starts from the beginning
+/// again, because nothing says what it has read.
+fn removed_reads(messages: &[ApiMessage]) -> Vec<String> {
+    let mut reads = Vec::new();
+    for message in messages.iter().filter(|m| m.role == "assistant") {
+        match &message.content {
+            Content::Text(text) => reads.extend(
+                text.lines()
+                    .filter_map(|line| line.strip_prefix("[tool call] "))
+                    .map(str::to_string),
+            ),
+            Content::Blocks(blocks) => {
+                reads.extend(blocks.iter().filter_map(|block| match block {
+                    ContentBlock::ToolUse { name, input, .. } => Some(format!("{name}: {input}")),
+                    _ => None,
+                }))
+            }
+        }
+    }
+    reads.retain(|call| is_readonly_tool(tool_name(call)));
+    let entry = |call: &String| format!("- {} {READ_REMOVED}", first_line(call));
+    reads.iter().map(entry).collect()
+}
+
+fn tool_name(call: &str) -> &str {
+    call.split([':', ' ']).next().unwrap_or(call)
+}
+
 fn call_entry(call: &str, failed: Option<&str>) -> Option<String> {
-    let name = call.split([':', ' ']).next().unwrap_or(call);
-    if is_readonly_tool(name) {
+    if is_readonly_tool(tool_name(call)) {
         return None;
     }
     let outcome = failed.map_or("done".to_string(), first_line);
@@ -259,6 +295,16 @@ fn add_note(question: &mut ApiMessage, mut entries: Vec<String>) {
         entries.splice(0..0, note.lines().map(str::to_string));
         *text = asked.to_string();
     }
+    let mut listed = std::collections::HashSet::new();
+    entries.retain(|entry| !entry.ends_with(READ_REMOVED) || listed.insert(entry.clone()));
+    // Only the newest reads, and only beside everything else. They can be made again.
+    let is_read = |entry: &String| entry.ends_with(READ_REMOVED);
+    let reads = entries.iter().filter(|entry| is_read(entry)).count();
+    let room = NOTE_ENTRIES.saturating_sub(entries.len() - reads);
+    for _ in room.min(NOTE_READS)..reads {
+        let oldest = entries.iter().position(is_read).expect("a read is left");
+        entries.remove(oldest);
+    }
     while entries.len() > NOTE_ENTRIES {
         let oldest_request = entries
             .iter()
@@ -272,14 +318,14 @@ fn add_note(question: &mut ApiMessage, mut entries: Vec<String>) {
     text.push_str(&entries.join("\n"));
 }
 
-/// Earlier requests are only background. Entries about changes stay.
+/// Earlier requests and reads are only background. Entries about changes stay.
 fn forget_earlier_requests(question: &mut ApiMessage) {
     if let Content::Text(text) = &mut question.content
         && let Some((asked, note)) = text.split_once(NOTE)
     {
         let changes: Vec<&str> = note
             .lines()
-            .filter(|entry| !entry.starts_with("- asked:"))
+            .filter(|entry| !entry.starts_with("- asked:") && !entry.ends_with(READ_REMOVED))
             .collect();
         *text = match changes.is_empty() {
             true => asked.to_string(),
@@ -288,6 +334,9 @@ fn forget_earlier_requests(question: &mut ApiMessage) {
     }
 }
 
+#[cfg(test)]
+#[path = "admission_note_tests.rs"]
+mod note_tests;
 #[cfg(test)]
 #[path = "admission_tests.rs"]
 mod tests;

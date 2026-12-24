@@ -201,6 +201,26 @@ fn plan_05_progress_starts_new_in_every_pulse() {
 }
 
 #[test]
+fn plan_08_reading_a_removed_result_again_is_no_repeat() {
+    let mut manager = manager_in_pulse();
+    round(&mut manager, "1", "read_file", "a", "text");
+    round(&mut manager, "2", "run_command", "b", "text");
+    manager.results_left_the_prompt();
+    for (id, name, input, progress) in [
+        ("3", "read_file", "a", true),
+        ("4", "read_file", "a", false),
+        // Only reads are free to run again.
+        ("5", "run_command", "b", false),
+    ] {
+        round(&mut manager, id, name, input, "text");
+        assert_eq!(manager.round_made_progress(), progress, "{id}");
+    }
+    manager.finish_turn_doc(PulseOutcome::Completed, Default::default());
+    manager.begin_turn_doc("next question".into(), PulseToolPolicy::Default);
+    assert_eq!(manager.progress_start, 0);
+}
+
+#[test]
 fn plan_05_progress_check_cost() {
     let mut manager = manager_in_pulse();
     let text = "x".repeat(40_000);
