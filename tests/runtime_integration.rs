@@ -17,10 +17,10 @@ mod surfaces;
 #[path = "runtime_integration/tui.rs"]
 mod tui;
 
-use compare::Runs;
-use events::{Event, label};
+use compare::{Runs, check_envelopes};
+use events::{Event, check_call_names, label};
 use provider::{End, Protocol, Step};
-use serde_json::json;
+use serde_json::{Value, json};
 use surfaces::{Cancel, Script};
 use vexcoder::state::ToolStatus;
 
@@ -202,4 +202,35 @@ async fn context_too_small() {
         runs.api.requests.clear();
         runs.agree();
     }
+}
+
+/// The checks must find one wrong name in any place that carries one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_name_is_found() {
+    let two = script(vec![calls(vec![read("p1"), write("p2")])]);
+    let (run, envelopes) = api::local_api(Protocol::ChatCompat, &two).await;
+    let mut changed = 0;
+    for index in 0..run.events.len() {
+        let mut events = run.events.clone();
+        if let Some(call) = events[index].call_mut() {
+            *call = "tx_other".into();
+            assert!(check_call_names(&events).is_err(), "{:?}", events[index]);
+            changed += 1;
+        }
+    }
+    assert_eq!(changed, 11);
+    let wire: Vec<Value> = envelopes.iter().map(|e| json!(e)).collect();
+    check_envelopes(&wire).unwrap();
+    let names =
+        ["/tool_call_id", "/block/id", "/block/tool_call_id"].map(|p| format!("/signal{p}"));
+    let mut changed = 0;
+    for (index, name) in (0..wire.len()).flat_map(|i| names.iter().map(move |n| (i, n))) {
+        let mut wire = wire.clone();
+        if let Some(call) = wire[index].pointer_mut(name) {
+            *call = json!("tx_other");
+            assert!(check_envelopes(&wire).is_err(), "{}", wire[index]);
+            changed += 1;
+        }
+    }
+    assert!(changed > 11);
 }
