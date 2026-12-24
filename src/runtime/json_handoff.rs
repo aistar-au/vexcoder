@@ -8,7 +8,7 @@ use crate::types::{ContentBlock, StreamChunkMetadata};
 use crate::usage::PulseTokens;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 mod derived;
@@ -19,7 +19,7 @@ use self::derived::{DerivedTurnState, turn_tokens_from_usage};
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::ProtocolIngressState;
 pub(crate) use self::protocol_ingress::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
-use self::tool_calls::{PendingToolCall, PendingToolCallContext};
+use self::tool_calls::PendingToolCall;
 
 const SYNTHETIC_FINAL_TEXT_BLOCK_START: usize = 1_000_000;
 
@@ -305,8 +305,7 @@ pub struct RuntimeEnvelopeNormalizer {
     pulse: u32,
     next_seq: u64,
     pending_tool_calls: IndexMap<String, PendingToolCall>,
-    pending_tool_call_contexts: HashMap<ToolCallId, PendingToolCallContext>,
-    streaming_tool_call_blocks: HashMap<usize, ToolCallId>,
+    streaming_tool_call_blocks: BTreeMap<usize, ToolCallId>,
     block_sources: HashMap<usize, RuntimeEnvelopeSource>,
     turn_changed_files: BTreeSet<String>,
     open_final_text_block: Option<usize>,
@@ -337,8 +336,7 @@ impl RuntimeEnvelopeNormalizer {
             pulse: 0,
             next_seq: 1,
             pending_tool_calls: IndexMap::new(),
-            pending_tool_call_contexts: HashMap::new(),
-            streaming_tool_call_blocks: HashMap::new(),
+            streaming_tool_call_blocks: BTreeMap::new(),
             block_sources: HashMap::new(),
             turn_changed_files: BTreeSet::new(),
             open_final_text_block: None,
@@ -352,7 +350,6 @@ impl RuntimeEnvelopeNormalizer {
         self.pulse = pulse;
 
         self.pending_tool_calls.clear();
-        self.pending_tool_call_contexts.clear();
         self.streaming_tool_call_blocks.clear();
         self.block_sources.clear();
         self.turn_changed_files.clear();
@@ -477,23 +474,6 @@ impl RuntimeEnvelopeNormalizer {
         }
     }
 
-    pub fn normalize_tool_call_array(
-        &mut self,
-        tool_call_value: &serde_json::Value,
-    ) -> Vec<RuntimeEnvelope> {
-        match tool_call_value {
-            serde_json::Value::Array(items) => items
-                .iter()
-                .filter_map(|item| self.normalize_grammar_tool_call(item))
-                .collect(),
-            serde_json::Value::Object(_) => self
-                .normalize_grammar_tool_call(tool_call_value)
-                .into_iter()
-                .collect(),
-            _ => Vec::new(),
-        }
-    }
-
     pub fn normalize_ui_update(
         &mut self,
         update: &UiUpdate,
@@ -509,15 +489,7 @@ impl RuntimeEnvelopeNormalizer {
             UiUpdate::StreamDelta(text) => {
                 let (index, block_start) = self.ensure_open_final_text_block();
                 let mut envelopes = block_start.into_iter().collect::<Vec<_>>();
-                envelopes.push(self.next_envelope_with_source(
-                    RuntimeSignal::TranscriptBlockDelta {
-                        index,
-                        delta: text.clone(),
-                    },
-                    None,
-                    None,
-                    self.block_sources.get(&index).cloned(),
-                ));
+                envelopes.push(self.block_delta(index, text));
                 envelopes
             }
             UiUpdate::StreamBlockStart { index, block } => {
@@ -546,33 +518,24 @@ impl RuntimeEnvelopeNormalizer {
                 envelopes
             }
             UiUpdate::StreamBlockDelta { index, delta } => {
-                let mut envelopes = Vec::new();
-
-                envelopes.push(self.next_envelope_with_source(
-                    RuntimeSignal::TranscriptBlockDelta {
-                        index: *index,
-                        delta: delta.clone(),
-                    },
-                    None,
-                    None,
-                    self.block_sources.get(index).cloned(),
-                ));
                 if let Some(runtime_id) = self.streaming_tool_call_blocks.get(index).cloned() {
-                    envelopes.push(self.record_tool_call_arguments_delta(&runtime_id, delta));
+                    return self.record_argument_fragment(*index, &runtime_id, delta);
                 }
-                envelopes
+                vec![self.block_delta(*index, delta)]
             }
             UiUpdate::StreamBlockComplete { index } => {
-                if let Some(runtime_id) = self.streaming_tool_call_blocks.remove(index) {
-                    self.finish_tool_accumulator(&runtime_id);
-                }
+                let call = self.streaming_tool_call_blocks.remove(index);
+                let mut envelopes = call
+                    .map(|runtime_id| self.close_tool_arguments(&runtime_id))
+                    .unwrap_or_default();
                 let source = self.block_sources.remove(index);
-                vec![self.next_envelope_with_source(
+                envelopes.push(self.next_envelope_with_source(
                     RuntimeSignal::TranscriptBlockComplete { index: *index },
                     None,
                     None,
                     source,
-                )]
+                ));
+                envelopes
             }
             UiUpdate::PulseComplete => self.complete_turn(turn_end.unwrap_or_default()),
             UiUpdate::Error(message) => self.emit_error(
@@ -628,11 +591,7 @@ impl RuntimeEnvelopeNormalizer {
 
         if !recoverable {
             let changed_files = self.resolve_changed_files(turn_end.changed_files);
-            self.finish_pending_tool_accumulations();
-            self.pending_tool_calls.clear();
-            self.pending_tool_call_contexts.clear();
-            self.streaming_tool_call_blocks.clear();
-            self.block_sources.clear();
+            envelopes.extend(self.drop_pending_calls());
             envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
                 status: "failed".to_string(),
                 usage: turn_end.usage,
@@ -650,11 +609,7 @@ impl RuntimeEnvelopeNormalizer {
     ) -> Vec<RuntimeEnvelope> {
         let mut envelopes = self.close_open_final_text_block();
         let changed_files = self.resolve_changed_files(turn_end.changed_files);
-        self.finish_pending_tool_accumulations();
-        self.pending_tool_calls.clear();
-        self.pending_tool_call_contexts.clear();
-        self.streaming_tool_call_blocks.clear();
-        self.block_sources.clear();
+        envelopes.extend(self.drop_pending_calls());
         envelopes.push(self.next_envelope(RuntimeSignal::MaxTurnsReached { max_turns }));
         envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
             status: "failed".to_string(),
@@ -682,18 +637,26 @@ impl RuntimeEnvelopeNormalizer {
         turn_end: PulseEndContext,
     ) -> Vec<RuntimeEnvelope> {
         let changed_files = self.resolve_changed_files(turn_end.changed_files);
-        self.finish_pending_tool_accumulations();
         let mut envelopes = self.close_open_final_text_block();
-        self.pending_tool_calls.clear();
-        self.pending_tool_call_contexts.clear();
-        self.streaming_tool_call_blocks.clear();
-        self.block_sources.clear();
+        envelopes.extend(self.drop_pending_calls());
         envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
             status: status.to_string(),
             usage: turn_end.usage,
             changed_files,
         }));
         envelopes
+    }
+
+    fn block_delta(&mut self, index: usize, delta: &str) -> RuntimeEnvelope {
+        self.next_envelope_with_source(
+            RuntimeSignal::TranscriptBlockDelta {
+                index,
+                delta: delta.to_string(),
+            },
+            None,
+            None,
+            self.block_sources.get(&index).cloned(),
+        )
     }
 
     fn ensure_open_final_text_block(&mut self) -> (usize, Option<RuntimeEnvelope>) {
@@ -962,3 +925,6 @@ mod evidence_tests;
 
 #[cfg(test)]
 mod answer_tests;
+
+#[cfg(test)]
+mod argument_tests;

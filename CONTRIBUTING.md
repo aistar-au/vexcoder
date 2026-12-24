@@ -31,6 +31,14 @@ The ADR-007 routing checks require successful execution:
 `bash scripts/check_forbidden_imports.sh`
 Tests that mutate process environment variables must hold `crate::test_support::ENV_LOCK`; `cargo test --all-targets` must pass without `--test-threads=1`. Keep `.git/hooks/pre-push` installed and wired to `cargo nextest run` for every local push so nextest uses its default cross-platform concurrency. The `ci` workflow runs 8 parallel jobs (lint, clippy, nextest, doctest, test-all-targets on Ubuntu; clippy+fmt, test, package on Windows) with cargo registry and build-artifact caching.
 
+Runtime contract tests and deterministic regression tests must be implemented in Rust and executed by Cargo-based CI. Reuse existing test infrastructure and exercise production types and interfaces.
+
+Python scripts may support inference experiments, benchmarking, evidence collection and statistical analysis. Permanent regression coverage belongs in Rust.
+
+Existing Python regression cases must be migrated with equivalent assertions before their runners are removed. Preserve historical fixtures and evidence. [REF-05, section 6.5](TASKS/REF-05-16gb-local-inference.md#65-python-regression-cases-that-move-to-rust) lists the cases that are not migrated yet.
+
+`make check-test-growth` compares the size of test modules with the branch that the change goes to. `make gate`, `make gate-fast` and the hosted check run the same target. The base is `origin/main`. For a stacked pull request, name its base branch: `make check-test-growth VEX_TEST_MODULE_BASE=origin/<base branch>`. The first line of the output names the commit that was used.
+
 ---
 
 ## Planning and Audit-Only Requests

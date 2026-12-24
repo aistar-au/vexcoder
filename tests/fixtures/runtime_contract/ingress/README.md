@@ -2,7 +2,7 @@
 
 [Specification](../../../../TASKS/REF-05-16gb-local-inference.md) · Program under test: [P00, 7e90e02ab3af3d242d9cc39484b76e88329d3c41](https://github.com/aistar-au/vexcoder/commit/7e90e02ab3af3d242d9cc39484b76e88329d3c41)
 
-A scripted model server sends fixed streams to the real program. The command of the calls adds one line to a file, so the lines are the executions. No model and no network are needed.
+A scripted model server sends fixed streams to the real program. The command of the calls adds one line to a file, so the lines are the executions. No model and no network are needed. New permanent cases are written in Rust, and these move there: [section 6.5](../../../../TASKS/REF-05-16gb-local-inference.md#65-python-regression-cases-that-move-to-rust).
 
 | File | Content |
 | --- | --- |
@@ -21,6 +21,7 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `results-p08b.txt` | With removed results that can be read again, all suites. `budget.py` also with the program before it |
 | `results-p08c.txt` | With the range and the next offset of a part, all suites. `read_parts.py` also with the program before it |
 | `results-p08d.txt` | Without the arguments in a failed native result, all suites. Tokens of the request before and after |
+| `results-p05e.txt` | With one limit and one parse for the arguments of a call, all suites |
 | `SHA256SUMS` | Checksums |
 
 ## Run
