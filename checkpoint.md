@@ -12,6 +12,8 @@
 - Finished live record, vex-3d71415: cut seed 1 passes on both protocols (live/3d71415/out/cut-1).
 - Machine 3, vex-9ddc6c2: fix messages seed 1 passes, fix chat seed 1 fails (also with 48a2aa6).
 - Finished: cut and reread with vex-3d71415, seeds 1 to 3, both protocols, 12 of 12 pass. Published on the recovery branch, live/results/3d71415.
+- Then live/queue5.sh (vex-cf25281: fix and correct, chat, seeds 2 and 3).
+- Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
   To resume: bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
 - Machine 3, vex-3d71415: seeds 1 and 2 complete, 24 of 24 pass, records at 80fe9ce on claude/ref05-equal-events. Since 14:14: seed 3.
