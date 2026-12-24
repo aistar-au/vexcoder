@@ -62,7 +62,7 @@ fn plan_08_note_names_the_reads_of_this_pulse_whose_results_are_gone() {
     let mut manager = manager(8_192, messages);
     let read = |manager: &mut ConversationManager| {
         let input = serde_json::json!({ "path": "src/1.rs" });
-        manager.format_tool_result_for_history("read_file", &input, &Ok("content".into()))
+        manager.format_tool_result_for_history("read_file", &input, &Ok("content".into()), true)
     };
     assert!(read(&mut manager).contains("content") && read(&mut manager).contains("No changes"));
     manager.admit_request(0, 0).unwrap();

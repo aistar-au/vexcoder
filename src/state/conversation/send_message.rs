@@ -604,7 +604,12 @@ impl ConversationManager {
                     );
 
                     let history_content = truncate_for_history(
-                        &self.format_tool_result_for_history(&name, &input, &result),
+                        &self.format_tool_result_for_history(
+                            &name,
+                            &input,
+                            &result,
+                            use_structured_round,
+                        ),
                         limits.max_tool_result_history_chars,
                     );
                     if use_structured_round {
@@ -769,7 +774,12 @@ impl ConversationManager {
                         );
 
                         let history_content = truncate_for_history(
-                            &self.format_tool_result_for_history(&name, &input, &result),
+                            &self.format_tool_result_for_history(
+                                &name,
+                                &input,
+                                &result,
+                                use_structured_round,
+                            ),
                             limits.max_tool_result_history_chars,
                         );
                         if use_structured_round {

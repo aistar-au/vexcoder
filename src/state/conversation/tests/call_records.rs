@@ -140,3 +140,62 @@ async fn plan_05_every_way_to_write_a_call_gives_the_same_record() -> Result<()>
     }
     Ok(())
 }
+
+/// A failed call has its arguments once in the next request. The error, the ID and the record stay.
+#[tokio::test]
+async fn plan_08_a_failed_call_repeats_no_arguments() -> Result<()> {
+    let input = json!({ "path": "a.txt", "content": "unique_marker\n".repeat(600) });
+    let native = ended(call("write_file", &input.to_string()), "tool_use");
+    let written = json!({ "name": "write_file", "arguments": input });
+    let written = ended(
+        text(&format!("<tool_call>{written}</tool_call>")),
+        "end_turn",
+    );
+    for (answer, is_native) in [(native, true), (written, false)] {
+        let (dir, manager, outcome) = run(vec![answer, ended(text("Done"), "end_turn")]).await?;
+        outcome?;
+        assert!(!dir.path().join("a.txt").exists());
+        let found = records(&manager);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1, input);
+        assert!(found[0].2.contains("500-line limit"));
+
+        let mut calls = Vec::new();
+        let mut results = Vec::new();
+        for message in &manager.api_messages {
+            match &message.content {
+                Content::Blocks(blocks) => {
+                    for block in blocks {
+                        match block {
+                            ContentBlock::ToolUse { id, input, .. } => {
+                                calls.push((id.clone(), input.clone()));
+                            }
+                            ContentBlock::ToolResult {
+                                tool_use_id,
+                                content,
+                                is_error,
+                            } => {
+                                assert!(*is_error);
+                                results.push((tool_use_id.clone(), content.clone()));
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Content::Text(text) if text.starts_with("tool_error ") => {
+                    results.push((String::new(), text.clone()));
+                }
+                Content::Text(_) => {}
+            }
+        }
+        assert_eq!(results.len(), 1);
+        let (id, result) = &results[0];
+        assert!(result.contains("Tool write_file failed.\nError:") == is_native);
+        assert!(result.contains("500-line limit") && result.contains("Suggested next step"));
+        assert_eq!(result.contains("unique_marker"), !is_native);
+        if is_native {
+            assert_eq!(calls, [(id.clone(), input.clone())]);
+        }
+    }
+    Ok(())
+}

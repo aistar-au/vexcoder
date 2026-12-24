@@ -122,18 +122,21 @@ impl ConversationManager {
         Some((messages_before, messages_after, summary))
     }
 
+    /// `call_is_kept`: the history has the call with all its arguments, as in a native round.
+    /// A failed result then does not repeat them.
     pub(super) fn format_tool_result_for_history(
         &mut self,
         name: &str,
         input: &serde_json::Value,
         result: &Result<String>,
+        call_is_kept: bool,
     ) -> String {
         let Ok(output) = result else {
             let error = result
                 .as_ref()
                 .err()
                 .map_or_else(|| "Unknown tool error".to_string(), ToString::to_string);
-            return format_tool_error_for_model_context(name, input, &error);
+            return format_tool_error_for_model_context(name, input, &error, call_is_kept);
         };
 
         if name == "read_file" {
@@ -345,6 +348,7 @@ fn format_tool_error_for_model_context(
     name: &str,
     input: &serde_json::Value,
     error: &str,
+    call_is_kept: bool,
 ) -> String {
     let preserve_full_error = missing_read_only_location_prompt(name, input).is_some();
     let normalized_error = preferred_tool_error_message(name, input, error);
@@ -353,12 +357,16 @@ fn format_tool_error_for_model_context(
     } else {
         preview_tool_output(&normalized_error)
     };
-    let request = preview_tool_input(
-        name,
-        input,
-        ToolPreviewStyle::Structured,
-        DEFAULT_EDIT_DIFF_CONTEXT_LINES,
-    );
+    let request = if call_is_kept {
+        String::new()
+    } else {
+        preview_tool_input(
+            name,
+            input,
+            ToolPreviewStyle::Structured,
+            DEFAULT_EDIT_DIFF_CONTEXT_LINES,
+        )
+    };
     let mut rendered = format!("Tool {name} failed.");
     if !request.trim().is_empty() {
         rendered.push_str("\nRequest:\n");

@@ -77,7 +77,7 @@ fn read_part(
     input: serde_json::Value,
 ) -> String {
     let result = crate::state::conversation::tools::call_tool_routing(files, "read_file", &input);
-    manager.format_tool_result_for_history("read_file", &input, &result)
+    manager.format_tool_result_for_history("read_file", &input, &result, true)
 }
 
 #[test]
