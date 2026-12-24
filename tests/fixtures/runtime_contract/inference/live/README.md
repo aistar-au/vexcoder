@@ -69,6 +69,10 @@ SCENE=edit VEX=PROGRAM python3 scenes.py mock /tmp/trial chat
 
 `OUT` has to be outside the repository. A run passes only if every row of `check` is ok and the hard part really happened. Each failed row names its cause: parsing, admission, execution, result delivery, context management or inference. The commands that the recorder allows are in `PROGRAMS`. A denied command is a decision of the recorder and no defect of the program.
 
+### Other hardware
+
+[`hardware.sh`](hardware.sh) runs the scenes on Linux and macOS with the recorder in Rust: without a graphics processor, with some layers on it or with all. The [Mac guide](../../../../../docs/src/macos-16gb.md) has the commands. It was tried on Linux with a scripted server, **not yet on a Mac** and not with a graphics processor.
+
 ### In Rust
 
 `tests/runtime_integration/live*.rs` records and judges the same scenes with the test provider and the event types of the program. `scenes.json` holds the tasks. `results/PROGRAM/verdicts.json` holds the failed rows of each published record, and an ordinary test run judges the records again. `VEX_LIVE_RESULTS` names one more folder.
