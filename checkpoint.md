@@ -170,3 +170,9 @@
 - Final checklist: REF-05 8.3 in `84069caa900dca53e1aaf75b823940012d5c51d1`. Rows 1 to 10 read here in the code of `c206394`.
 - Machine 3 is finished: `91c8c976`. Machine 2: hosted CI 8 of 8, its local checks are still to report.
 - Left: records from the Mac, closing report after 22:25 UTC, delete the scheduled task.
+
+## 21:12 UTC
+
+- Machine 2 is finished: `ee695a9a127adcf5e477648cba642b60e9599071`, hosted CI 8 of 8, 1,078 tests pass, signing fails in the container. All 32 records judged there too: 30 pass.
+- The commands of arch-contracts and doc-ref-check pass here on `ee695a9` (base `20ca177`; test-targets is the hosted job).
+- Running: the whole REVIEW.md block from a fresh clone.
