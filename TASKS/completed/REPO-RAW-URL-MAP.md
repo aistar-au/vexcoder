@@ -521,7 +521,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 510 | `tests/fixtures/runtime_contract/planted-parser.patch` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/planted-parser.patch> |
 | 511 | `tests/fixtures/runtime_contract/P00.md` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/P00.md> |
 | 512 | `tests/fixtures/runtime_contract/results-p00.txt` | 145 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-p00.txt> |
-| 513 | `TASKS/REF-05-16gb-local-inference.md` | 688 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-16gb-local-inference.md> |
+| 513 | `TASKS/REF-05-16gb-local-inference.md` | 704 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-16gb-local-inference.md> |
 | 514 | `src/runtime/context/tests/early_stop.rs` | 292 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop.rs> |
 | 515 | `src/runtime/context/tests/early_stop/round.rs` | 254 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/round.rs> |
 | 516 | `src/state/conversation/tests/abandon.rs` | 252 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/abandon.rs> |

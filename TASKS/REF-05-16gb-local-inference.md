@@ -430,15 +430,31 @@ Lines without comments, blank lines and tests. P08a and D4 add lines because the
 
 ## 6. Outstanding implementation
 
-In this order. Each row is one pull request or commit with its own evidence and no new dependency. The eight `plan_00_` tests stay unchanged.
+Two orders apply, and they are not the same. **Product order** says what Vexcoder needs first. **Environment** says where the work is done. An environment works only on its own rows, also when a row of the other one stands higher.
 
-| ID | Work | Issues |
-| --- | --- | --- |
-| **O1** | **Saved tasks and resume on the disk**, with the name of every call. Section 6.1 | #460, #453 |
-| **O2** | **Git worktrees and Git operations as part of the runtime.** Section 6.2 | #463, #464, #465, #467 |
-| **O3** | **GitHub operations that read back what they changed.** Section 6.2 | #463, #466, #468, #469, #474 |
-| O4 | Local model: reasoning level, IPv6 loopback, shorter tool list. Section 6.3 | |
-| O5 | One schema and the same events for the TUI, the local API and headless. Section 6.4 | #451, #457, #495 |
+| Product order | ID | Work | Environment | Issues |
+| ---: | --- | --- | --- | --- |
+| 1 | O1 | Saved tasks and resume on the disk, with the name of every call. Section 6.1 | Native Git | #460, #453 |
+| 2 | O2 | Git worktrees and Git operations as part of the runtime. Section 6.2 | Native Git | #463, #464, #465, #467 |
+| 3 | O3 | GitHub operations that read back what they changed. Section 6.2 | Native Git | #463, #466, #468, #469, #474 |
+| 4 | O4 | Local model: reasoning level, IPv6 loopback, shorter tool list. Section 6.3 | **Local inference** | |
+| 5 | O5 | One schema and the same events for the TUI, the local API and headless. Section 6.4 | **Local inference** | #451, #457, #495 |
+
+**Scope of the local inference environment**, the one with the props server and the models:
+
+| Area | Here |
+| --- | --- |
+| Inference on the CPU and the budget of the window | Primary |
+| Reading tool calls and typing their arguments | Primary |
+| Typed results, and what the model reads back | Primary |
+| Internal API schema, one egress, one name for each call | Primary |
+| Saved tasks, worktrees, `gh` operations and their recovery | Deferred to the native Git environment |
+| Approval that names its call, and a new form of saved outcomes | Deferred, #453 and #460 |
+| More MCP features, features only for headless | Deferred |
+
+Sections 6.1 and 6.2 are **design constraints** here and not tasks. What is built here has to fit them: it goes through the shared runtime contract, and no path is made for one provider or one model. A relation in 6.4 that needs a deferred field is reported as not covered.
+
+Each row O1 to O5 is one pull request or commit with its own evidence and no new dependency. None of them is part of pull request 498. The eight `plan_00_` tests stay unchanged.
 
 ### 6.1 Saved tasks and resume (O1)
 
@@ -651,11 +667,11 @@ Not part of the work above. Do not open one of these because another task comes 
 
 1. Every request fits its window without a setting. History is cut only when it must be.
 2. No ended connection and no cut answer is reported as a completed pulse.
-3. No recorded result is lost, and no operation with an unknown outcome is repeated by itself.
+3. No recorded result is lost, and no operation with an unknown outcome is repeated by itself. After a restart this belongs to the native Git environment.
 4. No call runs that is quoted, in reasoning, cut, unknown or not valid.
 5. The same call has the same record in every form, and the same events on every surface.
-6. A task goes on in its worktree, on every surface, with any model.
-7. Git and GitHub operations use the same registry, permission and history as every other tool.
+6. *Native Git environment:* a task goes on in its worktree, on every surface, with any model.
+7. *Native Git environment:* Git and GitHub operations use the same registry, permission and history as every other tool.
 8. Every replaced path is gone from `src/`. No new dependency.
 9. The commands of the Mac guide were run on a 16 GB host.
 
