@@ -153,7 +153,12 @@ impl Runs {
         } else {
             let issue = "#495: headless writes the error as the answer, the TUI saves no answer";
             let error = document(&tui.run.envelopes).last_error.unwrap().message;
-            known(&mut pulse["response"], json!(""), json!(error), issue);
+            known(
+                &mut pulse["response"],
+                json!(tui.said),
+                json!(format!("{}{error}", tui.said)),
+                issue,
+            );
         }
         // Known gap (#495): no field of a record shows a call, its arguments or its result.
         assert_eq!(*records, export, "TUI and headless");

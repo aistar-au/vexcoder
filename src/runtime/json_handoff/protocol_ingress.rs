@@ -186,12 +186,16 @@ impl RuntimeEnvelopeNormalizer {
         let open_blocks = std::mem::take(&mut self.protocol_ingress.open_blocks);
         for index in open_blocks {
             let is_call = self.streaming_tool_call_blocks.contains_key(&index);
-            let closed =
+            let mut closed =
                 self.normalize_ui_update(&super::UiUpdate::StreamBlockComplete { index }, None);
-            let reported =
-                |item: &RuntimeEnvelope| matches!(item.signal, RuntimeSignal::Error { .. });
-            if is_call && !closed.iter().any(reported) {
-                envelopes.push(self.incomplete_arguments("The block of a tool call did not close"));
+            if is_call {
+                // Nothing says that the call was complete, whatever its arguments look like.
+                closed.retain(|item| !matches!(item.signal, RuntimeSignal::Error { .. }));
+                envelopes.push(self.emit_signal(RuntimeSignal::Error {
+                    code: "incomplete_tool_arguments".into(),
+                    message: "The block of a tool call did not close".into(),
+                    recoverable: false,
+                }));
             }
             envelopes.extend(closed);
         }

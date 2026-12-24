@@ -1,6 +1,7 @@
 use super::super::stream_block::{StreamBlock, ToolStatus};
 use super::core::{CompletedToolCall, emit_server_metadata_update};
 use super::cut_call::CutCall;
+use super::refused_call::{broken_arguments, with_missing_path};
 use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
     tools::*,
@@ -62,6 +63,7 @@ impl ConversationManager {
         let mut last_assistant_text_for_history = String::new();
         let mut turn_tokens = PulseTokens::default();
         let mut cut_call: Option<CutCall> = None;
+        let mut corrected = false;
 
         self.client.refresh_window().await;
         let ctx_window = self.client.budget().window;
@@ -159,6 +161,7 @@ impl ConversationManager {
             let mut block_tool_call_ids: HashMap<usize, String> = HashMap::new();
             let mut completed_tool_call_ids = HashSet::new();
             let mut untyped_calls = HashSet::new();
+            let mut broken_calls = HashSet::new();
             let mut stream_usage = None;
             let mut incomplete_response = false;
             let mut limit_reached = false;
@@ -284,8 +287,12 @@ impl ConversationManager {
                         tool_name,
                         delta,
                         arguments,
+                        invalid_json,
                         ..
                     } => {
+                        if invalid_json {
+                            broken_calls.insert(tool_call_id.clone());
+                        }
                         let tool_name_for_ui = tool_name.clone();
 
                         if let Some(position) = tool_use_positions.get(&tool_call_id).copied()
@@ -377,8 +384,15 @@ impl ConversationManager {
                     RuntimeSignal::PulseEnd { usage, .. } => {
                         stream_usage = usage.or(stream_usage);
                     }
-                    RuntimeSignal::Error { code, message, .. } => {
-                        incomplete_response = true;
+                    RuntimeSignal::Error {
+                        code,
+                        message,
+                        recoverable,
+                    } => {
+                        // A closed call with broken arguments is refused below, like wrong ones.
+                        incomplete_response |= !recoverable
+                            || code != "incomplete_tool_arguments"
+                            || broken_calls.is_empty();
                         stream_errors.push(format!("stream error ({code}): {message}"));
                     }
                 }
@@ -415,6 +429,9 @@ impl ConversationManager {
                 cut_call = Some(cut);
                 continue;
             }
+            if !incomplete_response {
+                stream_errors.clear();
+            }
             for error in stream_errors {
                 emit_stream_update(
                     stream_delta_tx,
@@ -444,12 +461,20 @@ impl ConversationManager {
                     id, name, input, ..
                 } = block
                 {
-                    if let Err(reason) = check_arguments(
-                        name,
-                        input,
-                        untyped_calls.contains(id),
-                        self.client.extra_tool_definitions(),
-                    ) {
+                    let refusal = if broken_calls.contains(id) {
+                        // Only the call without its text goes back to the provider.
+                        *input = serde_json::json!({});
+                        Some(broken_arguments(name))
+                    } else {
+                        let checked = check_arguments(
+                            name,
+                            input,
+                            untyped_calls.contains(id),
+                            self.client.extra_tool_definitions(),
+                        );
+                        with_missing_path(name, input, checked.err())
+                    };
+                    if let Some(reason) = refusal {
                         refused_arguments.insert(id.clone(), reason);
                     }
                     // The document keeps what the tool receives, however it was written.
@@ -462,6 +487,18 @@ impl ConversationManager {
                         invalid_json: false,
                     });
                 }
+            }
+
+            if !refused_arguments.is_empty() && std::mem::replace(&mut corrected, true) {
+                let message =
+                    self.refuse_again(&tool_use_blocks, &refused_arguments, stream_delta_tx);
+                self.finish_turn_doc(
+                    PulseOutcome::Failed {
+                        message: message.clone(),
+                    },
+                    turn_tokens,
+                );
+                anyhow::bail!(message);
             }
 
             let assistant_history_source = if !tool_use_blocks.is_empty() && !use_structured_round {
@@ -630,20 +667,21 @@ impl ConversationManager {
                         id, name, input, ..
                     } = block
                     {
-                        let missing_path =
-                            missing_read_only_location_prompt(&name, &input).map(|mut prompt| {
-                                if let Some((last_path, last_offset)) = &last_read_file_anchor {
+                        let refusal = refused_arguments
+                            .remove(&id)
+                            .map(|mut reason| {
+                                if missing_read_only_location_prompt(&name, &input).is_some()
+                                    && !broken_calls.contains(&id)
+                                    && let Some((last_path, last_offset)) = &last_read_file_anchor
+                                {
                                     let offset = last_offset
                                         .map_or_else(String::new, |at| format!(" at offset {at}"));
-                                    prompt.push_str(&format!(
+                                    reason.push_str(&format!(
                                         " You were most recently reading '{last_path}'{offset} — specify that path to continue."
                                     ));
                                 }
-                                prompt
-                            });
-                        let refusal = missing_path
-                            .or_else(|| missing_mutating_location_prompt(&name, &input))
-                            .or_else(|| refused_arguments.remove(&id))
+                                reason
+                            })
                             .or_else(|| {
                                 mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
                             })

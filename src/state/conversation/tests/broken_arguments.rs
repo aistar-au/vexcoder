@@ -4,7 +4,7 @@ use super::*;
 use crate::runtime::task_document::PulseOutcome;
 
 /// One call over chat-compat. The reason says that the call is complete.
-fn chat_call(input: serde_json::Value) -> Vec<String> {
+pub(super) fn chat_call(input: serde_json::Value) -> Vec<String> {
     let frame = |delta, reason: Option<&str>| {
         let choice = json!({ "index": 0, "delta": delta, "finish_reason": reason });
         format!("data: {}", json!({ "id": "m", "choices": [choice] }))
@@ -23,26 +23,40 @@ fn once(answer: Vec<String>) -> Vec<Vec<String>> {
     vec![answer, ended(vec![], "end_turn")]
 }
 
-/// All that the calls of a pulse leave behind, without their random names.
-async fn left_behind(answers: Vec<Vec<String>>) -> Result<serde_json::Value> {
+/// All that the calls of a pulse leave behind. Their random names become numbers.
+pub(super) async fn left_behind(answers: Vec<Vec<String>>) -> Result<serde_json::Value> {
     let dir = tempfile::tempdir()?;
     let mock = MockApiClient::new(answers);
     let client = ApiClient::new_mock(Arc::new(mock));
     let mut manager = ConversationManager::new(client, ToolOperator::new(dir.path().to_path_buf()));
     let (sender, mut updates) = tokio::sync::mpsc::unbounded_channel();
-    let outcome = manager
-        .send_message("Write a.txt".into(), Some(&sender))
-        .await;
+    let pulse = async {
+        let outcome = manager
+            .send_message("Write a.txt".into(), Some(&sender))
+            .await;
+        drop(sender);
+        outcome
+    };
+    // The user allows every call that is shown to them.
+    let user = async {
+        let (mut errors, mut asked) = (Vec::new(), 0);
+        while let Some(update) = updates.recv().await {
+            match update {
+                ConversationStreamUpdate::StreamError(error) => errors.push(error),
+                ConversationStreamUpdate::ToolApprovalRequest(request) => {
+                    asked += 1;
+                    request.response_tx.send(true).unwrap();
+                }
+                _ => {}
+            }
+        }
+        (errors, asked)
+    };
+    let (outcome, (errors, asked)) = tokio::join!(pulse, user);
     if let Err(error) = &outcome {
         // As the runtime does after an error.
         let message = error.to_string();
         manager.abandon_pulse(PulseOutcome::Failed { message });
-    }
-    let mut errors = Vec::new();
-    while let Ok(update) = updates.try_recv() {
-        if let ConversationStreamUpdate::StreamError(error) = update {
-            errors.push(error);
-        }
     }
     let pulse = &manager.task_doc().unwrap().completed_turns[0];
     let mut calls = Vec::new();
@@ -51,89 +65,37 @@ async fn left_behind(answers: Vec<Vec<String>>) -> Result<serde_json::Value> {
         if entry["kind"].as_str().unwrap().starts_with("tool_") {
             // The random name, and the place in the pulse, which counts text blocks too.
             let fields = entry.as_object_mut().unwrap();
-            fields.retain(|key, _| !matches!(key.as_str(), "id" | "step_id"));
+            fields.retain(|key, _| key != "step_id");
             calls.push(entry);
         }
     }
-    Ok(json!({
+    let left = json!({
         "errors": errors,
+        "asked": asked,
         "calls": calls,
         "files": std::fs::read_dir(dir.path())?.count(),
         "told": manager.api_messages,
         "pulse": pulse.outcome,
         "returned": outcome.map_err(|error| error.to_string()),
-    }))
+    });
+    let mut text = left.to_string();
+    let mut number = 0;
+    while let Some(at) = text.find("tx_") {
+        number += 1;
+        let name = text[at..at + 35].to_string();
+        text = text.replace(&name, &format!("call {number}"));
+    }
+    Ok(serde_json::from_str(&text)?)
 }
 
 /// The same call over messages-v1 with its arguments in the start of the block.
-fn messages_whole(input: &serde_json::Value) -> Vec<String> {
+pub(super) fn messages_whole(input: &serde_json::Value) -> Vec<String> {
     let mut answer = ended(call("write_file", ""), "tool_use");
     let block = json!({ "type": "tool_use", "id": "a", "name": "write_file", "input": input });
     let start = json!({ "type": "content_block_start", "index": 0, "content_block": block });
     answer[1] = format!("data: {start}");
     answer.remove(2);
     answer
-}
-
-#[tokio::test]
-async fn plan_05_broken_arguments_have_one_outcome_on_both_protocols() -> Result<()> {
-    let refused = "Incomplete provider response cannot authorize a tool call";
-    let expected = |input: &serde_json::Value| {
-        json!({
-            "errors": ["stream error (incomplete_tool_arguments): Tool arguments did not form an object"],
-            "calls": [{ "kind": "tool_call", "name": "write_file", "input": input, "status": "pending" }],
-            "files": 0,
-            // Only the question: no call, no result and no second request.
-            "told": [{ "role": "user", "content": "Write a.txt" }],
-            "pulse": { "type": "failed", "message": refused },
-            "returned": { "Err": refused },
-        })
-    };
-    let not_json = "write a.txt";
-    let cut_halfway = r#"{"path":"a.txt","con"#;
-    let no_object = r#"["a.txt","new"]"#;
-    let mut wrong = Vec::new();
-    let mut check = |sent: String, protocol: &str, left, expected: &serde_json::Value| {
-        if left != *expected {
-            wrong.push(format!("{protocol}, {sent}: {left:#}"));
-        }
-    };
-    for text in [not_json, cut_halfway, no_object, "null"] {
-        let chat = left_behind(once(chat_call(text.into()))).await?;
-        let messages = ended(call("write_file", text), "tool_use");
-        let messages = left_behind(once(messages)).await?;
-        check(
-            format!("text {text}"),
-            "chat-compat",
-            chat,
-            &expected(&json!({})),
-        );
-        check(
-            format!("text {text}"),
-            "messages-v1",
-            messages,
-            &expected(&json!({})),
-        );
-    }
-    // A value in one piece is no text, so nothing has to be parsed to refuse it.
-    for value in [json!(["a.txt", "new"]), json!(7)] {
-        let chat = left_behind(once(chat_call(value.clone()))).await?;
-        let messages = left_behind(once(messages_whole(&value))).await?;
-        check(
-            format!("value {value}"),
-            "chat-compat",
-            chat,
-            &expected(&value),
-        );
-        check(
-            format!("value {value}"),
-            "messages-v1",
-            messages,
-            &expected(&value),
-        );
-    }
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    Ok(())
 }
 
 #[tokio::test]

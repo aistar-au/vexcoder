@@ -114,6 +114,8 @@ pub struct Tui {
     pub layout: TaskLayoutState,
     /// Known wrong arguments, in the order of the calls, with their issue.
     pub arguments: Vec<(Value, &'static str)>,
+    /// Text that a failed pulse showed before its error.
+    pub said: &'static str,
 }
 
 pub async fn tui(protocol: Protocol, script: &Script) -> Tui {
@@ -152,5 +154,6 @@ pub async fn tui(protocol: Protocol, script: &Script) -> Tui {
         saved: TaskState::load_from_search_dirs_from(space.dir.path(), &id).unwrap(),
         layout: tui.task_layout_state().unwrap(),
         arguments: Vec::new(),
+        said: "",
     }
 }

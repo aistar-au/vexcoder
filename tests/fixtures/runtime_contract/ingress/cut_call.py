@@ -42,7 +42,7 @@ def pulse(pr,window,plan,serve=False):
             k=len(log); log.append((b,tokens(b))); step=plan[k] if k<len(plan) else 'end'
             show=json.dumps({"command":"sh","args":["-c",f"echo ran >> log.txt; i=0; while [ $i -lt 60 ]; do echo \"src/{k}.rs:$i: let value = {k};\"; i=$((i+1)); done"]})
             s.send(200,'text/event-stream',{'show':lambda:call(pr,k,show,'ok','run_command'),'cut':lambda:call(pr,k,FILE,'cut'),'half':lambda:call(pr,k,FILE[:90],'cut'),
-                'write':lambda:call(pr,k,FILE,'ok'),'extra':lambda:call(pr,k,json.dumps({"path":"out.txt","content":"no","zzz":1}),'ok'),'text':lambda:text(pr),'lost':lambda:call(pr,k,FILE,'ok')[:-60 if pr=='messages' else -(len(c.DONE)+80)],
+                'write':lambda:call(pr,k,FILE,'ok'),'extra':lambda:call(pr,k,json.dumps({"path":"out.txt","content":"no","zzz":1}),'ok'),'broken':lambda:call(pr,k,FILE[:90],'ok'),'text':lambda:text(pr),'lost':lambda:call(pr,k,FILE,'ok')[:-60 if pr=='messages' else -(len(c.DONE)+80)],
                 'commit':lambda:call(pr,k,json.dumps({"message":"m"}),'cut','git_commit'),'end':lambda:c.OKC if pr=='chat' else c.OKM}[step]())
     srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
     w=tempfile.mkdtemp(dir=c.ROOT); os.makedirs(w+'/.vex'); os.makedirs(w+'/home'); subprocess.run(['git','init','-q',w])
@@ -77,7 +77,9 @@ def main():
         for window in(8192,16384,32768):
             for n in(0,4,8): C.append((f'{window}, {n} long results before',pr,window,['show']*n+['cut','write'],'Completed'))
         C+=[('half of the arguments',pr,16384,['half','write'],'Completed'),('cut twice',pr,16384,['cut','cut'],'Failed'),('half twice',pr,16384,['show','half','half'],'Failed'),
-            ('then wrong arguments, then right',pr,16384,['cut','extra','write'],'Completed'),('a cut commit is no command',pr,16384,['commit','write'],'Completed'),
+            ('then wrong arguments, then right',pr,16384,['cut','extra','write'],'Completed'),('broken arguments, then right',pr,16384,['broken','write'],'Completed'),
+            ('broken arguments twice',pr,16384,['broken','broken'],'Failed'),('wrong arguments twice',pr,16384,['extra','extra'],'Failed'),
+            ('broken, then cut, then right',pr,16384,['broken','cut','write'],'Completed'),('cut, then broken twice',pr,16384,['cut','broken','broken'],'Failed'),('a cut commit is no command',pr,16384,['commit','write'],'Completed'),
             ('text cut, no call',pr,16384,['text'],'Failed'),('connection lost, no limit',pr,16384,['lost'],'Failed')]
     with cf.ThreadPoolExecutor(3) as ex: R=list(ex.map(lambda a:check(*a),C))
     for _,line in R: print(line)

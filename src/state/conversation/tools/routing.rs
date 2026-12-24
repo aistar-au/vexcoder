@@ -288,15 +288,16 @@ fn non_empty_text<'a>(input: &'a serde_json::Value, tool: &str, field: &str) -> 
     }
 }
 
+/// A value of another type is there. It is wrong, not missing.
+fn is_missing(value: &serde_json::Value) -> bool {
+    value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
+}
+
 pub(crate) fn missing_mutating_location_prompt(
     name: &str,
     input: &serde_json::Value,
 ) -> Option<String> {
-    let missing = |key: &str| {
-        input[key]
-            .as_str()
-            .is_none_or(|value| value.trim().is_empty())
-    };
+    let missing = |key: &str| is_missing(&input[key]);
 
     match name {
         "write_file" => {
@@ -335,11 +336,7 @@ pub(crate) fn missing_read_only_location_prompt(
     name: &str,
     input: &serde_json::Value,
 ) -> Option<String> {
-    let missing = |key: &str| {
-        input[key]
-            .as_str()
-            .is_none_or(|value| value.trim().is_empty())
-    };
+    let missing = |key: &str| is_missing(&input[key]);
 
     match name {
         "read_file" => {

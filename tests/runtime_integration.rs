@@ -1,7 +1,6 @@
 //! The same provider stream must give the same pulse on every surface: the TUI state, the local API
 //! and headless (REF-05 §6.4). A difference that is known is written out with its issue, and the
 //! row fails when it is gone. An approval names no call yet (#453), so that relation is not checked.
-//!
 //! What each surface gives to compare, always in types of the runtime:
 //! - Local API: its `RuntimeEnvelope`s.
 //! - TUI: the updates it gets, as envelopes, and the `TaskState` it saves. Its own document is
@@ -15,6 +14,8 @@ mod api;
 mod cancel;
 #[path = "runtime_integration/compare.rs"]
 mod compare;
+#[path = "runtime_integration/corrections.rs"]
+mod corrections;
 #[path = "runtime_integration/envelopes.rs"]
 mod envelopes;
 #[path = "runtime_integration/provider.rs"]

@@ -316,13 +316,12 @@ impl RuntimeEnvelopeNormalizer {
         let broken = arguments.is_none();
         let mut envelopes = vec![self.arguments_delta(tool_call_id, delta, arguments, broken)];
         if broken && self.reads_a_provider() {
-            envelopes.push(self.incomplete_arguments("Tool arguments did not form an object"));
+            envelopes.push(self.emit_protocol_ingress_error(
+                "incomplete_tool_arguments".into(),
+                "Tool arguments did not form an object".into(),
+            ));
         }
         envelopes
-    }
-
-    pub(super) fn incomplete_arguments(&mut self, message: &str) -> RuntimeEnvelope {
-        self.emit_protocol_ingress_error("incomplete_tool_arguments".into(), message.into())
     }
 
     pub(super) fn arguments_too_large(&mut self) -> RuntimeEnvelope {
