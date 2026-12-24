@@ -28,7 +28,9 @@
 - Slots measured by machine 3 (b31ec9e): --ctx-size is the total, one slot stays the setting for 16 GB. --cpu-moe changes nothing without a graphics processor.
 - NOT AN EXACT PAIR: the 12 and 24 round runs of fix messages 3 here have different folder names, and the name is in the test output from request 7 on. Requests 1 to 6 are equal. Machine 3 runs exact pairs with seeds 4 and 5 (same folder path, equality checked).
 - vex-cf25281, fix chat 3: FAILS (698 s, 13 requests), result delivery, one of two mistakes corrected, the tests did not run after it. All 7 runs of fix and correct with this program fail.
-- Running: live/queue6.sh = fix messages 3 with 12 rounds (control on this machine), then fix messages 3 and fix chat 3 with 24 rounds (live/3d71415-r24, the existing setting VEX_MAX_TOOL_ROUNDS), then live/queue5.sh (vex-cf25281: fix and correct, chat, seeds 2 and 3). Resume: bash S/live/queue6.sh
+- PUBLISHED: bf4bfe6 on claude/ref05-stack-3-recovery has the before/after tables (REF-05 3.1) and the records of cf25281, the control and the 24-round runs. Comparison complete: cf25281 fails 8 of 8 runs of fix and correct, 3d71415 passes the same 8.
+- Both judges agree on all records. Python judge corrected in three small places (judge only).
+- Running: live/queue7.sh = survey chat 3 with 24 rounds. Then: python3 S/publish.py, update README and REF-05 3.8, SHA256SUMS, commit.
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
   To resume: bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
