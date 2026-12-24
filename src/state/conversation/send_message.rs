@@ -1,5 +1,6 @@
 use super::super::stream_block::{StreamBlock, ToolStatus};
 use super::core::{CompletedToolCall, emit_server_metadata_update};
+use super::cut_call::CutCall;
 use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
     tools::*,
@@ -60,6 +61,7 @@ impl ConversationManager {
         let mut last_read_file_anchor: Option<(String, Option<u64>)> = None;
         let mut last_assistant_text_for_history = String::new();
         let mut turn_tokens = PulseTokens::default();
+        let mut cut_call: Option<CutCall> = None;
 
         self.client.refresh_window().await;
         let ctx_window = self.client.budget().window;
@@ -104,8 +106,10 @@ impl ConversationManager {
                 }
             }
 
-            let (mut stream, counted_prompt) = loop {
-                let admitted = match self.admit_request(turn_user_anchor_index) {
+            let retry = cut_call.as_ref().filter(|cut| cut.round + 1 == rounds);
+            let wanted_output = retry.map_or(0, |cut| cut.limit * 2);
+            let (mut stream, counted_prompt, reply_limit) = loop {
+                let admitted = match self.admit_request(turn_user_anchor_index, wanted_output) {
                     Ok(admitted) => admitted,
                     Err(error) => {
                         let message = error.to_string();
@@ -128,11 +132,15 @@ impl ConversationManager {
                         },
                     );
                 }
+                let reply_limit = self.client.reply_limit(admitted.prompt, wanted_output);
+                if let Some(cut) = retry {
+                    self.ask_for_cut_call_again(cut, reply_limit);
+                }
                 let request = self
                     .client
-                    .create_stream_after(&self.api_messages, admitted.prompt);
+                    .create_stream_limited(&self.api_messages, reply_limit);
                 match request.await {
-                    Ok(stream) => break (stream, admitted.counted),
+                    Ok(stream) => break (stream, admitted.counted, reply_limit),
                     Err(error) if crate::api::client::is_context_refusal(&error) => {
                         self.learn_from_refusal(&error, admitted.counted);
                     }
@@ -153,6 +161,8 @@ impl ConversationManager {
             let mut untyped_calls = HashSet::new();
             let mut stream_usage = None;
             let mut incomplete_response = false;
+            let mut limit_reached = false;
+            let mut stream_errors = Vec::new();
             let mut saw_native_tool_call_block = false;
             while let Some(signal_outcome) = stream.next().await {
                 let signal = match signal_outcome {
@@ -356,6 +366,8 @@ impl ConversationManager {
                             || metadata.stop_reason.as_deref().is_some_and(|reason| {
                                 !matches!(reason, "tool_use" | "end_turn" | "stop_sequence")
                             });
+                        limit_reached |= metadata.finish_reason.as_deref() == Some("length")
+                            || metadata.stop_reason.as_deref() == Some("max_tokens");
                         emit_server_metadata_update(Some(metadata.as_ref()), stream_delta_tx);
                         self.apply_doc_delta(signal);
                     }
@@ -367,12 +379,7 @@ impl ConversationManager {
                     }
                     RuntimeSignal::Error { code, message, .. } => {
                         incomplete_response = true;
-                        emit_stream_update(
-                            stream_delta_tx,
-                            ConversationStreamUpdate::StreamError(format!(
-                                "stream error ({code}): {message}"
-                            )),
-                        );
+                        stream_errors.push(format!("stream error ({code}): {message}"));
                     }
                 }
             }
@@ -390,6 +397,30 @@ impl ConversationManager {
                 }
             });
 
+            if limit_reached && !tool_use_blocks.is_empty() && completed_tool_call_ids.is_empty() {
+                let cut =
+                    self.record_cut_calls(&tool_use_blocks, rounds, reply_limit, stream_delta_tx);
+                if let Some(first) = &cut_call {
+                    let message = cut.cut_again(first);
+                    self.finish_turn_doc(
+                        PulseOutcome::Failed {
+                            message: message.clone(),
+                        },
+                        turn_tokens,
+                    );
+                    anyhow::bail!(message);
+                }
+                // The call never started, so asking for it once more repeats nothing.
+                self.retry_cut_call(&cut, &assistant_text);
+                cut_call = Some(cut);
+                continue;
+            }
+            for error in stream_errors {
+                emit_stream_update(
+                    stream_delta_tx,
+                    ConversationStreamUpdate::StreamError(error),
+                );
+            }
             if incomplete_response && !tool_use_blocks.is_empty() {
                 let message = "Incomplete provider response cannot authorize a tool call";
                 self.finish_turn_doc(

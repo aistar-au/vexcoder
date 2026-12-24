@@ -129,6 +129,7 @@ impl TuiMode {
                         StepLifecycle::AwaitingApproval => "awaiting approval",
                         StepLifecycle::Approved => "approved",
                         StepLifecycle::Completed => "done",
+                        _ if *status == ToolStatus::Cancelled => "not run",
                         StepLifecycle::Failed => "failed",
                         _ => pending_status_label(),
                     };

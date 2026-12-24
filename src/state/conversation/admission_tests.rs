@@ -77,7 +77,7 @@ fn plan_08_every_request_fits_from_4k_to_128k() {
             manager
                 .api_messages
                 .extend(round(id, tool, &long_result(id), false));
-            let admitted = manager.admit_request(question).unwrap();
+            let admitted = manager.admit_request(question, 0).unwrap();
             question = admitted.question;
             let reply = budget.reply_limit(admitted.prompt, 4_096);
             assert!(admitted.prompt + reply <= budget.window, "{window} {id}");
@@ -113,7 +113,7 @@ fn plan_08_earlier_pulses_go_first_and_leave_their_changes() {
     messages.push(message("user", QUESTION));
     messages.extend(round(4, "read_file", "short", false));
     let mut manager = manager(8_192, messages);
-    let admitted = manager.admit_request(8).unwrap();
+    let admitted = manager.admit_request(8, 0).unwrap();
     assert_eq!((admitted.question, admitted.cut), (0, Some((11, 3))));
     let Content::Text(text) = &manager.api_messages[0].content else {
         panic!("text");
@@ -159,9 +159,31 @@ fn plan_08_new_results_are_shortened_before_the_pulse_fails() {
     let mut messages = vec![message("user", QUESTION)];
     messages.extend(round(1, "read_file", &"word ".repeat(9_000), false));
     let mut manager = manager(8_192, messages);
-    let admitted = manager.admit_request(0).unwrap();
+    let admitted = manager.admit_request(0, 0).unwrap();
     assert!(admitted.cut.is_none() && admitted.prompt <= manager.client.budget().prompt);
     assert!(json(&manager)[2].contains("chars omitted"));
+}
+
+#[test]
+fn plan_08_room_is_made_for_a_larger_answer_only_when_it_is_missing() {
+    let build = |rounds: usize| {
+        let mut messages = vec![message("user", QUESTION)];
+        for id in 0..rounds {
+            messages.extend(round(id, "write_file", &long_result(id), false));
+        }
+        manager(16_384, messages)
+    };
+    for (rounds, wanted, cut) in [(2, 4_096, false), (9, 0, false), (9, 8_192, true)] {
+        let mut manager = build(rounds);
+        let admitted = manager.admit_request(0, wanted).unwrap();
+        assert_eq!(admitted.cut.is_some(), cut, "{rounds} {wanted}");
+        let reply = manager.client.reply_limit(admitted.prompt, wanted);
+        assert!(admitted.prompt + reply <= 16_384);
+        assert!(reply >= wanted.min(8_192), "{rounds} {wanted}: {reply}");
+    }
+    // The question and the newest exchange alone leave less. The request is sent all the same.
+    let mut manager = manager(8_192, vec![message("user", "word ".repeat(2_500))]);
+    assert!(manager.admit_request(0, 8_192).is_ok());
 }
 
 type Seen = Arc<Mutex<Vec<String>>>;

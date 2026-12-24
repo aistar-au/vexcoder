@@ -445,11 +445,14 @@ impl ApiClient {
             .clone()
     }
 
+    fn output_setting(&self) -> Option<u32> {
+        let setting = std::env::var("VEX_MAX_TOKENS").ok()?;
+        setting.trim().parse().ok()
+    }
+
     /// The largest answer that is asked for: `VEX_MAX_TOKENS` or the profile.
     fn requested_output(&self) -> usize {
-        let setting = std::env::var("VEX_MAX_TOKENS").ok();
-        let setting = setting.and_then(|value| value.trim().parse::<u32>().ok());
-        setting.unwrap_or(self.max_tokens).max(128) as usize
+        self.output_setting().unwrap_or(self.max_tokens).max(128) as usize
     }
 
     pub fn budget(&self) -> ModelBudget {
@@ -654,15 +657,25 @@ impl ApiClient {
     }
 
     pub async fn create_stream(&self, messages: &[ApiMessage]) -> Result<SignalStream> {
-        self.create_stream_after(messages, 0).await
+        self.create_stream_limited(messages, self.reply_limit(0, 0))
+            .await
     }
 
-    /// `prompt_tokens` is the length of the whole prompt. The answer may use the room that is
-    /// left.
-    pub(crate) async fn create_stream_after(
+    /// The output limit of a request whose whole prompt has `prompt_tokens`. `wanted` asks for
+    /// more than the profile does. Only a local server gets that, and never more than
+    /// `VEX_MAX_TOKENS`.
+    pub(crate) fn reply_limit(&self, prompt_tokens: usize, wanted: usize) -> usize {
+        let requested = match self.output_setting().is_none() && self.is_local_endpoint() {
+            true => self.requested_output().max(wanted),
+            false => self.requested_output(),
+        };
+        self.budget().reply_limit(prompt_tokens, requested)
+    }
+
+    pub(crate) async fn create_stream_limited(
         &self,
         messages: &[ApiMessage],
-        prompt_tokens: usize,
+        max_tokens: usize,
     ) -> Result<SignalStream> {
         #[cfg(test)]
         {
@@ -672,9 +685,6 @@ impl ApiClient {
         }
 
         let request_url = self.request_url();
-        let max_tokens = self
-            .budget()
-            .reply_limit(prompt_tokens, self.requested_output());
         let api_protocol = self.api_protocol();
         let model = self.model_name();
         let system_prompt = self.system_prompt();

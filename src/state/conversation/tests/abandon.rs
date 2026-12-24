@@ -242,7 +242,7 @@ fn plan_05_question_stays_when_history_is_shortened() {
         if index % 5 == 4 {
             put_under_pressure(&mut manager);
         }
-        anchor = manager.admit_request(anchor).unwrap().question;
+        anchor = manager.admit_request(anchor, 0).unwrap().question;
         assert!(
             matches!(&manager.api_messages[anchor].content, Content::Text(t) if t.starts_with("question"))
         );

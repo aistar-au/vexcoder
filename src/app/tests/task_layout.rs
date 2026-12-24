@@ -130,3 +130,27 @@ fn follow_mode_auto_advances_and_timeline_down_disables_it() {
     mode.apply_timeline_end(5);
     assert!(mode.timeline_follow_mode);
 }
+
+#[test]
+fn a_call_that_did_not_run_is_not_labelled_failed() {
+    let mut mode = TuiMode::new();
+    let mut ctx = setup_ctx();
+    mode.on_user_input("write it".to_string(), &mut ctx);
+    let call = |status| UiUpdate::StreamBlockStart {
+        index: 1,
+        block: crate::state::StreamBlock::ToolCall {
+            id: "tc1".to_string(),
+            name: "write_file".to_string(),
+            input: serde_json::json!({"path":"a.txt"}),
+            status,
+        },
+    };
+    mode.on_model_update(call(crate::state::ToolStatus::Pending), &mut ctx);
+    mode.on_model_update(call(crate::state::ToolStatus::Cancelled), &mut ctx);
+    let state = mode.task_layout_state().expect("layout");
+    let labels: Vec<_> = state.timeline_entries.iter().map(|e| &e.label).collect();
+    assert!(
+        labels.iter().any(|l| *l == "write_file: not run"),
+        "{labels:?}"
+    );
+}

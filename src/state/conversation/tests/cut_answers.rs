@@ -128,3 +128,69 @@ async fn plan_05_written_json_keeps_its_types_and_tags_have_none() -> Result<()>
     }
     Ok(())
 }
+
+fn texts(manager: &ConversationManager) -> String {
+    serde_json::to_string(&manager.api_messages).unwrap()
+}
+
+#[tokio::test]
+async fn plan_08_cut_call_is_asked_for_once_more() -> Result<()> {
+    let whole = r#"{"path":"a.txt","content":"new"}"#;
+    let write = |input: &str, reason: &str| ended(call("write_file", input), reason);
+    let done = ended(vec![], "end_turn");
+    for cut in [whole, &whole[..20]] {
+        let answers = vec![
+            write(cut, "max_tokens"),
+            write(whole, "tool_use"),
+            done.clone(),
+        ];
+        let (dir, manager, _) = run(answers).await?;
+        assert_eq!(std::fs::read_to_string(dir.path().join("a.txt"))?, "new");
+        let history = texts(&manager);
+        assert_eq!(
+            history
+                .matches("[tool call cut at the output limit]")
+                .count(),
+            1
+        );
+        assert_eq!(history.matches("did not run").count(), 1, "{history}");
+        let document = serde_json::to_string(&manager.task_doc)?;
+        assert_eq!(document.matches("\"cancelled\"").count(), 1, "{document}");
+        assert_eq!(
+            document.matches("\"tool_call_id\"").count(),
+            1,
+            "one result"
+        );
+        assert!(!document.contains("incomplete_tool_arguments"));
+
+        let answers = vec![
+            write(cut, "max_tokens"),
+            write(cut, "max_tokens"),
+            done.clone(),
+        ];
+        let (dir, _, outcome) = run(answers).await?;
+        let error = outcome.expect_err("the second cut ends the pulse");
+        assert!(
+            error.to_string().starts_with("incomplete_tool_call"),
+            "{error}"
+        );
+        assert!(!dir.path().join("a.txt").exists());
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn plan_08_cancel_after_a_cut_call_keeps_the_earlier_write() -> Result<()> {
+    let write = |input: &str, reason: &str| ended(call("write_file", input), reason);
+    let whole = r#"{"path":"a.txt","content":"new"}"#;
+    let answers = vec![write(whole, "tool_use"), write(whole, "max_tokens")];
+    // No third answer: the request for the call fails, as it does when the user cancels.
+    let (_dir, mut manager, outcome) = run(answers).await?;
+    assert!(outcome.is_err());
+    let before = texts(&manager);
+    manager.abandon_pulse(crate::runtime::task_document::PulseOutcome::Cancelled);
+    assert_eq!(texts(&manager), before, "nothing to repair");
+    assert_eq!(before.matches("\"tool_result\"").count(), 1, "{before}");
+    assert!(!before.contains("outcome unknown"));
+    Ok(())
+}
