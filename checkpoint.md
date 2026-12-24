@@ -159,3 +159,8 @@
 
 - Machine 3 `6ff29f99`: 11 of 12 with the integrated program, checked here with both judges. `correct` 1 messages used 17 rounds; the first change of a file came with call 13, so a limit of 12 would have ended it with no change made. This is the first run of the integrated program that needs the new limit.
 - Machine 1: `fix` 2 chat passes (460 s), `fix` 2 messages is the last run. In all 21 of 23, with 4 of machine 2 as reported.
+
+## 20:57 UTC
+
+- Integrated program, all live runs finished: **30 of 32** (machine 1 7 of 8 in `66d7db1`, machine 2 12 of 12 in `c206394`, machine 3 11 of 12 in `6ff29f99`). Both failures: `cut`, closing text over 800 tokens, file right.
+- Mac: the user's local session makes `vex-runs.tgz` and a text file after eight runs, and the user attaches them. No access to the Mac from here: the user declined the permission. Do not ask again.
