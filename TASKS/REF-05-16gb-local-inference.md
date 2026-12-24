@@ -381,7 +381,21 @@ These runs found B18, B19, B20, B22 and B23. P08b (`5aed2b8`) and P08c (`b0afccf
 **The three failures of `3d71415`.** All with seed 3.
 
 - **`fix`, messages-v1: the limit of 12 rounds.** Both changes were right, made in rounds 11 and 12. The limit refused the test run after them, so the task was not proven. The same task failed the same way on a second machine.
-- **`survey`, both protocols: context.** The lines with the answer were in the prompt at request 9 and had left it at request 11. The model did not find them again. Section 3.8 has both cases and what is open. With `VEX_MAX_TOOL_ROUNDS=24` both tasks pass with this seed, `survey` run on chat-compat only.
+- **`survey`, both protocols: context.** The lines with the answer were in the prompt at request 9 and had left it at request 11. The model did not find them again. Section 3.8 has both cases and what is open. 
+
+**12 against 24 rounds.** Five runs of `3d71415` with 12 rounds failed: the three above, and `survey`, seed 5, on both protocols. Each was run again with `VEX_MAX_TOOL_ROUNDS=24` as an exact pair: same program, seed and folder path, and the messages of requests 1 to 12 are equal. So only the limit differs. **All five pass with 24.**
+
+| Pair | 12 rounds | 24 rounds | Rounds used |
+| --- | --- | --- | ---: |
+| `fix`, 3, messages-v1 | **fail**, 836 s | pass, 947 s | 13 |
+| `survey`, 3, chat-compat | **fail**, 815 s | pass, 1,121 s | 17 |
+| `survey`, 3, messages-v1 | **fail**, 761 s | pass, 1,088 s | 17 |
+| `survey`, 5, chat-compat | **fail**, 733 s | pass, 897 s | 17 |
+| `survey`, 5, messages-v1 | **fail**, 708 s | pass, 945 s | 17 |
+| `survey`, 4, chat-compat | pass, 584 s | pass, 686 s | 14 |
+| `survey`, 4, messages-v1 | pass, 495 s | pass, 670 s | 14 |
+
+`survey`, 3, chat-compat ran on two machines, so its folder path differs, but no path is in its prompt. More rounds do not keep the evidence in the prompt. In `survey` the model reads again what a cut had removed, and that takes the time. `fix` and `correct`, seeds 4 and 5, pass with 9 or 10 rounds on both protocols, so 24 could change nothing there. With them and `survey`, seeds 4 and 5, `3d71415` passes 55 of 60 runs with the default.
 
 **What this shows.**
 
@@ -605,6 +619,7 @@ A recorded task of the 3-bit coder, two mistakes in two files with a failing tes
 - **Known limit: a server that never reports the length of a prompt.** The tool definitions are then counted too low for the whole pulse (3.7). In `cut_call.py`, chat-compat, window 8,192 without a report, prompt and answer limit together are 8,179 with eight long results. With six or nine they are over 8,192 by up to 392 tokens, before this change by up to 271. The answer then ends early and D4 handles it. The pinned server always reports the length.
 - **The limit of 12 rounds** (ADR-023) assumes that no useful pulse needs more. Both failed runs still made progress in round 12. With `3d71415` the same task needed 9 requests, with seeds 1 and 2. With seed 3 it needed all 12 rounds, and the last three made progress: the second change, a refused command, and the test run that proved both changes. It passed with nothing to spare. **On messages-v1 the same task and seed failed:** both changes were right, made in rounds 11 and 12, and the limit refused the test run that should prove them. A second run on another machine ended the same way. With `VEX_MAX_TOOL_ROUNDS=24`, the same program and seed, it passed: changes in rounds 11 and 12, the test run in round 13, the answer after round 15. That is one run and not an exact pair: requests 1 to 6 are equal, then the output of the failed test names the work folder, whose name was longer in the second run, and the model answered differently. **Open decision:** 24 rounds for a local model too, as for all others. It is one constant and an amendment of ADR-023. The rule against three rounds without progress stays in any case. The price is time: a pulse that wanders may take twice as long. `VEX_MAX_TOOL_ROUNDS` sets another limit.
 - **Open: a cut before the final answer removes more than needed.** Scene `survey`, seed 3, failed on both protocols with the same calls. Request 9 had every line that the answer needs. The model read on, a cut removed those lines before request 11, and the last two rounds read other parts again. The answer was wrong. The cut follows the rule in section 3. It goes down to half also for the request that asks for the final answer, although no next cut follows in that pulse: 5,164 of 6,656 tokens were used there. That is not the cause here, because the lines were gone two requests earlier, so nothing was changed. **With 24 rounds the same run passes** on chat-compat. This is an exact pair: the messages of requests 1 to 12 are equal to those of the failed run on another machine. The model read the lost parts again in rounds 13 to 17 and answered right after 1,121 s, against 815 s for the wrong answer.
+- **The same in `survey`, seed 5.** Request 12 had every needed line. Request 13, for the final answer, would have had about 6,770 tokens of 6,656. The oldest exchange goes first, and it was the one with the answer. A smaller cut would not have saved it. **Option, not done:** that request still carries the tool definitions, about 2,500 tokens, although no call may run there (B31). Without them nothing had to go. The price is that the start of the prompt changes and is read again, and the chat templates have to be checked for a history with calls and no tools.
 - **Known limit: `changed_files` of `pulse_end`** holds the files that the file tools changed. A file that a command changed is not in it. In scene `same` four commands made `marks.txt`, and the list was empty. The model is not affected, because it gets the output of each command. A client must not take the list as complete.
 
 ## 4. Tool calls
