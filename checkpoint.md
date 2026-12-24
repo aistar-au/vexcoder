@@ -17,6 +17,6 @@
 - Tracker with 3d71415: 6 of 14 pass (cut, fix, survey on both protocols).
 - Decided: the limit of 12 tool rounds stays, fix needed 9 requests with 3d71415.
 - Machine 2: claude/ref05-one-path, joined with 3d71415 as 137ddd1, not pushed, its push question is open. It runs all eight scenes on both protocols with 137ddd1, then joins the recovery branch.
-- Branch claude/ref05-stack-3-recovery, pushed at c384df6, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
+- Branch claude/ref05-stack-3-recovery, pushed at b9cf141, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
 - Outstanding: joined program, final matrix, REF-05 text, published records with verdicts.
 - Next: judge reread; live table for REF-05 3.1 from collect.py; judge machine 3's records with the Rust judge.
