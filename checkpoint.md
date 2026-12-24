@@ -141,3 +141,7 @@
 - **Fail: `cut` 1 messages (machine 3), cause Inference.** File right, call ran once. The final answer repeated the file and reached the 800 tokens of this scene. Ends as failed, as REF-05 3.2 says. Not repeated.
 - Decision for the user: a cut final answer after finished work gets no second request.
 - The user has the Mac guide (chat, 19:48) and may send `vex-runs.tgz`.
+
+## 20:35 UTC
+
+- Machine 1, integrated program: `fix` 1, `survey` 1 (430 s, 435 s) pass on both protocols, `cut` 2 chat done, `cut` 2 messages running. Then `fix` 2 on both, last start before 21:00.
