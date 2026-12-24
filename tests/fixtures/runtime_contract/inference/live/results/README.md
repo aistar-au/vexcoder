@@ -20,7 +20,7 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `3d71415` | all six scenes, chat and messages, seeds 1 and 2 | Passed, 24 of 24. See the next table |
 | `3d71415` | fix, chat, seed 3 | Passed with all 12 rounds |
 | `3d71415` | fix, messages, seed 3 | Failed: round limit |
-| `3d71415` | survey, chat, seed 3 | Failed: context management |
+| `3d71415` | survey, chat and messages, seed 3 | Failed: context management |
 
 ## `3d71415`, seeds 1 and 2
 
@@ -39,6 +39,6 @@ For one seed the two protocols made the same calls in each scene, so 24 runs are
 
 - fix, chat: passed in 808 s. Round 11 was a command in the wrong form, which was refused. Round 12 was the last chance for the test. The note about a removed command, with its exit code, was in the prompt.
 - fix, messages: both changes are correct in the files, but the model could not test them. Rounds 7 to 10 repeated three reads and a test, the changes came in rounds 11 and 12, and call 13 was refused because the limit was reached. `check.txt` counts that refusal under admission, although the program did what it should. The answer does not claim that the tests passed.
-- survey, chat: request 9 held the whole answer, and the model went on reading. The read with the default values was removed before request 11, and the search hit with the function before the last request. The answer names another function.
+- survey, chat and messages, with the same calls and the same answer: request 9 held the whole answer, and the model went on reading. The read with the default values was removed before request 11, and the search hit with the function before the last request. The answer names another function.
 
 The two protocols parted here at round 9 of fix.
