@@ -22,3 +22,27 @@ c1b4c62059fda49dd98c4cb3504d030f1d05a6b9747d63727110667a16a7d2d8  edit-1-message
 2177ea400035f433cede14f51b33aa9127fc836a6cd55d2ca5193ea0a93dfd1d  broken-1-chat.record.json as published, unpacked
 b0cd5de9519ad30e71487bb235e117c4f1ee12d29619685bfdf14bdfe0f6e3e9  broken-1-messages.record.json as recorded
 b0cd5de9519ad30e71487bb235e117c4f1ee12d29619685bfdf14bdfe0f6e3e9  broken-1-messages.record.json as published, unpacked
+ca81ad0fa255562faaa46f1b7b4bb246c48633b957bc9bc39276d9d453b7b2df  fix-2-chat.record.json as recorded
+ca81ad0fa255562faaa46f1b7b4bb246c48633b957bc9bc39276d9d453b7b2df  fix-2-chat.record.json as published, unpacked
+0eaba7c2330d5626899c582d6c4737357e44df4e583255f1d3c782002df5328a  fix-2-messages.record.json as recorded
+0eaba7c2330d5626899c582d6c4737357e44df4e583255f1d3c782002df5328a  fix-2-messages.record.json as published, unpacked
+5f947baca08aa8e33bf35e309e1b439629d9cd821a1755c85c5ec75418a71e18  survey-2-chat.record.json as recorded
+5f947baca08aa8e33bf35e309e1b439629d9cd821a1755c85c5ec75418a71e18  survey-2-chat.record.json as published, unpacked
+0ee04384f31f9e4862c368c6713f3fda9ca910445761a3f16b86e4cc230f79ca  survey-2-messages.record.json as recorded
+0ee04384f31f9e4862c368c6713f3fda9ca910445761a3f16b86e4cc230f79ca  survey-2-messages.record.json as published, unpacked
+7a47b389d11dc467cf8d39e08910b7ed8c62d2f8f39790e41f1e296289e0584a  same-2-chat.record.json as recorded
+7a47b389d11dc467cf8d39e08910b7ed8c62d2f8f39790e41f1e296289e0584a  same-2-chat.record.json as published, unpacked
+7b9f86af44c5569dd4c79da98fb6ded28b4ea9805ec0d24000513d164f92a26a  same-2-messages.record.json as recorded
+7b9f86af44c5569dd4c79da98fb6ded28b4ea9805ec0d24000513d164f92a26a  same-2-messages.record.json as published, unpacked
+69e50c25e88233fb73d6a25e07ca5973a7177eeb53db1a8cd01b984ab63f802b  correct-2-chat.record.json as recorded
+9fccefb1fa3239266f0d9104daecd5c73fa31199baa63626818fb1d4ecf5fcb3  correct-2-chat.record.json as published, unpacked
+e547bf2aedde1aa2dcf1e69e65c68b17b33ab9099168f16a24267431f71acd05  correct-2-messages.record.json as recorded
+851796cd93747fa65e49f9b44ba7ed1dd05a71c9d466c2eb8ad035811ae481b2  correct-2-messages.record.json as published, unpacked
+14060bc159712aa1054fd43f7075b2568822eea1419d509c0001dc4e9efd62fc  edit-2-chat.record.json as recorded
+14060bc159712aa1054fd43f7075b2568822eea1419d509c0001dc4e9efd62fc  edit-2-chat.record.json as published, unpacked
+2b752a0c94469af1a744e5a2fe2517ca8d074d99bd523ee9fed1163aee74cefc  edit-2-messages.record.json as recorded
+2b752a0c94469af1a744e5a2fe2517ca8d074d99bd523ee9fed1163aee74cefc  edit-2-messages.record.json as published, unpacked
+eb6c6150e13c250f05229a874de287cb360707cc77948abc519215adead68ba3  broken-2-chat.record.json as recorded
+eb6c6150e13c250f05229a874de287cb360707cc77948abc519215adead68ba3  broken-2-chat.record.json as published, unpacked
+a685f56922a26bdb7053c582f6f0514ebb3a6cafe070a45167ca510ae1a95193  broken-2-messages.record.json as recorded
+a685f56922a26bdb7053c582f6f0514ebb3a6cafe070a45167ca510ae1a95193  broken-2-messages.record.json as published, unpacked

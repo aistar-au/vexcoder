@@ -17,11 +17,17 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `48a2aa6` | fix, chat | Failed. The last test ran after the round limit and its result did not reach the model |
 | `9ddc6c2` | fix, chat | Failed. The last change ran after the round limit, so the model did not test it. `write_file` on a file that existed said completed and wrote nothing, which `check.txt` does not show |
 | `9ddc6c2` | fix, messages | Passed |
-| `3d71415` | fix, chat and messages | Passed. 9 requests, largest prompt 6,423, nothing removed. The corrections since `9ddc6c2` were not reached |
-| `3d71415` | survey, chat and messages | Passed. Four results were removed before the last request and not read again |
-| `3d71415` | same, chat and messages | Passed. Four commands with the same empty output, each ran once. `changed_files` at the end of the pulse is empty, although the commands wrote a file |
-| `3d71415` | correct, chat and messages | Passed. Five results were removed at 6,297 tokens, between the two changes, and not read again. 10 rounds of 12 |
-| `3d71415` | edit, chat and messages | Passed |
-| `3d71415` | broken, chat and messages | Passed. The incomplete change was refused before the approval, and the model made it again |
+| `3d71415` | all six scenes, chat and messages, seeds 1 and 2 | Passed, 24 of 24. See the next table |
 
-With seed 1 the two protocols made the same calls in each scene. Twelve runs are therefore six cases, each over two protocols. The corrections for calls after the round limit, for `write_file` on a file that exists and for the note about removed commands were not reached.
+## `3d71415`, seeds 1 and 2
+
+| Scene | Requests | Largest prompt | Results removed | Note |
+|---|---|---|---|---|
+| fix | 9, 9 | 6,423, 6,385 | 0, 0 | |
+| survey | 8, 13 | 6,242, 6,283 | 4, 7 | Seed 2 used all 12 rounds. Three searches by meaning missed the function, one search for the text found it. The model obeyed the request for a final answer |
+| same | 8, 9 | 4,092, 4,273 | 0, 0 | Four commands with the same empty output, each ran once. `changed_files` at the end of the pulse is empty, although the commands wrote a file |
+| correct | 11, 11 | 6,297, 6,273 | 5, 5 | Removed between the two changes and not read again |
+| edit | 4, 4 | 3,755, 3,755 | 0, 0 | The same calls and counts with both seeds |
+| broken | 6, 6 | 3,920, 3,902 | 0, 0 | The incomplete change was refused before the approval, and the model made it again |
+
+For one seed the two protocols made the same calls in each scene, so 24 runs are twelve cases, each over two protocols. The times of seed 2 are often longer for the same work: the speed of the machine changed. Not reached by any run: a call after the round limit, `write_file` on a file that exists, and the note about a removed command.
