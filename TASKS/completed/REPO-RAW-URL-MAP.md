@@ -561,7 +561,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 550 | `tests/fixtures/runtime_contract/inference/exec-messages-p05a.json` | 1 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/exec-messages-p05a.json> |
 | 551 | `tests/fixtures/runtime_contract/inference/exec-messages-p05a.log` | 359 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/exec-messages-p05a.log> |
 | 552 | `tests/fixtures/runtime_contract/inference/requests.py` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/requests.py> |
-| 553 | `tests/runtime_integration.rs` | 255 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration.rs> |
+| 553 | `tests/runtime_integration.rs` | 299 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration.rs> |
 | 554 | `tests/runtime_integration/api.rs` | 85 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/api.rs> |
 | 555 | `tests/runtime_integration/cancel.rs` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/cancel.rs> |
 | 556 | `tests/runtime_integration/compare.rs` | 170 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/compare.rs> |

@@ -111,8 +111,52 @@ async fn two_calls_in_one_answer() {
     row(script(vec![calls(vec![read("p1"), write("p2")])]), |runs| {
         assert_eq!(ends(&runs.tui.run), [Complete, Complete]);
         assert_eq!(runs.tui.run.requests.len(), 2);
+        // Each result belongs to its own call, in the events and in what the model is told.
+        for run in [&runs.tui.run, &runs.api] {
+            let entries = &document(&run.envelopes).completed_turns[0].entries;
+            let calls = entries.iter().filter_map(|entry| match entry {
+                PulseEntry::ToolCall { id, name, .. } => Some((id, name.as_str())),
+                _ => None,
+            });
+            let results = entries.iter().filter_map(|entry| match entry {
+                PulseEntry::ToolResult {
+                    tool_call_id,
+                    output,
+                    ..
+                } => Some((tool_call_id, output)),
+                _ => None,
+            });
+            let pairs: Vec<_> = calls.zip(results).collect();
+            assert_eq!(pairs.len(), 2);
+            for ((call, name), (of, output)) in pairs {
+                let text = if name == "read_file" {
+                    "alpha"
+                } else {
+                    "Wrote"
+                };
+                assert_eq!(call, of);
+                assert!(output.contains(text), "{name}: {output}");
+                let told = told(&run.requests[1], call).unwrap();
+                assert!(told.contains(text), "{name}: {told}");
+            }
+        }
     })
     .await;
+}
+
+/// The result that a request gives for this call, in either protocol.
+fn told(request: &Value, call: &str) -> Option<String> {
+    match request {
+        Value::Object(fields) => {
+            let mut names = ["tool_call_id", "tool_use_id"].iter();
+            if names.any(|name| fields.get(*name).is_some_and(|id| id == call)) {
+                return Some(fields["content"].to_string());
+            }
+            fields.values().find_map(|value| told(value, call))
+        }
+        Value::Array(items) => items.iter().find_map(|item| told(item, call)),
+        _ => None,
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
