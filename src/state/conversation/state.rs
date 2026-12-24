@@ -22,7 +22,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 #[cfg(test)]
 use std::sync::Mutex;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{RwLock, mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Clone)]
 pub struct UndoCheckpoint {
@@ -75,6 +76,10 @@ pub struct ConversationManager {
     /// Local count of the shortest prompt that the server refused.
     pub(super) refused_prompt: Option<usize>,
     pub(super) working_set: Option<WorkingSetRecord>,
+    /// Of the pulse that runs now.
+    pub(super) cancel: CancellationToken,
+    /// Held for reading while a file tool has its thread. It cannot be stopped there.
+    pub(super) file_tools: Arc<RwLock<()>>,
     #[cfg(test)]
     pub(super) mock_tool_operator_responses: Option<Arc<Mutex<HashMap<String, String>>>>,
 }
@@ -123,6 +128,8 @@ impl ConversationManager {
             token_ratio: TokenRatio::UNKNOWN,
             refused_prompt: None,
             working_set: None,
+            cancel: CancellationToken::new(),
+            file_tools: Arc::default(),
             #[cfg(test)]
             mock_tool_operator_responses: None,
         }
@@ -213,6 +220,8 @@ impl ConversationManager {
             token_ratio: TokenRatio::UNKNOWN,
             refused_prompt: None,
             working_set: None,
+            cancel: CancellationToken::new(),
+            file_tools: Arc::default(),
             mock_tool_operator_responses: Some(Arc::new(Mutex::new(tool_operator_responses))),
         }
     }
@@ -401,8 +410,52 @@ impl ConversationManager {
             .map_or_else(Vec::new, |pulse| pulse.changed_files.clone())
     }
 
-    /// Recover the unfinished round before moving its entries to completed turns.
+    /// Runs a pulse until it ends or is cancelled, and records either.
+    pub(crate) async fn run_pulse(
+        &mut self,
+        input: String,
+        updates: &mpsc::UnboundedSender<UiUpdate>,
+        policy: PulseToolPolicy,
+        shared_prefix: Option<String>,
+        cancel: CancellationToken,
+    ) -> Option<anyhow::Result<String>> {
+        let file_tools = Arc::clone(&self.file_tools);
+        self.cancel = cancel.clone();
+        // The pulse is asked first, so it records what has ended before the cancel stops it.
+        let result = tokio::select! {
+            biased;
+            result = self.send_message_with_policy(input, Some(updates), policy, shared_prefix) => Some(result),
+            _ = async {
+                cancel.cancelled().await;
+                let _ended = file_tools.write().await;
+            } => None,
+        };
+        self.cancel = CancellationToken::new();
+        if result.is_none() {
+            self.abandon(PulseOutcome::Cancelled, Some(updates));
+        }
+        result
+    }
+
+    /// A cancelled pulse goes no further than this: it waits here until `run_pulse` drops it.
+    pub(super) async fn unless_cancelled(&self) {
+        if self.cancel.is_cancelled() {
+            std::future::pending().await
+        }
+    }
+
+    /// Records the end of a pulse whose worker is gone.
     pub(crate) fn abandon_pulse(&mut self, outcome: PulseOutcome) {
+        self.cancel = CancellationToken::new();
+        self.abandon(outcome, None);
+    }
+
+    /// Recover the unfinished round before moving its entries to completed turns.
+    fn abandon(
+        &mut self,
+        outcome: PulseOutcome,
+        updates: Option<&mpsc::UnboundedSender<UiUpdate>>,
+    ) {
         use super::history::{resolve_history_limits, truncate_for_history};
         use crate::runtime::task_document::PulseEntry;
         use crate::state::ToolStatus;
@@ -419,6 +472,19 @@ impl ConversationManager {
         } else {
             "Worker failed"
         };
+        let open_calls: Vec<_> = active
+            .entries
+            .iter()
+            .filter_map(|entry| match entry {
+                PulseEntry::ToolCall {
+                    id,
+                    status:
+                        ToolStatus::Pending | ToolStatus::WaitingApproval | ToolStatus::Executing,
+                    ..
+                } => Some(id.clone()),
+                _ => None,
+            })
+            .collect();
         let entries = active
             .entries
             .get(self.current_round_entry_start..)
@@ -496,6 +562,11 @@ impl ConversationManager {
                     content,
                     cache_hint: None,
                 });
+            }
+        }
+        if matches!(outcome, PulseOutcome::Cancelled) {
+            for id in open_calls {
+                self.set_tool_call_status(&id, ToolStatus::Cancelled, updates);
             }
         }
         self.finish_turn_doc(outcome, PulseTokens::default());

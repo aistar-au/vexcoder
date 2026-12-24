@@ -19,6 +19,7 @@ use crate::tools::ToolOperator;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tokio_util::sync::CancellationToken;
 
 const SESSION_TASK_EVENT_BUFFER: usize = 64;
 const PEER_EVENT_BUFFER: usize = 128;
@@ -45,7 +46,8 @@ pub(crate) struct LocalApiTaskShared {
     pub pending_approvals: HashMap<String, PendingApproval>,
     pub quit: Arc<AtomicBool>,
     pub turn_in_progress: bool,
-    pub interrupted: bool,
+    /// Of the pulse that runs now.
+    pub cancel: CancellationToken,
     pub active_command_sessions: BTreeSet<u64>,
     /// The end of a pulse that waits for its last command session.
     pub turn_completion_pending: Option<UiUpdate>,
@@ -75,7 +77,7 @@ impl LocalApiTaskShared {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            cancel: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: None,
         }
@@ -160,7 +162,10 @@ impl LocalApiMode {
         shared: &mut LocalApiTaskShared,
         request: crate::state::ToolApprovalRequest,
     ) {
-        if shared.interrupted || !shared.turn_in_progress || shared.quit.load(Ordering::SeqCst) {
+        if shared.cancel.is_cancelled()
+            || !shared.turn_in_progress
+            || shared.quit.load(Ordering::SeqCst)
+        {
             return;
         }
         let signal = approval_request_signal(&request);
@@ -219,7 +224,7 @@ impl RuntimeMode for LocalApiMode {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         shared.pending_approvals.clear();
         shared.turn_in_progress = true;
-        shared.interrupted = false;
+        shared.cancel = ctx.pulse_cancel();
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = None;
         shared.quit.store(false, Ordering::SeqCst);
@@ -235,10 +240,9 @@ impl RuntimeMode for LocalApiMode {
         if !shared.turn_in_progress {
             return;
         }
-        shared.interrupted = true;
-        shared.pending_approvals.clear();
-        drop(shared);
+        // First the cancel: a dropped question alone reads as a denial.
         ctx.cancel_pulse();
+        shared.pending_approvals.clear();
     }
 
     fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
@@ -364,7 +368,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            cancel: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: None,
         }));
@@ -428,7 +432,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            cancel: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: None,
         }));
@@ -497,7 +501,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            cancel: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: None,
         }));
@@ -761,7 +765,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit: Arc::clone(&quit),
             turn_in_progress: false,
-            interrupted: false,
+            cancel: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: None,
         }));
@@ -828,7 +832,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            cancel: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: None,
         }));

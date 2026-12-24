@@ -63,7 +63,10 @@ impl ConversationManager {
             return false;
         }
 
-        response_rx.await.unwrap_or(false)
+        let approved = response_rx.await.unwrap_or(false);
+        // A cancel drops the question too. That is no denial.
+        self.unless_cancelled().await;
+        approved
     }
 
     pub(super) async fn execute_tool_with_timeout_with_updates(
@@ -129,6 +132,7 @@ impl ConversationManager {
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
+            let running = self.file_tools.read().await;
             let mut task = tokio::task::spawn_blocking(move || {
                 #[cfg(test)]
                 {
@@ -151,15 +155,32 @@ impl ConversationManager {
                 }
             });
 
-            match tokio::time::timeout(tool_timeout, &mut task).await {
+            let waiting = task.abort_handle();
+            let ended = tokio::time::timeout(tool_timeout, &mut task);
+            tokio::pin!(ended);
+            let ended = tokio::select! {
+                biased;
+                ended = &mut ended => ended,
+                _ = self.cancel.cancelled() => {
+                    // Stops it only while it still waits for its thread.
+                    waiting.abort();
+                    ended.await
+                }
+            };
+            drop(running);
+            match ended {
                 Ok(join_result) => match join_result {
                     Ok(result) => result,
+                    Err(join_error) if join_error.is_cancelled() => {
+                        self.unless_cancelled().await;
+                        bail!("Tool execution task failed for {tool_name}: {join_error}")
+                    }
                     Err(join_error) => Err(anyhow::anyhow!(
                         "Tool execution task failed for {tool_name}: {join_error}"
                     )),
                 },
                 Err(_) => {
-                    task.abort();
+                    waiting.abort();
                     Err(anyhow::anyhow!(
                         "Tool execution timed out after {}s for {tool_name}",
                         tool_timeout.as_secs()
@@ -168,7 +189,8 @@ impl ConversationManager {
             }
         };
 
-        if tool_result.is_ok() {
+        // After a cancel the result is recorded, and nothing new starts.
+        if tool_result.is_ok() && !self.cancel.is_cancelled() {
             self.run_hooks(HookTrigger::PostTool, &tool_name, input, stream_delta_tx)
                 .await?;
             self.run_http_hooks(HookTrigger::PostTool, &tool_name, input, tool_timeout)

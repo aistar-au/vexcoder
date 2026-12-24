@@ -106,6 +106,7 @@ impl ConversationManager {
         }
 
         loop {
+            self.unless_cancelled().await;
             self.advance_round_start();
             rounds += 1;
             if rounds > max_tool_rounds {
@@ -635,6 +636,7 @@ impl ConversationManager {
                 }
             } else {
                 for block in tool_use_blocks {
+                    self.unless_cancelled().await;
                     if let ContentBlock::ToolUse {
                         id, name, input, ..
                     } = block

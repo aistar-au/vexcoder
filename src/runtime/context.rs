@@ -93,11 +93,12 @@ impl RuntimeContext {
             let send_handle = tokio::spawn(async move {
                 let mut mgr = conversation_for_send.lock().await;
                 let result = mgr
-                    .send_message_with_policy(
+                    .run_pulse(
                         input,
-                        Some(&delta_tx),
+                        &delta_tx,
                         turn_tool_policy,
                         shared_prefix_context_for_send,
+                        turn_cancel,
                     )
                     .await;
                 let turn_tokens = mgr.take_last_turn_tokens();
@@ -106,42 +107,19 @@ impl RuntimeContext {
 
             let mut open_blocks = std::collections::BTreeSet::new();
 
-            loop {
-                tokio::select! {
-                    _ = turn_cancel.cancelled() => {
-                        send_handle.abort();
-                        break;
-                    }
-                    update = delta_rx.recv() => {
-                        match update {
-                            Some(update) => forward_conversation_update(update, &mut open_blocks, &tx),
-                            None => break,
-                        }
-                    }
-                }
+            // The worker ends the pulse, also after a cancel. All that it recorded is passed on.
+            while let Some(update) = delta_rx.recv().await {
+                forward_conversation_update(update, &mut open_blocks, &tx);
+            }
+            for index in open_blocks {
+                let signal = Box::new(RuntimeSignal::TranscriptBlockComplete { index });
+                let _ = tx.send(UiUpdate::Signal(signal));
             }
 
-            // An abort can race a worker that has already committed its answer.
-            // The join result decides which outcome and usage to publish.
             let send_result = send_handle.await;
-            if send_result.is_ok() {
-                while let Ok(update) = delta_rx.try_recv() {
-                    forward_conversation_update(update, &mut open_blocks, &tx);
-                }
-                for index in open_blocks {
-                    let signal = Box::new(RuntimeSignal::TranscriptBlockComplete { index });
-                    let _ = tx.send(UiUpdate::Signal(signal));
-                }
-            }
-
             if let Err(error) = &send_result {
-                let outcome = if error.is_cancelled() {
-                    PulseOutcome::Cancelled
-                } else {
-                    PulseOutcome::Failed {
-                        message: error.to_string(),
-                    }
-                };
+                let message = error.to_string();
+                let outcome = PulseOutcome::Failed { message };
                 conversation.lock().await.abandon_pulse(outcome);
             }
 
@@ -153,7 +131,7 @@ impl RuntimeContext {
             };
 
             match send_result {
-                Ok((Ok(response_text), turn_tokens, outcome)) => {
+                Ok((Some(Ok(response_text)), turn_tokens, outcome)) => {
                     let recorded =
                         normalize_turn_tokens(&input_for_estimate, &response_text, turn_tokens);
                     if let Ok(mut tokens) = session_tokens.lock() {
@@ -165,19 +143,18 @@ impl RuntimeContext {
                         changed_files,
                     });
                 }
-                Ok((Err(e), ..)) => {
+                Ok((Some(Err(e)), ..)) => {
                     let _ = tx.send(failed(e.into()));
                 }
+                Ok((None, _, outcome)) => {
+                    let _ = tx.send(UiUpdate::PulseComplete {
+                        outcome,
+                        tokens: PulseTokens::default(),
+                        changed_files,
+                    });
+                }
                 Err(e) => {
-                    if e.is_cancelled() {
-                        let _ = tx.send(UiUpdate::PulseComplete {
-                            outcome: PulseOutcome::Cancelled,
-                            tokens: PulseTokens::default(),
-                            changed_files,
-                        });
-                    } else {
-                        let _ = tx.send(failed(e.to_string().into()));
-                    }
+                    let _ = tx.send(failed(e.to_string().into()));
                 }
             }
         });
@@ -323,6 +300,11 @@ impl RuntimeContext {
         let mut conversation = self.conversation.lock().await;
         conversation.shutdown_resources().await;
         self.cancel = CancellationToken::new();
+    }
+
+    /// Cancels the pulse that runs now, from outside of the context.
+    pub(crate) fn pulse_cancel(&self) -> CancellationToken {
+        self.cancel.clone()
     }
 
     pub fn turn_cancellation_token(&self) -> CancellationToken {

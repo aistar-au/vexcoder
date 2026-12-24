@@ -379,7 +379,8 @@ pub async fn interrupt_handler(
     task.interrupt_tx
         .send(FrontendCommand::Interrupt)
         .map_err(|_| not_found("task_not_found"))?;
-    shared.interrupted = true;
+    // First the cancel: a dropped question alone reads as a denial.
+    shared.cancel.cancel();
     shared.pending_approvals.clear();
 
     Ok(Json(ControlResponse {
@@ -411,7 +412,10 @@ pub async fn approve_handler(
         return Err(not_found("task_not_found"));
     };
     let mut shared = task.shared.lock().unwrap_or_else(|e| e.into_inner());
-    if shared.interrupted || !shared.turn_in_progress || shared.quit.load(Ordering::SeqCst) {
+    if shared.cancel.is_cancelled()
+        || !shared.turn_in_progress
+        || shared.quit.load(Ordering::SeqCst)
+    {
         shared.pending_approvals.clear();
         return Err(conflict("no_pending_approval"));
     }
