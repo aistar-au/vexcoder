@@ -30,8 +30,8 @@
 - vex-cf25281, fix chat 3: FAILS (698 s, 13 requests), result delivery, one of two mistakes corrected, the tests did not run after it. All 7 runs of fix and correct with this program fail.
 - PUBLISHED: bf4bfe6 on claude/ref05-stack-3-recovery has the before/after tables (REF-05 3.1) and the records of cf25281, the control and the 24-round runs. Comparison complete: cf25281 fails 8 of 8 runs of fix and correct, 3d71415 passes the same 8.
 - Both judges agree on all records. Python judge corrected in three small places (judge only).
-- Running: live/queue7.sh = survey chat 3 with 24 rounds. Then: python3 S/publish.py, update README and REF-05 3.8, SHA256SUMS, commit.
-- After it: bash S/live/queue8.sh = exact pairs of survey, seeds 4 and 5, 12 against 24 rounds, records in live/pair/r12 and r24. Machine 3 does the pairs of fix.
+- 24 ROUNDS, EXACT PAIR: survey chat 3 PASSES (1,121 s, 18 requests, 17 rounds). Messages of requests 1 to 12 equal to the failed run. Published on claude/ref05-stack-3-recovery.
+- Running: bash S/live/queue8.sh = exact pairs of survey, seeds 4 and 5, 12 against 24 rounds, records in live/pair/r12 and r24. Machine 3 does the pairs of fix.
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
   To resume: bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
