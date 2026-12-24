@@ -69,3 +69,85 @@ data: {"type":"message_stop"}"#.to_string(),
     );
     Ok(())
 }
+
+/// Reads as the model does, with the text that goes into the prompt.
+fn read_part(
+    manager: &mut ConversationManager,
+    files: &ToolOperator,
+    input: serde_json::Value,
+) -> String {
+    let result = crate::state::conversation::tools::call_tool_routing(files, "read_file", &input);
+    manager.format_tool_result_for_history("read_file", &input, &result)
+}
+
+#[test]
+fn next_offset_of_each_part_leads_to_every_line_of_a_long_file() {
+    let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let lines: Vec<String> = (1..=420).map(|n| format!("line number {n}")).collect();
+    std::fs::write(dir.path().join("long.toml"), lines.join("\n")).unwrap();
+    let files = ToolOperator::new(dir.path().to_path_buf());
+    let mut manager = ConversationManager::new_mock(
+        ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
+            vec![],
+        ))),
+        HashMap::new(),
+    );
+
+    let (mut offset, mut seen) = (1, Vec::new());
+    loop {
+        let input = match offset {
+            1 => json!({"path": "long.toml"}),
+            _ => json!({"path": "long.toml", "offset": offset}),
+        };
+        let text = read_part(&mut manager, &files, input);
+        assert!(!text.contains("changed"), "the file is the same: {text}");
+        let numbered = text.lines().filter_map(|line| line.split_once('\t'));
+        let part: Vec<String> = numbered.map(|(_, line)| line.to_string()).collect();
+        let (first, last) = (seen.len() + 1, seen.len() + part.len());
+        let summary = format!("Read long.toml lines {first}-{last} of 420: ");
+        assert!(text.starts_with(&summary), "{text}");
+        assert!(text.contains(&format!(", {} lines.", part.len())), "{text}");
+        seen.extend(part);
+
+        let next = text
+            .split_once(", next offset ")
+            .and_then(|(_, rest)| rest.split_once(")\n"));
+        let Some((next, _)) = next else { break };
+        assert_eq!(next.parse::<usize>().unwrap(), last + 1);
+        offset = last + 1;
+    }
+    assert_eq!(seen, lines);
+    assert!(offset > 1, "the file must need more than one part");
+}
+
+#[test]
+fn a_part_is_compared_with_the_same_part_only() {
+    let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.txt");
+    std::fs::write(&file, "one\ntwo\nthree\nfour").unwrap();
+    let files = ToolOperator::new(dir.path().to_path_buf());
+    let mut manager = ConversationManager::new_mock(
+        ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
+            vec![],
+        ))),
+        HashMap::new(),
+    );
+    let start = json!({"path": "a.txt", "limit": 2});
+    let end = json!({"path": "a.txt", "offset": 3});
+
+    let text = read_part(&mut manager, &files, start.clone());
+    assert!(text.contains("(showing lines 1-2 of 4, next offset 3)"));
+    let text = read_part(&mut manager, &files, end.clone());
+    assert!(text.contains("(showing lines 3-4 of 4)") && text.contains("three"));
+    assert!(!text.contains("changed"), "{text}");
+    let text = read_part(&mut manager, &files, start.clone());
+    assert!(text.starts_with("No changes since last read of a.txt lines 1-2 of 4 "));
+
+    std::fs::write(&file, "one\n2\nthree\nfour").unwrap();
+    let text = read_part(&mut manager, &files, start);
+    assert!(text.contains("content changed") && text.contains("2\n"));
+    let text = read_part(&mut manager, &files, end);
+    assert!(text.starts_with("No changes since last read of a.txt lines 3-4 of 4 "));
+}

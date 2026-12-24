@@ -137,8 +137,18 @@ impl ConversationManager {
         };
 
         if name == "read_file" {
-            let path = read_file_path(input).unwrap_or_else(|| "<missing>".to_string());
-            let summary = self.read_file_history_cache.summarize(&path, output);
+            let mut path = read_file_path(input).unwrap_or_else(|| "<missing>".to_string());
+            let mut content = output.as_str();
+            // A part of a file is compared with the same part only, and is counted as a part.
+            if let Some((part, lines)) = output
+                .strip_prefix("(showing lines ")
+                .and_then(|rest| rest.split_once('\n'))
+            {
+                let part = part.split([',', ')']).next().unwrap_or(part);
+                path = format!("{path} lines {part}");
+                content = lines;
+            }
+            let summary = self.read_file_history_cache.summarize(&path, content);
             return self.format_read_file_result_for_model_context(&path, output, summary);
         }
 
