@@ -26,6 +26,7 @@ mod history;
 mod hooks;
 mod model_switch;
 mod read_file_guard;
+mod refused_tools;
 mod setup;
 mod streaming;
 mod tool_evidence;

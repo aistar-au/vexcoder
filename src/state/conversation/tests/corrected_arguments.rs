@@ -4,7 +4,7 @@ use super::cut_answers::{call, ended};
 use super::*;
 
 /// One answer with these calls, the same on both protocols.
-fn answers(inputs: &[&serde_json::Value]) -> [Vec<String>; 2] {
+pub(super) fn answers(inputs: &[&serde_json::Value]) -> [Vec<String>; 2] {
     let (mut chat, mut messages) = (Vec::new(), ended(call("write_file", ""), "tool_use"));
     let end = messages.split_off(4);
     messages.truncate(1);
@@ -121,10 +121,7 @@ async fn plan_05_wrong_arguments_may_be_corrected_once_on_both_protocols() -> Re
             // The second one ends the pulse. No third request is made and nothing runs.
             let left_twice = left_behind(vec![wrong.clone(), wrong]).await?;
             let end = left_twice["returned"]["Err"].as_str().unwrap();
-            assert!(
-                end.starts_with("Wrong tool arguments twice in a row"),
-                "{end}"
-            );
+            assert!(end.starts_with("Wrong tool arguments twice. "), "{end}");
             assert!(end.ends_with(reason), "{sent}: {end}");
             assert_eq!(left_twice["pulse"]["message"], end);
             assert_eq!(

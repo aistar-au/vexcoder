@@ -1,7 +1,7 @@
 use super::super::stream_block::{StreamBlock, ToolStatus};
 use super::core::{CompletedToolCall, emit_server_metadata_update};
 use super::cut_call::CutCall;
-use super::refused_call::{broken_arguments, with_missing_path};
+use super::refused_call::{broken_arguments, refused_tools, with_missing_path, wrong_again};
 use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
     tools::*,
@@ -63,7 +63,7 @@ impl ConversationManager {
         let mut last_assistant_text_for_history = String::new();
         let mut turn_tokens = PulseTokens::default();
         let mut cut_call: Option<CutCall> = None;
-        let mut refused_before = false;
+        let mut refused_before = HashSet::new();
 
         self.client.refresh_window().await;
         let ctx_window = self.client.budget().window;
@@ -498,10 +498,10 @@ impl ConversationManager {
                 }
             }
 
-            let refused_now = !refused_arguments.is_empty();
-            if refused_now && refused_before {
-                let message =
-                    self.refuse_again(&tool_use_blocks, &refused_arguments, stream_delta_tx);
+            if let Some(message) =
+                wrong_again(&tool_use_blocks, &refused_arguments, &refused_before)
+            {
+                self.refuse_again(&tool_use_blocks, &refused_arguments, stream_delta_tx);
                 self.finish_turn_doc(
                     PulseOutcome::Failed {
                         message: message.clone(),
@@ -512,9 +512,11 @@ impl ConversationManager {
             }
 
             // Only a round in which every call passed the check gives the chance again.
-            if !tool_use_blocks.is_empty() {
-                refused_before = refused_now;
+            if !tool_use_blocks.is_empty() && refused_arguments.is_empty() {
+                refused_before.clear();
             }
+            let refused_now = refused_tools(&tool_use_blocks, &refused_arguments);
+            refused_before.extend(refused_now.map(|(tool, _)| tool.to_string()));
 
             let assistant_history_source = if !tool_use_blocks.is_empty() && !use_structured_round {
                 let rendered_tool_calls = render_tool_calls_for_history(&tool_use_blocks);

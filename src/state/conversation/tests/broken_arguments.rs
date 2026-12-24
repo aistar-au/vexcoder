@@ -25,19 +25,25 @@ fn once(answer: Vec<String>) -> Vec<Vec<String>> {
 
 /// All that the calls of a pulse leave behind. Their random names become numbers.
 pub(super) async fn left_behind(answers: Vec<Vec<String>>) -> Result<serde_json::Value> {
+    left_behind_by("Write a.txt", true, answers).await
+}
+
+pub(super) async fn left_behind_by(
+    question: &str,
+    allowed: bool,
+    answers: Vec<Vec<String>>,
+) -> Result<serde_json::Value> {
     let dir = tempfile::tempdir()?;
     let mock = MockApiClient::new(answers);
     let client = ApiClient::new_mock(Arc::new(mock));
     let mut manager = ConversationManager::new(client, ToolOperator::new(dir.path().to_path_buf()));
     let (sender, mut updates) = tokio::sync::mpsc::unbounded_channel();
     let pulse = async {
-        let outcome = manager
-            .send_message("Write a.txt".into(), Some(&sender))
-            .await;
+        let outcome = manager.send_message(question.into(), Some(&sender)).await;
         drop(sender);
         outcome
     };
-    // The user allows every call that is shown to them.
+    // The user gives the same answer for every call that is shown to them.
     let user = async {
         let (mut errors, mut asked) = (Vec::new(), 0);
         while let Some(update) = updates.recv().await {
@@ -45,7 +51,7 @@ pub(super) async fn left_behind(answers: Vec<Vec<String>>) -> Result<serde_json:
                 ConversationStreamUpdate::StreamError(error) => errors.push(error.message),
                 ConversationStreamUpdate::ToolApprovalRequest(request) => {
                     asked += 1;
-                    request.response_tx.send(true).unwrap();
+                    request.response_tx.send(allowed).unwrap();
                 }
                 _ => {}
             }

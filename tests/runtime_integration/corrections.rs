@@ -60,3 +60,34 @@ async fn two_wrong_calls_end_the_pulse() {
         .await;
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn wrong_calls_of_two_tools() {
+    let read = || calls(vec![("p2", "read_file", r#"{"path": 7}"#.to_string())]);
+    let both_right = vec![
+        wrong("p1", BROKEN),
+        read(),
+        calls(vec![write("p3"), super::read("p4")]),
+    ];
+    // Both refusals are shown as text, as before.
+    let said = "write_file did not run: incomplete_tool_arguments: its arguments were broken, not one whole JSON objectread_file did not run: path: value is not of type \"string\"";
+    row(script(both_right), |runs| {
+        runs.tui.said = said;
+        assert_eq!(ends(&runs.tui.run), [Error, Error, Complete, Complete]);
+        assert_eq!(runs.tui.saved.status, TaskStatus::Ready);
+        assert_eq!(runs.tui.run.file.as_deref(), Some("one\n"));
+    })
+    .await;
+    let again = vec![wrong("p1", BROKEN), read(), wrong("p3", BROKEN)];
+    let again = Script {
+        errors: 1,
+        ..script(again)
+    };
+    row(again, |runs| {
+        runs.tui.said = said;
+        assert_eq!(ends(&runs.tui.run), [Error, Error, Error]);
+        assert_eq!(runs.tui.run.requests.len(), 3);
+        assert_eq!(runs.tui.run.file, None);
+    })
+    .await;
+}
