@@ -106,8 +106,16 @@ async fn props(State(script): State<Arc<Script>>) -> Json<Value> {
     Json(json!({"default_generation_settings": {"n_ctx": script.window}, "total_slots": 1}))
 }
 
+/// What the server says that a prompt had, on both protocols: one token for four bytes. A count
+/// of real tokens would change with the name of the temporary folder.
+pub fn prompt_tokens(request: &Value) -> usize {
+    let parts = ["system", "tools", "messages"].map(|part| request[part].to_string().len());
+    parts.iter().sum::<usize>() / 4
+}
+
 /// After the last step every answer is the text "finished".
 async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> Response {
+    let prompt = prompt_tokens(&body);
     let step = {
         let mut requests = script.requests.lock().unwrap();
         requests.push(body);
@@ -121,19 +129,18 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
             return (StatusCode::OK, head, silent).into_response();
         }
         Some(Step::Answer(calls, end)) => match script.protocol {
-            Protocol::ChatCompat => chat_calls(&calls, end),
-            Protocol::MessagesV1 => messages_calls(&calls, end),
+            Protocol::ChatCompat => chat_calls(prompt, &calls, end),
+            Protocol::MessagesV1 => messages_calls(prompt, &calls, end),
         },
         None => match script.protocol {
             Protocol::ChatCompat => {
                 chat(json!({"role": "assistant", "content": "finished"}), None)
-                    + &chat(json!({}), Some("stop"))
-                    + "data: [DONE]\n\n"
+                    + &chat_end(prompt, "stop")
             }
             Protocol::MessagesV1 => {
                 let block = json!({"type": "text", "text": ""});
                 let delta = json!({"type": "text_delta", "text": "finished"});
-                message_start() + &message_block(0, block, delta) + &message_end("end_turn")
+                message_start(prompt) + &message_block(0, block, delta) + &message_end("end_turn")
             }
         },
     };
@@ -146,7 +153,14 @@ fn chat(delta: Value, finish: Option<&str>) -> String {
     format!("data: {chunk}\n\n")
 }
 
-fn chat_calls(calls: &[(&str, &str, String)], end: End) -> String {
+fn chat_end(prompt: usize, reason: &str) -> String {
+    let usage =
+        json!({"prompt_tokens": prompt, "completion_tokens": 9, "total_tokens": prompt + 9});
+    let chunk = json!({"id": "m", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [], "usage": usage});
+    chat(json!({}), Some(reason)) + &format!("data: {chunk}\n\ndata: [DONE]\n\n")
+}
+
+fn chat_calls(prompt: usize, calls: &[(&str, &str, String)], end: End) -> String {
     let mut out = String::new();
     for (index, (id, name, arguments)) in calls.iter().enumerate() {
         // The arguments come in two pieces, as a real server sends them.
@@ -157,8 +171,8 @@ fn chat_calls(calls: &[(&str, &str, String)], end: End) -> String {
         out += &chat(json!({"tool_calls": [more]}), None);
     }
     match end {
-        End::Calls => out + &chat(json!({}), Some("tool_calls")) + "data: [DONE]\n\n",
-        End::Limit => out + &chat(json!({}), Some("length")) + "data: [DONE]\n\n",
+        End::Calls => out + &chat_end(prompt, "tool_calls"),
+        End::Limit => out + &chat_end(prompt, "length"),
         End::Lost => out,
     }
 }
@@ -170,11 +184,11 @@ fn event(body: Value) -> String {
     )
 }
 
-fn message_start() -> String {
+fn message_start(prompt: usize) -> String {
     event(json!({"type": "message_start", "message": {
         "id": "m", "type": "message", "role": "assistant", "content": [], "model": "m",
         "stop_reason": null, "stop_sequence": null,
-        "usage": {"input_tokens": 1, "output_tokens": 0}
+        "usage": {"input_tokens": prompt, "output_tokens": 0}
     }}))
 }
 
@@ -191,8 +205,8 @@ fn message_end(reason: &str) -> String {
     })) + &event(json!({"type": "message_stop"}))
 }
 
-fn messages_calls(calls: &[(&str, &str, String)], end: End) -> String {
-    let mut out = message_start();
+fn messages_calls(prompt: usize, calls: &[(&str, &str, String)], end: End) -> String {
+    let mut out = message_start(prompt);
     for (index, (id, name, arguments)) in calls.iter().enumerate() {
         let block = json!({"type": "tool_use", "id": id, "name": name, "input": {}});
         let delta = json!({"type": "input_json_delta", "partial_json": arguments});
