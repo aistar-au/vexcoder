@@ -6,15 +6,23 @@ use serde_json::json;
 fn evidence_web_search_correlates_citations() {
     let mut n = RuntimeEnvelopeNormalizer::new("task");
     n.start_pulse(1, None);
-    n.normalize_content_block(&ContentBlock::ServerToolUse {
-        id: "server-123".into(),
-        name: "web_search".into(),
-        input: json!({}),
-    });
-    let out = n.normalize_content_block(&ContentBlock::WebSearchToolResult {
-        tool_use_id: "server-123".into(),
-        content: json!([{"id":"cite-123","type":"web_search_result","url":"https://example.org"}]),
-    });
+    let mut block = |index, content_block| {
+        n.normalize_provider_stream_item(ProviderStreamItem::ContentBlockStart {
+            index,
+            content_block,
+        })
+    };
+    let start = json!({"type":"server_tool_use","id":"server-123","name":"web_search","input":{}});
+    let shown = block(0, start);
+    let is_call =
+        |item: &RuntimeEnvelope| matches!(item.signal, RuntimeSignal::ToolCallStarted { .. });
+    assert!(!shown.iter().any(is_call), "the server runs it");
+    let out = block(
+        1,
+        json!({"type":"web_search_tool_result","tool_use_id":"server-123","content":[
+            {"id":"cite-123","type":"web_search_result","url":"https://example.org"}
+        ]}),
+    );
     assert_eq!(out.len(), 1);
     let wire = serde_json::to_string(&out).unwrap();
     assert!(wire.contains("cite-123") && wire.contains("server-123"));

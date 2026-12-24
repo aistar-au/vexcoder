@@ -1,4 +1,5 @@
 use super::*;
+use crate::api::stream::provider::ProviderStreamItem;
 use serde_json::json;
 
 #[test]
@@ -59,11 +60,10 @@ fn normalizer_discards_provider_ids_and_tracks_tool_results() {
     let _ = normalizer.start_pulse(1, Some("ship it".to_string()));
 
     let tool_call = normalizer
-        .normalize_content_block(&ContentBlock::ToolUse {
-            id: "provider-call-1".to_string(),
-            name: "write_file".to_string(),
-            input: json!({"path": "src/main.rs"}),
-            metadata: None,
+        .normalize_provider_stream_item(ProviderStreamItem::ContentBlockStart {
+            index: 0,
+            content_block: json!({ "type": "tool_use", "id": "provider-call-1",
+                "name": "write_file", "input": {"path": "src/main.rs"} }),
         })
         .pop()
         .expect("tool call envelope");
@@ -87,10 +87,10 @@ fn normalizer_discards_provider_ids_and_tracks_tool_results() {
     };
 
     let tool_result = normalizer
-        .normalize_content_block(&ContentBlock::ToolResult {
-            tool_use_id: "provider-call-1".to_string(),
-            content: "ok".to_string(),
-            is_error: false,
+        .normalize_provider_stream_item(ProviderStreamItem::ContentBlockStart {
+            index: 1,
+            content_block: json!({ "type": "tool_result", "tool_use_id": "provider-call-1",
+                "content": "ok" }),
         })
         .pop()
         .expect("tool result envelope");
