@@ -1,0 +1,52 @@
+{
+ "source_commit": "137ddd1592aad2f92515aee6c59866131e6b6904",
+ "program": {
+  "file": "bin/vex-137ddd1",
+  "bytes": 53514064,
+  "build": "cargo build --release",
+  "compiler": "rustc 1.97.0 (2d8144b78 2026-07-07)"
+ },
+ "model": {
+  "file": "coder30-q3ks.gguf",
+  "bytes": 13292481120,
+  "sha256": "8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0",
+  "made_from": "public 4-bit file, converted with the quantize tool of the server project: --allow-requantize IN OUT Q3_K_S 4"
+ },
+ "server": {
+  "source_commit": "b73db588ec6e54fec6a08850c596d951e0731901",
+  "build": "Release, GGML_NATIVE=ON",
+  "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "options": "--alias local/default --host 127.0.0.1 --port 8080 --device none --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja --seed SEED -lv 4"
+ },
+ "request": {
+  "profile": "models/local-balanced.toml",
+  "temperature": 0.25,
+  "top_p": 0.9,
+  "max_tokens": 4096
+ },
+ "host": {
+  "system": "Linux 6.18.44-fc-v5705 x86_64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "memory_mib": 16087,
+  "swap_mib": 0
+ },
+ "sha256": {
+  "program": "1299c5d77b8986d8e8231f8e27d5fcb6a459249bb29b47ac277a0f1366cfbbe5",
+  "server": {
+   "server program": "e583747cea38b6b1511d7697ee3b7a8c4b53af1e13b86e447d9df43ec781536d",
+   "libggml-base.so": "ef2a7cfd5c75c3d8fb105a47cbb8dcb0bdb38ce39ec140b0971d7c57491725e0",
+   "libggml-cpu.so": "f1b2bc43d94feb4a7dec80c32610b9527facce0ab41890829a4a84b283fdc627",
+   "libggml.so": "41fe1e4309447bf71bfd144110751ba30edb015c7f95f796768a752879f7b28e",
+   "libllama-common.so": "74c6f5efa3d00b202cdb00ecd6fa9cfc60f1e4e360f07c28b3840b8e8440be3d",
+   "libllama-quantize-impl.so": "59b55958c02adaf507c12cc1bc1e37fe0c56f93a09d293e08c109d3a4475c830",
+   "libllama-server-impl.so": "aba5f5fae8f7e67cbffd3f3a2a152e0a5a30caa5c0a5548417e880f8cc744e24",
+   "libllama.so": "bceb9ed9e75bbd1c17ae9f94b13798c521971ae472f4295e51c9ba63c2a6105a",
+   "libmtmd.so": "52cc55272883bbd968a89a5c287ea3a9ae1f8d076461e99df0f6fbafc9450e0c"
+  },
+  "profile": "3ba95244fa54c57dd3503036a9bb88572e5c7896472e5c4294c737609e3759ca",
+  "system_text": "d65d77f86355dc2aa81aeb3bcaa7b284c6dd45e4110dc33a7d923f8a8b9010b6",
+  "recorder": "1a135bf00f7c5ef473a0b59e5887cf76917bdf841b076d3eb51da058a52e2dd7"
+ },
+ "recorder": "tests/runtime_integration/live*.rs of the same commit"
+}

@@ -82,6 +82,8 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
 | `3d71415` | `reread` and `cut`, seeds 1 to 3, both protocols. All 12 pass. `reread` seed 1 is a plain file that the tests judge. The others are compressed to keep the repository small: unpack them into one folder with a `verdicts.json` and name it in `VEX_LIVE_RESULTS` |
 | `3d71415/again` | `fix`, messages-v1, seed 3, a second time after it had failed on another machine. It fails again. Not counted |
 | `3d71415/rounds-24` | Runs with `VEX_MAX_TOOL_ROUNDS=24`. `fix`, seed 3, passes on both protocols, `survey`, seed 3, on chat-compat. The first 12 requests of `survey` have the same messages as in the failed run |
+| `137ddd1` | All eight scenes with the canonical runtime API joined, seed 1, both protocols, recorded by the Rust recorder. All 16 pass |
+| `4d784a3` | The same with the correction of the cut call, limit of 12 rounds: all scenes with seed 1, `fix` and `survey` with seed 3 on both protocols, `cut` with seed 3 on chat-compat. All 21 pass. Three of them needed the last of the 12 rounds: `correct` seed 1 on messages-v1 and `survey` seed 3 on both |
 
 The other 36 runs of `3d71415` are in commit `006f041`, folder `results/3d71415-machine-3`, with the three failures.
 
