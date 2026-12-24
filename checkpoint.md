@@ -176,3 +176,4 @@
 - Machine 2 is finished: `ee695a9a127adcf5e477648cba642b60e9599071`, hosted CI 8 of 8, 1,078 tests pass, signing fails in the container. All 32 records judged there too: 30 pass.
 - The commands of arch-contracts and doc-ref-check pass here on `ee695a9` (base `20ca177`; test-targets is the hosted job).
 - Running: the whole REVIEW.md block from a fresh clone.
+- 21:15 UTC, Mac as reported: `fix` 3 messages passes with 2 layers on Metal, 640 s (cloud CPU 681 s), about 16 tokens/s read, 4.9 written.
