@@ -184,3 +184,5 @@
 - Releases are not allowed for this session, so no upload. The user said yes to a free upload, then rerun the Mac tests with the exact file in new folders.
 
 - 21:31 UTC: clang 18: default 297 bytes differ, with the option 0. Mac guide corrected in stack-3-recovery. The user gets the steps in chat: stop the queue after the current run, convert again, new folders moe-exact-*.
+
+- 21:35 UTC hourly check: nothing running here, machines 2 and 3 finished with no open work. Open: Mac checksum and records from the user; closing report after 22:25 UTC, then delete the scheduled task.
