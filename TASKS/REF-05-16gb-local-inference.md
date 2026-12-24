@@ -7,7 +7,7 @@ The target is one host with 16 GB that runs the model server **on the CPU only**
 **Rule for every patch: subtract.** A new owner names the paths it replaces and removes them in the same patch.
 
 - **Source**: read at the pin. **Run**: executed for this work. **Planning value**: chosen and not measured.
-- Links to code are pinned: what is built at [1e3784a91829d110146024619d8e62a0148bd3b6](https://github.com/aistar-au/vexcoder/commit/1e3784a91829d110146024619d8e62a0148bd3b6), what it replaced at P00, [7e90e02ab3af3d242d9cc39484b76e88329d3c41](https://github.com/aistar-au/vexcoder/commit/7e90e02ab3af3d242d9cc39484b76e88329d3c41). The props server is `b73db588ec6e54fec6a08850c596d951e0731901`.
+- Links to code are pinned: what is built at [5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71](https://github.com/aistar-au/vexcoder/commit/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71), what it replaced at P00, [7e90e02ab3af3d242d9cc39484b76e88329d3c41](https://github.com/aistar-au/vexcoder/commit/7e90e02ab3af3d242d9cc39484b76e88329d3c41). The props server is `b73db588ec6e54fec6a08850c596d951e0731901`.
 - Runs used 4 virtual x86 cores, 16,087 MiB, no swap and no graphics processor. **No Mac was measured.**
 
 | Sections | Contents |
@@ -33,6 +33,7 @@ The target is one host with 16 GB that runs the model server **on the CPU only**
 | P05d | Complete arguments in the task document | `765f203` | 956 | Built |
 | Identity | One name for each call from the ingress to the client of the local API. The HTTP listener answers | `39b36c7` | 894 in the library | Built |
 | D4 | A cut call is asked for once more, with more room | `1e3784a`, evidence in `b3723bd` | 963 | Built |
+| P08b | Removed results can be read again. The chat route asks for the length of the prompt | `5aed2b8` | 967 | Built |
 | | Sections 6 and 7 | | | **Open** |
 
 One more test fails in the build container only, because it cannot sign commits: `operator_respects_configured_signing`. It passes in the hosted checks.
@@ -63,6 +64,10 @@ One more test fails in the build container only, because it cannot sign commits:
 | L2 | P0 | Every change of state of a call was sent to clients as a new started call, and `cancelled` was never sent | `39b36c7` |
 | L3 | P0 | Blocks and events of one call had different names | `39b36c7` |
 | L4 | P1 | The TUI showed a call that did not run as `failed` | `1e3784a` |
+| B18 | P0 | **Made by P08a**: the note about removed results did not name reads, and reading one again counted as a repeat. A live pulse failed | `5aed2b8` |
+| B19 | P0 | A file that was read again could be answered with "No changes since last read" after its content had left the prompt. The limit of 14 messages had this too | `5aed2b8` |
+| B20 | P0 | The chat route never asked for the token count, so the budget counted too few. A prompt reached 7,549 tokens with a limit of 6,656. `budget.py` had hidden it: its server sent the count without being asked | `5aed2b8` |
+| B21 | P0 | The local API does not ask the server for its window. It uses 8,192 or `VEX_CONTEXT_TOKENS`. The TUI and headless do ask | **Open**, O5, #495 |
 | H1 | P0 | Headless saves no task and restores only its ID | **Open**, O1 |
 
 ## 2. Memory and speed on the CPU
@@ -151,7 +156,7 @@ The 0.6B model made no usable call in this session, so it says nothing about cor
 
 ## 3. The budget (P08a)
 
-One rule before every request, the first one included: **`prompt + output + margin <= window`**. [ModelBudget::resolve](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/token_budget.rs#L21) is the only place that decides it, and [admit_request](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/admission.rs#L32) the only place that shortens history.
+One rule before every request, the first one included: **`prompt + output + margin <= window`**. [ModelBudget::resolve](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/runtime/token_budget.rs#L21) is the only place that decides it, and [admit_request](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/state/conversation/admission.rs#L35) the only place that shortens history.
 
 | Value | Rule |
 | --- | --- |
@@ -161,7 +166,7 @@ One rule before every request, the first one included: **`prompt + output + marg
 | Output that is always kept free | The smaller of what the profile asks for and an eighth of the window, at least 256. Reasoning, calls and answer share it, because the server has one limit for the three |
 | Margin | A sixteenth of the window |
 | Output limit that is sent | All free room, up to what the profile asks for |
-| Local count | The local tokenizer, corrected by the count that the server returns. The factor only grows, so the limit does not move back and forth |
+| Local count | The local tokenizer, corrected by the count that the server returns. The factor only grows, so the limit does not move back and forth. On the chat route the server gives the count only when the request has `stream_options.include_usage` |
 
 | Window | Kept for the answer | Longest prompt |
 | ---: | ---: | ---: |
@@ -185,6 +190,7 @@ Calculated, for a profile that asks for 4,096.
 | The newest exchange | Stays. New results are shortened if nothing else helps |
 | A call and its result | Go together or stay together |
 | A write, a command, an unknown outcome | One line of it stays with the question |
+| A read of this pulse | One line stays, the newest twelve at most. The model may read again: it gets the content, and it is no repeat |
 | The task document | Is never cut |
 
 If it still does not fit, nothing is sent. The pulse ends as `failed` with `context_too_small` and all numbers. A prompt that the server refused is never sent again. Removing context never changes the state of the task.
@@ -210,8 +216,6 @@ If it still does not fit, nothing is sent. The pulse ends as `failed` with `cont
 
 The prompt also grew, so the share alone proves nothing. The column "Lost" separates the two. This compares small cuts with no cut. It does not prove that one half is the best value. Request 9 ended at 8,166 of 8,192 tokens. The table is made from the server log by [requests.py](../tests/fixtures/runtime_contract/inference/requests.py), which is a research tool and no part of the program.
 
-"Lost" are tokens that the server had read and has to read again. Requests 5 to 7 only grow and reuse 99 percent. Request 8 is the first with more than 14 messages. The prompt also grew, so the share alone proves nothing. The column "Lost" separates the two.
-
 ### 3.1 Live runs
 
 **Live runs.** One question, `Read Cargo.toml and tell me the package name.`, same model file, server, window of 8,192 and settings. The answer is in line 283 of the file. [Records](../tests/fixtures/runtime_contract/inference/README.md).
@@ -231,18 +235,59 @@ The prompt also grew, so the share alone proves nothing. The column "Lost" separ
 
 One run each, at temperature 0.25. The runs fit the corrections and do not prove them. The cases over HTTP prove them. Run C shows that native calls work over the second protocol, and that B14 alone is enough to lose a task. The end of B looks like the stop text of G6, which D3 removes; the server log does not name the stop, so this is not proven.
 
-**Fixed history against the budget. Running, no result yet.** Five seeds, both protocols, the same question, model, server options and files.
+**Fixed history against the budget. Seeds 1 to 3 are finished, seeds 4 and 5 are not run.** Both protocols, the same question, model, server options and files. Every run is in [`matrix.json`](../tests/fixtures/runtime_contract/inference/matrix.json), wrong and failed ones included.
 
 | Program | Source | Program SHA-256 |
 | --- | --- | --- |
-| Fixed history | `3555bca` with `ab3699a`, `4e6b684` and `765f203`. All fixes, but the old limit of 14 messages | `70aa3bd2…` |
+| Fixed history | `3555bca` with `ab3699a`, `4e6b684` and `765f203`. All fixes to that point, but the old limit of 14 messages | `70aa3bd2…` |
 | Budget | `765f203` | `d935c646…` |
 
-In `src` and `models` the two differ by the lines of the two P08a commits and nothing else. This was compared line by line. Neither has the identity fix or D4. Headless `exec` uses neither the listener nor the local API, so the identity fix cannot change these runs. D4 will be measured alone. An earlier run that compared with P00 was stopped, because it would have measured every fix together. It is not counted.
+In `src` and `models` the two differ by the lines of the two P08a commits and nothing else. Neither has the identity fix, D4 or P08b.
+
+| Protocol, seed | Requests | Read again | | Time | | Correct |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| | Fixed / budget | Fixed | Budget | Fixed | Budget | Fixed / budget |
+| chat-compat, 1 | 5 / 5 | 2,073 | 2,073 | 370 s | 325 s | yes / yes |
+| chat-compat, 2 | 12 / 12 | 10,134 | 4,316 | 731 s | 516 s | yes / yes |
+| chat-compat, 3 | 14 / 13 | 5,159 | 7,686 | 585 s | 780 s | **no** / **no** |
+| messages-v1, 1 | 5 / 5 | 2,073 | 2,189 | 328 s | 315 s | yes / yes |
+| messages-v1, 2 | 12 / 9 | 10,134 | 5,086 | 758 s | 474 s | yes / **no** |
+| messages-v1, 3 | 14 / 13 | 5,159 | 8,625 | 575 s | 1,280 s ¹ | **no** / **no** |
+
+| Median and range of a group | Fixed, chat | Budget, chat | Fixed, messages | Budget, messages |
+| --- | ---: | ---: | ---: | ---: |
+| Requests | 12 (5 to 14) | 12 (5 to 13) | 12 (5 to 14) | 9 (5 to 13) |
+| Tokens read again after the first request | 5,159 (2,073 to 10,134) | 4,316 (2,073 to 7,686) | 5,159 (2,073 to 10,134) | 5,086 (2,189 to 8,625) |
+| Breaks of the stored prompt | 7 (2 to 8) | 6 (2 to 7) | 7 (2 to 8) | 8 (2 to 9) |
+| Largest prompt | 7,460 (6,933 to 8,232) | 7,429 (6,933 to 7,549) | 7,460 (6,933 to 8,232) | 6,414 (6,408 to 6,446) |
+| Smallest room for an answer | 732 (-40 to 1,259) | 763 (643 to 1,259) | 732 (-40 to 1,259) | 1,778 (1,746 to 1,784) |
+| Peak memory, MiB | 13,479 (13,041 to 13,491) | 13,451 (13,350 to 13,472) | 13,446 (13,445 to 13,489) | 13,501 (13,464 to 13,508) |
+| Time, s | 585 (370 to 731) | 516 (325 to 780) | 575 (328 to 758) | 474 (315 to 1,280) |
+
+¹ A checksum of 17 GB of files ran on the machine during this run. Its time is not valid and its peak memory is doubtful. Token counts, answer and end are valid: the kernel stopped no program for lack of memory.
+
+**What this shows.**
+
+- **Correct answers: fixed history 4 of 6, budget 3 of 6.** The budget as tested is not better. Seed 3 is wrong in all four runs.
+- Three wrong answers ended with exit 0 and `Completed`. These two values say that the pulse ended in order. They do not say that the answer is right.
+- The two failures of the budget are both on messages-v1 and both reported as failures: the loop guard stopped seed 2, and the model repeated itself up to the output limit in seed 3.
+- Tokens read again have no clear direction: less with the budget for seed 2, more for seed 3.
+- The budget kept its limit on messages-v1 only: largest prompt 6,446 of 6,656. On chat-compat it reached 7,549, because that route never got the token counts of the server (B20). So the chat runs do not test the policy as specified.
+- Fixed history sent one prompt of 8,232 tokens to a window of 8,192. The server refused it, and the retry lost nearly all history.
+
+These runs found B18, B19 and B20. P08b (`5aed2b8`) fixes them. No run in this table contains it, so 7 of 12 is not the correctness of the current program.
+
+**Limits.** Three seeds are too few for a rate. One question that only reads, a fresh server for each run, a virtual x86 machine and not the Mac. Disk reads were not measured. Between runs 9 and 10 the runs were paused to compile P08b. Headless `exec` was used, so the local API is not part of it.
+
+**Seed 3.** The cause is not known yet. The same case is being run again with every request recorded.
+
+**The failed run, again with P08b.** messages-v1 seed 2 with the program of `5aed2b8`, every request recorded: correct, 7 requests, 369 s. The question named the reads that had left the prompt. One run, and not a part of the table.
+
+**Two recorded runs through the local API** with the program of `5aed2b8`, one for each protocol: read a file, change one value, read it again, answer from the file. Both are correct in 4 requests and 3 calls, and every check of the records passes. They show that a real model works with the contract, not how often it succeeds. [Records and their limits](../tests/fixtures/runtime_contract/inference/live/README.md).
 
 ### 3.2 A call that is cut (D4)
 
-The stop reason decides, never the presence of a call. A cut call never starts, so asking for it once more repeats nothing. [record_cut_calls](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/cut_call.rs#L52)
+The stop reason decides, never the presence of a call. A cut call never starts, so asking for it once more repeats nothing. [record_cut_calls](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/state/conversation/cut_call.rs#L52)
 
 | Case | Do |
 | --- | --- |
@@ -266,10 +311,10 @@ A half-written call cannot be continued. The server refuses to continue an answe
 | Layer | Owner | Must not do |
 | --- | --- | --- |
 | 1. Transport: bytes to frames to fragments | `StreamParser` in `src/api/stream/sse_framing.rs` and the two protocol decoders | Interpret text |
-| 2. Model syntax: marked text to a call | [text_normaliser.rs](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/api/stream/text_normaliser.rs#L1), only when the server sent no native call | Guess types, run anything |
-| 3. Arguments: names, types, limits | [check_arguments](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/tools/arguments.rs#L57), once per call, before the user is asked | Fill in a missing value |
+| 2. Model syntax: marked text to a call | [text_normaliser.rs](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/api/stream/text_normaliser.rs#L1), only when the server sent no native call | Guess types, run anything |
+| 3. Arguments: names, types, limits | [check_arguments](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/state/conversation/tools/arguments.rs#L57), once per call, before the user is asked | Fill in a missing value |
 | 4. Record | The task document takes the checked arguments. Progress, changed files and recovery read them there | Keep a second copy |
-| 5. Permission and dispatch | [tool_kind](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/api/client/tools.rs#L324) and the operator | Accept an unknown name |
+| 5. Permission and dispatch | [tool_kind](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/api/client/tools.rs#L324) and the operator | Accept an unknown name |
 
 After that there is one `RuntimeEnvelope` stream with one outbound SSE writer, `runtime_sse_response`.
 
@@ -295,9 +340,9 @@ After that there is one `RuntimeEnvelope` stream with one outbound SSE writer, `
 | Three rounds in a row in which no call brought a new result | The third runs, then the pulse ends as `failed` |
 | Different calls with equal results | Never count as repeats |
 
-**Names.** The ingress names a call once, `tx_` and a version 4 UUID, in [new_call_id](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/json_handoff/tool_calls.rs#L21). No other place makes a name. Egress keeps it, also in the older form `tx_N_hhhh`. The provider's ID is only a key inside one answer, and a provider can never choose Vexcoder's name. The next request carries Vexcoder's name in the call and in its result. Both protocols need the two to match, and they do. The provider's own ID is not kept after the answer: section 6.1.
+**Names.** The ingress names a call once, `tx_` and a version 4 UUID, in [new_call_id](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/runtime/json_handoff/tool_calls.rs#L21). No other place makes a name. Egress keeps it, also in the older form `tx_N_hhhh`. The provider's ID is only a key inside one answer, and a provider can never choose Vexcoder's name. The next request carries Vexcoder's name in the call and in its result. Both protocols need the two to match, and they do. The provider's own ID is not kept after the answer: section 6.1.
 
-The check for progress is [round_made_progress](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/state/conversation/state.rs#L543). It reads the document, compares name, arguments and output, and keeps no state of its own.
+The check for progress is [round_made_progress](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/state/conversation/state.rs#L561). It reads the document, compares name, arguments and output, and keeps no state of its own.
 
 ### 4.2 Transport
 
@@ -387,7 +432,7 @@ Rules since P05b: remove one line break after the opening tag and one before the
 | Call | `{"command": "cargo", "args": ["test", "--locked"]}` | `{"command": "cargo test 2>&1 \| tail", "shell": true}` |
 | Meaning | Starts the program. Every argument is passed on unchanged | One line for `sh -c`, or `cmd /C` on Windows |
 
-A text with a space and without `args` or `shell` is refused before anything starts, and the message shows both forms. Vexcoder never moves a text into a shell by itself. [shell_command_request](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/command.rs#L62) is the only shell helper.
+A text with a space and without `args` or `shell` is refused before anything starts, and the message shows both forms. Vexcoder never moves a text into a shell by itself. [shell_command_request](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/runtime/command.rs#L62) is the only shell helper.
 
 ### 4.5 What the tools cost
 
@@ -469,7 +514,7 @@ Each row O1 to O5 is one pull request or commit with its own evidence and no new
 
 **Source.** The TUI has two restore paths that differ, `src/app/pulse.rs` and `src/app/runtime_build.rs`. The local API saves and restores nothing. All three surfaces already share one document, `ConversationManager::task_doc`.
 
-**Source.** A call does not survive saving. [ToolInvocationSummary](https://github.com/aistar-au/vexcoder/blob/1e3784a91829d110146024619d8e62a0148bd3b6/src/runtime/task_document/task_state_bridge.rs#L290) keeps the step, the name and one word for the outcome. Restoring makes the name `restored-<step>` and empty arguments. The word comes from the text of the output: a file error `permission denied` is saved as if the user had denied the call, and an error that contains `cancel` as cancelled. Restoring also marks every earlier pulse `Completed`, a failed or cancelled one too.
+**Source.** A call does not survive saving. [ToolInvocationSummary](https://github.com/aistar-au/vexcoder/blob/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71/src/runtime/task_document/task_state_bridge.rs#L290) keeps the step, the name and one word for the outcome. Restoring makes the name `restored-<step>` and empty arguments. The word comes from the text of the output: a file error `permission denied` is saved as if the user had denied the call, and an error that contains `cancel` as cancelled. Restoring also marks every earlier pulse `Completed`, a failed or cancelled one too.
 
 **Contract of a call.** One name, one set of arguments and one life, also after a restart.
 
@@ -647,12 +692,13 @@ Not part of the work above. Do not open one of these because another task comes 
 
 | Evidence | Result | Kind |
 | --- | --- | --- |
-| Rust tests | 963 pass. One fails in the build container only | Fixed input |
+| Rust tests | 967 pass. One fails in the build container only | Fixed input |
 | `cases.py` over HTTP | 50 of 50 | Fixed input |
 | Streams ended at every byte, both protocols | 1,335 positions, no early run, no false success | Fixed input |
-| `budget.py`, windows from 4,096 to 131,072 | 32 of 32 | Fixed input |
+| `budget.py`, windows from 4,096 to 131,072 | 34 of 34. The program before `5aed2b8` fails 3 | Fixed input |
 | `cut_call.py`, with the local API | 34 of 34 | Fixed input |
-| Fixed history against the budget, live model | Section 3.1 | Live model |
+| Fixed history against the budget, live model, programs before `5aed2b8` | 4 of 6 and 3 of 6 answers are right. Section 3.1 | Live model |
+| Two recorded runs through the local API, `5aed2b8` | 2 of 2, every check passes | Live model |
 
 [All results and the commands](../tests/fixtures/runtime_contract/ingress/README.md)
 

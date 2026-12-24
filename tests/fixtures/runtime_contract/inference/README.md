@@ -12,10 +12,16 @@ python3 requests.py table exec-chat-p00.log exec-chat-p00.json
 | `exec-chat-p00.log` | P00, 7e90e02ab3af3d242d9cc39484b76e88329d3c41 | `/v1/chat/completions` |
 | `exec-chat-p05a.log` | P00 with a trial version of P05a, before `505f9d6` | `/v1/chat/completions` |
 | `exec-messages-p05a.log` | P00 with a trial version of P05a, before `505f9d6` | `/v1/messages` |
+| [`matrix.json`](matrix.json) | Fixed history and budget, programs of 765f203. 12 runs, seeds 1 to 3. The specification has their SHA-256 | both |
+| [`live/`](live/README.md) | 5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71, through the local API | both |
+
+`SHA256SUMS` covers `matrix.json` and `live/`.
+
+In `matrix.json` a person set `answer_has_name` after reading the answer. `status` and `exit` only say how the pulse ended. The logs of these runs are not in the repository. `log_sha256` names them, and `timing` holds the reduced lines.
 
 `stop_text.py` asks the same model with and without the stop text of defect D3. `stop-text.txt` is its output.
 
-Setup: props server at b73db588ec6e54fec6a08850c596d951e0731901, a 3-bit mixture-of-experts coder with 30B weights (12.4 GiB), window 8,192, one slot, no graphics processor, 4 virtual x86 cores, 16,087 MiB, no swap. One run each. Question: `Read Cargo.toml and tell me the package name.`
+Setup: props server at b73db588ec6e54fec6a08850c596d951e0731901, a 3-bit mixture-of-experts coder with 30B weights (12.4 GiB), window 8,192, one slot, no graphics processor, 4 virtual x86 cores, 16,087 MiB, no swap. One run each, except in `matrix.json`. Question: `Read Cargo.toml and tell me the package name.`
 
 ## Changes to the logs
 
