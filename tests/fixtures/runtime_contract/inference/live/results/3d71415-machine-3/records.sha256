@@ -70,3 +70,19 @@ f75c9b86a3e8fa2bd5eb1fd555f1412cb2e18a7fbbc9ff03392ac862d45a8e4a  edit-3-chat.re
 0b973f10f647c97f33b3341e468bade50225698bbec8b6184a42a8fa11c67492  broken-3-chat.record.json as published, unpacked
 537139b372f188ffbdaab58c3bfd2a9d86fda7c80f605b12a65d8d4fc1ac12de  broken-3-messages.record.json as recorded
 537139b372f188ffbdaab58c3bfd2a9d86fda7c80f605b12a65d8d4fc1ac12de  broken-3-messages.record.json as published, unpacked
+bca6dac75906be0b477c323e0227c470ba0bd29fc202d03f09d7da6a06ed2d32  fix-4-chat.record.json as recorded
+bca6dac75906be0b477c323e0227c470ba0bd29fc202d03f09d7da6a06ed2d32  fix-4-chat.record.json as published, unpacked
+00cdb7f10b30250cf24d3415b94745cd44c4094df5725abd659c8cc5efdf9d75  fix-4-messages.record.json as recorded
+00cdb7f10b30250cf24d3415b94745cd44c4094df5725abd659c8cc5efdf9d75  fix-4-messages.record.json as published, unpacked
+6481cf0b1fbefe2cedd4b319dbf849febcfeebab353da8b2eccd0463d211e28c  fix-5-chat.record.json as recorded
+3e1bf912aabf0e96aeed3526ece2abaa262aca05543e5beb6add2e4a152c0413  fix-5-chat.record.json as published, unpacked
+73432e2aab7bc7669783aef588ce64e5312e7aedf1121de3603e412d5489e606  fix-5-messages.record.json as recorded
+4fa17e94f4dc86c21a9681e0c278bd8752fb850385ee67da4537e4ef1fe160fa  fix-5-messages.record.json as published, unpacked
+16e830c64b627f9ce9c7c7d2787551664b1d19bb77085e48cea68ac9ce4f0b92  correct-4-chat.record.json as recorded
+1eccb023feb15d19bdaa596dd0d83bb308e31d63fbe3988309e20f8435cf8550  correct-4-chat.record.json as published, unpacked
+39b7667e280b31bf86e003f1d238ea7a09934070584ae87627927345109c3425  correct-4-messages.record.json as recorded
+edfa9ab451bf31f47903311348f6c704563f76805d870b77d91cd03e3b371df3  correct-4-messages.record.json as published, unpacked
+1256b1a014b954cf430a825f8ea1f4005212c99b6a6b511f409e05cb1e114040  correct-5-chat.record.json as recorded
+5561db928cf494be9946a1cc18c3887b3aa1a205e2ecb29ff254afbb452e4ac4  correct-5-chat.record.json as published, unpacked
+28cdb1290ec7c55e6b48bfc0d1ed2e27003e5fe3aa38509f3c3520a468e7bad4  correct-5-messages.record.json as recorded
+fbc802e22ecdea3a968a17278a647496f005b4fac245288d4d2e23b390f3e0e4  correct-5-messages.record.json as published, unpacked

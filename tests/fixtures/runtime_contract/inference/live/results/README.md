@@ -22,6 +22,7 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `3d71415` | fix, messages, seed 3 | Failed: round limit |
 | `3d71415` | survey, chat and messages, seed 3 | Failed: context management |
 | `3d71415` | same, correct, edit and broken, chat and messages, seed 3 | Passed, 8 of 8 |
+| `3d71415` | fix and correct, chat and messages, seeds 4 and 5 | Passed, 8 of 8 |
 
 ## `3d71415`, seeds 1 and 2
 
@@ -56,3 +57,16 @@ The two protocols parted here at round 9 of fix.
 | broken | 6, 6 | 3,901, 3,901 | 0, 0 | 227, 237 |
 
 In this table the two values are chat and messages.
+
+## `3d71415`, fix and correct with seeds 4 and 5
+
+These runs ask whether the limit of 12 rounds matters beyond seed 3. The plan was a second run with 24 rounds for each run that uses all 12. None did, so there is no run with 24 rounds here. That says that 12 rounds were enough in these cases. It does not say what 24 rounds would change.
+
+| Scene, seed | Rounds used | Requests | Largest prompt | Results removed | Seconds, chat and messages |
+|---|---|---|---|---|---|
+| fix 4 | 9, 9 | 10, 10 | 6,385, 6,385 | 4, 4 | 645, 583 |
+| fix 5 | 9, 9 | 10, 10 | 6,506, 6,514 | 5, 5 | 591, 711 |
+| correct 4 | 10, 10 | 11, 11 | 6,318, 6,318 | 4, 4 | 697, 661 |
+| correct 5 | 9, 9 | 10, 10 | 6,204, 6,523 | 4, 5 | 548, 523 |
+
+With 12 rounds and five seeds, fix passed 9 of 10 runs and correct 10 of 10. All runs of this program together: 41 of 44, and 20 of 22 cases.
