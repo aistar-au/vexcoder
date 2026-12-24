@@ -200,3 +200,5 @@
 
 - Verified subset: REF-05 8.3 and the result folders named there. Hosted checks read again: 20ca177 12 of 12, 8aab6ea 12 of 12, ee695a9 8 of 8.
 - Outstanding: Mac records, GPU records, joining 9d755f9, second request for a cut closing text, path in the list_directory error, replay test. Scheduled task deleted.
+
+- 23:07 UTC: kit reviewed (files equal, review 30 of 32, resume works, its GPU check refuses a server without GPU; CPU smoke stopped at the wish of the user). gpu/vex-gpu.sh written and tested here without CUDA up to the first case. No GPU run yet.
