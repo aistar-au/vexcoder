@@ -182,3 +182,5 @@
 
 - Cause of the other sum: combined multiply-add. The conversion library here has none (x86-64 baseline), an ARM compiler uses it by default. Tested with a small model, ARM tool under emulation: default 1,015,309 bytes differ, with `-ffp-contract=off` 0 bytes differ (gcc 13). clang is being tested.
 - Releases are not allowed for this session, so no upload. The user said yes to a free upload, then rerun the Mac tests with the exact file in new folders.
+
+- 21:31 UTC: clang 18: default 297 bytes differ, with the option 0. Mac guide corrected in stack-3-recovery. The user gets the steps in chat: stop the queue after the current run, convert again, new folders moe-exact-*.
