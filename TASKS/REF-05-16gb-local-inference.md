@@ -1114,6 +1114,31 @@ A case passes when the expected end happens. Of the 34 cases, 26 expect `Complet
 8. Every replaced path is gone from `src/`. No new dependency.
 9. The commands of the Mac guide were run on a 16 GB host.
 
+### 8.3 State of the integrated program on 24 December 2026
+
+Commit `c206394` on the branch of the canonical runtime. `src`, `models` and the dependencies are those of `99e0caf`, the program of the live runs. The code of rows 1 to 10 was read by a second session, not only by the one that wrote it.
+
+| | State | Evidence |
+| --- | --- | --- |
+| 1. One normalization path | Shown | Both protocols end in `RuntimeEnvelopeNormalizer`. Marked text becomes a call only in [text_normaliser.rs](https://github.com/aistar-au/vexcoder/blob/c206394dc4d5bef6c82c9e094ad30b1e5b238a18/src/api/stream/text_normaliser.rs) |
+| 2. One check of arguments | Shown for tool calls | One caller of `check_arguments`, in [send_message.rs](https://github.com/aistar-au/vexcoder/blob/c206394dc4d5bef6c82c9e094ad30b1e5b238a18/src/state/conversation/send_message.rs#L445). Outgoing events are made from the types and compared with the schema in tests, not when they are sent |
+| 3. One execution path, one id for a call | Shown | One caller of `execute_tool_with_timeout_with_updates`. `new_call_id` is the only source of ids, and an id of a provider is never taken |
+| 4. One event contract, one writer | Shown for the local API | `runtime_sse_response` sends the events of a pulse. A second stream sends only snapshots of session tasks, and its known fault is S8 in REF-04. Headless writes its own records |
+| 5. Right and matching readbacks | Shown | 32 live records, both judges |
+| 6. Honest parts of files | Shown | `read_parts` and scene `reread`, 4 of 4 |
+| 7. Bounded recovery of broken and cut calls | Shown | `cut_call`, and in all 4 live runs of `cut` the partial call did not run and the whole one ran once |
+| 8. Admission with the window of the server | Shown | 34 budget cases. Longest live prompt 6,518 of 6,656 tokens |
+| 9. No false repetition, no double execution | Shown | Scene `same`, 4 of 4 |
+| 10. One authoritative end | Shown for TUI and local API | `run_pulse` and `finish_turn_doc`. **Not for headless:** the round limit and a cancel |
+| 11. Live tasks on both protocols | **30 of 32** | Eight scenes. Both failures are `cut` with a cut closing text (3.8) |
+| 12. Safe setup for a CPU | Shown on one kind of machine | Linux x86, 4 threads, 16 GB, window 8,192. Peak 13,521 MiB |
+| 13. Rust regressions and hosted checks | Shown | [All 8 jobs of `ci`](https://github.com/aistar-au/vexcoder/actions/runs/51665294715), Windows included. The commands of the two other workflows ran on `88105d6` outside GitHub |
+| 14. Receipts published | Shown | `results/88105d6`, `results/99e0caf` in `c206394`, `results/99e0caf-machine-3` in `6ff29f99` |
+
+**Not shown:** larger memory, a graphics processor, macOS from records seen here, Vexcoder with a window above 8,192, other models, and how often a task succeeds beyond one to three seeds. The runs are few and the scenes small, so 30 of 32 is no rate for other work.
+
+**Not joined:** the final answer request without tool definitions (`9d755f9`, 4 of 4 runs). It changes the program, so it needs its own live runs with the integrated one.
+
 ## 9. Sources
 
 Links to the props server and to model pages stay in the pull request body, because the naming gate excludes those names. Paths are at the pin.
