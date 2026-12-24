@@ -1,7 +1,9 @@
 //! Names, order and task document of `RuntimeEnvelope`s. Only existing types are read here. Before
 //! two runs are compared, names become their order of first appearance and times are removed.
 
-use serde_json::{Map, Value};
+use super::provider::Protocol;
+use super::{api, calls, read, script, write};
+use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use vexcoder::runtime::{
     ModelBackendKind, PulseOutcome, RuntimeEnvelope, RuntimeSignal, TaskDocument,
@@ -184,4 +186,25 @@ pub fn document(envelopes: &[RuntimeEnvelope]) -> TaskDocument {
         }
     }
     doc
+}
+
+/// The checks must find one wrong name in any place that carries one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_name_is_found() {
+    let two = script(vec![calls(vec![read("p1"), write("p2")])]);
+    let run = api::local_api(Protocol::ChatCompat, &two).await;
+    let sent: Vec<Value> = run.envelopes.iter().map(|e| json!(e)).collect();
+    assert_eq!(check(&sent).unwrap().len(), 2);
+    let names =
+        ["/tool_call_id", "/block/id", "/block/tool_call_id"].map(|p| format!("/signal{p}"));
+    let mut changed = 0;
+    for (index, name) in (0..sent.len()).flat_map(|i| names.iter().map(move |n| (i, n))) {
+        let mut sent = sent.clone();
+        if let Some(call) = sent[index].pointer_mut(name) {
+            *call = json!("tx_other");
+            assert!(check(&sent).is_err(), "{}", sent[index]);
+            changed += 1;
+        }
+    }
+    assert_eq!(changed, 22);
 }

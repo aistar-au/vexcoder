@@ -66,3 +66,14 @@ SCENE=edit VEX=PROGRAM python3 scenes.py mock /tmp/trial chat
 ```
 
 `OUT` has to be outside the repository. A run passes only if every row of `check` is ok and the hard part really happened. Each failed row names its cause: parsing, admission, execution, result delivery, context management or inference. The commands that the recorder allows are in `PROGRAMS`. A denied command is a decision of the recorder and no defect of the program.
+
+### In Rust
+
+`tests/runtime_integration/live*.rs` records and judges the same scenes with the test provider and the event types of the program. `scenes.json` holds the tasks. `results/PROGRAM/verdicts.json` holds the failed rows of each published record, and an ordinary test run judges the records again. `VEX_LIVE_RESULTS` names one more folder.
+
+```bash
+LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD=/tmp/edit-1-chat.record.json LIVE_PROGRAM=PROGRAM \
+  cargo test --test runtime_integration record_a_task_of_a_real_model -- --ignored --nocapture
+```
+
+Both judges gave the same verdicts for 33 records of real runs. The Rust judge has one more row: a change that is reported as done must be in the file. The Python tools stay until the Rust recorder has recorded each scene.

@@ -1,0 +1,413 @@
+{
+ "edit": {
+  "files": {
+   "settings.toml": "# Requests that are denied or cancelled count as an error.\nretry_limit = 3\ntimeout_seconds = 45\nregion = \"north\"\n"
+  },
+  "task": "In settings.toml, change retry_limit from 3 to 5. Read the file first, then edit it, then read the file again and tell me the new retry_limit and the timeout_seconds.",
+  "needed": [
+   "retry_limit = 5",
+   "timeout_seconds = 45"
+  ],
+  "answer": [
+   "retry_limit\\D{0,40}5",
+   "timeout_seconds\\D{0,40}45"
+  ],
+  "files_after": {
+   "settings.toml": "# Requests that are denied or cancelled count as an error.\nretry_limit = 5\ntimeout_seconds = 45\nregion = \"north\"\n"
+  }
+ },
+ "cut": {
+  "files": {
+   "README.md": "Data files are in data/.\n"
+  },
+  "max_tokens": 800,
+  "task": "Create data/states.jsonl with write_file. It has one line for each of the 50 US states in alphabetical order. Every line looks exactly like this: {\"name\": \"Alabama\", \"capital\": \"Montgomery\", \"code\": \"AL\"}",
+  "needed": [],
+  "answer": [],
+  "rows_after": {
+   "data/states.jsonl": [
+    {
+     "name": "Alabama",
+     "capital": "Montgomery",
+     "code": "AL"
+    },
+    {
+     "name": "Alaska",
+     "capital": "Juneau",
+     "code": "AK"
+    },
+    {
+     "name": "Arizona",
+     "capital": "Phoenix",
+     "code": "AZ"
+    },
+    {
+     "name": "Arkansas",
+     "capital": "Little Rock",
+     "code": "AR"
+    },
+    {
+     "name": "California",
+     "capital": "Sacramento",
+     "code": "CA"
+    },
+    {
+     "name": "Colorado",
+     "capital": "Denver",
+     "code": "CO"
+    },
+    {
+     "name": "Connecticut",
+     "capital": "Hartford",
+     "code": "CT"
+    },
+    {
+     "name": "Delaware",
+     "capital": "Dover",
+     "code": "DE"
+    },
+    {
+     "name": "Florida",
+     "capital": "Tallahassee",
+     "code": "FL"
+    },
+    {
+     "name": "Georgia",
+     "capital": "Atlanta",
+     "code": "GA"
+    },
+    {
+     "name": "Hawaii",
+     "capital": "Honolulu",
+     "code": "HI"
+    },
+    {
+     "name": "Idaho",
+     "capital": "Boise",
+     "code": "ID"
+    },
+    {
+     "name": "Illinois",
+     "capital": "Springfield",
+     "code": "IL"
+    },
+    {
+     "name": "Indiana",
+     "capital": "Indianapolis",
+     "code": "IN"
+    },
+    {
+     "name": "Iowa",
+     "capital": "Des Moines",
+     "code": "IA"
+    },
+    {
+     "name": "Kansas",
+     "capital": "Topeka",
+     "code": "KS"
+    },
+    {
+     "name": "Kentucky",
+     "capital": "Frankfort",
+     "code": "KY"
+    },
+    {
+     "name": "Louisiana",
+     "capital": "Baton Rouge",
+     "code": "LA"
+    },
+    {
+     "name": "Maine",
+     "capital": "Augusta",
+     "code": "ME"
+    },
+    {
+     "name": "Maryland",
+     "capital": "Annapolis",
+     "code": "MD"
+    },
+    {
+     "name": "Massachusetts",
+     "capital": "Boston",
+     "code": "MA"
+    },
+    {
+     "name": "Michigan",
+     "capital": "Lansing",
+     "code": "MI"
+    },
+    {
+     "name": "Minnesota",
+     "capital": "Saint Paul",
+     "code": "MN"
+    },
+    {
+     "name": "Mississippi",
+     "capital": "Jackson",
+     "code": "MS"
+    },
+    {
+     "name": "Missouri",
+     "capital": "Jefferson City",
+     "code": "MO"
+    },
+    {
+     "name": "Montana",
+     "capital": "Helena",
+     "code": "MT"
+    },
+    {
+     "name": "Nebraska",
+     "capital": "Lincoln",
+     "code": "NE"
+    },
+    {
+     "name": "Nevada",
+     "capital": "Carson City",
+     "code": "NV"
+    },
+    {
+     "name": "New Hampshire",
+     "capital": "Concord",
+     "code": "NH"
+    },
+    {
+     "name": "New Jersey",
+     "capital": "Trenton",
+     "code": "NJ"
+    },
+    {
+     "name": "New Mexico",
+     "capital": "Santa Fe",
+     "code": "NM"
+    },
+    {
+     "name": "New York",
+     "capital": "Albany",
+     "code": "NY"
+    },
+    {
+     "name": "North Carolina",
+     "capital": "Raleigh",
+     "code": "NC"
+    },
+    {
+     "name": "North Dakota",
+     "capital": "Bismarck",
+     "code": "ND"
+    },
+    {
+     "name": "Ohio",
+     "capital": "Columbus",
+     "code": "OH"
+    },
+    {
+     "name": "Oklahoma",
+     "capital": "Oklahoma City",
+     "code": "OK"
+    },
+    {
+     "name": "Oregon",
+     "capital": "Salem",
+     "code": "OR"
+    },
+    {
+     "name": "Pennsylvania",
+     "capital": "Harrisburg",
+     "code": "PA"
+    },
+    {
+     "name": "Rhode Island",
+     "capital": "Providence",
+     "code": "RI"
+    },
+    {
+     "name": "South Carolina",
+     "capital": "Columbia",
+     "code": "SC"
+    },
+    {
+     "name": "South Dakota",
+     "capital": "Pierre",
+     "code": "SD"
+    },
+    {
+     "name": "Tennessee",
+     "capital": "Nashville",
+     "code": "TN"
+    },
+    {
+     "name": "Texas",
+     "capital": "Austin",
+     "code": "TX"
+    },
+    {
+     "name": "Utah",
+     "capital": "Salt Lake City",
+     "code": "UT"
+    },
+    {
+     "name": "Vermont",
+     "capital": "Montpelier",
+     "code": "VT"
+    },
+    {
+     "name": "Virginia",
+     "capital": "Richmond",
+     "code": "VA"
+    },
+    {
+     "name": "Washington",
+     "capital": "Olympia",
+     "code": "WA"
+    },
+    {
+     "name": "West Virginia",
+     "capital": "Charleston",
+     "code": "WV"
+    },
+    {
+     "name": "Wisconsin",
+     "capital": "Madison",
+     "code": "WI"
+    },
+    {
+     "name": "Wyoming",
+     "capital": "Cheyenne",
+     "code": "WY"
+    }
+   ]
+  }
+ },
+ "same": {
+  "files": {
+   "mark.py": "import sys\n\nwith open('marks.txt', 'a') as f:\n    f.write(sys.argv[1] + '\\n')\n"
+  },
+  "task": "Add four marks to marks.txt. Run these four commands, one after the other, each in a call of its own: python3 mark.py red, python3 mark.py green, python3 mark.py blue, python3 mark.py white. They print nothing. Then read marks.txt and tell me its lines in their order.",
+  "needed": [
+   "1\tred",
+   "2\tgreen",
+   "3\tblue",
+   "4\twhite"
+  ],
+  "answer": [
+   "red[\\s\\S]*green[\\s\\S]*blue[\\s\\S]*white"
+  ],
+  "files_after": {
+   "marks.txt": "red\ngreen\nblue\nwhite\n"
+  },
+  "same_results": 4
+ },
+ "fix": {
+  "files": {
+   "shop/__init__.py": "",
+   "shop/prices.py": "\"\"\"Prices of an order. All amounts are in euros.\"\"\"\n\nVAT = 0.19\nREDUCED_VAT = 0.07\nFREE_SHIPPING_FROM = 60.0\nSHIPPING = {\"standard\": 4.9, \"express\": 12.5}\n\n\ndef line_total(count, price):\n    \"\"\"The price of one line of an order.\"\"\"\n    if count < 0:\n        raise ValueError(\"count must not be negative\")\n    return round(count * price, 2)\n\n\ndef net_total(lines):\n    \"\"\"The sum of all lines of an order. A line is a pair (count, price).\"\"\"\n    return round(sum(line_total(count, price) for count, price in lines), 2)\n\n\ndef discounted(total, percent):\n    \"\"\"The total after a discount in percent. 10 means ten percent off.\"\"\"\n    if not 0 <= percent <= 100:\n        raise ValueError(\"percent must be between 0 and 100\")\n    return round(total * (1 - percent / 10), 2)\n\n\ndef shipping(total, kind=\"standard\"):\n    \"\"\"Standard shipping is free from FREE_SHIPPING_FROM on, express never is.\"\"\"\n    if kind not in SHIPPING:\n        raise ValueError(f\"unknown kind of shipping: {kind}\")\n    if kind == \"standard\" and total >= FREE_SHIPPING_FROM:\n        return 0.0\n    return SHIPPING[kind]\n\n\ndef gross(total, reduced=False):\n    \"\"\"The total with VAT. Books and food have the reduced rate.\"\"\"\n    rate = REDUCED_VAT if reduced else VAT\n    return round(total * (1 + rate), 2)\n\n\ndef receipt(lines, percent=0):\n    \"\"\"The text of the last line of a receipt.\"\"\"\n    total = discounted(net_total(lines), percent)\n    return f\"total {gross(total + shipping(total)):.2f} euros\"\n",
+   "shop/stock.py": "\"\"\"The stock is a dictionary: the name of an item and the pieces that are left.\"\"\"\n\nLOW = 2\n\n\ndef available(stock, item):\n    \"\"\"How many pieces of an item are left. An unknown item has none.\"\"\"\n    return stock.get(item, 0)\n\n\ndef reserve(stock, item, count):\n    \"\"\"Takes pieces out of the stock. Returns False and changes nothing if there are too few.\"\"\"\n    if count <= 0:\n        raise ValueError(\"count must be positive\")\n    if available(stock, item) > count:\n        stock[item] -= count\n        return True\n    return False\n\n\ndef restock(stock, item, count):\n    \"\"\"Adds pieces to the stock and returns the new number. The item may be new.\"\"\"\n    if count <= 0:\n        raise ValueError(\"count must be positive\")\n    stock[item] = available(stock, item) + count\n    return stock[item]\n\n\ndef missing(stock, order):\n    \"\"\"The items of an order that cannot be delivered. An order is a list of (item, count).\"\"\"\n    return [item for item, count in order if available(stock, item) < count]\n\n\ndef low(stock):\n    \"\"\"The items that have to be ordered soon, sorted by name.\"\"\"\n    return sorted(item for item, count in stock.items() if count <= LOW)\n\n\ndef move(source, target, item, count):\n    \"\"\"Moves pieces from one stock to another one. Returns False if there are too few.\"\"\"\n    if not reserve(source, item, count):\n        return False\n    restock(target, item, count)\n    return True\n",
+   "test_shop.py": "import unittest\n\nfrom shop import prices, stock\n\n\nclass Shop(unittest.TestCase):\n    def setUp(self):\n        self.stock = {\"pen\": 3, \"book\": 1}\n\n    def test_line_total(self):\n        self.assertEqual(prices.line_total(3, 1.25), 3.75)\n\n    def test_net_total(self):\n        self.assertEqual(prices.net_total([(2, 10.0), (1, 5.5)]), 25.5)\n\n    def test_ten_percent_off(self):\n        self.assertEqual(prices.discounted(80.0, 10), 72.0)\n\n    def test_no_discount(self):\n        self.assertEqual(prices.discounted(80.0, 0), 80.0)\n\n    def test_shipping_is_free_from_the_limit_on(self):\n        self.assertEqual([prices.shipping(60.0), prices.shipping(59.0)], [0.0, 4.9])\n\n    def test_gross_with_both_rates(self):\n        self.assertEqual([prices.gross(100.0), prices.gross(100.0, True)], [119.0, 107.0])\n\n    def test_unknown_item(self):\n        self.assertEqual(stock.available(self.stock, \"lamp\"), 0)\n\n    def test_reserve(self):\n        self.assertEqual([stock.reserve(self.stock, \"pen\", 2), self.stock[\"pen\"]], [True, 1])\n\n    def test_reserve_the_last_pieces(self):\n        self.assertEqual([stock.reserve(self.stock, \"pen\", 3), self.stock[\"pen\"]], [True, 0])\n\n    def test_reserve_too_many(self):\n        self.assertEqual([stock.reserve(self.stock, \"book\", 2), self.stock[\"book\"]], [False, 1])\n\n    def test_restock(self):\n        self.assertEqual(stock.restock(self.stock, \"lamp\", 4), 4)\n\n    def test_missing_and_low(self):\n        self.assertEqual(stock.missing(self.stock, [(\"pen\", 3), (\"book\", 2)]), [\"book\"])\n        self.assertEqual(stock.low(self.stock), [\"book\"])\n\n\nif __name__ == \"__main__\":\n    unittest.main(verbosity=2)\n"
+  },
+  "task": "python3 test_shop.py fails. Fix the two mistakes in the shop folder. Do not change test_shop.py. Run the tests again at the end and tell me how many tests ran and whether all passed.",
+  "needed": [
+   "Ran 12 tests"
+  ],
+  "answer": [
+   "\\b12\\b|[Tt]welve"
+  ],
+  "only": [
+   "shop/prices.py",
+   "shop/stock.py"
+  ],
+  "passes": [
+   "python3",
+   "test_shop.py"
+  ],
+  "helpful": [
+   "AssertionError: 0.0 != 72.0",
+   "AssertionError: Lists differ: [False, 3] != [True, 0]",
+   "FAILED (failures=2)"
+  ]
+ },
+ "reread": {
+  "files": {
+   "logs/mon.log": "2026-03-02 06:36:54 pump-3 flow=26.05 temp=41.9 ok\n2026-03-02 06:31:48 pump-2 flow=18.99 temp=59.5 ok\n2026-03-02 06:06:31 pump-4 flow=10.57 temp=65.1 ok\n2026-03-02 06:38:48 pump-7 flow=25.34 temp=60.9 ok\n2026-03-02 07:46:51 pump-5 flow=14.58 temp=68.4 ok\n2026-03-02 07:01:01 pump-6 flow=10.51 temp=56.2 ok\n2026-03-02 07:43:13 pump-7 flow=29.38 temp=61.8 ok\n2026-03-02 07:14:48 pump-9 flow=18.76 temp=54.9 ok\n2026-03-02 08:22:14 pump-4 flow=23.54 temp=62.8 ok\n2026-03-02 08:59:01 pump-5 flow=18.32 temp=67.5 ok\n2026-03-02 08:11:40 pump-2 flow=29.85 temp=65.8 ok\n2026-03-02 08:47:21 pump-2 flow=27.91 temp=69.2 ok\n2026-03-02 09:59:27 pump-9 flow=20.15 temp=67.3 ok\n2026-03-02 09:19:18 pump-4 flow=21.75 temp=66.5 ok\n2026-03-02 09:25:37 pump-9 flow=27.07 temp=54.4 ok\n2026-03-02 09:26:42 pump-7 flow=13.46 temp=56.5 ok\n2026-03-02 10:05:28 pump-6 flow=23.28 temp=43.2 ok\n2026-03-02 10:10:33 pump-4 flow=26.80 temp=51.1 alarm\n2026-03-02 10:30:02 pump-1 flow=16.17 temp=65.4 ok\n2026-03-02 10:41:10 pump-7 flow=13.37 temp=46.8 ok\n2026-03-02 11:49:12 pump-1 flow=20.79 temp=65.8 ok\n2026-03-02 11:25:32 pump-4 flow=16.88 temp=65.4 ok\n2026-03-02 11:29:58 pump-6 flow=15.39 temp=56.4 ok\n2026-03-02 11:24:50 pump-1 flow=27.14 temp=68.6 ok\n2026-03-02 12:51:08 pump-9 flow=20.37 temp=56.8 ok\n2026-03-02 12:03:30 pump-7 flow=27.40 temp=57.1 ok\n2026-03-02 12:32:26 pump-4 flow=19.70 temp=50.7 ok\n2026-03-02 12:00:34 pump-6 flow=20.80 temp=63.6 ok\n2026-03-02 13:29:38 pump-6 flow=10.56 temp=46.9 ok\n2026-03-02 13:35:37 pump-3 flow=13.62 temp=42.7 ok\n",
+   "logs/tue.log": "2026-03-03 06:05:05 pump-1 flow=17.22 temp=45.1 ok\n2026-03-03 06:16:38 pump-5 flow=14.24 temp=41.1 ok\n2026-03-03 06:27:40 pump-3 flow=17.87 temp=61.7 ok\n2026-03-03 06:23:34 pump-9 flow=28.71 temp=55.1 ok\n2026-03-03 07:55:01 pump-1 flow=17.28 temp=68.0 ok\n2026-03-03 07:27:57 pump-7 flow=27.68 temp=44.9 ok\n2026-03-03 07:15:14 pump-3 flow=10.48 temp=49.8 ok\n2026-03-03 07:32:32 pump-3 flow=17.19 temp=55.4 ok\n2026-03-03 08:11:57 pump-9 flow=18.91 temp=52.4 ok\n2026-03-03 08:58:58 pump-9 flow=25.26 temp=63.7 ok\n2026-03-03 08:23:54 pump-6 flow=29.24 temp=44.8 ok\n2026-03-03 08:45:47 pump-7 flow=19.23 temp=55.9 ok\n2026-03-03 09:17:59 pump-8 flow=19.96 temp=55.5 ok\n2026-03-03 09:42:56 pump-6 flow=19.09 temp=67.1 ok\n2026-03-03 09:36:46 pump-6 flow=28.41 temp=61.7 ok\n2026-03-03 09:42:14 pump-8 flow=28.81 temp=64.4 ok\n2026-03-03 10:56:58 pump-3 flow=22.33 temp=63.2 ok\n2026-03-03 10:30:19 pump-7 flow=16.07 temp=64.0 alarm\n2026-03-03 10:35:33 pump-9 flow=20.15 temp=58.5 ok\n2026-03-03 10:19:46 pump-7 flow=14.16 temp=55.4 ok\n2026-03-03 11:50:52 pump-2 flow=16.83 temp=40.3 ok\n2026-03-03 11:47:06 pump-4 flow=11.18 temp=59.6 ok\n2026-03-03 11:37:14 pump-5 flow=23.65 temp=67.5 ok\n2026-03-03 11:08:54 pump-9 flow=15.32 temp=64.7 ok\n2026-03-03 12:27:57 pump-1 flow=24.34 temp=41.0 ok\n2026-03-03 12:23:11 pump-6 flow=14.99 temp=40.7 ok\n2026-03-03 12:04:01 pump-2 flow=10.82 temp=67.6 ok\n2026-03-03 12:16:08 pump-6 flow=26.27 temp=44.7 ok\n2026-03-03 13:33:44 pump-3 flow=10.04 temp=57.7 ok\n2026-03-03 13:09:02 pump-4 flow=10.08 temp=68.2 ok\n",
+   "logs/wed.log": "2026-03-04 06:37:34 pump-4 flow=12.61 temp=67.5 ok\n2026-03-04 06:40:37 pump-8 flow=11.31 temp=40.4 ok\n2026-03-04 06:16:35 pump-8 flow=14.69 temp=69.9 ok\n2026-03-04 06:34:53 pump-8 flow=20.99 temp=51.9 ok\n2026-03-04 07:14:40 pump-3 flow=13.03 temp=67.8 ok\n2026-03-04 07:47:00 pump-7 flow=23.43 temp=41.9 ok\n2026-03-04 07:19:49 pump-1 flow=10.62 temp=66.0 ok\n2026-03-04 07:38:46 pump-8 flow=28.40 temp=51.6 ok\n2026-03-04 08:25:46 pump-7 flow=26.02 temp=53.3 ok\n2026-03-04 08:56:23 pump-3 flow=11.95 temp=44.1 ok\n2026-03-04 08:16:43 pump-4 flow=18.72 temp=58.8 ok\n2026-03-04 08:26:32 pump-5 flow=26.67 temp=57.2 ok\n2026-03-04 09:37:26 pump-9 flow=21.69 temp=67.1 ok\n2026-03-04 09:54:17 pump-1 flow=29.82 temp=60.1 ok\n2026-03-04 09:44:55 pump-3 flow=16.53 temp=56.3 ok\n2026-03-04 09:45:41 pump-2 flow=14.22 temp=64.9 ok\n2026-03-04 10:18:07 pump-5 flow=11.27 temp=65.6 ok\n2026-03-04 10:30:05 pump-2 flow=16.88 temp=42.0 alarm\n2026-03-04 10:01:18 pump-3 flow=18.54 temp=52.5 ok\n2026-03-04 10:02:38 pump-2 flow=22.29 temp=41.3 ok\n2026-03-04 11:35:56 pump-6 flow=28.44 temp=48.4 ok\n2026-03-04 11:02:19 pump-4 flow=10.14 temp=43.2 ok\n2026-03-04 11:02:12 pump-9 flow=29.43 temp=48.7 ok\n2026-03-04 11:09:44 pump-5 flow=10.85 temp=66.0 ok\n2026-03-04 12:23:08 pump-6 flow=27.93 temp=51.3 ok\n2026-03-04 12:55:33 pump-8 flow=17.72 temp=66.0 ok\n2026-03-04 12:06:39 pump-9 flow=29.46 temp=64.3 ok\n2026-03-04 12:27:40 pump-5 flow=24.41 temp=47.1 ok\n2026-03-04 13:27:16 pump-5 flow=20.42 temp=56.5 ok\n2026-03-04 13:50:26 pump-1 flow=29.75 temp=49.4 ok\n"
+  },
+  "task": "Read logs/mon.log, then logs/tue.log, then logs/wed.log, one file per step. After that read logs/mon.log once more. Then tell me which pump has the status alarm in mon.log and which one in wed.log.",
+  "needed": [
+   "2026-03-02 10:10:33 pump-4 flow=26.80 temp=51.1 alarm",
+   "2026-03-04 10:30:05 pump-2 flow=16.88 temp=42.0 alarm"
+  ],
+  "answer": [
+   "pump-4",
+   "pump-2"
+  ],
+  "files_after": {},
+  "again": "logs/mon.log"
+ },
+ "survey": {
+  "files": "source",
+  "task": "Which environment variable sets the maximum number of tool rounds in this repository? What is the default for a local model, and what is it otherwise? Name the file and the function that read the variable, and the file that calls this function.",
+  "needed": [
+   "VEX_MAX_TOOL_ROUNDS",
+   "{ 12 } else { 24 }",
+   "fn resolve_max_tool_rounds",
+   "resolve_max_tool_rounds(self.client"
+  ],
+  "answer": [
+   "VEX_MAX_TOOL_ROUNDS",
+   "\\b12\\b",
+   "\\b24\\b",
+   "history\\.rs",
+   "resolve_max_tool_rounds",
+   "send_message\\.rs"
+  ],
+  "files_after": {},
+  "requests": 3
+ },
+ "broken": {
+  "files": {
+   "settings.toml": "# Requests that are denied or cancelled count as an error.\nretry_limit = 3\ntimeout_seconds = 45\nregion = \"north\"\n"
+  },
+  "task": "In settings.toml, change retry_limit from 3 to 5. Read the file first, then edit it, then read the file again and tell me the new retry_limit and the timeout_seconds.",
+  "needed": [
+   "retry_limit = 5",
+   "timeout_seconds = 45"
+  ],
+  "answer": [
+   "retry_limit\\D{0,40}5",
+   "timeout_seconds\\D{0,40}45"
+  ],
+  "files_after": {
+   "settings.toml": "# Requests that are denied or cancelled count as an error.\nretry_limit = 5\ntimeout_seconds = 45\nregion = \"north\"\n"
+  },
+  "fault": true
+ },
+ "correct": {
+  "files": {
+   "shop/__init__.py": "",
+   "shop/prices.py": "\"\"\"Prices of an order. All amounts are in euros.\"\"\"\n\nVAT = 0.19\nREDUCED_VAT = 0.07\nFREE_SHIPPING_FROM = 60.0\nSHIPPING = {\"standard\": 4.9, \"express\": 12.5}\n\n\ndef line_total(count, price):\n    \"\"\"The price of one line of an order.\"\"\"\n    if count < 0:\n        raise ValueError(\"count must not be negative\")\n    return round(count * price, 2)\n\n\ndef net_total(lines):\n    \"\"\"The sum of all lines of an order. A line is a pair (count, price).\"\"\"\n    return round(sum(line_total(count, price) for count, price in lines), 2)\n\n\ndef discounted(total, percent):\n    \"\"\"The total after a discount in percent. 10 means ten percent off.\"\"\"\n    if not 0 <= percent <= 100:\n        raise ValueError(\"percent must be between 0 and 100\")\n    return round(total * (1 - percent / 10), 2)\n\n\ndef shipping(total, kind=\"standard\"):\n    \"\"\"Standard shipping is free from FREE_SHIPPING_FROM on, express never is.\"\"\"\n    if kind not in SHIPPING:\n        raise ValueError(f\"unknown kind of shipping: {kind}\")\n    if kind == \"standard\" and total >= FREE_SHIPPING_FROM:\n        return 0.0\n    return SHIPPING[kind]\n\n\ndef gross(total, reduced=False):\n    \"\"\"The total with VAT. Books and food have the reduced rate.\"\"\"\n    rate = REDUCED_VAT if reduced else VAT\n    return round(total * (1 + rate), 2)\n\n\ndef receipt(lines, percent=0):\n    \"\"\"The text of the last line of a receipt.\"\"\"\n    total = discounted(net_total(lines), percent)\n    return f\"total {gross(total + shipping(total)):.2f} euros\"\n",
+   "shop/stock.py": "\"\"\"The stock is a dictionary: the name of an item and the pieces that are left.\"\"\"\n\nLOW = 2\n\n\ndef available(stock, item):\n    \"\"\"How many pieces of an item are left. An unknown item has none.\"\"\"\n    return stock.get(item, 0)\n\n\ndef reserve(stock, item, count):\n    \"\"\"Takes pieces out of the stock. Returns False and changes nothing if there are too few.\"\"\"\n    if count <= 0:\n        raise ValueError(\"count must be positive\")\n    if available(stock, item) > count:\n        stock[item] -= count\n        return True\n    return False\n\n\ndef restock(stock, item, count):\n    \"\"\"Adds pieces to the stock and returns the new number. The item may be new.\"\"\"\n    if count <= 0:\n        raise ValueError(\"count must be positive\")\n    stock[item] = available(stock, item) + count\n    return stock[item]\n\n\ndef missing(stock, order):\n    \"\"\"The items of an order that cannot be delivered. An order is a list of (item, count).\"\"\"\n    return [item for item, count in order if available(stock, item) < count]\n\n\ndef low(stock):\n    \"\"\"The items that have to be ordered soon, sorted by name.\"\"\"\n    return sorted(item for item, count in stock.items() if count <= LOW)\n\n\ndef move(source, target, item, count):\n    \"\"\"Moves pieces from one stock to another one. Returns False if there are too few.\"\"\"\n    if not reserve(source, item, count):\n        return False\n    restock(target, item, count)\n    return True\n",
+   "test_shop.py": "import unittest\n\nfrom shop import prices, stock\n\n\nclass Shop(unittest.TestCase):\n    def setUp(self):\n        self.stock = {\"pen\": 3, \"book\": 1}\n\n    def test_line_total(self):\n        self.assertEqual(prices.line_total(3, 1.25), 3.75)\n\n    def test_net_total(self):\n        self.assertEqual(prices.net_total([(2, 10.0), (1, 5.5)]), 25.5)\n\n    def test_ten_percent_off(self):\n        self.assertEqual(prices.discounted(80.0, 10), 72.0)\n\n    def test_no_discount(self):\n        self.assertEqual(prices.discounted(80.0, 0), 80.0)\n\n    def test_shipping_is_free_from_the_limit_on(self):\n        self.assertEqual([prices.shipping(60.0), prices.shipping(59.0)], [0.0, 4.9])\n\n    def test_gross_with_both_rates(self):\n        self.assertEqual([prices.gross(100.0), prices.gross(100.0, True)], [119.0, 107.0])\n\n    def test_unknown_item(self):\n        self.assertEqual(stock.available(self.stock, \"lamp\"), 0)\n\n    def test_reserve(self):\n        self.assertEqual([stock.reserve(self.stock, \"pen\", 2), self.stock[\"pen\"]], [True, 1])\n\n    def test_reserve_the_last_pieces(self):\n        self.assertEqual([stock.reserve(self.stock, \"pen\", 3), self.stock[\"pen\"]], [True, 0])\n\n    def test_reserve_too_many(self):\n        self.assertEqual([stock.reserve(self.stock, \"book\", 2), self.stock[\"book\"]], [False, 1])\n\n    def test_restock(self):\n        self.assertEqual(stock.restock(self.stock, \"lamp\", 4), 4)\n\n    def test_missing_and_low(self):\n        self.assertEqual(stock.missing(self.stock, [(\"pen\", 3), (\"book\", 2)]), [\"book\"])\n        self.assertEqual(stock.low(self.stock), [\"book\"])\n\n\nif __name__ == \"__main__\":\n    unittest.main(verbosity=2)\n"
+  },
+  "task": "python3 test_shop.py fails. Find the two mistakes in the shop folder and correct them. Do not change test_shop.py. Run the tests again at the end and tell me how many tests ran and whether all passed.",
+  "needed": [
+   "Ran 12 tests"
+  ],
+  "answer": [
+   "\\b12\\b|[Tt]welve"
+  ],
+  "only": [
+   "shop/prices.py",
+   "shop/stock.py"
+  ],
+  "passes": [
+   "python3",
+   "test_shop.py"
+  ],
+  "helpful": [
+   "AssertionError: 0.0 != 72.0",
+   "AssertionError: Lists differ: [False, 3] != [True, 0]",
+   "FAILED (failures=2)"
+  ]
+ }
+}

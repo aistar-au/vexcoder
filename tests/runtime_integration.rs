@@ -17,6 +17,20 @@ mod cancel;
 mod compare;
 #[path = "runtime_integration/envelopes.rs"]
 mod envelopes;
+#[path = "runtime_integration/live.rs"]
+mod live;
+#[path = "runtime_integration/live_hard.rs"]
+mod live_hard;
+#[path = "runtime_integration/live_judge.rs"]
+mod live_judge;
+#[path = "runtime_integration/live_outcome.rs"]
+mod live_outcome;
+#[path = "runtime_integration/live_record.rs"]
+mod live_record;
+#[path = "runtime_integration/live_relay.rs"]
+mod live_relay;
+#[path = "runtime_integration/live_run.rs"]
+mod live_run;
 #[path = "runtime_integration/provider.rs"]
 mod provider;
 #[path = "runtime_integration/readbacks.rs"]
@@ -27,10 +41,10 @@ mod surfaces;
 mod tui;
 
 use compare::{Runs, end, kinds};
-use envelopes::{check, document, named};
+use envelopes::{document, named};
 use provider::{End, Protocol, Step};
 use readbacks::told;
-use serde_json::{Value, json};
+use serde_json::json;
 use surfaces::{Cancel, Run, Script};
 use tui::Tui;
 use vexcoder::runtime::{PulseEntry, TaskStatus};
@@ -264,25 +278,4 @@ async fn context_too_small() {
         runs.api.requests.clear();
         runs.agree();
     }
-}
-
-/// The checks must find one wrong name in any place that carries one.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_changed_name_is_found() {
-    let two = script(vec![calls(vec![read("p1"), write("p2")])]);
-    let run = api::local_api(Protocol::ChatCompat, &two).await;
-    let sent: Vec<Value> = run.envelopes.iter().map(|e| json!(e)).collect();
-    assert_eq!(check(&sent).unwrap().len(), 2);
-    let names =
-        ["/tool_call_id", "/block/id", "/block/tool_call_id"].map(|p| format!("/signal{p}"));
-    let mut changed = 0;
-    for (index, name) in (0..sent.len()).flat_map(|i| names.iter().map(move |n| (i, n))) {
-        let mut sent = sent.clone();
-        if let Some(call) = sent[index].pointer_mut(name) {
-            *call = json!("tx_other");
-            assert!(check(&sent).is_err(), "{}", sent[index]);
-            changed += 1;
-        }
-    }
-    assert_eq!(changed, 22);
 }
