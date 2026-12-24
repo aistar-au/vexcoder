@@ -13,9 +13,12 @@ python3 requests.py table exec-chat-p00.log exec-chat-p00.json
 | `exec-chat-p05a.log` | P00 with a trial version of P05a, before `505f9d6` | `/v1/chat/completions` |
 | `exec-messages-p05a.log` | P00 with a trial version of P05a, before `505f9d6` | `/v1/messages` |
 | [`matrix.json`](matrix.json) | Fixed history and budget, programs of 765f203. 12 runs, seeds 1 to 3. The specification has their SHA-256 | both |
+| [`replays.json`](replays.json) | Seed 3 again with every request recorded: programs of 765f203 with and without P08a, 5aed2b8 and b0afccf. 5 runs. `source` and `program_sha256` name the program | both |
 | [`live/`](live/README.md) | 5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71, through the local API | both |
 
-`SHA256SUMS` covers `matrix.json` and `live/`.
+`SHA256SUMS` covers `matrix.json`, `replays.json` and `live/`.
+
+In `matrix.json`, `reread` is the number of prompt tokens processed after the initial request. New text is part of it, so it is more than what was read twice. In `replays.json` it is `read_after_first`, and `requests_sha256` names the full recording, which is not in the repository.
 
 In `matrix.json` a person set `answer_has_name` after reading the answer. `status` and `exit` only say how the pulse ended. The logs of these runs are not in the repository. `log_sha256` names them, and `timing` holds the reduced lines.
 

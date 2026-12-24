@@ -1,0 +1,163 @@
+A part of a file has its range and the next offset. Program of b0afccf, SHA-256 5cae10976e51243af15b9375073d0591f6ef9ae2e22d5c0ede8ca98d6718c043
+
+== read_parts.py before (program of 5aed2b8, SHA-256 77527f85b6bd09fc4adaae4baf627bb3ef285ea24b73f6d6f063c450c971c867)
+FAIL chat transcript_block_start: [('1', '50', '120', ''), ('51', '100', '120', ''), ('101', '120', '120', '')]; tool_call_completed: [('1', '50', '120', ''), ('51', '100', '120', ''), ('101', '120', '120', '')]; model: [('1', '50', '120', ''), ('51', '100', '120', ''), ('101', '120', '120', '')]; the file did not change
+FAIL messages transcript_block_start: [('1', '50', '120', ''), ('51', '100', '120', ''), ('101', '120', '120', '')]; tool_call_completed: [('1', '50', '120', ''), ('51', '100', '120', ''), ('101', '120', '120', '')]; model: [('1', '50', '120', ''), ('51', '100', '120', ''), ('101', '120', '120', '')]; the file did not change
+0 of 2 cases pass
+
+== read_parts.py
+ok   chat
+ok   messages
+2 of 2 cases pass
+
+== cut-call
+ok   chat     8192, 0 long results before        requests  3, output limits [1024, 2048], Completed
+ok   chat     8192, 4 long results before        requests  7, output limits [1024, 2048], Completed
+ok   chat     8192, 8 long results before        requests 11, output limits [1024, 2048], Completed
+ok   chat     16384, 0 long results before       requests  3, output limits [1024, 2048], Completed
+ok   chat     16384, 4 long results before       requests  7, output limits [1024, 2048], Completed
+ok   chat     16384, 8 long results before       requests 11, output limits [1024, 2048], Completed
+ok   chat     32768, 0 long results before       requests  3, output limits [1024, 2048], Completed
+ok   chat     32768, 4 long results before       requests  7, output limits [1024, 2048], Completed
+ok   chat     32768, 8 long results before       requests 11, output limits [1024, 2048], Completed
+ok   chat     half of the arguments              requests  3, output limits [1024, 2048], Completed
+ok   chat     cut twice                          requests  2, output limits [1024, 2048], Failed
+ok   chat     half twice                         requests  3, output limits [1024, 2048], Failed
+ok   chat     then wrong arguments, then right   requests  4, output limits [1024, 2048], Completed
+ok   chat     a cut commit is no command         requests  3, output limits [1024, 2048], Completed
+ok   chat     text cut, no call                  requests  1, output limits [], Failed
+ok   chat     connection lost, no limit          requests  1, output limits [], Failed
+ok   messages 8192, 0 long results before        requests  3, output limits [1024, 2048], Completed
+ok   messages 8192, 4 long results before        requests  7, output limits [1024, 2048], Completed
+ok   messages 8192, 8 long results before        requests 11, output limits [1024, 2048], Completed
+ok   messages 16384, 0 long results before       requests  3, output limits [1024, 2048], Completed
+ok   messages 16384, 4 long results before       requests  7, output limits [1024, 2048], Completed
+ok   messages 16384, 8 long results before       requests 11, output limits [1024, 2048], Completed
+ok   messages 32768, 0 long results before       requests  3, output limits [1024, 2048], Completed
+ok   messages 32768, 4 long results before       requests  7, output limits [1024, 2048], Completed
+ok   messages 32768, 8 long results before       requests 11, output limits [1024, 2048], Completed
+ok   messages half of the arguments              requests  3, output limits [1024, 2048], Completed
+ok   messages cut twice                          requests  2, output limits [1024, 2048], Failed
+ok   messages half twice                         requests  3, output limits [1024, 2048], Failed
+ok   messages then wrong arguments, then right   requests  4, output limits [1024, 2048], Completed
+ok   messages a cut commit is no command         requests  3, output limits [1024, 2048], Completed
+ok   messages text cut, no call                  requests  1, output limits [], Failed
+ok   messages connection lost, no limit          requests  1, output limits [], Failed
+ok   chat     local API, cut, then complete      requests  3
+ok   messages local API, cut, then complete      requests  3
+34 of 34 cases pass
+exit 0
+
+== corpus
+ok   chat     one native call                  runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     two calls, equal arguments       runs 2 of 2, Completed, expected Completed, requests 2
+ok   chat     native then same as text         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     text then same as native         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     tagged text only                 runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     reasoning only                   runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     code block                       runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     inline code                      runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     bare JSON                        runs 0 of 0, Completed, expected Completed, requests 1
+ok   chat     full call, reason length         runs 0 of 0, Failed, expected Failed, requests 2
+ok   chat     full call, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages one native call                  runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages two calls, equal arguments       runs 2 of 2, Completed, expected Completed, requests 2
+ok   messages native then same as text         runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages text then same as native         runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages tagged text only                 runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages reasoning only                   runs 0 of 0, Completed, expected Completed, requests 1
+ok   messages code block                       runs 0 of 0, Completed, expected Completed, requests 1
+ok   messages full call, reason length         runs 0 of 0, Failed, expected Failed, requests 2
+ok   messages full call, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     finish reason, no [DONE]         runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     full call, then half a frame     runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     half arguments, connection ends  runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     text only, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     nothing, connection ends         runs 0 of 0, Failed, expected Failed, requests 2
+ok   messages block not closed, ends           runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages text only, connection ends       runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     same ID, same arguments          runs 1 of 1, Completed, expected Completed, requests 2
+ok   messages same ID, same arguments          runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     same ID, other arguments         runs 0 of 0, Failed, expected Failed, requests 1
+ok   messages same ID, other arguments         runs 0 of 0, Failed, expected Failed, requests 1
+ok   chat     command is a number              runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     extra field                      runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     one text with a space            runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     shell line                       runs 1 of 1, Completed, expected Completed, requests 2
+ok   chat     unknown tool                     runs 0 of 0, Completed, expected Completed, requests 2
+ok   chat     done, then final answer cut      runs 1 of 1, Failed, expected Failed, requests 2
+ok   chat     next round, same ID, equal       runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     next round, new ID, equal        runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     next round, same ID, other       runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages done, then final answer cut      runs 1 of 1, Failed, expected Failed, requests 2
+ok   messages next round, same ID, equal       runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages next round, new ID, equal        runs 2 of 2, Completed, expected Completed, requests 3
+ok   messages next round, same ID, other       runs 2 of 2, Completed, expected Completed, requests 3
+ok   chat     same command for ever            runs 4 of 4, Failed, expected Failed, requests 4
+ok   chat     changing output, 6 rounds        runs 6 of 6, Completed, expected Completed, requests 7
+ok   chat     test, edit, test, edit, test     runs 3 of 3, Completed, expected Completed, requests 6
+ok   chat     6 commands, equal output         runs 6 of 6, Completed, expected Completed, requests 7
+ok   chat     the same, arguments in pieces    runs 6 of 6, Completed, expected Completed, requests 7
+ok   messages 6 commands, equal output         runs 6 of 6, Completed, expected Completed, requests 7
+50 of 50 cases pass
+exit 0
+
+== long
+chat: 12 requests, 11 runs. Without the question: []. Call and result not together: []
+messages: 12 requests, 11 runs. Without the question: []. Call and result not together: []
+exit 0
+
+== budget
+ok   chat     window 4096                        requests  1, refused 0, start unchanged  0 of  0, longest prompt   3830, smallest answer room  1024
+ok   chat     window 8192                        requests 12, refused 0, start unchanged  9 of 11, longest prompt   5781, smallest answer room  1024
+ok   chat     window 16384                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6902, smallest answer room  1024
+ok   chat     window 32768                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6902, smallest answer room  1024
+ok   chat     window 65536                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6902, smallest answer room  1024
+ok   chat     window 131072                      requests 12, refused 0, start unchanged 11 of 11, longest prompt   6902, smallest answer room  1024
+ok   chat     question longer than the window    requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   chat     window too small for the tools     requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   chat     no window reported, 8192           requests 12, refused 0, start unchanged  9 of 11, longest prompt   5781, smallest answer room  1024
+ok   chat     no window, refusal without numbers requests 14, refused 2, start unchanged  8 of 11, longest prompt   4987, smallest answer room  1024
+ok   chat     no window, refusal with numbers    requests 13, refused 1, start unchanged  5 of 11, longest prompt   5224, smallest answer room   678
+ok   chat     refused, and too small to go on    requests  6, refused 1, start unchanged  4 of  4, longest prompt   4945, smallest answer room  1024
+ok   chat     reads 5 pages again and again      requests 12, refused 0, start unchanged  6 of 11, longest prompt   5066, smallest answer room  1024
+ok   chat     setting lowers the window          requests 12, refused 0, start unchanged  9 of 11, longest prompt   5781, smallest answer room  1024
+ok   chat     setting above the window           requests 12, refused 0, start unchanged  9 of 11, longest prompt   5781, smallest answer room  1024
+ok   chat     setting is not a number            requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   chat     setting is too small               requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages window 4096                        requests  1, refused 0, start unchanged  0 of  0, longest prompt   3595, smallest answer room  1024
+ok   messages window 8192                        requests 12, refused 0, start unchanged 10 of 11, longest prompt   5840, smallest answer room  1024
+ok   messages window 16384                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6689, smallest answer room  1024
+ok   messages window 32768                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6689, smallest answer room  1024
+ok   messages window 65536                       requests 12, refused 0, start unchanged 11 of 11, longest prompt   6689, smallest answer room  1024
+ok   messages window 131072                      requests 12, refused 0, start unchanged 11 of 11, longest prompt   6689, smallest answer room  1024
+ok   messages question longer than the window    requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages window too small for the tools     requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages no window reported, 8192           requests 12, refused 0, start unchanged 10 of 11, longest prompt   5840, smallest answer room  1024
+ok   messages no window, refusal without numbers requests 14, refused 2, start unchanged  8 of 11, longest prompt   4998, smallest answer room  1024
+ok   messages no window, refusal with numbers    requests 13, refused 1, start unchanged  6 of 11, longest prompt   5279, smallest answer room   947
+ok   messages refused, and too small to go on    requests  5, refused 1, start unchanged  3 of  3, longest prompt   4437, smallest answer room  1024
+ok   messages reads 5 pages again and again      requests 12, refused 0, start unchanged  7 of 11, longest prompt   5406, smallest answer room  1024
+ok   messages setting lowers the window          requests 12, refused 0, start unchanged 10 of 11, longest prompt   5840, smallest answer room  1024
+ok   messages setting above the window           requests 12, refused 0, start unchanged 10 of 11, longest prompt   5840, smallest answer room  1024
+ok   messages setting is not a number            requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+ok   messages setting is too small               requests  0, refused 0, start unchanged  0 of  0, longest prompt      0, smallest answer room     0
+34 of 34 cases pass
+exit 0
+
+== fallback
+header only                    {'ran': 0, 'exit': 0, 'stream': [True, False], 'status': 'Completed', 'text': 'from fallback', 'err': '', 'sizes': None}
+header only, fallback fails    {'ran': 0, 'exit': 1, 'stream': [True, False], 'status': 'Failed', 'text': "API endpoint 'http://127.0.0.1:44413/v1/messages' returned H", 'err': '', 'sizes': None}
+header and half an answer      {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'Half an ansstream error (incomplete_stream): The connection ', 'err': '', 'sizes': None}
+header and a whole call        {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'stream error (incomplete_stream): The connection ended befor', 'err': '', 'sizes': None}
+header and half a call         {'ran': 0, 'exit': 1, 'stream': [True], 'status': 'Failed', 'text': 'stream error (incomplete_sse_frame): Stream ended inside an ', 'err': '', 'sizes': None}
+question too long              {'ran': 0, 'exit': 1, 'stream': [], 'status': 'Failed', 'text': 'context_too_small: the question and the newest results need ', 'err': '', 'sizes': []}
+exit 0
+
+== cuts-chat
+chat: 472 positions, stop reason complete at 456. Runs before it: 0 []. Success before it: 0 []
+exit 0
+
+== cuts-messages
+messages: 863 positions, stop reason complete at 809. Runs before it: 0 []. Success before it: 0 []
+exit 0
