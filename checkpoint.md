@@ -13,8 +13,10 @@
 - Machine 3, vex-9ddc6c2: fix messages seed 1 passes, fix chat seed 1 fails (also with 48a2aa6).
 - Running since 12:12: live/queue2.sh (vex-3d71415: cut and reread on both protocols; then vex-cf25281: reread chat).
   To resume: bash S/live/queue2.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops it after the current run)
-- Machine 3, vex-3d71415, seed 1: fix and survey pass on both protocols (its report, records not pushed yet). Running: same, then correct, edit, broken; then seeds 2 and 3, fix first.
-- Tracker with 3d71415: 6 of 14 pass (cut, fix, survey on both protocols).
+- Machine 3, vex-3d71415, seed 1: fix, survey and same pass on both protocols; records on claude/ref05-equal-events, results/3d71415-machine-3. Running: correct, then edit, broken; then seeds 2 and 3, fix first.
+- Tracker with 3d71415: 9 of 14 pass, each accepted by the Python and the Rust judge: cut, fix, survey, same on both protocols, reread on chat.
+- To write into REF-05 3.8: changed_files of pulse_end holds the files of the file tools, not those that a command changed (seen in same).
+- To publish at the end: results/3d71415, reread and same as plain records for the Rust test, the others as gz.
 - Decided: the limit of 12 tool rounds stays, fix needed 9 requests with 3d71415.
 - Machine 2: claude/ref05-one-path, joined with 3d71415 as 137ddd1, not pushed, its push question is open. It runs all eight scenes on both protocols with 137ddd1, then joins the recovery branch.
 - Branch claude/ref05-stack-3-recovery, pushed at b9cf141, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
