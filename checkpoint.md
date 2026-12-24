@@ -202,3 +202,5 @@
 - Outstanding: Mac records, GPU records, joining 9d755f9, second request for a cut closing text, path in the list_directory error, replay test. Scheduled task deleted.
 
 - 23:07 UTC: kit reviewed (files equal, review 30 of 32, resume works, its GPU check refuses a server without GPU; CPU smoke stopped at the wish of the user). gpu/vex-gpu.sh written and tested here without CUDA up to the first case. No GPU run yet.
+
+- 23:20 UTC: Mac records received, 12 of 12 pass both judges, published in stack-3-recovery 07e9acf1709962860073e76aa14103c81e0e31c9. The user will add a card at Modal and run the GPU set. Only NVIDIA is open.
