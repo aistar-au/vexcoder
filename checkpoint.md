@@ -11,15 +11,15 @@
 - Finished live records, vex-cf25281 with the corrected recorder: cut seed 1 passes on both protocols (live/cf25281/out-tool2).
 - Finished live record, vex-3d71415: cut seed 1 passes on both protocols (live/3d71415/out/cut-1).
 - Machine 3, vex-9ddc6c2: fix messages seed 1 passes, fix chat seed 1 fails (also with 48a2aa6).
-- Running: live/queue3.sh (last run: cut messages 3), then live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
-  To resume: bash S/live/queue3.sh; bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
+- Finished: cut and reread with vex-3d71415, seeds 1 to 3, both protocols, 12 of 12 pass. Published on the recovery branch, live/results/3d71415.
+- Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
+  To resume: bash S/live/queue4.sh (S = scratchpad; finished runs are skipped; a file S/live/STOP stops after the current run)
 - Machine 3, vex-3d71415: seed 1 complete, 12 of 12 pass, records on claude/ref05-equal-events, results/3d71415-machine-3. Since 12:49: seed 2 of all six scenes, fix first, then seed 3.
 - Tracker with 3d71415: 14 of 14 pass with seed 1, each record accepted by the Python and the Rust judge. reread also passes with vex-cf25281, so it does not tell the two apart.
-- To publish at the end: results/3d71415, reread and same as plain records for the Rust test, the others as gz.
 - Seed 2 so far with 3d71415: cut and reread pass on both protocols (both judges), fix on both and survey chat pass (report of machine 3). survey chat 2 used all 12 rounds, the last three without progress, and answered completely.
 - Decided: the limit of 12 tool rounds stays, fix needed 9 requests with 3d71415.
 - Machine 2: claude/ref05-one-path 137ddd1 (joined with 3d71415), not pushed, its push question is open. Live with 137ddd1, seed 1, Rust recorder: 8 of 16 done, all pass (edit, broken, cut and same on both protocols; its report). Then it joins 18e698d and d900881.
-- Branch claude/ref05-stack-3-recovery, pushed at 97d17fb, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
+- Branch claude/ref05-stack-3-recovery, pushed at b585cae, based on 3d71415: recovery room after a refused call (18e698d), all eight scenes as Rust scripts (d900881), REF-05 text B25 to B33 and window sizing (c384df6). 1,020 tests, only the signing test fails.
 - Outstanding: seeds 2 and 3, joined program, final matrix, REF-05 text, published records with verdicts.
 - Next: S/both.sh judges all records of 3d71415 with both judges; live table for REF-05 3.1 from collect.py.
 
