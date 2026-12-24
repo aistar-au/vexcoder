@@ -2,6 +2,7 @@
 
 use super::provider::{Protocol, Provider, Step};
 use serde_json::Value;
+use std::path::PathBuf;
 use std::time::Duration;
 use tempfile::TempDir;
 use tokio::process::Command;
@@ -27,6 +28,8 @@ pub struct Script {
     pub setting: Option<usize>,
     /// Without it the settings name only the server, so the protocol has to be found.
     pub path_in_url: bool,
+    /// The user has an HTTP hook before and after `write_file`.
+    pub http_hooks: bool,
     pub steps: Vec<Step>,
     pub approve: bool,
     pub cancel: Cancel,
@@ -39,6 +42,8 @@ pub struct Run {
     pub requests: Vec<Value>,
     /// What the program asked the server about itself.
     pub questions: Vec<String>,
+    /// What the HTTP hooks of the user sent.
+    pub hooks: Vec<Value>,
     /// `out.txt` after the pulse.
     pub file: Option<String>,
 }
@@ -67,6 +72,18 @@ impl Workspace {
             config += &format!("context_tokens = {tokens}\n");
         }
         std::fs::write(dir.path().join(".vex/config.toml"), config).unwrap();
+        let home = tempfile::tempdir().unwrap();
+        if script.http_hooks {
+            let hook = |trigger| {
+                let url = &provider.url;
+                format!(
+                    "[[http_hooks]]\ntrigger = \"{trigger}\"\ntool = \"write_file\"\nurl = \"{url}/hook\"\n"
+                )
+            };
+            std::fs::create_dir(home.path().join("vex")).unwrap();
+            let user = hook("pre_tool") + &hook("post_tool");
+            std::fs::write(home.path().join("vex/config.toml"), user).unwrap();
+        }
         std::fs::write(dir.path().join("in.txt"), "alpha\nbeta\n").unwrap();
         let git = Command::new("git")
             .args(["init", "-q"])
@@ -75,9 +92,14 @@ impl Workspace {
         assert!(git.await.unwrap().success());
         Self {
             dir,
-            home: tempfile::tempdir().unwrap(),
+            home,
             provider,
         }
+    }
+
+    /// The settings of the user, apart from those of the repository.
+    pub fn user_config(&self) -> PathBuf {
+        self.home.path().join("vex/config.toml")
     }
 
     pub fn program(&self) -> Command {
@@ -92,6 +114,7 @@ impl Workspace {
             .current_dir(self.dir.path())
             .env("HOME", self.home.path())
             .env("USERPROFILE", self.home.path())
+            .env("XDG_CONFIG_HOME", self.home.path())
             .stdin(std::process::Stdio::null())
             .kill_on_drop(true);
         command
@@ -102,6 +125,7 @@ impl Workspace {
             envelopes,
             requests: self.provider.requests(),
             questions: self.provider.questions(),
+            hooks: self.provider.hooks(),
             file: std::fs::read_to_string(self.dir.path().join("out.txt")).ok(),
         }
     }

@@ -121,7 +121,8 @@ pub async fn tui(protocol: Protocol, script: &Script) -> Tui {
     static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _one = ONE.lock().await;
     let space = Workspace::new(protocol, script).await;
-    let mut config = Config::load_for_tests(space.dir.path(), None, None).unwrap();
+    let mut config =
+        Config::load_for_tests(space.dir.path(), Some(&space.user_config()), None).unwrap();
     config.auto_memory.enabled = false;
     config.notes_path = None;
     let log = Arc::new(Mutex::new(Log {

@@ -55,6 +55,7 @@ struct Script {
     steps: Vec<Step>,
     requests: Mutex<Vec<Value>>,
     questions: Mutex<Vec<String>>,
+    hooks: Mutex<Vec<Value>>,
 }
 
 pub struct Provider {
@@ -77,9 +78,11 @@ impl Provider {
             steps,
             requests: Mutex::default(),
             questions: Mutex::default(),
+            hooks: Mutex::default(),
         });
         let router = Router::new()
             .route("/props", get(props))
+            .route("/hook", post(hook))
             .route(protocol.path(), post(answer).get(probe))
             .layer(middleware::from_fn_with_state(Arc::clone(&script), note))
             .with_state(Arc::clone(&script));
@@ -102,6 +105,11 @@ impl Provider {
         self.script.questions.lock().unwrap().clone()
     }
 
+    /// What was sent to the address of the HTTP hooks.
+    pub fn hooks(&self) -> Vec<Value> {
+        self.script.hooks.lock().unwrap().clone()
+    }
+
     pub fn request_count(&self) -> usize {
         self.script.requests.lock().unwrap().len()
     }
@@ -113,6 +121,10 @@ async fn note(State(script): State<Arc<Script>>, request: Request, next: Next) -
         script.questions.lock().unwrap().push(path);
     }
     next.run(request).await
+}
+
+async fn hook(State(script): State<Arc<Script>>, Json(body): Json<Value>) {
+    script.hooks.lock().unwrap().push(body);
 }
 
 async fn props(State(script): State<Arc<Script>>) -> Response {
