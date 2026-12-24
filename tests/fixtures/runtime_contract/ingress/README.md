@@ -20,6 +20,7 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `results-d4.txt` | With the second request for a cut call, all suites. `cut_call.py` also with the program before it |
 | `results-p08b.txt` | With removed results that can be read again, all suites. `budget.py` also with the program before it |
 | `results-p08c.txt` | With the range and the next offset of a part, all suites. `read_parts.py` also with the program before it |
+| `results-p08d.txt` | Without the arguments in a failed native result, all suites. Tokens of the request before and after |
 | `SHA256SUMS` | Checksums |
 
 ## Run
