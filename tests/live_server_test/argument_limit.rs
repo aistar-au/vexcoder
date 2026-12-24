@@ -239,6 +239,13 @@ fn status(outcome: &Outcome) -> &Value {
     &summary.expect("a summary")["status"]
 }
 
+/// What the program itself says, for the message of a failed assertion.
+fn said(outcome: &Outcome) -> String {
+    let response = &outcome.records[0]["response"];
+    let (requests, code) = (outcome.requests, outcome.code);
+    format!("{requests} requests, exit {code:?}, response {response}")
+}
+
 #[tokio::test]
 async fn arguments_of_exactly_the_limit_run_once() {
     let (text, content) = arguments(LIMIT);
@@ -251,7 +258,8 @@ async fn arguments_of_exactly_the_limit_run_once() {
             "{protocol:?}: parsed once, as sent"
         );
         let outcome = run(protocol, &text).await;
-        assert_eq!(status(&outcome), "Completed", "{protocol:?}");
+        let said = said(&outcome);
+        assert_eq!(status(&outcome), "Completed", "{protocol:?}: {said}");
         assert_eq!(
             (outcome.code, outcome.requests),
             (Some(0), 2),
