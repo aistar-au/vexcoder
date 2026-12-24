@@ -3,8 +3,24 @@ use super::{RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal, ToolCallI
 use crate::pulse_evidence::note_changed_files_from_tool_call;
 use crate::runtime::delta_accumulator::AccumulationError;
 use crate::runtime::timestamp::UtcTimestamp;
-use crate::state::ToolStatus;
-use std::sync::atomic::Ordering;
+use crate::state::{StreamBlock, ToolStatus};
+
+/// Reads both forms: `tx_` with a UUID, and `tx_` with a number and four digits of older records.
+fn is_canonical_call_id(id: &str) -> bool {
+    let hex = |text: &str, len| text.len() == len && text.bytes().all(|b| b.is_ascii_hexdigit());
+    let Some(name) = id.strip_prefix("tx_") else {
+        return false;
+    };
+    match name.split_once('_') {
+        Some((number, end)) => number.parse::<u32>().is_ok() && hex(end, 4),
+        None => hex(name, 32),
+    }
+}
+
+/// The only place that names a call. The name stays unique after a restart and between processes.
+fn new_call_id() -> ToolCallId {
+    format!("tx_{}", uuid::Uuid::new_v4().simple())
+}
 
 pub(super) fn serialize_tool_arguments(arguments: &serde_json::Value) -> String {
     match arguments {
@@ -40,7 +56,7 @@ impl RuntimeEnvelopeNormalizer {
             .cloned()
             .unwrap_or_else(empty_json_object);
 
-        let runtime_id = self.generate_tool_call_id();
+        let runtime_id = new_call_id();
         let started_at = UtcTimestamp::now();
         let envelope = self.next_envelope(RuntimeSignal::ToolCallStarted {
             tool_call_id: runtime_id.clone(),
@@ -79,7 +95,7 @@ impl RuntimeEnvelopeNormalizer {
         name: String,
         arguments: serde_json::Value,
     ) -> RuntimeEnvelope {
-        let runtime_id = self.generate_tool_call_id();
+        let runtime_id = self.canonical_call_id(&source_id);
         let started_at = UtcTimestamp::now();
         let envelope = self.next_envelope(RuntimeSignal::ToolCallStarted {
             tool_call_id: runtime_id.clone(),
@@ -110,6 +126,45 @@ impl RuntimeEnvelopeNormalizer {
         self.seed_tool_accumulator(&runtime_id, &arguments);
 
         envelope
+    }
+
+    /// A block for a call that is already pending changes its state. It is not a new call, so it
+    /// keeps the identity the client knows. `None` when the block starts a call.
+    pub(super) fn update_pending_tool_call(
+        &mut self,
+        block: &StreamBlock,
+    ) -> Option<Vec<RuntimeEnvelope>> {
+        let StreamBlock::ToolCall {
+            id, input, status, ..
+        } = block
+        else {
+            return None;
+        };
+        let pending = self.pending_tool_calls.get_mut(id)?;
+        let (tool_call_id, parent) = (pending.runtime_id.clone(), pending.start_frame_id.clone());
+        let mut signals = Vec::new();
+        if pending.arguments != *input {
+            pending.arguments = input.clone();
+            pending.raw_arguments = serialize_tool_arguments(input);
+            signals.push(RuntimeSignal::ToolCallArgumentsDelta {
+                tool_call_id: tool_call_id.clone(),
+                tool_name: Some(pending.name.clone()),
+                delta: String::new(),
+                status: status.clone(),
+                arguments: Some(input.clone()),
+                invalid_json: false,
+            });
+        }
+        signals.push(RuntimeSignal::ToolCallStatusUpdated {
+            tool_call_id,
+            status: status.clone(),
+        });
+        Some(
+            signals
+                .into_iter()
+                .map(|signal| self.next_envelope_with_context(signal, None, Some(parent.clone())))
+                .collect(),
+        )
     }
 
     pub(super) fn record_tool_result(
@@ -168,7 +223,7 @@ impl RuntimeEnvelopeNormalizer {
         let id = if source_id.starts_with("tx_") {
             source_id.to_owned()
         } else {
-            self.generate_tool_call_id()
+            new_call_id()
         };
         self.next_envelope(if is_error {
             RuntimeSignal::ToolCallFailed {
@@ -318,13 +373,12 @@ impl RuntimeEnvelopeNormalizer {
         }
     }
 
-    fn generate_tool_call_id(&mut self) -> ToolCallId {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-        let entropy = ((now.subsec_nanos() as u128
-            ^ self.tool_id_counter.load(Ordering::SeqCst) as u128)
-            & 0xffff) as u16;
-        super::generate_tool_call_id(&self.tool_id_counter, entropy)
+    /// Ingress names a call once. Behind it the name stays, up to the last event. A name from a
+    /// provider is never taken, whatever it looks like.
+    fn canonical_call_id(&self, source_id: &str) -> ToolCallId {
+        if !self.reads_a_provider() && is_canonical_call_id(source_id) {
+            return source_id.to_string();
+        }
+        new_call_id()
     }
 }

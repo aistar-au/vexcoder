@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 const TAGGED: &str =
     "<tool_call><function=read_file><parameter=path>a.txt</parameter></function></tool_call>";
 
+/// Has the form of a runtime name.
+const NAMED: &str = "tx_0123456789abcdef0123456789abcdef";
+
 fn normalizer() -> RuntimeEnvelopeNormalizer {
     let mut normalizer = RuntimeEnvelopeNormalizer::new("task");
     let _ = normalizer.start_pulse(1, None);
@@ -117,5 +120,85 @@ fn plan_05_call_identity_in_one_answer() {
         let forms = [json!({ "content": TAGGED }), native(0, "a", "a.txt")];
         let both = chat(&order.map(|at| forms[at].clone()), Some("tool_calls"));
         assert_eq!(calls(&both), 1, "a native call replaces the written one");
+    }
+}
+
+#[test]
+fn plan_05_a_call_keeps_one_identity_until_its_result() {
+    let mut normalizer = normalizer();
+    let mut signals = Vec::new();
+    let mut send = |index, block| {
+        let update = UiUpdate::StreamBlockStart { index, block };
+        let out = normalizer.normalize_ui_update(&update, None);
+        signals.extend(out.into_iter().map(|item| item.signal));
+    };
+    let block = |id: &str, input: Value, status| StreamBlock::ToolCall {
+        id: id.into(),
+        name: "read_file".into(),
+        input,
+        status,
+    };
+    send(1, block(NAMED, json!({}), ToolStatus::Pending));
+    send(2, block(NAMED, json!({}), ToolStatus::Cancelled));
+    send(1, block("tx_1_9a2f", json!({}), ToolStatus::Pending));
+    let input = json!({ "path": "a.txt" });
+    send(5, block("tx_1_9a2f", input.clone(), ToolStatus::Executing));
+    send(5, block("tx_1_9a2f", input.clone(), ToolStatus::Complete));
+    let result = StreamBlock::ToolResult {
+        evidence: None,
+        tool_call_id: "tx_1_9a2f".into(),
+        output: "text".into(),
+        is_error: false,
+    };
+    send(6, result);
+
+    let ids: Vec<_> = signals
+        .iter()
+        .filter_map(|signal| match signal {
+            RuntimeSignal::ToolCallStarted { tool_call_id, .. } => Some(tool_call_id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ids.len(), 2, "one start for each call");
+    assert_eq!(ids[0], NAMED, "a canonical name is not replaced");
+    assert_eq!(ids[1], "tx_1_9a2f", "the older form stays too");
+    let states: Vec<_> = signals
+        .iter()
+        .filter_map(|signal| match signal {
+            RuntimeSignal::ToolCallStatusUpdated {
+                tool_call_id,
+                status,
+            } => Some((tool_call_id, status.clone())),
+            RuntimeSignal::ToolCallCompleted { tool_call_id, .. } => {
+                Some((tool_call_id, ToolStatus::Complete))
+            }
+            RuntimeSignal::ToolCallFailed { .. } => panic!("no call failed"),
+            _ => None,
+        })
+        .collect();
+    let expected = [
+        (ids[0], ToolStatus::Cancelled),
+        (ids[1], ToolStatus::Executing),
+        (ids[1], ToolStatus::Complete),
+        (ids[1], ToolStatus::Complete),
+    ];
+    assert_eq!(states, expected);
+    assert!(signals.iter().any(|signal| matches!(signal,
+        RuntimeSignal::ToolCallArgumentsDelta { arguments: Some(arguments), .. } if *arguments == input)));
+}
+
+#[test]
+fn plan_05_a_provider_never_names_a_call_and_names_do_not_repeat() {
+    let mut names = std::collections::HashSet::new();
+    for _ in 0..2_000 {
+        // Every request has a new normaliser. This provider sends the name of an older call.
+        let signals = chat(&[native(0, NAMED, "a.txt")], Some("tool_calls"));
+        let name = signals.iter().find_map(|signal| match signal {
+            RuntimeSignal::ToolCallStarted { tool_call_id, .. } => Some(tool_call_id.clone()),
+            _ => None,
+        });
+        let name = name.expect("a started call");
+        assert_ne!(name, NAMED);
+        assert!(names.insert(name), "two calls have one name");
     }
 }

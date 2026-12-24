@@ -478,7 +478,7 @@
             },
             "tool_call_id": {
               "type": "string",
-              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+              "pattern": "^tx_([0-9a-f]{32}|[0-9]+_[0-9a-f]{4})$"
             },
             "type": {
               "type": "string",
@@ -535,7 +535,7 @@
             },
             "tool_call_id": {
               "type": "string",
-              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+              "pattern": "^tx_([0-9a-f]{32}|[0-9]+_[0-9a-f]{4})$"
             },
             "tool_name": {
               "type": "string",
@@ -572,7 +572,7 @@
             },
             "tool_call_id": {
               "type": "string",
-              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+              "pattern": "^tx_([0-9a-f]{32}|[0-9]+_[0-9a-f]{4})$"
             },
             "tool_name": {
               "type": [
@@ -636,7 +636,7 @@
             },
             "tool_call_id": {
               "type": "string",
-              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+              "pattern": "^tx_([0-9a-f]{32}|[0-9]+_[0-9a-f]{4})$"
             },
             "tool_name": {
               "type": [
@@ -700,7 +700,7 @@
             },
             "tool_call_id": {
               "type": "string",
-              "pattern": "^tx_[0-9]+_[0-9a-f]{4}$"
+              "pattern": "^tx_([0-9a-f]{32}|[0-9]+_[0-9a-f]{4})$"
             },
             "tool_name": {
               "type": [

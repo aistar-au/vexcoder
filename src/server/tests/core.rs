@@ -161,3 +161,27 @@ fn resolve_serve_config_loopback_allowed_non_loopback_requires_tls() {
     let resolved = resolve_serve_config(&config, None, None).unwrap();
     assert!(resolved.http.unwrap().tls.is_none());
 }
+
+/// The other tests run the router without this listener, which ended every connection.
+#[tokio::test]
+async fn the_http_listener_answers_a_request() {
+    use crate::app::runtime_tokio::{net::TcpListener, spawn};
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let url = format!("http://{}/v1/health", listener.local_addr().unwrap());
+    let shutdown = tokio_util::sync::CancellationToken::new();
+    let router = build_router(Config::default_for_tui());
+    let server = spawn(crate::server::http::serve_plain_listener(
+        listener,
+        router,
+        shutdown.clone(),
+    ));
+    let client = crate::net::http_client::default_client_builder(false)
+        .no_proxy()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .unwrap();
+    let response = client.get(url).send().await.unwrap();
+    assert!(response.status().is_success());
+    shutdown.cancel();
+    server.await.unwrap().unwrap();
+}

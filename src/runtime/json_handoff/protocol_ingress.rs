@@ -363,6 +363,10 @@ impl RuntimeEnvelopeNormalizer {
         self.protocol_ingress.chat_compat_stream_terminated
     }
 
+    pub(super) fn reads_a_provider(&self) -> bool {
+        self.protocol_ingress.turn_started
+    }
+
     fn ensure_protocol_ingress_turn_started(&mut self) -> Vec<RuntimeEnvelope> {
         if self.protocol_ingress.turn_started {
             return Vec::new();

@@ -10,7 +10,6 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 mod derived;
 mod protocol_ingress;
@@ -59,7 +58,8 @@ pub enum RuntimeEnvelopeSource {
     System,
 }
 
-const TOOL_CALL_ID_PATTERN: &str = "^tx_[0-9]+_[0-9a-f]{4}$";
+/// The second form is the one of older records.
+const TOOL_CALL_ID_PATTERN: &str = "^tx_([0-9a-f]{32}|[0-9]+_[0-9a-f]{4})$";
 const TOOL_NAME_PATTERN: &str = r"^([a-z][a-z0-9_-]*|mcp\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*)$";
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -300,11 +300,6 @@ pub struct DerivedBatchRecords {
 
 pub type ToolCallId = String;
 
-pub fn generate_tool_call_id(counter: &AtomicU32, entropy: u16) -> ToolCallId {
-    let count = counter.fetch_add(1, Ordering::SeqCst).saturating_add(1);
-    format!("tx_{}_{entropy:04x}", count)
-}
-
 pub struct RuntimeEnvelopeNormalizer {
     task_id: String,
     pulse: u32,
@@ -314,7 +309,6 @@ pub struct RuntimeEnvelopeNormalizer {
     streaming_tool_call_blocks: HashMap<usize, ToolCallId>,
     block_sources: HashMap<usize, RuntimeEnvelopeSource>,
     turn_changed_files: BTreeSet<String>,
-    tool_id_counter: AtomicU32,
     open_final_text_block: Option<usize>,
     next_synthetic_block_index: usize,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
@@ -347,7 +341,6 @@ impl RuntimeEnvelopeNormalizer {
             streaming_tool_call_blocks: HashMap::new(),
             block_sources: HashMap::new(),
             turn_changed_files: BTreeSet::new(),
-            tool_id_counter: AtomicU32::new(0),
             open_final_text_block: None,
             next_synthetic_block_index: SYNTHETIC_FINAL_TEXT_BLOCK_START,
             delta_accumulator,
@@ -540,7 +533,10 @@ impl RuntimeEnvelopeNormalizer {
                     None,
                     Some(source),
                 ));
-                envelopes.extend(self.normalize_stream_block(block));
+                envelopes.extend(
+                    self.update_pending_tool_call(block)
+                        .unwrap_or_else(|| self.normalize_stream_block(block)),
+                );
                 if let StreamBlock::ToolCall { id, .. } = block
                     && let Some(pending) = self.pending_tool_calls.get(id)
                 {
