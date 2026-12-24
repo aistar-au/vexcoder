@@ -12,6 +12,8 @@ use crate::usage::PulseTokens;
 pub struct PulseError {
     pub code: String,
     pub message: String,
+    /// What the pulse had changed before it failed.
+    pub changed_files: Vec<String>,
 }
 
 impl PulseError {
@@ -19,6 +21,7 @@ impl PulseError {
         Self {
             code: code.to_string(),
             message: message.into(),
+            changed_files: Vec::new(),
         }
     }
 }
@@ -80,6 +83,7 @@ pub enum UiUpdate {
     PulseComplete {
         outcome: PulseOutcome,
         tokens: PulseTokens,
+        changed_files: Vec<String>,
     },
     Error(PulseError),
 

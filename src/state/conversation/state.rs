@@ -6,7 +6,7 @@ use crate::runtime::ConfiguredSandbox;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::session_task::now_millis;
 use crate::runtime::task_document::{
-    PulseEntry, PulseOutcome, TaskDocument, TaskDocumentCondenser, TaskInfo,
+    PulseEntry, PulseOutcome, TaskDocument, TaskDocumentCondenser, TaskInfo, TurnDocument,
 };
 use crate::runtime::task_state::{TaskStatus, WorkingSetRecord};
 use crate::runtime::timestamp::UtcTimestamp;
@@ -105,6 +105,8 @@ pub struct ConversationManager {
     pub(super) current_round_stream_block_count: usize,
     pub(super) tool_call_started_at: HashMap<String, UtcTimestamp>,
     pub(super) last_turn_tokens: PulseTokens,
+    /// The texts of the runtime itself in this pulse.
+    pub(super) own_texts: usize,
     pub(super) read_file_history_cache: ReadFileRollupCache,
     pub(super) undo_stack: Vec<UndoCheckpoint>,
     pub(super) max_undo_checkpoints: usize,
@@ -153,6 +155,7 @@ impl ConversationManager {
             current_round_stream_block_count: 0,
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
+            own_texts: 0,
             read_file_history_cache: ReadFileRollupCache::default(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
@@ -242,6 +245,7 @@ impl ConversationManager {
             current_round_stream_block_count: 0,
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
+            own_texts: 0,
             read_file_history_cache: ReadFileRollupCache::default(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
@@ -421,13 +425,21 @@ impl ConversationManager {
         error
     }
 
+    fn last_pulse(&self) -> Option<&TurnDocument> {
+        self.task_doc
+            .as_ref()
+            .and_then(|doc| doc.completed_turns.last())
+    }
+
     /// How the last pulse ended.
     pub(crate) fn last_outcome(&self) -> PulseOutcome {
-        let pulse = self
-            .task_doc
-            .as_ref()
-            .and_then(|doc| doc.completed_turns.last());
-        pulse.map_or(PulseOutcome::Completed, |pulse| pulse.outcome.clone())
+        self.last_pulse()
+            .map_or(PulseOutcome::Completed, |pulse| pulse.outcome.clone())
+    }
+
+    pub(crate) fn last_changed_files(&self) -> Vec<String> {
+        self.last_pulse()
+            .map_or_else(Vec::new, |pulse| pulse.changed_files.clone())
     }
 
     /// Recover the unfinished round before moving its entries to completed turns.

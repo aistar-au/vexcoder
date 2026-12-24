@@ -360,6 +360,28 @@ impl ConversationManager {
             );
         }
     }
+
+    /// Shows a text that the runtime says itself. It is not in the document of the conversation,
+    /// whose length numbers the blocks.
+    pub(super) fn say(
+        &mut self,
+        text: &str,
+        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) {
+        let index = OWN_TEXT_INDEX + self.own_texts;
+        self.own_texts += 1;
+        let content = String::new();
+        let delta = text.to_string();
+        let block = StreamBlock::FinalText { content };
+        for signal in [
+            RuntimeSignal::TranscriptBlockStart { index, block },
+            RuntimeSignal::TranscriptBlockDelta { index, delta },
+            RuntimeSignal::TranscriptBlockComplete { index },
+        ] {
+            emit_stream_update(updates, ConversationStreamUpdate::Signal(signal.into()));
+        }
+        emit_stream_update(updates, ConversationStreamUpdate::Delta(text.into()));
+    }
 }
 
 pub(super) fn emit_stream_update(
@@ -369,21 +391,4 @@ pub(super) fn emit_stream_update(
     if let Some(tx) = stream_delta_tx {
         let _ = tx.send(update);
     }
-}
-
-/// Shows a text that the runtime says itself. It is not in the document of the conversation,
-/// whose length numbers the blocks.
-pub(super) fn say(text: &str, updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>) {
-    let index = OWN_TEXT_INDEX;
-    let content = String::new();
-    let delta = text.to_string();
-    let block = StreamBlock::FinalText { content };
-    for signal in [
-        RuntimeSignal::TranscriptBlockStart { index, block },
-        RuntimeSignal::TranscriptBlockDelta { index, delta },
-        RuntimeSignal::TranscriptBlockComplete { index },
-    ] {
-        emit_stream_update(updates, ConversationStreamUpdate::Signal(signal.into()));
-    }
-    emit_stream_update(updates, ConversationStreamUpdate::Delta(text.into()));
 }

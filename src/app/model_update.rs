@@ -592,7 +592,9 @@ impl TuiMode {
                 self.complete_turn_if_idle(ctx);
             }
 
-            UiUpdate::PulseComplete { outcome, tokens } => {
+            UiUpdate::PulseComplete {
+                outcome, tokens, ..
+            } => {
                 self.turn_completion_pending = Some((outcome, tokens));
                 self.complete_turn_if_idle(ctx);
             }

@@ -1,3 +1,4 @@
+use crate::pulse_evidence::note_changed_files_from_tool_call;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::session_task::now_millis;
 use crate::runtime::task_state::TaskStatus;
@@ -229,12 +230,16 @@ impl TaskDocumentCondenser {
                     for entry in &mut active.entries {
                         if let PulseEntry::ToolCall {
                             id,
+                            name,
+                            input,
                             status: entry_status,
                             ..
                         } = entry
                             && *id == tool_call_id
                         {
                             *entry_status = status.clone();
+                            let changed = &mut active.changed_files;
+                            note_changed_files_from_tool_call(changed, name, input);
                             break;
                         }
                     }

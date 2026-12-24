@@ -95,12 +95,8 @@ impl Runs {
         // Each surface names its task itself.
         state.id = saved.id.clone();
         if *end(&mut self.tui.run.envelopes) == "completed" {
-            let (now, shown) = (&mut state.pulses[0], &saved.pulses[0]);
-            let answer = format!("{}finished", now.response);
-            let issue = "#495: envelopes do not say that the last text is the answer";
-            let before = now.response.clone();
-            known(&mut now.response, before, answer, issue);
-            assert_ne!(shown.tokens, Default::default());
+            assert!(state.pulses[0].response.ends_with("finished"));
+            assert_ne!(saved.pulses[0].tokens, Default::default());
         }
         assert_eq!(named(saved), named(&state), "TUI state");
 

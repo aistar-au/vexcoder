@@ -1,7 +1,7 @@
 use super::TokenUsageEnvelope;
 use super::derived::empty_json_object;
 use super::tool_calls::{Added, ArgumentText, MAX_ARGUMENT_BYTES};
-use super::{PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal};
+use super::{RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal};
 use crate::api::stream::chat_compat::{
     ChatCompatChoice, ChatCompatChunk, ChatCompatDelta, ChatCompatFunctionArguments,
     ChatCompatPayload, ChatCompatToolCallDelta,
@@ -186,8 +186,7 @@ impl RuntimeEnvelopeNormalizer {
         let open_blocks = std::mem::take(&mut self.protocol_ingress.open_blocks);
         for index in open_blocks {
             let is_call = self.streaming_tool_call_blocks.contains_key(&index);
-            let mut closed =
-                self.normalize_ui_update(&super::UiUpdate::StreamBlockComplete { index }, None);
+            let mut closed = self.close_block(index);
             if is_call {
                 // Nothing says that the call was complete, whatever its arguments look like.
                 closed.retain(|item| !matches!(item.signal, RuntimeSignal::Error { .. }));
@@ -239,10 +238,13 @@ impl RuntimeEnvelopeNormalizer {
                 ],
             );
         }
-        envelopes.extend(self.complete_turn(PulseEndContext {
+        envelopes.push(self.emit_signal(RuntimeSignal::PulseEnd {
+            status: "completed".to_string(),
             usage,
             changed_files: Vec::new(),
         }));
+        self.pending_tool_calls.clear();
+        self.block_sources.clear();
 
         self.protocol_ingress = ProtocolIngressState::default();
         envelopes
@@ -374,10 +376,6 @@ impl RuntimeEnvelopeNormalizer {
         self.protocol_ingress.chat_compat_stream_terminated
     }
 
-    pub(super) fn reads_a_provider(&self) -> bool {
-        self.protocol_ingress.turn_started
-    }
-
     fn ensure_protocol_ingress_turn_started(&mut self) -> Vec<RuntimeEnvelope> {
         if self.protocol_ingress.turn_started {
             return Vec::new();
@@ -474,17 +472,12 @@ impl RuntimeEnvelopeNormalizer {
                 .entry(index)
                 .or_default();
         }
-        envelopes.extend(
-            self.normalize_ui_update(&super::UiUpdate::StreamBlockStart { index, block }, None),
-        );
+        envelopes.extend(self.open_block(index, block));
         if let Some(delta) = initial_delta.filter(|delta| !delta.is_empty()) {
             if needs_text_normaliser {
                 envelopes.extend(self.apply_normalised_provider_text(index, &delta));
             } else {
-                envelopes.extend(self.normalize_ui_update(
-                    &super::UiUpdate::StreamBlockDelta { index, delta },
-                    None,
-                ));
+                envelopes.extend(self.add_to_block(index, delta));
             }
         }
         envelopes
@@ -523,15 +516,12 @@ impl RuntimeEnvelopeNormalizer {
         let mut envelopes = self.ensure_protocol_ingress_turn_started();
         if is_text_delta && !self.protocol_ingress.open_blocks.contains(&index) {
             self.protocol_ingress.open_blocks.insert(index);
-            envelopes.extend(self.normalize_ui_update(
-                &super::UiUpdate::StreamBlockStart {
-                    index,
-                    block: StreamBlock::Thinking {
-                        content: String::new(),
-                        collapsed: false,
-                    },
+            envelopes.extend(self.open_block(
+                index,
+                StreamBlock::Thinking {
+                    content: String::new(),
+                    collapsed: false,
                 },
-                None,
             ));
         }
         tracing::trace!(
@@ -544,9 +534,7 @@ impl RuntimeEnvelopeNormalizer {
         if may_hold_calls {
             envelopes.extend(self.apply_normalised_provider_text(index, &delta));
         } else {
-            envelopes.extend(
-                self.normalize_ui_update(&super::UiUpdate::StreamBlockDelta { index, delta }, None),
-            );
+            envelopes.extend(self.add_to_block(index, delta));
         }
         envelopes
     }
@@ -566,9 +554,7 @@ impl RuntimeEnvelopeNormalizer {
             index,
             "closing provider stream block"
         );
-        envelopes.extend(
-            self.normalize_ui_update(&super::UiUpdate::StreamBlockComplete { index }, None),
-        );
+        envelopes.extend(self.close_block(index));
         envelopes
     }
 
@@ -595,10 +581,7 @@ impl RuntimeEnvelopeNormalizer {
         for chunk in chunks {
             match chunk {
                 NormalisedChunk::Text(text) => {
-                    envelopes.extend(self.normalize_ui_update(
-                        &super::UiUpdate::StreamBlockDelta { index, delta: text },
-                        None,
-                    ));
+                    envelopes.extend(self.add_to_block(index, text));
                 }
                 NormalisedChunk::TaggedToolCall { name, input, typed } => {
                     self.protocol_ingress
@@ -652,9 +635,9 @@ impl RuntimeEnvelopeNormalizer {
 
     fn emit_provider_metadata(&mut self, metadata: StreamChunkMetadata) -> Vec<RuntimeEnvelope> {
         let mut envelopes = self.ensure_protocol_ingress_turn_started();
-        envelopes.extend(
-            self.normalize_ui_update(&super::UiUpdate::ServerMetadata(Box::new(metadata)), None),
-        );
+        envelopes.push(self.emit_signal(RuntimeSignal::ServerMetadata {
+            metadata: Box::new(metadata),
+        }));
         envelopes
     }
 

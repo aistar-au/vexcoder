@@ -1,4 +1,4 @@
-use crate::runtime::{EditLoop, PulseOutcome, RuntimeSignal, UiUpdate};
+use crate::runtime::{EditLoop, PulseError, PulseOutcome, RuntimeSignal, UiUpdate};
 use crate::state::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, StreamBlock};
 use crate::types::{Content, ContentBlock};
 use crate::usage::{PulseTokens, SessionTokens, estimate_tokens};
@@ -155,6 +155,11 @@ impl RuntimeContext {
             }
 
             set_runtime_prompt(&conversation, None).await;
+            let changed_files = conversation.lock().await.last_changed_files();
+            let failed = |mut error: PulseError| {
+                error.changed_files = changed_files.clone();
+                UiUpdate::Error(error)
+            };
 
             match send_result {
                 Ok((Ok(response_text), turn_tokens, outcome)) => {
@@ -166,19 +171,21 @@ impl RuntimeContext {
                     let _ = tx.send(UiUpdate::PulseComplete {
                         outcome,
                         tokens: recorded,
+                        changed_files,
                     });
                 }
                 Ok((Err(e), ..)) => {
-                    let _ = tx.send(UiUpdate::Error(e.into()));
+                    let _ = tx.send(failed(e.into()));
                 }
                 Err(e) => {
                     if e.is_cancelled() {
                         let _ = tx.send(UiUpdate::PulseComplete {
                             outcome: PulseOutcome::Cancelled,
                             tokens: PulseTokens::default(),
+                            changed_files,
                         });
                     } else {
-                        let _ = tx.send(UiUpdate::Error(e.to_string().into()));
+                        let _ = tx.send(failed(e.to_string().into()));
                     }
                 }
             }
@@ -336,10 +343,11 @@ impl RuntimeContext {
     }
 
     pub fn emit_turn_complete(&self, outcome: PulseOutcome) {
-        let tokens = PulseTokens::default();
-        let _ = self
-            .update_tx
-            .send(UiUpdate::PulseComplete { outcome, tokens });
+        let _ = self.update_tx.send(UiUpdate::PulseComplete {
+            outcome,
+            tokens: PulseTokens::default(),
+            changed_files: Vec::new(),
+        });
     }
 
     pub fn emit_command_session_attached(&self, session_id: u64, pid: Option<u32>) {

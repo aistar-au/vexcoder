@@ -204,7 +204,7 @@ impl LocalApiMode {
     }
 
     fn end_pulse(shared: &mut LocalApiTaskShared, end: &UiUpdate) {
-        let envelopes = shared.normalizer.normalize_ui_update(end, None);
+        let envelopes = shared.normalizer.wrap_update(end);
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = None;
         shared.pending_approvals.clear();
@@ -244,40 +244,13 @@ impl RuntimeMode for LocalApiMode {
     fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         match update {
-            UiUpdate::TranscriptLine(line) => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::TranscriptLine(line), None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamDelta(text) => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamDelta(text), None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockStart { index, block } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockStart { index, block }, None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockDelta { index, delta }, None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockComplete { index } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockComplete { index }, None);
+            UiUpdate::Signal(_) => {
+                let envelopes = shared.normalizer.wrap_update(&update);
                 Self::emit_envelopes(&mut shared, envelopes);
             }
             UiUpdate::ToolApprovalRequest(request) => {
                 Self::request_approval(&mut shared, request);
             }
-            UiUpdate::Signal(_) | UiUpdate::ServerMetadata(_) => {}
             end @ UiUpdate::PulseComplete { .. } => {
                 shared.turn_completion_pending = Some(end);
                 Self::complete_turn_if_idle(&mut shared);
@@ -286,14 +259,11 @@ impl RuntimeMode for LocalApiMode {
             UiUpdate::CommandSessionStarted { session_id, .. } => {
                 shared.active_command_sessions.insert(session_id);
             }
-            UiUpdate::CommandSessionAttached { .. }
-            | UiUpdate::ToolCallArgumentsUpdated { .. }
-            | UiUpdate::EditLoopComplete { .. }
-            | UiUpdate::ContextCompacted { .. } => {}
             UiUpdate::CommandSessionFinished { session_id } => {
                 shared.active_command_sessions.remove(&session_id);
                 Self::complete_turn_if_idle(&mut shared);
             }
+            _ => {}
         }
     }
 
@@ -335,8 +305,51 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     fn ended(outcome: PulseOutcome) -> UiUpdate {
-        let tokens = Default::default();
-        UiUpdate::PulseComplete { outcome, tokens }
+        UiUpdate::PulseComplete {
+            outcome,
+            tokens: Default::default(),
+            changed_files: Vec::new(),
+        }
+    }
+
+    /// What the conversation sends for one call, up to the end of its block.
+    fn one_call(input: serde_json::Value, fragment: &str) -> Vec<UiUpdate> {
+        let id = String::from("tx_1");
+        let name = String::from("read_file");
+        let status = crate::state::ToolStatus::Pending;
+        let block = StreamBlock::ToolCall {
+            id: id.clone(),
+            name: name.clone(),
+            input: input.clone(),
+            status: status.clone(),
+        };
+        let mut signals = vec![
+            RuntimeSignal::TranscriptBlockStart { index: 0, block },
+            RuntimeSignal::ToolCallStarted {
+                tool_call_id: id.clone(),
+                tool_name: name.clone(),
+                arguments: input,
+                status: status.clone(),
+                started_at: String::new(),
+            },
+        ];
+        if !fragment.is_empty() {
+            signals.push(RuntimeSignal::TranscriptBlockDelta {
+                index: 0,
+                delta: fragment.into(),
+            });
+            signals.push(RuntimeSignal::ToolCallArgumentsDelta {
+                tool_call_id: id,
+                tool_name: Some(name),
+                delta: fragment.into(),
+                status,
+                arguments: serde_json::from_str(fragment).ok(),
+                invalid_json: false,
+            });
+        }
+        signals.push(RuntimeSignal::TranscriptBlockComplete { index: 0 });
+        let updates = signals.into_iter().map(Box::new).map(UiUpdate::Signal);
+        updates.collect()
     }
 
     #[tokio::test]
@@ -496,7 +509,16 @@ mod tests {
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
 
         mode.on_user_input("review src/local_api.rs".to_string(), &mut ctx);
-        mode.on_model_update(UiUpdate::StreamDelta("working".to_string()), &mut ctx);
+        let content = String::new();
+        let delta = "working".to_string();
+        let block = StreamBlock::FinalText { content };
+        for signal in [
+            RuntimeSignal::TranscriptBlockStart { index: 0, block },
+            RuntimeSignal::TranscriptBlockDelta { index: 0, delta },
+            RuntimeSignal::TranscriptBlockComplete { index: 0 },
+        ] {
+            mode.on_model_update(UiUpdate::Signal(signal.into()), &mut ctx);
+        }
         mode.on_model_update(ended(PulseOutcome::Completed), &mut ctx);
 
         let envelopes = [
@@ -561,29 +583,14 @@ mod tests {
         let _: RuntimeEnvelope = serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
         mode.on_model_update(
-            UiUpdate::TranscriptLine("[edit loop: running validation]".to_string()),
+            UiUpdate::Signal(Box::new(RuntimeSignal::TranscriptLine {
+                line: "[edit loop: running validation]".to_string(),
+            })),
             &mut ctx,
         );
-        mode.on_model_update(
-            UiUpdate::StreamBlockStart {
-                index: 0,
-                block: StreamBlock::ToolCall {
-                    id: "provider-call-1".to_string(),
-                    name: "read_file".to_string(),
-                    input: json!({}),
-                    status: crate::state::ToolStatus::Pending,
-                },
-            },
-            &mut ctx,
-        );
-        mode.on_model_update(
-            UiUpdate::StreamBlockDelta {
-                index: 0,
-                delta: "{\"path\":\"src/local_api.rs\"}".to_string(),
-            },
-            &mut ctx,
-        );
-        mode.on_model_update(UiUpdate::StreamBlockComplete { index: 0 }, &mut ctx);
+        for update in one_call(json!({}), r#"{"path":"src/local_api.rs"}"#) {
+            mode.on_model_update(update, &mut ctx);
+        }
 
         let transcript_line: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
@@ -686,19 +693,9 @@ mod tests {
         mode.on_user_input("review src/local_api.rs".to_string(), &mut ctx);
         let _: RuntimeEnvelope = serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
-        mode.on_model_update(
-            UiUpdate::StreamBlockStart {
-                index: 0,
-                block: StreamBlock::ToolCall {
-                    id: "provider-call-1".to_string(),
-                    name: "read_file".to_string(),
-                    input: json!({"path":"src/local_api.rs"}),
-                    status: crate::state::ToolStatus::Pending,
-                },
-            },
-            &mut ctx,
-        );
-        mode.on_model_update(UiUpdate::StreamBlockComplete { index: 0 }, &mut ctx);
+        for update in one_call(json!({"path":"src/local_api.rs"}), "") {
+            mode.on_model_update(update, &mut ctx);
+        }
 
         let transcript_block_start: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();

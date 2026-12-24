@@ -20,7 +20,7 @@ use crate::local_api::{
     ActiveTask, FrontendCommand, LocalApiMode, LocalApiState, LocalApiTaskShared,
 };
 use crate::privacy::{PrivacyStatement, privacy_statement};
-use crate::runtime::json_handoff::{PulseEndContext, RuntimeRequest, RuntimeSignal};
+use crate::runtime::json_handoff::{RuntimeRequest, RuntimeSignal};
 use crate::server::{
     SSE_CACHE_CONTROL_HEADER, SSE_PROXY_BUFFERING_DISABLED, SSE_PROXY_BUFFERING_HEADER,
 };
@@ -470,8 +470,7 @@ fn spawn_local_api_task(
             let envelopes = shared.normalizer.emit_error(
                 "local_api_server".to_string(),
                 error.to_string(),
-                false,
-                PulseEndContext::default(),
+                Vec::new(),
             );
             shared.quit.store(true, Ordering::SeqCst);
             LocalApiMode::emit_envelopes(&mut shared, envelopes);

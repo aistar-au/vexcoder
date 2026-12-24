@@ -8,7 +8,7 @@ use crate::types::StreamChunkMetadata;
 use crate::usage::PulseTokens;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 mod derived;
@@ -19,8 +19,6 @@ pub use self::derived::approval_request_signal;
 use self::protocol_ingress::ProtocolIngressState;
 pub(crate) use self::protocol_ingress::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
 use self::tool_calls::PendingToolCall;
-
-const SYNTHETIC_FINAL_TEXT_BLOCK_START: usize = 1_000_000;
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[schemars(deny_unknown_fields)]
@@ -297,12 +295,6 @@ impl From<PulseTokens> for TokenUsageEnvelope {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct PulseEndContext {
-    pub usage: Option<TokenUsageEnvelope>,
-    pub changed_files: Vec<String>,
-}
-
 pub type ToolCallId = String;
 
 pub struct RuntimeEnvelopeNormalizer {
@@ -312,9 +304,8 @@ pub struct RuntimeEnvelopeNormalizer {
     pending_tool_calls: IndexMap<String, PendingToolCall>,
     streaming_tool_call_blocks: BTreeMap<usize, ToolCallId>,
     block_sources: HashMap<usize, RuntimeEnvelopeSource>,
-    turn_changed_files: BTreeSet<String>,
-    open_final_text_block: Option<usize>,
-    next_synthetic_block_index: usize,
+    /// The event that started each open call.
+    call_frames: HashMap<ToolCallId, String>,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
     protocol_ingress: ProtocolIngressState,
 }
@@ -343,9 +334,7 @@ impl RuntimeEnvelopeNormalizer {
             pending_tool_calls: IndexMap::new(),
             streaming_tool_call_blocks: BTreeMap::new(),
             block_sources: HashMap::new(),
-            turn_changed_files: BTreeSet::new(),
-            open_final_text_block: None,
-            next_synthetic_block_index: SYNTHETIC_FINAL_TEXT_BLOCK_START,
+            call_frames: HashMap::new(),
             delta_accumulator,
             protocol_ingress: ProtocolIngressState::default(),
         }
@@ -357,12 +346,10 @@ impl RuntimeEnvelopeNormalizer {
         self.pending_tool_calls.clear();
         self.streaming_tool_call_blocks.clear();
         self.block_sources.clear();
-        self.turn_changed_files.clear();
-        self.open_final_text_block = None;
-        self.next_synthetic_block_index = SYNTHETIC_FINAL_TEXT_BLOCK_START;
+        self.call_frames.clear();
         self.protocol_ingress = ProtocolIngressState::default();
 
-        self.next_envelope(RuntimeSignal::PulseStart { input })
+        self.emit_signal(RuntimeSignal::PulseStart { input })
     }
 
     fn provider_annotation(
@@ -425,279 +412,142 @@ impl RuntimeEnvelopeNormalizer {
         self.record_tool_result(id, evidence.projection(), failed, Some(Box::new(evidence)))
     }
 
-    pub fn normalize_stream_block(&mut self, block: &StreamBlock) -> Vec<RuntimeEnvelope> {
-        match block {
-            StreamBlock::ToolCall {
-                id, name, input, ..
-            } => vec![self.record_tool_call(id.clone(), name.clone(), input.clone())],
-            StreamBlock::ToolResult {
-                evidence,
-                tool_call_id,
-                output,
-                is_error,
-            } => vec![self.record_tool_result(
-                tool_call_id,
-                output.clone(),
-                *is_error,
-                evidence.clone(),
-            )],
-            StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. } => Vec::new(),
+    /// Opens a block of an answer. Its call, if it is one, starts with it.
+    fn open_block(&mut self, index: usize, block: StreamBlock) -> Vec<RuntimeEnvelope> {
+        let start = block.clone();
+        let mut envelopes = vec![self.emit_signal(RuntimeSignal::TranscriptBlockStart {
+            index,
+            block: start,
+        })];
+        if let StreamBlock::ToolCall {
+            id, name, input, ..
+        } = block
+        {
+            envelopes.push(self.record_tool_call(index, id, name, input));
         }
+        envelopes
     }
 
-    pub fn normalize_ui_update(
-        &mut self,
-        update: &UiUpdate,
-        turn_end: Option<PulseEndContext>,
-    ) -> Vec<RuntimeEnvelope> {
-        match update {
-            UiUpdate::TranscriptLine(line) => {
-                let mut envelopes = self.close_open_final_text_block();
-                envelopes
-                    .push(self.next_envelope(RuntimeSignal::TranscriptLine { line: line.clone() }));
-                envelopes
+    fn add_to_block(&mut self, index: usize, delta: String) -> Vec<RuntimeEnvelope> {
+        if let Some(runtime_id) = self.streaming_tool_call_blocks.get(&index).cloned() {
+            return self.record_argument_fragment(index, &runtime_id, delta);
+        }
+        vec![self.emit_signal(RuntimeSignal::TranscriptBlockDelta { index, delta })]
+    }
+
+    fn close_block(&mut self, index: usize) -> Vec<RuntimeEnvelope> {
+        let call = self.streaming_tool_call_blocks.remove(&index);
+        let mut envelopes = call
+            .map(|runtime_id| self.close_tool_arguments(&runtime_id))
+            .unwrap_or_default();
+        envelopes.push(self.emit_signal(RuntimeSignal::TranscriptBlockComplete { index }));
+        envelopes
+    }
+
+    /// Numbers and wraps what the runtime sent. The signals stay as they are.
+    pub fn wrap_update(&mut self, update: &UiUpdate) -> Vec<RuntimeEnvelope> {
+        let signal = match update {
+            // The local API does not show what the server says about itself.
+            UiUpdate::Signal(signal)
+                if matches!(**signal, RuntimeSignal::ServerMetadata { .. }) =>
+            {
+                return Vec::new();
             }
-            UiUpdate::StreamDelta(text) => {
-                let (index, block_start) = self.ensure_open_final_text_block();
-                let mut envelopes = block_start.into_iter().collect::<Vec<_>>();
-                envelopes.push(self.block_delta(index, text));
-                envelopes
-            }
-            UiUpdate::StreamBlockStart { index, block } => {
-                let mut envelopes = self.close_open_final_text_block();
-                let source = source_for_stream_block(block);
-                self.block_sources.insert(*index, source.clone());
-                envelopes.push(self.next_envelope_with_source(
-                    RuntimeSignal::TranscriptBlockStart {
-                        index: *index,
-                        block: block.clone(),
-                    },
-                    None,
-                    None,
-                    Some(source),
-                ));
-                envelopes.extend(
-                    self.update_pending_tool_call(block)
-                        .unwrap_or_else(|| self.normalize_stream_block(block)),
-                );
-                if let StreamBlock::ToolCall { id, .. } = block
-                    && let Some(pending) = self.pending_tool_calls.get(id)
-                {
-                    self.streaming_tool_call_blocks
-                        .insert(*index, pending.runtime_id.clone());
-                }
-                envelopes
-            }
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                if let Some(runtime_id) = self.streaming_tool_call_blocks.get(index).cloned() {
-                    return self.record_argument_fragment(*index, &runtime_id, delta);
-                }
-                vec![self.block_delta(*index, delta)]
-            }
-            UiUpdate::StreamBlockComplete { index } => {
-                let call = self.streaming_tool_call_blocks.remove(index);
-                let mut envelopes = call
-                    .map(|runtime_id| self.close_tool_arguments(&runtime_id))
-                    .unwrap_or_default();
-                let source = self.block_sources.remove(index);
-                envelopes.push(self.next_envelope_with_source(
-                    RuntimeSignal::TranscriptBlockComplete { index: *index },
-                    None,
-                    None,
-                    source,
-                ));
-                envelopes
-            }
-            UiUpdate::PulseComplete { outcome, tokens } => {
-                let status = match outcome {
+            UiUpdate::Signal(signal) => (**signal).clone(),
+            UiUpdate::ToolApprovalRequest(request) => approval_request_signal(request),
+            UiUpdate::PulseComplete {
+                outcome,
+                tokens,
+                changed_files,
+            } => RuntimeSignal::PulseEnd {
+                status: match outcome {
                     PulseOutcome::Cancelled => "cancelled",
                     PulseOutcome::Failed { .. } => "failed",
                     PulseOutcome::Completed | PulseOutcome::MaxTurnsReached => "completed",
-                };
-                let turn_end = turn_end.unwrap_or_else(|| PulseEndContext {
-                    usage: (!tokens.is_zero()).then(|| (*tokens).into()),
-                    changed_files: Vec::new(),
-                });
-                self.finish_turn_with_status(status, turn_end)
+                }
+                .to_string(),
+                usage: (!tokens.is_zero()).then(|| (*tokens).into()),
+                changed_files: changed_files.clone(),
+            },
+            UiUpdate::Error(error) => {
+                let error = error.clone();
+                return self.emit_error(error.code, error.message, error.changed_files);
             }
-            UiUpdate::Error(error) => self.emit_error(
-                error.code.clone(),
-                error.message.clone(),
-                false,
-                turn_end.unwrap_or_default(),
-            ),
-            UiUpdate::ToolApprovalRequest(request) => {
-                let mut envelopes = self.close_open_final_text_block();
-                envelopes.push(self.next_envelope(approval_request_signal(request)));
-                envelopes
-            }
-            UiUpdate::ServerMetadata(metadata) => {
-                vec![self.next_envelope(RuntimeSignal::ServerMetadata {
-                    metadata: Box::new((**metadata).clone()),
-                })]
-            }
-            UiUpdate::Signal(_)
-            | UiUpdate::CommandSessionStarted { .. }
-            | UiUpdate::CommandSessionAttached { .. }
-            | UiUpdate::CommandSessionFinished { .. }
-            | UiUpdate::ToolCallArgumentsUpdated { .. }
-            | UiUpdate::EditLoopComplete { .. }
-            | UiUpdate::ContextCompacted { .. } => Vec::new(),
-        }
+            _ => return Vec::new(),
+        };
+        vec![self.emit_signal(signal)]
     }
 
     pub fn normalize_runtime_request(&mut self, request: &RuntimeRequest) -> Vec<RuntimeEnvelope> {
         approval_resolution_signal(request)
-            .map(|signal| {
-                vec![self.next_envelope_with_context(
-                    signal,
-                    Some(request.request_id().to_string()),
-                    None,
-                )]
-            })
+            .map(|signal| vec![self.next_envelope(signal, Some(request.request_id().to_string()))])
             .unwrap_or_default()
     }
 
+    /// The end of a pulse that failed.
     pub fn emit_error(
         &mut self,
         code: String,
         message: String,
-        recoverable: bool,
-        turn_end: PulseEndContext,
+        changed_files: Vec<String>,
     ) -> Vec<RuntimeEnvelope> {
-        let mut envelopes = self.close_open_final_text_block();
-        envelopes.push(self.next_envelope(RuntimeSignal::Error {
+        let failed = RuntimeSignal::Error {
             code,
             message,
-            recoverable,
-        }));
-
-        if !recoverable {
-            let changed_files = self.resolve_changed_files(turn_end.changed_files);
-            envelopes.extend(self.drop_pending_calls());
-            envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
-                status: "failed".to_string(),
-                usage: turn_end.usage,
-                changed_files,
-            }));
-        }
-
-        envelopes
+            recoverable: false,
+        };
+        let end = RuntimeSignal::PulseEnd {
+            status: "failed".to_string(),
+            usage: None,
+            changed_files,
+        };
+        vec![self.emit_signal(failed), self.emit_signal(end)]
     }
 
     pub fn emit_signal(&mut self, signal: RuntimeSignal) -> RuntimeEnvelope {
-        self.next_envelope(signal)
+        self.next_envelope(signal, None)
     }
 
-    fn complete_turn(&mut self, turn_end: PulseEndContext) -> Vec<RuntimeEnvelope> {
-        self.finish_turn_with_status("completed", turn_end)
-    }
-
-    fn finish_turn_with_status(
-        &mut self,
-        status: &str,
-        turn_end: PulseEndContext,
-    ) -> Vec<RuntimeEnvelope> {
-        let changed_files = self.resolve_changed_files(turn_end.changed_files);
-        let mut envelopes = self.close_open_final_text_block();
-        envelopes.extend(self.drop_pending_calls());
-        envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
-            status: status.to_string(),
-            usage: turn_end.usage,
-            changed_files,
-        }));
-        envelopes
-    }
-
-    fn block_delta(&mut self, index: usize, delta: &str) -> RuntimeEnvelope {
-        self.next_envelope_with_source(
-            RuntimeSignal::TranscriptBlockDelta {
-                index,
-                delta: delta.to_string(),
-            },
-            None,
-            None,
-            self.block_sources.get(&index).cloned(),
-        )
-    }
-
-    fn ensure_open_final_text_block(&mut self) -> (usize, Option<RuntimeEnvelope>) {
-        if let Some(index) = self.open_final_text_block {
-            return (index, None);
-        }
-
-        let index = self.next_synthetic_block_index;
-        self.next_synthetic_block_index = self.next_synthetic_block_index.saturating_add(1);
-        self.open_final_text_block = Some(index);
-        self.block_sources
-            .insert(index, RuntimeEnvelopeSource::Model);
-
-        (
-            index,
-            Some(self.next_envelope_with_source(
-                RuntimeSignal::TranscriptBlockStart {
-                    index,
-                    block: StreamBlock::FinalText {
-                        content: String::new(),
-                    },
-                },
-                None,
-                None,
-                Some(RuntimeEnvelopeSource::Model),
-            )),
-        )
-    }
-
-    fn close_open_final_text_block(&mut self) -> Vec<RuntimeEnvelope> {
-        let Some(index) = self.open_final_text_block.take() else {
-            return Vec::new();
-        };
-
-        let source = self.block_sources.remove(&index);
-
-        vec![self.next_envelope_with_source(
-            RuntimeSignal::TranscriptBlockComplete { index },
-            None,
-            None,
-            source,
-        )]
-    }
-
-    fn next_envelope(&mut self, signal: RuntimeSignal) -> RuntimeEnvelope {
-        self.next_envelope_with_context(signal, None, None)
-    }
-
-    fn next_envelope_with_context(
+    fn next_envelope(
         &mut self,
         signal: RuntimeSignal,
         request_id: Option<String>,
-        parent_frame_id: Option<String>,
-    ) -> RuntimeEnvelope {
-        self.next_envelope_with_source(signal, request_id, parent_frame_id, None)
-    }
-
-    fn next_envelope_with_source(
-        &mut self,
-        signal: RuntimeSignal,
-        request_id: Option<String>,
-        parent_frame_id: Option<String>,
-        source: Option<RuntimeEnvelopeSource>,
     ) -> RuntimeEnvelope {
         let seq = self.next_seq;
-        let envelope = RuntimeEnvelope {
+        let frame_id = format!("evt:{}:{}:{seq}", self.task_id, self.pulse);
+        let source = self.source_of(&signal);
+        let parent_frame_id = self.follow_call(&signal, &frame_id);
+        self.next_seq = seq.saturating_add(1);
+        RuntimeEnvelope {
             version: 1,
             task_id: self.task_id.clone(),
             pulse: self.pulse,
             seq,
-            frame_id: format!("evt:{}:{}:{seq}", self.task_id, self.pulse),
+            frame_id,
             emitted_at: UtcTimestamp::now().wire_millis(),
-            source: source.unwrap_or_else(|| source_for_signal(&signal)),
+            source,
             request_id,
             parent_frame_id,
             signal,
-        };
-        self.next_seq = seq.saturating_add(1);
-        envelope
+        }
+    }
+
+    /// A block has one source from its start to its end.
+    fn source_of(&mut self, signal: &RuntimeSignal) -> RuntimeEnvelopeSource {
+        let source = source_for_signal(signal);
+        match signal {
+            RuntimeSignal::TranscriptBlockStart { index, .. } => {
+                self.block_sources.insert(*index, source.clone());
+                source
+            }
+            RuntimeSignal::TranscriptBlockDelta { index, .. } => {
+                self.block_sources.get(index).cloned().unwrap_or(source)
+            }
+            RuntimeSignal::TranscriptBlockComplete { index } => {
+                self.block_sources.remove(index).unwrap_or(source)
+            }
+            _ => source,
+        }
     }
 }
 

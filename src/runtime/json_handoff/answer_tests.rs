@@ -127,31 +127,66 @@ fn plan_05_call_identity_in_one_answer() {
 #[test]
 fn plan_05_a_call_keeps_one_identity_until_its_result() {
     let mut normalizer = normalizer();
-    let mut signals = Vec::new();
-    let mut send = |index, block| {
-        let update = UiUpdate::StreamBlockStart { index, block };
-        let out = normalizer.normalize_ui_update(&update, None);
-        signals.extend(out.into_iter().map(|item| item.signal));
+    let input = json!({ "path": "a.txt" });
+    let started = |id: &str| RuntimeSignal::ToolCallStarted {
+        tool_call_id: id.into(),
+        tool_name: "read_file".into(),
+        arguments: json!({}),
+        status: ToolStatus::Pending,
+        started_at: String::new(),
     };
-    let block = |id: &str, input: Value, status| StreamBlock::ToolCall {
-        id: id.into(),
-        name: "read_file".into(),
-        input,
+    let status = |id: &str, status| RuntimeSignal::ToolCallStatusUpdated {
+        tool_call_id: id.into(),
         status,
     };
-    send(1, block(NAMED, json!({}), ToolStatus::Pending));
-    send(2, block(NAMED, json!({}), ToolStatus::Cancelled));
-    send(1, block("tx_1_9a2f", json!({}), ToolStatus::Pending));
-    let input = json!({ "path": "a.txt" });
-    send(5, block("tx_1_9a2f", input.clone(), ToolStatus::Executing));
-    send(5, block("tx_1_9a2f", input.clone(), ToolStatus::Complete));
-    let result = StreamBlock::ToolResult {
-        evidence: None,
-        tool_call_id: "tx_1_9a2f".into(),
-        output: "text".into(),
-        is_error: false,
-    };
-    send(6, result);
+    let sent = [
+        started(NAMED),
+        status(NAMED, ToolStatus::Cancelled),
+        started("tx_1_9a2f"),
+        RuntimeSignal::ToolCallArgumentsDelta {
+            tool_call_id: "tx_1_9a2f".into(),
+            tool_name: None,
+            delta: String::new(),
+            status: ToolStatus::Pending,
+            arguments: Some(input.clone()),
+            invalid_json: false,
+        },
+        status("tx_1_9a2f", ToolStatus::Executing),
+        status("tx_1_9a2f", ToolStatus::Complete),
+        RuntimeSignal::ToolCallCompleted {
+            evidence: None,
+            tool_call_id: "tx_1_9a2f".into(),
+            tool_name: None,
+            status: ToolStatus::Complete,
+            started_at: None,
+            completed_at: String::new(),
+            duration_ms: None,
+            output: "text".into(),
+        },
+    ];
+    let mut envelopes = Vec::new();
+    for signal in sent.clone() {
+        envelopes.extend(normalizer.wrap_update(&UiUpdate::Signal(signal.into())));
+    }
+    let starts = [&envelopes[0], &envelopes[2]].map(|start| Some(start.frame_id.clone()));
+    let parents = envelopes.iter().map(|item| item.parent_frame_id.clone());
+    let [first, second] = starts;
+    let calls = [
+        None,
+        first,
+        None,
+        second.clone(),
+        second.clone(),
+        second.clone(),
+        second,
+    ];
+    assert_eq!(
+        parents.collect::<Vec<_>>(),
+        calls,
+        "each event names its start"
+    );
+    let signals: Vec<_> = envelopes.into_iter().map(|item| item.signal).collect();
+    assert_eq!(signals, sent, "nothing is added or replaced");
 
     let ids: Vec<_> = signals
         .iter()
@@ -205,33 +240,28 @@ fn plan_05_a_provider_never_names_a_call_and_names_do_not_repeat() {
 }
 
 #[test]
-fn plan_05_the_local_api_shows_every_fragment_and_the_arguments_last() {
+fn plan_05_the_ingress_shows_every_fragment_and_the_arguments_last() {
     let mut normalizer = normalizer();
-    let mut signals = |update| -> Vec<RuntimeSignal> {
-        let out = normalizer.normalize_ui_update(&update, None);
-        out.into_iter().map(|item| item.signal).collect()
-    };
     let block = StreamBlock::ToolCall {
         id: NAMED.into(),
         name: "read_file".into(),
         input: json!({}),
         status: ToolStatus::Pending,
     };
-    signals(UiUpdate::StreamBlockStart { index: 0, block });
-    // The runtime passes an empty fragment on when the call closes.
+    let _ = normalizer.open_block(0, block);
     let fragments = ["{\"path\":", "\"a\"}", " ", ""];
     PARSED_ARGUMENT_BYTES.set(0);
     let mut out = Vec::new();
     for delta in fragments.map(String::from) {
-        out.extend(signals(UiUpdate::StreamBlockDelta { index: 0, delta }));
+        out.extend(normalizer.add_to_block(0, delta));
     }
     assert_eq!(PARSED_ARGUMENT_BYTES.get(), 0, "parsed before the close");
-    out.extend(signals(UiUpdate::StreamBlockComplete { index: 0 }));
+    out.extend(normalizer.close_block(0));
     assert_eq!(PARSED_ARGUMENT_BYTES.get(), 13, "parsed once");
 
     let (mut text, mut shown) = (Vec::new(), Vec::new());
-    for signal in out {
-        match signal {
+    for item in out {
+        match item.signal {
             RuntimeSignal::TranscriptBlockDelta { delta, .. } => text.push(delta),
             RuntimeSignal::ToolCallArgumentsDelta {
                 delta, arguments, ..
@@ -240,7 +270,7 @@ fn plan_05_the_local_api_shows_every_fragment_and_the_arguments_last() {
         }
     }
     assert_eq!(text, fragments[..3]);
-    let values = [None, None, Some(json!({ "path": "a" }))];
+    let values = [None, None, None, Some(json!({ "path": "a" }))];
     let expected: Vec<_> = fragments
         .map(String::from)
         .into_iter()

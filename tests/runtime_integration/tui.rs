@@ -44,7 +44,7 @@ impl RuntimeMode for Recorder {
     fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         {
             let mut log = self.log.lock().unwrap();
-            let envelopes = log.normalizer.normalize_ui_update(&update, None);
+            let envelopes = log.normalizer.wrap_update(&update);
             log.envelopes.extend(envelopes);
         }
         RuntimeMode::on_model_update(&mut self.tui, update, ctx);

@@ -45,7 +45,7 @@ async fn the_same_document(answers: Vec<Vec<String>>) -> Result<Vec<RuntimeSigna
         // Only shown: a text of the runtime itself is not in the document of the conversation.
         if let RuntimeSignal::TranscriptBlockStart { index, .. }
         | RuntimeSignal::TranscriptBlockDelta { index, .. } = signal
-            && index == OWN_TEXT_INDEX
+            && index >= OWN_TEXT_INDEX
         {
             continue;
         }
@@ -105,5 +105,38 @@ async fn a_cut_answer_makes_the_same_document() -> Result<()> {
     ] {
         the_same_document(vec![answer]).await?;
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn plan_05_the_local_api_shows_every_fragment_and_the_arguments_last() -> Result<()> {
+    let fragments = ["{\"path\":", "\"a\"}", " ", ""];
+    let mut answer = call("read_file", fragments[0]);
+    let close = answer.pop().unwrap();
+    for fragment in &fragments[1..] {
+        answer.push(call("read_file", fragment).remove(2));
+    }
+    answer.push(close);
+    let signals = the_same_document(vec![ended(answer, "tool_use"), said("Done")]).await?;
+
+    let (mut text, mut shown) = (Vec::new(), Vec::new());
+    for signal in signals {
+        match signal {
+            RuntimeSignal::TranscriptBlockComplete { .. } => break,
+            RuntimeSignal::TranscriptBlockDelta { delta, .. } => text.push(delta),
+            RuntimeSignal::ToolCallArgumentsDelta {
+                delta, arguments, ..
+            } => shown.push((delta, arguments)),
+            _ => {}
+        }
+    }
+    assert_eq!(text, fragments[..3]);
+    let values = [None, None, Some(json!({ "path": "a" }))];
+    let expected: Vec<_> = fragments
+        .map(String::from)
+        .into_iter()
+        .zip(values)
+        .collect();
+    assert_eq!(shown, expected);
     Ok(())
 }

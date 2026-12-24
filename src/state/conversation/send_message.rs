@@ -19,6 +19,31 @@ use futures::StreamExt;
 use std::collections::{HashMap, HashSet, VecDeque};
 use tokio::sync::mpsc;
 
+/// Holds one fragment of each call back, so the last one goes out together with the arguments.
+fn next_fragment(
+    mut signal: RuntimeSignal,
+    held: &mut HashMap<String, RuntimeSignal>,
+) -> Option<RuntimeSignal> {
+    if let RuntimeSignal::ToolCallArgumentsDelta {
+        tool_call_id,
+        delta,
+        arguments,
+        invalid_json,
+        ..
+    } = &mut signal
+    {
+        let id = tool_call_id.clone();
+        if arguments.is_none() && !*invalid_json {
+            return held.insert(id, signal);
+        }
+        // The event with the arguments has no text of its own.
+        if let Some(RuntimeSignal::ToolCallArgumentsDelta { delta: last, .. }) = held.remove(&id) {
+            *delta = last;
+        }
+    }
+    Some(signal)
+}
+
 impl ConversationManager {
     pub async fn send_message_with_policy(
         &mut self,
@@ -28,6 +53,7 @@ impl ConversationManager {
         shared_prefix_context: Option<String>,
     ) -> Result<String> {
         self.last_turn_tokens = PulseTokens::default();
+        self.own_texts = 0;
         clear_pulse_ledger();
         let original_user_input = content.clone();
         self.ensure_task_doc();
@@ -40,7 +66,7 @@ impl ConversationManager {
                 content: Content::Text(response.clone()),
                 cache_hint: None,
             });
-            say(&response, stream_delta_tx);
+            self.say(&response, stream_delta_tx);
             self.finish_turn_doc(PulseOutcome::Completed, PulseTokens::default());
             return Ok(response);
         }
@@ -167,6 +193,7 @@ impl ConversationManager {
             let mut limit_reached = false;
             let mut stream_error = None;
             let mut saw_native_tool_call_block = false;
+            let mut held_fragments = HashMap::new();
             while let Some(signal_outcome) = stream.next().await {
                 let signal = match signal_outcome {
                     Ok(envelope) => envelope.signal,
@@ -208,6 +235,16 @@ impl ConversationManager {
                         assistant_text.push_str(&appended);
                     }
                     RuntimeSignal::TranscriptBlockComplete { index } => {
+                        // A text that was too large closes without its arguments.
+                        let call = block_tool_call_ids.get(&index);
+                        if let Some(mut last) = call.and_then(|id| held_fragments.remove(id)) {
+                            if let RuntimeSignal::ToolCallArgumentsDelta { invalid_json, .. } =
+                                &mut last
+                            {
+                                *invalid_json = true;
+                            }
+                            self.publish(last, stream_delta_tx);
+                        }
                         self.publish(signal, stream_delta_tx);
                         emit_stream_update(
                             stream_delta_tx,
@@ -220,7 +257,7 @@ impl ConversationManager {
                     | RuntimeSignal::ApprovalResolved { .. }
                     | RuntimeSignal::ValidationResult { .. }
                     | RuntimeSignal::MaxTurnsReached { .. } => {
-                        self.apply_doc_delta(signal);
+                        self.publish(signal, stream_delta_tx);
                     }
                     RuntimeSignal::ToolCallStarted {
                         tool_call_id,
@@ -315,7 +352,9 @@ impl ConversationManager {
                                 },
                             );
                         }
-                        self.publish(signal, stream_delta_tx);
+                        if let Some(signal) = next_fragment(signal, &mut held_fragments) {
+                            self.publish(signal, stream_delta_tx);
+                        }
                     }
                     RuntimeSignal::ToolCallCompleted {
                         evidence,
@@ -380,7 +419,7 @@ impl ConversationManager {
                             || code != "incomplete_tool_arguments"
                             || broken_calls.is_empty();
                         let message = format!("stream error ({code}): {message}");
-                        stream_error.get_or_insert(PulseError { code, message });
+                        stream_error.get_or_insert(PulseError::new(&code, message));
                     }
                 }
             }
@@ -681,7 +720,7 @@ impl ConversationManager {
                                 },
                                 stream_delta_tx,
                             );
-                            say(&refusal, stream_delta_tx);
+                            self.say(&refusal, stream_delta_tx);
                             emit_tool_error(
                                 &name,
                                 &refusal,
@@ -728,7 +767,7 @@ impl ConversationManager {
                                 },
                                 stream_delta_tx,
                             );
-                            say(&denial, stream_delta_tx);
+                            self.say(&denial, stream_delta_tx);
                             emit_tool_error(
                                 &name,
                                 &denial,
