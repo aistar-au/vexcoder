@@ -9,7 +9,6 @@ fn test_emit_tool_error_text_protocol_clips_rendered_payload_once() {
     let mut text_protocol_tool_results = Vec::new();
 
     emit_tool_error(
-        None,
         "read_file",
         clarification,
         "toolu_error_01".to_string(),

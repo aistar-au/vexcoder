@@ -40,7 +40,7 @@ impl ConversationManager {
                 content: Content::Text(response.clone()),
                 cache_hint: None,
             });
-            emit_text_update(stream_delta_tx, response.clone());
+            say(&response, stream_delta_tx);
             self.finish_turn_doc(PulseOutcome::Completed, PulseTokens::default());
             return Ok(response);
         }
@@ -98,6 +98,8 @@ impl ConversationManager {
                         max_tool_rounds,
                     );
                     if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
+                        let line = guard_line.to_string();
+                        self.publish(RuntimeSignal::TranscriptLine { line }, stream_delta_tx);
                         emit_stream_update(
                             stream_delta_tx,
                             ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
@@ -176,7 +178,7 @@ impl ConversationManager {
                 match signal.clone() {
                     RuntimeSignal::PulseStart { .. } => {}
                     RuntimeSignal::TranscriptLine { line } => {
-                        self.apply_doc_delta(signal);
+                        self.publish(signal, stream_delta_tx);
                         emit_stream_update(
                             stream_delta_tx,
                             ConversationStreamUpdate::TranscriptLine(line),
@@ -199,24 +201,18 @@ impl ConversationManager {
                     },
                     RuntimeSignal::TranscriptBlockDelta { index, delta } => {
                         if block_tool_call_ids.contains_key(&index) {
+                            self.publish(signal, stream_delta_tx);
                             continue;
                         }
                         let appended = self.append_text_delta(index, &delta, stream_delta_tx);
                         assistant_text.push_str(&appended);
                     }
                     RuntimeSignal::TranscriptBlockComplete { index } => {
-                        if block_tool_call_ids.contains_key(&index) {
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::BlockComplete { index },
-                            );
-                        } else {
-                            self.apply_doc_delta(signal);
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::BlockComplete { index },
-                            );
-                        }
+                        self.publish(signal, stream_delta_tx);
+                        emit_stream_update(
+                            stream_delta_tx,
+                            ConversationStreamUpdate::BlockComplete { index },
+                        );
                     }
                     RuntimeSignal::TranscriptBlockPhaseUpdated { .. }
                     | RuntimeSignal::ToolCallStatusUpdated { .. }
@@ -272,7 +268,7 @@ impl ConversationManager {
                             input: arguments,
                             metadata: None,
                         };
-                        self.apply_doc_delta(signal);
+                        self.publish(signal, stream_delta_tx);
                     }
                     RuntimeSignal::ToolCallArgumentsDelta {
                         tool_call_id,
@@ -319,7 +315,7 @@ impl ConversationManager {
                                 },
                             );
                         }
-                        self.apply_doc_delta(signal);
+                        self.publish(signal, stream_delta_tx);
                     }
                     RuntimeSignal::ToolCallCompleted {
                         evidence,
@@ -328,7 +324,6 @@ impl ConversationManager {
                         ..
                     } => {
                         completed_tool_call_ids.insert(tool_call_id.clone());
-                        self.apply_doc_delta(signal);
                         self.push_tool_result_block(
                             StreamBlock::ToolResult {
                                 evidence,
@@ -346,7 +341,6 @@ impl ConversationManager {
                         ..
                     } => {
                         completed_tool_call_ids.insert(tool_call_id.clone());
-                        self.apply_doc_delta(signal);
                         self.push_tool_result_block(
                             StreamBlock::ToolResult {
                                 evidence,
@@ -368,7 +362,7 @@ impl ConversationManager {
                         limit_reached |= metadata.finish_reason.as_deref() == Some("length")
                             || metadata.stop_reason.as_deref() == Some("max_tokens");
                         emit_server_metadata_update(Some(metadata.as_ref()), stream_delta_tx);
-                        self.apply_doc_delta(signal);
+                        self.publish(signal, stream_delta_tx);
                     }
                     RuntimeSignal::UsageUpdated { usage } => {
                         stream_usage = Some(usage);
@@ -436,6 +430,7 @@ impl ConversationManager {
                     id, name, input, ..
                 } = block
                 {
+                    let sent = input.clone();
                     let refusal = if broken_calls.contains(id) {
                         // Only the call without its text goes back to the provider.
                         *input = serde_json::json!({});
@@ -461,14 +456,17 @@ impl ConversationManager {
                             arguments: input.clone(),
                         },
                     );
-                    self.apply_doc_delta(RuntimeSignal::ToolCallArgumentsDelta {
-                        tool_call_id: id.clone(),
-                        tool_name: None,
-                        delta: String::new(),
-                        status: ToolStatus::Pending,
-                        arguments: Some(input.clone()),
-                        invalid_json: false,
-                    });
+                    if *input != sent {
+                        let corrected = RuntimeSignal::ToolCallArgumentsDelta {
+                            tool_call_id: id.clone(),
+                            tool_name: Some(name.clone()),
+                            delta: String::new(),
+                            status: ToolStatus::Pending,
+                            arguments: Some(input.clone()),
+                            invalid_json: false,
+                        };
+                        self.publish(corrected, stream_delta_tx);
+                    }
                 }
             }
 
@@ -548,6 +546,8 @@ impl ConversationManager {
                     let msg =
                         render_missing_tool_evidence_guard_message(&assistant_text_for_history);
                     if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
+                        let line = guard_line.to_string();
+                        self.publish(RuntimeSignal::TranscriptLine { line }, stream_delta_tx);
                         emit_stream_update(
                             stream_delta_tx,
                             ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
@@ -681,8 +681,8 @@ impl ConversationManager {
                                 },
                                 stream_delta_tx,
                             );
+                            say(&refusal, stream_delta_tx);
                             emit_tool_error(
-                                stream_delta_tx,
                                 &name,
                                 &refusal,
                                 id,
@@ -728,8 +728,8 @@ impl ConversationManager {
                                 },
                                 stream_delta_tx,
                             );
+                            say(&denial, stream_delta_tx);
                             emit_tool_error(
-                                stream_delta_tx,
                                 &name,
                                 &denial,
                                 id,
@@ -854,7 +854,6 @@ impl ConversationManager {
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit_tool_error(
-    stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     tool_name: &str,
     clarification: &str,
     tool_use_id: String,
@@ -863,7 +862,6 @@ pub(super) fn emit_tool_error(
     tool_result_blocks: &mut Vec<ContentBlock>,
     text_protocol_tool_results: &mut Vec<String>,
 ) {
-    emit_text_update(stream_delta_tx, clarification.to_string());
     if use_structured_round {
         let history_content = truncate_for_history(clarification, max_tool_result_history_chars);
         tool_result_blocks.push(ContentBlock::ToolResult {

@@ -1,4 +1,4 @@
-use crate::runtime::{EditLoop, PulseOutcome, UiUpdate};
+use crate::runtime::{EditLoop, PulseOutcome, RuntimeSignal, UiUpdate};
 use crate::state::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, StreamBlock};
 use crate::types::{Content, ContentBlock};
 use crate::usage::{PulseTokens, SessionTokens, estimate_tokens};
@@ -105,6 +105,7 @@ impl RuntimeContext {
             });
 
             let mut open_text_blocks = std::collections::BTreeSet::new();
+            let mut open_blocks = std::collections::BTreeSet::new();
 
             loop {
                 tokio::select! {
@@ -114,7 +115,7 @@ impl RuntimeContext {
                     }
                     update = delta_rx.recv() => {
                         match update {
-                            Some(update) => forward_conversation_update(update, &mut open_text_blocks, &tx),
+                            Some(update) => forward_conversation_update(update, &mut open_text_blocks, &mut open_blocks, &tx),
                             None => break,
                         }
                     }
@@ -126,7 +127,16 @@ impl RuntimeContext {
             let send_result = send_handle.await;
             if send_result.is_ok() {
                 while let Ok(update) = delta_rx.try_recv() {
-                    forward_conversation_update(update, &mut open_text_blocks, &tx);
+                    forward_conversation_update(
+                        update,
+                        &mut open_text_blocks,
+                        &mut open_blocks,
+                        &tx,
+                    );
+                }
+                for index in open_blocks {
+                    let signal = Box::new(RuntimeSignal::TranscriptBlockComplete { index });
+                    let _ = tx.send(UiUpdate::Signal(signal));
                 }
                 for index in open_text_blocks {
                     let _ = tx.send(UiUpdate::StreamBlockComplete { index });
@@ -236,10 +246,15 @@ impl RuntimeContext {
         });
 
         let mut open_text_blocks = std::collections::BTreeSet::new();
+        let mut open_blocks = std::collections::BTreeSet::new();
         while let Some(update) = delta_rx.recv().await {
-            forward_conversation_update(update, &mut open_text_blocks, &tx);
+            forward_conversation_update(update, &mut open_text_blocks, &mut open_blocks, &tx);
         }
 
+        for index in open_blocks {
+            let signal = Box::new(RuntimeSignal::TranscriptBlockComplete { index });
+            let _ = tx.send(UiUpdate::Signal(signal));
+        }
         for index in open_text_blocks {
             let _ = tx.send(UiUpdate::StreamBlockComplete { index });
         }
@@ -397,6 +412,8 @@ impl RuntimeContext {
     }
 
     pub fn emit_transcript_line(&self, line: String) {
+        let signal = Box::new(RuntimeSignal::TranscriptLine { line: line.clone() });
+        let _ = self.update_tx.send(UiUpdate::Signal(signal));
         let _ = self.update_tx.send(UiUpdate::TranscriptLine(line));
     }
 
@@ -541,9 +558,30 @@ fn estimate_char_count(messages: &[crate::types::ApiMessage]) -> usize {
 fn forward_conversation_update(
     update: ConversationStreamUpdate,
     open_text_blocks: &mut std::collections::BTreeSet<usize>,
+    open_blocks: &mut std::collections::BTreeSet<usize>,
     tx: &mpsc::UnboundedSender<UiUpdate>,
 ) {
     match update {
+        ConversationStreamUpdate::Signal(signal) => {
+            match &*signal {
+                RuntimeSignal::TranscriptBlockStart {
+                    index,
+                    block: StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. },
+                } => {
+                    open_blocks.insert(*index);
+                }
+                RuntimeSignal::TranscriptBlockComplete { index }
+                | RuntimeSignal::TranscriptBlockPhaseUpdated {
+                    index,
+                    streaming: false,
+                    ..
+                } => {
+                    open_blocks.remove(index);
+                }
+                _ => {}
+            }
+            let _ = tx.send(UiUpdate::Signal(signal));
+        }
         ConversationStreamUpdate::Delta(text) => {
             let _ = tx.send(UiUpdate::StreamDelta(text));
         }

@@ -1,4 +1,5 @@
 use super::edit_loop::EditLoopOutcome;
+use super::json_handoff::RuntimeSignal;
 use super::task_document::PulseOutcome;
 use super::validation::ValidationResult;
 use crate::state::{StreamBlock, ToolApprovalRequest};
@@ -55,6 +56,8 @@ pub enum UiUpdate {
     StreamBlockComplete {
         index: usize,
     },
+    /// What the conversation applied to its own task document, or a line of a running command.
+    Signal(Box<RuntimeSignal>),
     ToolApprovalRequest(ToolApprovalRequest),
     ServerMetadata(Box<StreamChunkMetadata>),
     CommandSessionStarted {

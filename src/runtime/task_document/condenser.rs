@@ -99,6 +99,8 @@ impl TaskDocumentCondenser {
             }
             RuntimeSignal::TranscriptBlockStart { index, block } => {
                 if let Some(active) = doc.active_pulse.as_mut() {
+                    // Each answer counts its blocks from zero, so the older block has its text.
+                    Self::update_block_content(active, index, |entry| entry.streaming = false);
                     let (phase, content, collapsed) = match block {
                         StreamBlock::Thinking { content, collapsed } => {
                             (AssistantPhase::Thinking, content, collapsed)
@@ -126,7 +128,9 @@ impl TaskDocumentCondenser {
             RuntimeSignal::TranscriptBlockDelta { index, delta } => {
                 if let Some(active) = doc.active_pulse.as_mut() {
                     Self::update_block_content(active, index, |entry| {
-                        entry.content.push_str(&delta);
+                        if entry.streaming {
+                            entry.content.push_str(&delta);
+                        }
                     });
                     if active.ttft_ms.is_none() {
                         active.ttft_ms = Some(now_millis().saturating_sub(active.started_at_ms));

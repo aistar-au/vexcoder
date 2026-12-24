@@ -54,6 +54,7 @@ impl TuiMode {
 
     pub(super) fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         match update {
+            UiUpdate::Signal(_) => {}
             UiUpdate::TranscriptLine(line) => {
                 let previous_output_len = self.expanded_output_row_count();
                 if self.task_doc.active_pulse.is_some() {

@@ -536,7 +536,8 @@ impl RuntimeEnvelopeNormalizer {
                     metadata: Box::new((**metadata).clone()),
                 })]
             }
-            UiUpdate::CommandSessionStarted { .. }
+            UiUpdate::Signal(_)
+            | UiUpdate::CommandSessionStarted { .. }
             | UiUpdate::CommandSessionAttached { .. }
             | UiUpdate::CommandSessionFinished { .. }
             | UiUpdate::ToolCallArgumentsUpdated { .. }

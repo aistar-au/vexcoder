@@ -301,7 +301,7 @@ impl RuntimeMode for BatchMode {
             return;
         }
         match update {
-            UiUpdate::TranscriptLine(_) => {}
+            UiUpdate::Signal(_) | UiUpdate::TranscriptLine(_) => {}
             UiUpdate::StreamDelta(text) => {
                 self.current_response.push_str(&text);
             }

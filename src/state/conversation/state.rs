@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 #[cfg(test)]
 use std::sync::Mutex;
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 
 #[derive(Debug, Clone)]
 pub struct UndoCheckpoint {
@@ -32,6 +32,7 @@ pub struct UndoCheckpoint {
 }
 
 use super::super::stream_block::StreamBlock;
+use super::streaming::emit_stream_update;
 
 pub enum ConversationStreamUpdate {
     Delta(String),
@@ -51,6 +52,8 @@ pub enum ConversationStreamUpdate {
     BlockComplete {
         index: usize,
     },
+    /// A signal that the conversation applied to its own task document.
+    Signal(Box<RuntimeSignal>),
     ToolApprovalRequest(ToolApprovalRequest),
     TranscriptLine(String),
     ServerMetadata(Box<StreamChunkMetadata>),
@@ -533,6 +536,19 @@ impl ConversationManager {
         } else {
             TaskMutationSummary::default()
         }
+    }
+
+    /// Applies a signal to the task document and sends the same signal to the surface.
+    pub(super) fn publish(
+        &mut self,
+        signal: RuntimeSignal,
+        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) {
+        if updates.is_some() {
+            let signal = Box::new(signal.clone());
+            emit_stream_update(updates, ConversationStreamUpdate::Signal(signal));
+        }
+        self.apply_doc_delta(signal);
     }
 
     pub(super) fn advance_round_start(&mut self) {

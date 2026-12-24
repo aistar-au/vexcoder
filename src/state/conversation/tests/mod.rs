@@ -28,6 +28,7 @@ mod model_switch;
 mod read_file_guard;
 mod refused_tools;
 mod setup;
+mod signals;
 mod streaming;
 mod tool_evidence;
 mod tool_execution;

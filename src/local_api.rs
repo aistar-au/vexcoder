@@ -277,7 +277,7 @@ impl RuntimeMode for LocalApiMode {
             UiUpdate::ToolApprovalRequest(request) => {
                 Self::request_approval(&mut shared, request);
             }
-            UiUpdate::ServerMetadata(_) => {}
+            UiUpdate::Signal(_) | UiUpdate::ServerMetadata(_) => {}
             end @ UiUpdate::PulseComplete { .. } => {
                 shared.turn_completion_pending = Some(end);
                 Self::complete_turn_if_idle(&mut shared);

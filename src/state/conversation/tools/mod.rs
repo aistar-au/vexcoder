@@ -2,6 +2,7 @@ use super::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, Tool
 use crate::api::client::{canonical_tool_name, is_readonly_tool};
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
+use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::{
     CommandRequest, CommandRunner, ConfiguredSandbox, DefaultCommandRunner, SandboxDriver,
     ToolPolicy, format_command_session_cancelled, format_command_session_exit,
@@ -474,9 +475,7 @@ async fn execute_run_command_tool(
         Ok(handle) => handle,
         Err(error) => {
             if let Some(tx) = stream_delta_tx {
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(format!(
-                    "[command session] error: {error}"
-                )));
+                send_line(tx, format!("[command session] error: {error}"));
                 let _ = tx.send(ConversationStreamUpdate::CommandSessionFinished { session_id });
             }
             return Err(error);
@@ -488,9 +487,7 @@ async fn execute_run_command_tool(
             session_id,
             pid: handle.pid(),
         });
-        let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-            format_command_session_started(&command, handle.pid()),
-        ));
+        send_line(tx, format_command_session_started(&command, handle.pid()));
     }
 
     let mut stdout = String::new();
@@ -523,7 +520,7 @@ async fn execute_run_command_tool(
                         }
                         if let Some(tx) = stream_delta_tx {
                             for line in format_command_session_output(chunk) {
-                                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(line));
+                                send_line(tx, line);
                             }
                         }
                     }
@@ -537,26 +534,21 @@ async fn execute_run_command_tool(
     if let Some(tx) = stream_delta_tx {
         match &wait_result {
             Ok(result) if timed_out => {
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(format!(
-                    "[command session] error: timed out after {}s",
-                    tool_timeout.as_secs()
-                )));
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_cancelled(),
-                ));
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_exit(result.exit_code),
-                ));
+                send_line(
+                    tx,
+                    format!(
+                        "[command session] error: timed out after {}s",
+                        tool_timeout.as_secs()
+                    ),
+                );
+                send_line(tx, format_command_session_cancelled());
+                send_line(tx, format_command_session_exit(result.exit_code));
             }
             Ok(result) => {
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_exit(result.exit_code),
-                ));
+                send_line(tx, format_command_session_exit(result.exit_code));
             }
             Err(error) => {
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(format!(
-                    "[command session] error: {error}"
-                )));
+                send_line(tx, format!("[command session] error: {error}"));
             }
         }
         let _ = tx.send(ConversationStreamUpdate::CommandSessionFinished { session_id });
@@ -617,3 +609,10 @@ pub(crate) use self::formatting::*;
 pub(crate) use self::index::*;
 pub(crate) use self::routing::*;
 pub(crate) use self::validation::*;
+
+/// A line of a running command. It is shown, and it is not in the document of the conversation.
+fn send_line(tx: &mpsc::UnboundedSender<ConversationStreamUpdate>, line: String) {
+    let signal = Box::new(RuntimeSignal::TranscriptLine { line: line.clone() });
+    let _ = tx.send(ConversationStreamUpdate::Signal(signal));
+    let _ = tx.send(ConversationStreamUpdate::TranscriptLine(line));
+}

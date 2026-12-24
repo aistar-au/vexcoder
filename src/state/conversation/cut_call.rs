@@ -64,7 +64,8 @@ impl ConversationManager {
             }
         }
         let line = format!("[cut call] {tool} was cut at {limit} tokens and did not run.");
-        self.apply_doc_delta(RuntimeSignal::TranscriptLine { line: line.clone() });
+        let signal = RuntimeSignal::TranscriptLine { line: line.clone() };
+        self.publish(signal, updates);
         emit_stream_update(updates, ConversationStreamUpdate::TranscriptLine(line));
         CutCall { tool, round, limit }
     }

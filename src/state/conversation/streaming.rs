@@ -4,8 +4,11 @@ use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::task_document::{AssistantPhase, PulseEntry};
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::tokio::sync::mpsc;
+use crate::tool_evidence::{Evidence, Source};
 
 const MAX_INLINE_PAD_GAP: usize = 2048;
+/// The block of a text that the runtime says itself. No provider block has this index.
+pub(super) const OWN_TEXT_INDEX: usize = 1_000_000;
 
 impl ConversationManager {
     pub(super) fn emit_stream_block_start_update(
@@ -22,10 +25,12 @@ impl ConversationManager {
                     content: String::new(),
                     collapsed: true,
                 };
-                self.apply_doc_delta(RuntimeSignal::TranscriptBlockStart {
-                    index: pad_index,
-                    block: placeholder.clone(),
-                });
+                let block = placeholder.clone();
+                let index = pad_index;
+                self.publish(
+                    RuntimeSignal::TranscriptBlockStart { index, block },
+                    stream_delta_tx,
+                );
                 self.current_round_stream_block_count += 1;
                 emit_stream_update(
                     stream_delta_tx,
@@ -38,10 +43,36 @@ impl ConversationManager {
         }
 
         self.current_round_stream_block_count = index + 1;
+        self.publish_block(index, block.clone(), stream_delta_tx);
         emit_stream_update(
             stream_delta_tx,
             ConversationStreamUpdate::BlockStart { index, block },
         );
+    }
+
+    /// The text of a block follows its start, so each surface gets it one way only.
+    fn publish_block(
+        &mut self,
+        index: usize,
+        mut block: StreamBlock,
+        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) {
+        let delta = match &mut block {
+            StreamBlock::Thinking { content, .. } | StreamBlock::FinalText { content } => {
+                std::mem::take(content)
+            }
+            _ => String::new(),
+        };
+        self.publish(
+            RuntimeSignal::TranscriptBlockStart { index, block },
+            updates,
+        );
+        if !delta.is_empty() {
+            self.publish(
+                RuntimeSignal::TranscriptBlockDelta { index, delta },
+                updates,
+            );
+        }
     }
 
     pub(super) fn record_tool_call_started_at(
@@ -74,10 +105,12 @@ impl ConversationManager {
         output: String,
         is_error: bool,
         completed_at: UtcTimestamp,
-        evidence: Option<Box<crate::tool_evidence::Evidence>>,
+        evidence: Option<Box<Evidence>>,
     ) -> RuntimeSignal {
         let completed_at_value = completed_at.wire_millis();
         let (started_at, duration_ms) = self.take_tool_call_timing(tool_call_id, completed_at);
+        let evidence = evidence
+            .or_else(|| Some(Evidence::text(Source::Builtin, output.clone(), is_error).into()));
 
         if is_error {
             RuntimeSignal::ToolCallFailed {
@@ -110,45 +143,6 @@ impl ConversationManager {
         block: StreamBlock,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) {
-        let signal = match &block {
-            StreamBlock::Thinking { content, collapsed } => {
-                Some(RuntimeSignal::TranscriptBlockStart {
-                    index,
-                    block: StreamBlock::Thinking {
-                        content: content.clone(),
-                        collapsed: *collapsed,
-                    },
-                })
-            }
-            StreamBlock::FinalText { content } => Some(RuntimeSignal::TranscriptBlockStart {
-                index,
-                block: StreamBlock::FinalText {
-                    content: content.clone(),
-                },
-            }),
-
-            StreamBlock::ToolCall {
-                id,
-                name,
-                input,
-                status,
-            } => {
-                let started_at = UtcTimestamp::now();
-                self.record_tool_call_started_at(id, started_at);
-                Some(RuntimeSignal::ToolCallStarted {
-                    tool_call_id: id.clone(),
-                    tool_name: name.clone(),
-                    arguments: input.clone(),
-                    status: status.clone(),
-                    started_at: started_at.wire_millis(),
-                })
-            }
-            _ => None,
-        };
-        if let Some(sig) = signal {
-            self.apply_doc_delta(sig);
-        }
-
         self.emit_stream_block_start_update(index, block, stream_delta_tx);
     }
 
@@ -201,10 +195,11 @@ impl ConversationManager {
             return String::new();
         }
 
-        self.apply_doc_delta(RuntimeSignal::TranscriptBlockDelta {
+        let signal = RuntimeSignal::TranscriptBlockDelta {
             index,
             delta: delta.clone(),
-        });
+        };
+        self.publish(signal, stream_delta_tx);
 
         emit_stream_update(
             stream_delta_tx,
@@ -254,10 +249,15 @@ impl ConversationManager {
         };
 
         if let Some((index, block)) = emit_info {
-            self.apply_doc_delta(RuntimeSignal::ToolCallStatusUpdated {
-                tool_call_id: tool_call_id.to_string(),
-                status,
-            });
+            self.publish_block(index, block.clone(), stream_delta_tx);
+            let tool_call_id = tool_call_id.to_string();
+            self.publish(
+                RuntimeSignal::ToolCallStatusUpdated {
+                    tool_call_id,
+                    status,
+                },
+                stream_delta_tx,
+            );
             emit_stream_update(
                 stream_delta_tx,
                 ConversationStreamUpdate::BlockStart { index, block },
@@ -270,6 +270,12 @@ impl ConversationManager {
         block: StreamBlock,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) {
+        let entries = self
+            .task_doc
+            .as_ref()
+            .and_then(|doc| doc.active_pulse.as_ref())
+            .map_or(&[][..], |active| &active.entries);
+        let index = entries.len();
         if let StreamBlock::ToolResult {
             ref evidence,
             ref tool_call_id,
@@ -277,21 +283,10 @@ impl ConversationManager {
             is_error,
         } = block
         {
-            let tool_name = self
-                .task_doc
-                .as_ref()
-                .and_then(|d| d.active_pulse.as_ref())
-                .and_then(|a| {
-                    a.entries.iter().rev().find_map(|e| {
-                        if let PulseEntry::ToolCall { id, name, .. } = e
-                            && id == tool_call_id
-                        {
-                            return Some(name.clone());
-                        }
-                        None
-                    })
-                });
-
+            let tool_name = entries.iter().rev().find_map(|entry| match entry {
+                PulseEntry::ToolCall { id, name, .. } if id == tool_call_id => Some(name.clone()),
+                _ => None,
+            });
             let signal = self.tool_result_signal(
                 tool_call_id,
                 tool_name,
@@ -300,15 +295,11 @@ impl ConversationManager {
                 UtcTimestamp::now(),
                 evidence.clone(),
             );
-            self.apply_doc_delta(signal);
+            self.publish_block(index, block.clone(), stream_delta_tx);
+            self.publish(signal, stream_delta_tx);
+            let complete = RuntimeSignal::TranscriptBlockComplete { index };
+            self.publish(complete, stream_delta_tx);
         }
-
-        let index = self
-            .task_doc
-            .as_ref()
-            .and_then(|d| d.active_pulse.as_ref())
-            .map(|a| a.entries.len().saturating_sub(1))
-            .unwrap_or(0);
 
         emit_stream_update(
             stream_delta_tx,
@@ -351,11 +342,12 @@ impl ConversationManager {
         };
 
         for block_index in promotions {
-            self.apply_doc_delta(RuntimeSignal::TranscriptBlockPhaseUpdated {
+            let signal = RuntimeSignal::TranscriptBlockPhaseUpdated {
                 index: block_index,
                 phase: AssistantPhase::Final,
                 streaming: false,
-            });
+            };
+            self.publish(signal, stream_delta_tx);
 
             emit_stream_update(
                 stream_delta_tx,
@@ -379,9 +371,19 @@ pub(super) fn emit_stream_update(
     }
 }
 
-pub(super) fn emit_text_update(
-    stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
-    text: String,
-) {
-    emit_stream_update(stream_delta_tx, ConversationStreamUpdate::Delta(text));
+/// Shows a text that the runtime says itself. It is not in the document of the conversation,
+/// whose length numbers the blocks.
+pub(super) fn say(text: &str, updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>) {
+    let index = OWN_TEXT_INDEX;
+    let content = String::new();
+    let delta = text.to_string();
+    let block = StreamBlock::FinalText { content };
+    for signal in [
+        RuntimeSignal::TranscriptBlockStart { index, block },
+        RuntimeSignal::TranscriptBlockDelta { index, delta },
+        RuntimeSignal::TranscriptBlockComplete { index },
+    ] {
+        emit_stream_update(updates, ConversationStreamUpdate::Signal(signal.into()));
+    }
+    emit_stream_update(updates, ConversationStreamUpdate::Delta(text.into()));
 }
