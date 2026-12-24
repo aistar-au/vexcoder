@@ -42,3 +42,4 @@
 {"scene":"correct","protocol":"messages","seed":4,"recorder_exit":0,"seconds":661,"peak_mib":13499,"private_mib":955,"disk_read_mib":4163,"load_before":4.01}
 {"scene":"correct","protocol":"chat","seed":5,"recorder_exit":0,"seconds":548,"peak_mib":13522,"private_mib":954,"disk_read_mib":4576,"load_before":4.00}
 {"scene":"correct","protocol":"messages","seed":5,"recorder_exit":0,"seconds":523,"peak_mib":13501,"private_mib":955,"disk_read_mib":5305,"load_before":4.08}
+{"scene":"same","protocol":"chat","seed":5,"recorder_exit":0,"seconds":301,"peak_mib":13438,"private_mib":951,"disk_read_mib":1908,"load_before":4.13}

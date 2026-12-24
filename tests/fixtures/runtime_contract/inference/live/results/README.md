@@ -87,3 +87,7 @@ Requests are compared after the random ids of the calls are replaced by their or
 - In the two exact pairs only the limit is different, so the limit decided the result.
 - survey messages 3 passes because it reads again. Rounds 11 to 17 repeat calls whose results had been removed from the prompt. More rounds do not change that removal.
 - The runs of fix chat 3 part at request 7. The test output says `Ran 12 tests in 0.003s` in one and `0.002s` in the other. The same seed, program and path do not give the same run once a test duration is in the prompt. A single result of fix or correct carries that chance.
+
+## `3d71415`, same chat 5: judge corrected later
+
+The verdict in `3d71415-machine-3/check.txt` is that of the original judge: FAIL, "the model was shown what its answer rests on". The record shows a run that did the task: the four commands ran once each in order, `marks.txt` has the four lines, and the answer names them in order. The model read the file with `cat marks.txt`. The judge looks for the lines with the line numbers of `read_file` only. The whole output was in the last request. The judge will be corrected, and both verdicts will stay here.
