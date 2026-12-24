@@ -550,7 +550,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 539 | `src/state/conversation/tests/call_records.rs` | 142 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/call_records.rs> |
 | 540 | `tests/fixtures/runtime_contract/ingress/results-p05d.txt` | 119 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/results-p05d.txt> |
 | 541 | `src/state/conversation/cut_call.rs` | 93 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/cut_call.rs> |
-| 542 | `tests/fixtures/runtime_contract/ingress/cut_call.py` | 100 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/cut_call.py> |
+| 542 | `tests/fixtures/runtime_contract/ingress/cut_call.py` | 130 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/cut_call.py> |
 | 543 | `tests/fixtures/runtime_contract/ingress/results-d4.txt` | 180 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/results-d4.txt> |
 | 544 | `docs/src/macos-16gb.md` | 159 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/macos-16gb.md> |
 | 545 | `tests/fixtures/runtime_contract/inference/README.md` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/README.md> |
@@ -572,4 +572,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 561 | `tests/fixtures/runtime_contract/inference/matrix.json` | 925 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/matrix.json> |
 | 562 | `tests/fixtures/runtime_contract/inference/replays.json` | 1551 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/replays.json> |
 | 563 | `tests/fixtures/runtime_contract/ingress/read_parts.py` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/read_parts.py> |
-| 564 | `tests/fixtures/runtime_contract/ingress/results-p08c.txt` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/results-p08c.txt> |
+| 564 | `tests/fixtures/runtime_contract/ingress/results-p08c.txt` | 277 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/results-p08c.txt> |

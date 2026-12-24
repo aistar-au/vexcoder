@@ -9,7 +9,7 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `cases.py` | 50 cases for both protocols. `cuts` ends a stream at every byte. `long` checks long pulses |
 | `fallback.py` | Streams that stop early, and a question that is too long. Prints, does not judge |
 | `budget.py` | 34 window cases for both protocols: windows from 4,096 to 131,072, no reported window, refusals, settings, files that are read again. On the chat route it reports the prompt length only when asked, as the props server does |
-| `cut_call.py` | 34 cases for a tool call that the output limit cuts. Two of them read the events of the local API |
+| `cut_call.py` | 100 cases. 66 for a tool call that the output limit cuts, without and with a reported prompt length, two of them read the events of the local API. 34 for arguments of 100 to 900 KiB with a missing, true, too low and too high report: both protocols admit and refuse alike |
 | `read_parts.py` | 2 cases, one for each protocol. A long file in three parts: the local API and the model get the same range and next offset, and every line |
 | `results-p00.txt` | P00. **The failures are the defects of the specification, section 1.1** |
 | `results-p05a.txt` | The same runs with P05a. Four cases still fail |

@@ -15,7 +15,7 @@ A=json.dumps({"command":"sh","args":["mark.sh"]})
 def tag(c="sh"): return f"<tool_call>\n<function=run_command>\n<parameter=command>\n{c}\n</parameter>\n<parameter=args>\n[\"mark.sh\"]\n</parameter>\n</function>\n</tool_call>"
 DONE=sse('[DONE]')
 def ev(o): return b'event: '+o['type'].encode()+b'\n'+sse(o)
-MS=ev({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","content":[],"model":"m","stop_reason":None,"stop_sequence":None,"usage":{"input_tokens":1,"output_tokens":0}}})
+MS=ev({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","content":[],"model":"m","stop_reason":None,"stop_sequence":None,"usage":{"input_tokens":0,"output_tokens":0}}})
 def mtool(i,id,args=A,name='run_command'): return ev({"type":"content_block_start","index":i,"content_block":{"type":"tool_use","id":id,"name":name,"input":{}}})+ev({"type":"content_block_delta","index":i,"delta":{"type":"input_json_delta","partial_json":args}})+ev({"type":"content_block_stop","index":i})
 def mtext(i,t,think=False):
     b={"type":"thinking","thinking":"","signature":""} if think else {"type":"text","text":""}

@@ -161,3 +161,117 @@ exit 0
 == cuts-messages
 messages: 863 positions, stop reason complete at 809. Runs before it: 0 []. Success before it: 0 []
 exit 0
+
+== after a correction of the test server, same program
+The messages-v1 stream of cases.py reported 1 input token, so the program halved its estimates in
+cut_call.py there. It now reports none, as the chat stream does. budget.py has always reported true
+numbers. cut_call.py now also runs with true reports, and with reports that cannot be true.
+corpus: 50 of 50 cases pass exit 0
+long: messages: 12 requests, 11 runs. Without the question: []. Call and result not together: [] exit 0
+budget: 34 of 34 cases pass exit 0
+cuts-chat: chat: 472 positions, stop reason complete at 456. Runs before it: 0 []. Success before it: 0 [] exit 0
+cuts-messages: messages: 863 positions, stop reason complete at 809. Runs before it: 0 []. Success before it: 0 [] exit 0
+
+== cut-call
+ok   chat     8192, 0 long results before        usage missing  requests  3, output limits [1024, 2048], Completed
+ok   chat     8192, 4 long results before        usage missing  requests  7, output limits [1024, 2048], Completed
+ok   chat     8192, 8 long results before        usage missing  requests 11, output limits [1024, 2048], Completed
+ok   chat     16384, 0 long results before       usage missing  requests  3, output limits [1024, 2048], Completed
+ok   chat     16384, 4 long results before       usage missing  requests  7, output limits [1024, 2048], Completed
+ok   chat     16384, 8 long results before       usage missing  requests 11, output limits [1024, 2048], Completed
+ok   chat     32768, 0 long results before       usage missing  requests  3, output limits [1024, 2048], Completed
+ok   chat     32768, 4 long results before       usage missing  requests  7, output limits [1024, 2048], Completed
+ok   chat     32768, 8 long results before       usage missing  requests 11, output limits [1024, 2048], Completed
+ok   chat     half of the arguments              usage missing  requests  3, output limits [1024, 2048], Completed
+ok   chat     cut twice                          usage missing  requests  2, output limits [1024, 2048], Failed
+ok   chat     half twice                         usage missing  requests  3, output limits [1024, 2048], Failed
+ok   chat     then wrong arguments, then right   usage missing  requests  4, output limits [1024, 2048], Completed
+ok   chat     a cut commit is no command         usage missing  requests  3, output limits [1024, 2048], Completed
+ok   chat     text cut, no call                  usage missing  requests  1, output limits [], Failed
+ok   chat     connection lost, no limit          usage missing  requests  1, output limits [], Failed
+ok   messages 8192, 0 long results before        usage missing  requests  3, output limits [1024, 2048], Completed
+ok   messages 8192, 4 long results before        usage missing  requests  7, output limits [1024, 2048], Completed
+ok   messages 8192, 8 long results before        usage missing  requests 11, output limits [1024, 2048], Completed
+ok   messages 16384, 0 long results before       usage missing  requests  3, output limits [1024, 2048], Completed
+ok   messages 16384, 4 long results before       usage missing  requests  7, output limits [1024, 2048], Completed
+ok   messages 16384, 8 long results before       usage missing  requests 11, output limits [1024, 2048], Completed
+ok   messages 32768, 0 long results before       usage missing  requests  3, output limits [1024, 2048], Completed
+ok   messages 32768, 4 long results before       usage missing  requests  7, output limits [1024, 2048], Completed
+ok   messages 32768, 8 long results before       usage missing  requests 11, output limits [1024, 2048], Completed
+ok   messages half of the arguments              usage missing  requests  3, output limits [1024, 2048], Completed
+ok   messages cut twice                          usage missing  requests  2, output limits [1024, 2048], Failed
+ok   messages half twice                         usage missing  requests  3, output limits [1024, 2048], Failed
+ok   messages then wrong arguments, then right   usage missing  requests  4, output limits [1024, 2048], Completed
+ok   messages a cut commit is no command         usage missing  requests  3, output limits [1024, 2048], Completed
+ok   messages text cut, no call                  usage missing  requests  1, output limits [], Failed
+ok   messages connection lost, no limit          usage missing  requests  1, output limits [], Failed
+ok   chat     8192, 0 long results before        usage true     requests  3, output limits [1024, 2048], Completed
+ok   chat     8192, 4 long results before        usage true     requests  7, output limits [1024, 2048], Completed
+ok   chat     8192, 8 long results before        usage true     requests 11, output limits [1024, 2048], Completed
+ok   chat     16384, 0 long results before       usage true     requests  3, output limits [1024, 2048], Completed
+ok   chat     16384, 4 long results before       usage true     requests  7, output limits [1024, 2048], Completed
+ok   chat     16384, 8 long results before       usage true     requests 11, output limits [1024, 2048], Completed
+ok   chat     32768, 0 long results before       usage true     requests  3, output limits [1024, 2048], Completed
+ok   chat     32768, 4 long results before       usage true     requests  7, output limits [1024, 2048], Completed
+ok   chat     32768, 8 long results before       usage true     requests 11, output limits [1024, 2048], Completed
+ok   chat     half of the arguments              usage true     requests  3, output limits [1024, 2048], Completed
+ok   chat     cut twice                          usage true     requests  2, output limits [1024, 2048], Failed
+ok   chat     half twice                         usage true     requests  3, output limits [1024, 2048], Failed
+ok   chat     then wrong arguments, then right   usage true     requests  4, output limits [1024, 2048], Completed
+ok   chat     a cut commit is no command         usage true     requests  3, output limits [1024, 2048], Completed
+ok   chat     text cut, no call                  usage true     requests  1, output limits [], Failed
+ok   chat     connection lost, no limit          usage true     requests  1, output limits [], Failed
+ok   messages 8192, 0 long results before        usage true     requests  3, output limits [1024, 2048], Completed
+ok   messages 8192, 4 long results before        usage true     requests  7, output limits [1024, 2048], Completed
+ok   messages 8192, 8 long results before        usage true     requests 11, output limits [1024, 2048], Completed
+ok   messages 16384, 0 long results before       usage true     requests  3, output limits [1024, 2048], Completed
+ok   messages 16384, 4 long results before       usage true     requests  7, output limits [1024, 2048], Completed
+ok   messages 16384, 8 long results before       usage true     requests 11, output limits [1024, 2048], Completed
+ok   messages 32768, 0 long results before       usage true     requests  3, output limits [1024, 2048], Completed
+ok   messages 32768, 4 long results before       usage true     requests  7, output limits [1024, 2048], Completed
+ok   messages 32768, 8 long results before       usage true     requests 11, output limits [1024, 2048], Completed
+ok   messages half of the arguments              usage true     requests  3, output limits [1024, 2048], Completed
+ok   messages cut twice                          usage true     requests  2, output limits [1024, 2048], Failed
+ok   messages half twice                         usage true     requests  3, output limits [1024, 2048], Failed
+ok   messages then wrong arguments, then right   usage true     requests  4, output limits [1024, 2048], Completed
+ok   messages a cut commit is no command         usage true     requests  3, output limits [1024, 2048], Completed
+ok   messages text cut, no call                  usage true     requests  1, output limits [], Failed
+ok   messages connection lost, no limit          usage true     requests  1, output limits [], Failed
+ok   chat     arguments of 100 KiB, window 131072 usage missing  requests  2, Completed, fixed part None
+ok   messages arguments of 100 KiB, window 131072 usage missing  requests  2, Completed, fixed part None
+ok   chat     arguments of 150 KiB, window 131072 usage missing  requests  2, Completed, fixed part None
+ok   messages arguments of 150 KiB, window 131072 usage missing  requests  2, Completed, fixed part None
+ok   chat     arguments of 400 KiB, window 131072 usage missing  requests  1, Failed, fixed part 2206
+ok   messages arguments of 400 KiB, window 131072 usage missing  requests  1, Failed, fixed part 2206
+ok   chat     arguments of 900 KiB, window 131072 usage missing  requests  1, Failed, fixed part 2206
+ok   messages arguments of 900 KiB, window 131072 usage missing  requests  1, Failed, fixed part 2206
+ok   chat     arguments of 100 KiB, window 131072 usage true     requests  2, Completed, fixed part None
+ok   messages arguments of 100 KiB, window 131072 usage true     requests  2, Completed, fixed part None
+ok   chat     arguments of 150 KiB, window 131072 usage true     requests  2, Completed, fixed part None
+ok   messages arguments of 150 KiB, window 131072 usage true     requests  2, Completed, fixed part None
+ok   chat     arguments of 400 KiB, window 131072 usage true     requests  1, Failed, fixed part 3809
+ok   messages arguments of 400 KiB, window 131072 usage true     requests  1, Failed, fixed part 3574
+ok   chat     arguments of 900 KiB, window 131072 usage true     requests  1, Failed, fixed part 3809
+ok   messages arguments of 900 KiB, window 131072 usage true     requests  1, Failed, fixed part 3574
+ok   chat     arguments of 100 KiB, window 131072 usage too low  requests  2, Completed, fixed part None
+ok   messages arguments of 100 KiB, window 131072 usage too low  requests  2, Completed, fixed part None
+ok   chat     arguments of 150 KiB, window 131072 usage too low  requests  2, Completed, fixed part None
+ok   messages arguments of 150 KiB, window 131072 usage too low  requests  2, Completed, fixed part None
+ok   chat     arguments of 400 KiB, window 131072 usage too low  requests  2, Completed, fixed part None
+ok   messages arguments of 400 KiB, window 131072 usage too low  requests  2, Completed, fixed part None
+ok   chat     arguments of 900 KiB, window 131072 usage too low  requests  1, Failed, fixed part 1103
+ok   messages arguments of 900 KiB, window 131072 usage too low  requests  1, Failed, fixed part 1103
+ok   chat     arguments of 100 KiB, window 131072 usage too high requests  2, Completed, fixed part None
+ok   messages arguments of 100 KiB, window 131072 usage too high requests  2, Completed, fixed part None
+ok   chat     arguments of 150 KiB, window 131072 usage too high requests  1, Failed, fixed part 6618
+ok   messages arguments of 150 KiB, window 131072 usage too high requests  1, Failed, fixed part 6618
+ok   chat     arguments of 400 KiB, window 131072 usage too high requests  1, Failed, fixed part 6618
+ok   messages arguments of 400 KiB, window 131072 usage too high requests  1, Failed, fixed part 6618
+ok   chat     arguments of 900 KiB, window 131072 usage too high requests  1, Failed, fixed part 6618
+ok   messages arguments of 900 KiB, window 131072 usage too high requests  1, Failed, fixed part 6618
+ok   chat     estimate of the fixed part         usage missing 2206, usage true 3809, usage too low 1103, usage too high 6618
+ok   messages estimate of the fixed part         usage missing 2206, usage true 3574, usage too low 1103, usage too high 6618
+ok   chat     local API, cut, then complete      requests  3
+ok   messages local API, cut, then complete      requests  3
+100 of 100 cases pass
+exit 0
