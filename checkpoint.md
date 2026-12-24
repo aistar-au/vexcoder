@@ -29,6 +29,25 @@
 - Outstanding: seeds 2 and 3, joined program, final matrix, REF-05 text, published records with verdicts.
 - Next: S/both.sh judges all records of 3d71415 with both judges; live table for REF-05 3.1 from collect.py.
 
+## Checklist of the final candidate d58c946 (program 4d784a3, SHA-256 d7423b4b1230c656f6612bc065a17ce43e8fe57bb7fb936765049e0f638a479d). Report of machine 2, code not seen by machine 1
+
+| | State |
+| --- | --- |
+| 1 One normalization path | Shown |
+| 2 One schema-validation boundary | Shown for tool arguments. Outgoing events are made from the types and compared with the schema in tests, not validated when sent |
+| 3 One execution path and call identity | Shown |
+| 4 One event contract and egress writer | Shown for the local API. Headless writes its own records |
+| 5 Accurate correlated readbacks | Shown |
+| 6 Truthful pagination | Shown |
+| 7 Bounded recovery of malformed and cut calls | Shown |
+| 8 Admission with the window of the server | Shown (B21 is corrected there) |
+| 9 No false repetition, no double execution | Shown |
+| 10 Authoritative end | Shown for TUI and local API. Not for headless: round limit and cancel |
+| 11 Live tasks on both protocols | 16 of 16 with 137ddd1. Final program: running |
+| 12 Safe CPU configuration | Shown on Linux x86 only |
+| 13 Rust regressions, hosted gates | 1,076 pass, 1 signing failure. Hosted CI, nextest, Windows: not shown |
+| 14 Receipts published | 3d71415 yes. Joined program not yet |
+
 ## Live, 3d71415
 
 | Scene, seed | Result, chat / messages | Requests | Largest prompt | Prompt tokens read | Time |
