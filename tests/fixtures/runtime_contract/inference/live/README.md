@@ -81,7 +81,7 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
 | `cf25281` | Before the corrections. `broken`, seed 1, as plain files. 13 more runs compressed: `fix` and `correct` fail in all eight, `cut`, `reread` and `survey` pass. `verdicts-compressed.json` has their causes, `records.sha256` the sums of the unpacked files |
 | `3d71415` | `reread` and `cut`, seeds 1 to 3, both protocols. All 12 pass. `reread` seed 1 is a plain file that the tests judge. The others are compressed to keep the repository small: unpack them into one folder with a `verdicts.json` and name it in `VEX_LIVE_RESULTS` |
 | `3d71415/again` | `fix`, messages-v1, seed 3, a second time after it had failed on another machine. It fails again. Not counted |
-| `3d71415/rounds-24` | Runs with `VEX_MAX_TOOL_ROUNDS=24`. `fix`, seed 3, passes on both protocols |
+| `3d71415/rounds-24` | Runs with `VEX_MAX_TOOL_ROUNDS=24`. `fix`, seed 3, passes on both protocols, `survey`, seed 3, on chat-compat. The first 12 requests of `survey` have the same messages as in the failed run |
 
 The other 36 runs of `3d71415` are in commit `006f041`, folder `results/3d71415-machine-3`, with the three failures.
 
