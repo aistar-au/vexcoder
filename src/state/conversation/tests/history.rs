@@ -151,6 +151,7 @@ fn format_tool_result_tracks_read_diff_and_repeat_cycle() {
         "read_file",
         &input,
         &Ok("line1\nline2".to_string()),
+        true,
     );
     assert!(first.contains("Content for model context:") && first.contains("line1"));
 
@@ -158,6 +159,7 @@ fn format_tool_result_tracks_read_diff_and_repeat_cycle() {
         "read_file",
         &input,
         &Ok("line1\nline2".to_string()),
+        true,
     );
     assert!(second.contains("No changes since last read"));
 
@@ -165,6 +167,7 @@ fn format_tool_result_tracks_read_diff_and_repeat_cycle() {
         "read_file",
         &input,
         &Ok("line1\nchanged".to_string()),
+        true,
     );
     assert!(third.contains("content changed") && third.contains("line1\nchanged"));
 }

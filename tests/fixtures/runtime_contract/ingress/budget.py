@@ -33,7 +33,7 @@ def pulse(proto,window,report=True,numbers=True,setting=None,question=QUESTION,r
                 use=h.sse({"id":"m","object":"chat.completion.chunk","created":1,"model":"m","choices":[],"usage":{"prompt_tokens":n,"completion_tokens":9,"total_tokens":n+9}})
                 d=(h.tc(0,f'c{k}',a,**tool)+h.ch({},'tool_calls') if k<=rounds else h.ch({"content":"finished"})+h.ch({},'stop'))+(use if (b.get("stream_options") or {}).get("include_usage") else b"")+h.DONE
             else:
-                start=h.MS.replace(b'"input_tokens": 1',b'"input_tokens": %d'%n)
+                start=h.MS.replace(b'"input_tokens": 0',b'"input_tokens": %d'%n)
                 d=start+(h.mtool(0,f'c{k}',a,**tool)+h.mend() if k<=rounds else h.mtext(0,'finished')+h.mend('end_turn'))
             s.send(200,'text/event-stream',d)
     srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()

@@ -9,7 +9,8 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `cases.py` | 50 cases for both protocols. `cuts` ends a stream at every byte. `long` checks long pulses |
 | `fallback.py` | Streams that stop early, and a question that is too long. Prints, does not judge |
 | `budget.py` | 34 window cases for both protocols: windows from 4,096 to 131,072, no reported window, refusals, settings, files that are read again. On the chat route it reports the prompt length only when asked, as the props server does |
-| `cut_call.py` | 48 cases for a tool call that the output limit cuts or whose arguments are wrong. A cut call gets one more request in a pulse. Wrong arguments get one correction, and again after accepted calls. Two cases read the events of the local API |
+| `cut_call.py` | 128 cases. 94 for a tool call that the output limit cuts or whose arguments are wrong, without and with a reported prompt length, two of them read the events of the local API. A cut call gets one more request in a pulse. Wrong arguments get one correction, and again after accepted calls. 34 for arguments of 100 to 900 KiB with a missing, true, too low and too high report: both protocols admit and refuse alike |
+| `read_parts.py` | 2 cases, one for each protocol. A long file in three parts: the local API and the model get the same range and next offset, and every line |
 | `results-p00.txt` | P00. **The failures are the defects of the specification, section 1.1** |
 | `results-p05a.txt` | The same runs with P05a. Four cases still fail |
 | `results-p05b.txt` | With P05b. All 47 cases pass |
@@ -18,6 +19,8 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `results-p05d.txt` | With complete arguments in the task document, all suites |
 | `results-d4.txt` | With the second request for a cut call, all suites. `cut_call.py` also with the program before it |
 | `results-p08b.txt` | With removed results that can be read again, all suites. `budget.py` also with the program before it |
+| `results-p08c.txt` | With the range and the next offset of a part, all suites. `read_parts.py` also with the program before it |
+| `results-p08d.txt` | Without the arguments in a failed native result, all suites. Tokens of the request before and after |
 | `SHA256SUMS` | Checksums |
 
 ## Run
@@ -30,6 +33,7 @@ VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cases.py cu
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/fallback.py
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/budget.py
 VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/cut_call.py
+VEX=target/debug/vex python3 tests/fixtures/runtime_contract/ingress/read_parts.py
 ```
 
 Needs Python 3.9 or later, Git and `sh`. Exit code 1 means that a case failed. The program runs in temporary folders with approvals switched off, and the only commands are `echo`, `date` and `cat`.
