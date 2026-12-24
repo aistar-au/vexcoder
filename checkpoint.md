@@ -98,3 +98,9 @@
 | `reread`, 3 | pass / pass | 5 / 5 | 6,023 / 6,023 | 8,636 / 8,636 | 395 s / 374 s |
 | `survey`, 1 | pass / pass | 8 / 8 | 6,242 / 6,242 | 7,878 / 7,878 | 433 s / 428 s |
 | `survey`, 2 | pass / pass | 13 / 13 | 6,283 / 6,283 | 11,512 / 11,512 | 660 s / 724 s |
+
+## 18:21 UTC, decisions of the user
+
+- 24 tool rounds for a local model are decided. The change, tests, ADR-023 and REF-05 are written in the worktree of `stack-3-recovery`, not compiled yet: a live run is still going.
+- Machine 2 may push its branch. Its session needs the answer of the user there.
+- Second correction, separate commit: a final answer request to a local server has no tool definitions. Written, not compiled. To measure: `survey`, seed 5, both protocols, limit 12.
