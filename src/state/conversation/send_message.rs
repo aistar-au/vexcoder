@@ -63,7 +63,7 @@ impl ConversationManager {
         let mut last_assistant_text_for_history = String::new();
         let mut turn_tokens = PulseTokens::default();
         let mut cut_call: Option<CutCall> = None;
-        let mut corrected = false;
+        let mut refused_before = false;
 
         self.client.refresh_window().await;
         let ctx_window = self.client.budget().window;
@@ -489,7 +489,8 @@ impl ConversationManager {
                 }
             }
 
-            if !refused_arguments.is_empty() && std::mem::replace(&mut corrected, true) {
+            let refused_now = !refused_arguments.is_empty();
+            if refused_now && refused_before {
                 let message =
                     self.refuse_again(&tool_use_blocks, &refused_arguments, stream_delta_tx);
                 self.finish_turn_doc(
@@ -499,6 +500,11 @@ impl ConversationManager {
                     turn_tokens,
                 );
                 anyhow::bail!(message);
+            }
+
+            // Only a round in which every call passed the check gives the chance again.
+            if !tool_use_blocks.is_empty() {
+                refused_before = refused_now;
             }
 
             let assistant_history_source = if !tool_use_blocks.is_empty() && !use_structured_round {

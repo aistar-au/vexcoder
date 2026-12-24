@@ -79,7 +79,7 @@ def main():
         C+=[('half of the arguments',pr,16384,['half','write'],'Completed'),('cut twice',pr,16384,['cut','cut'],'Failed'),('half twice',pr,16384,['show','half','half'],'Failed'),
             ('then wrong arguments, then right',pr,16384,['cut','extra','write'],'Completed'),('broken arguments, then right',pr,16384,['broken','write'],'Completed'),
             ('broken arguments twice',pr,16384,['broken','broken'],'Failed'),('wrong arguments twice',pr,16384,['extra','extra'],'Failed'),
-            ('broken, then cut, then right',pr,16384,['broken','cut','write'],'Completed'),('cut, then broken twice',pr,16384,['cut','broken','broken'],'Failed'),('a cut commit is no command',pr,16384,['commit','write'],'Completed'),
+            ('broken, then cut, then right',pr,16384,['broken','cut','write'],'Completed'),('broken, good, wrong, good',pr,16384,['broken','show','extra','write'],'Completed'),('broken, cut, broken',pr,16384,['broken','cut','broken'],'Failed'),('cut, then broken twice',pr,16384,['cut','broken','broken'],'Failed'),('a cut commit is no command',pr,16384,['commit','write'],'Completed'),
             ('text cut, no call',pr,16384,['text'],'Failed'),('connection lost, no limit',pr,16384,['lost'],'Failed')]
     with cf.ThreadPoolExecutor(3) as ex: R=list(ex.map(lambda a:check(*a),C))
     for _,line in R: print(line)

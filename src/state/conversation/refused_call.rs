@@ -1,4 +1,5 @@
-//! Calls whose arguments the check refuses. The model may correct them once in a pulse.
+//! Calls whose arguments the check refuses. The model may correct them once, and again after
+//! a round in which every call was accepted.
 use super::tools::routing::{missing_mutating_location_prompt, missing_read_only_location_prompt};
 use super::{ConversationManager, ConversationStreamUpdate};
 use crate::state::{StreamBlock, ToolStatus};
@@ -29,7 +30,7 @@ pub(super) fn with_missing_path(
 }
 
 impl ConversationManager {
-    /// Ends a round with refused calls after the one correction. No call of the round runs.
+    /// Ends a round with refused calls right after another one. No call of the round runs.
     /// Gives the reason why the pulse ends.
     pub(super) fn refuse_again(
         &mut self,
@@ -57,6 +58,6 @@ impl ConversationManager {
             }
         }
         let reason = first.map_or("", String::as_str);
-        format!("Wrong tool arguments a second time in this pulse. {reason}")
+        format!("Wrong tool arguments twice in a row. {reason}")
     }
 }

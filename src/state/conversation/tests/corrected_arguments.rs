@@ -1,4 +1,4 @@
-//! The model may correct wrong or broken arguments once in a pulse, on both protocols.
+//! The model may correct a call with wrong or broken arguments once, on both protocols.
 use super::broken_arguments::{chat_call, left_behind, messages_whole};
 use super::cut_answers::{call, ended};
 use super::*;
@@ -122,7 +122,7 @@ async fn plan_05_wrong_arguments_may_be_corrected_once_on_both_protocols() -> Re
             let left_twice = left_behind(vec![wrong.clone(), wrong]).await?;
             let end = left_twice["returned"]["Err"].as_str().unwrap();
             assert!(
-                end.starts_with("Wrong tool arguments a second time"),
+                end.starts_with("Wrong tool arguments twice in a row"),
                 "{end}"
             );
             assert!(end.ends_with(reason), "{sent}: {end}");
@@ -187,8 +187,12 @@ async fn plan_05_a_cut_call_and_a_broken_call_get_one_more_request_each() -> Res
         let left = left_behind(answers).await?;
         assert_eq!(left["pulse"]["type"], "completed", "{left:#}");
     }
-    // Both are used up, so the third wrong call of either kind is the last request.
-    for answers in [vec![cut(), wrong(), wrong()], vec![wrong(), cut(), cut()]] {
+    // A cut call between two refused ones gives no new chance.
+    for answers in [
+        vec![wrong(), cut(), wrong()],
+        vec![cut(), wrong(), wrong()],
+        vec![wrong(), cut(), cut()],
+    ] {
         let left = left_behind(answers).await?;
         assert_eq!(left["pulse"]["type"], "failed", "{left:#}");
         assert_eq!(left["files"], 0, "{left:#}");
@@ -213,15 +217,50 @@ async fn plan_05_a_call_that_never_closed_is_not_corrected() -> Result<()> {
     Ok(())
 }
 
+/// Calls in turn, where `None` is a refused one and a number the file that a right one writes.
+fn in_turn(calls: impl Iterator<Item = Option<usize>>, protocol: usize) -> Vec<Vec<String>> {
+    calls
+        .map(|file| {
+            let input = match file {
+                Some(n) => json!({ "path": format!("{n}.txt"), "content": "new" }).to_string(),
+                None => "write a.txt".to_string(),
+            };
+            answers(&[&json!(input)])[protocol].clone()
+        })
+        .collect()
+}
+
 #[tokio::test]
-async fn plan_05_a_correction_counts_as_a_tool_round() -> Result<()> {
-    let write = |n| json!(json!({ "path": format!("{n}.txt"), "content": "new" }).to_string());
+async fn plan_05_accepted_calls_give_the_chance_again() -> Result<()> {
     let most = super::super::history::resolve_max_tool_rounds(true);
     for protocol in 0..2 {
-        let mut sent = vec![answers(&[&json!("write a.txt")])[protocol].clone()];
-        // The limit adds one last request. A request after that would find no answer and fail.
-        sent.extend((0..most).map(|n| answers(&[&write(n)])[protocol].clone()));
+        let calls = [None, Some(0), Some(1), Some(2), None, Some(3)];
+        let mut sent = in_turn(calls.into_iter(), protocol);
+        sent.push(ended(vec![], "end_turn"));
         let left = left_behind(sent).await?;
+        assert_eq!(left["pulse"]["type"], "completed", "{:#}", left["pulse"]);
+        assert_eq!(left["files"], 4);
+
+        // Without an end, the limit of the rounds is the end.
+        let calls = (0..=most).map(|n| (n % 2 == 1).then_some(n));
+        let left = left_behind(in_turn(calls, protocol)).await?;
+        assert_eq!(
+            left["pulse"]["type"], "max_turns_reached",
+            "{:#}",
+            left["pulse"]
+        );
+        assert_eq!(left["files"], most / 2);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn plan_05_a_correction_counts_as_a_tool_round() -> Result<()> {
+    let most = super::super::history::resolve_max_tool_rounds(true);
+    for protocol in 0..2 {
+        // The limit adds one last request. A request after that would find no answer and fail.
+        let calls = std::iter::once(None).chain((0..most).map(Some));
+        let left = left_behind(in_turn(calls, protocol)).await?;
         assert_eq!(
             left["pulse"]["type"], "max_turns_reached",
             "{:#}",
