@@ -19,3 +19,4 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `9ddc6c2` | fix, messages | Passed |
 | `3d71415` | fix, chat and messages | Passed. 9 requests, largest prompt 6,423, nothing removed. The corrections since `9ddc6c2` were not reached |
 | `3d71415` | survey, chat and messages | Passed. Four results were removed before the last request and not read again |
+| `3d71415` | same, chat and messages | Passed. Four commands with the same empty output, each ran once. `changed_files` at the end of the pulse is empty, although the commands wrote a file |

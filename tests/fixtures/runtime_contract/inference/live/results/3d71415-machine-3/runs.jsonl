@@ -2,3 +2,5 @@
 {"scene":"fix","protocol":"messages","seed":1,"recorder_exit":0,"seconds":368,"peak_mib":13537,"private_mib":932,"disk_read_mib":2209,"load_before":3.71}
 {"scene":"survey","protocol":"chat","seed":1,"recorder_exit":0,"seconds":433,"peak_mib":13523,"private_mib":954,"disk_read_mib":2215,"load_before":4.14}
 {"scene":"survey","protocol":"messages","seed":1,"recorder_exit":0,"seconds":428,"peak_mib":13522,"private_mib":954,"disk_read_mib":2157,"load_before":4.04}
+{"scene":"same","protocol":"chat","seed":1,"recorder_exit":0,"seconds":216,"peak_mib":13522,"private_mib":950,"disk_read_mib":2337,"load_before":4.08}
+{"scene":"same","protocol":"messages","seed":1,"recorder_exit":0,"seconds":212,"peak_mib":13522,"private_mib":950,"disk_read_mib":3553,"load_before":3.84}

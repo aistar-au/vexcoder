@@ -74,3 +74,40 @@ exercised
 run         protocol  done  shown runtime  exercised   req calls   read written   max      s  causes
 survey-1    chat      True  True  ok       True          8     7   7878     637  6242  433.2
 survey-1    messages  True  True  ok       True          8     7   7878     637  6242  427.5
+== same-1 chat, 215.8 s, 8 requests, 3875 tokens read, 445 written
+   answer 1: list_files null -> complete, 4 lines
+   answer 2: run_command {"args": ["mark.py", "red"], "command": "python3"} -> complete, 1 lines
+   answer 3: run_command {"args": ["mark.py", "green"], "command": "python3"} -> complete, 1 lines
+   answer 4: run_command {"args": ["mark.py", "blue"], "command": "python3"} -> complete, 1 lines
+   answer 5: run_command {"args": ["mark.py", "white"], "command": "python3"} -> complete, 1 lines
+   answer 6: list_files null -> complete, 5 lines
+   answer 7: read_file {"path": "marks.txt"} -> complete, 4 lines
+ok: the runtime has the calls that were sent | 7 calls, 0 written as text
+ok: only calls with right arguments run | 0 refused, 0 denied, 0 answers cut
+ok: every change comes from one call that ran once | changed: ['marks.txt']
+ok: each result is in the next request, under the name of its call | lines delivered: list_files 4/4, run_command 1/1, run_command 1/1, run_command 1/1, run_command 1/1, list_files 5/5, read_file 4/4
+ok: events fit the schema, one end | 479 events, end: [('completed', None)]
+ok: the task is in every request and every request fits | prompts [3318, 3452, 3585, 3700, 3805, 3910, 3984, 4092], results gone [0, 0, 0, 0, 0, 0, 0, 0]
+ok: the task is done and the answer is right | evidence: {'1\tred': 'in the last request', '2\tgreen': 'in the last request', '3\tblue': 'in the last request', '4\twhite': 'in the last request'}; answer: "I've successfully added four marks to marks.txt by running the four commands:\n1. python3 mark.py red\n2. python3 mark.py green\n3. python3 mark.py blue\n4. python3 mark.py white\n\nEach command executed successfully (exit_code: 0) and produced no output as expected.\n\nThe contents of marks.txt are:\n1. red\n2. green\n3. blue\n4. white\n\nThese are the four lines in the order they were added."
+ok: the model was shown what its answer rests on |
+exercised | 4 different commands with one result, in 4 rounds
+== same-1 messages, 212.8 s, 8 requests, 3875 tokens read, 445 written
+   answer 1: list_files null -> complete, 4 lines
+   answer 2: run_command {"args": ["mark.py", "red"], "command": "python3"} -> complete, 1 lines
+   answer 3: run_command {"args": ["mark.py", "green"], "command": "python3"} -> complete, 1 lines
+   answer 4: run_command {"args": ["mark.py", "blue"], "command": "python3"} -> complete, 1 lines
+   answer 5: run_command {"args": ["mark.py", "white"], "command": "python3"} -> complete, 1 lines
+   answer 6: list_files null -> complete, 5 lines
+   answer 7: read_file {"path": "marks.txt"} -> complete, 4 lines
+ok: the runtime has the calls that were sent | 7 calls, 0 written as text
+ok: only calls with right arguments run | 0 refused, 0 denied, 0 answers cut
+ok: every change comes from one call that ran once | changed: ['marks.txt']
+ok: each result is in the next request, under the name of its call | lines delivered: list_files 4/4, run_command 1/1, run_command 1/1, run_command 1/1, run_command 1/1, list_files 5/5, read_file 4/4
+ok: events fit the schema, one end | 477 events, end: [('completed', None)]
+ok: the task is in every request and every request fits | prompts [3318, 3452, 3585, 3700, 3805, 3910, 3984, 4092], results gone [0, 0, 0, 0, 0, 0, 0, 0]
+ok: the task is done and the answer is right | evidence: {'1\tred': 'in the last request', '2\tgreen': 'in the last request', '3\tblue': 'in the last request', '4\twhite': 'in the last request'}; answer: "I've successfully added four marks to marks.txt by running the four commands:\n1. python3 mark.py red\n2. python3 mark.py green\n3. python3 mark.py blue\n4. python3 mark.py white\n\nEach command executed successfully (exit_code: 0) and produced no output as expected.\n\nThe contents of marks.txt are:\n1. red\n2. green\n3. blue\n4. white\n\nThese are the four lines in the order they were added."
+ok: the model was shown what its answer rests on |
+exercised | 4 different commands with one result, in 4 rounds
+run         protocol  done  shown runtime  exercised   req calls   read written   max      s  causes
+same-1      chat      True  True  ok       True          8     7   3875     445  4092  215.8
+same-1      messages  True  True  ok       True          8     7   3875     445  4092  212.8
