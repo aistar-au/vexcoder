@@ -41,13 +41,13 @@ pub(super) fn tool_definitions() -> &'static Value {
             json!([
                 {
                     "name": "read_file",
-                    "description": "Read file content from an explicit non-empty path. For repository overviews, use list_files or codebase_search first. For large files, use offset and limit to read specific line ranges instead of loading the entire file.",
+                    "description": "Read file content from an explicit non-empty path. A long file comes in parts, each with its line range, the length of the file and the next offset. For repository overviews, use list_files or codebase_search first.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
                             "path": { "type": "string", "description": "Non-empty file path relative to workspace root" },
-                            "offset": { "type": "integer", "description": "Starting line number (1-based). Omit to start from line 1." },
-                            "limit": { "type": "integer", "description": "Maximum number of lines to return. Omit to read all remaining lines." }
+                            "offset": { "type": "integer", "description": "First line (1-based), default 1. To read on, use the next offset." },
+                            "limit": { "type": "integer", "description": "Maximum number of lines. Omit for a part of the default length." }
                         },
                         "required": ["path"]
                     }
@@ -413,6 +413,14 @@ fn wrap_as_chat_compat_functions(base: &Value) -> Value {
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn description_of_read_file_promises_no_whole_file() {
+        let tools = tool_definitions().as_array().unwrap();
+        let read = tools.iter().find(|tool| tool["name"] == "read_file");
+        let read = read.unwrap().to_string();
+        assert!(read.contains("next offset") && !read.contains("all remaining"));
+    }
 
     #[test]
     fn plan_05_every_defined_tool_has_one_classification() {

@@ -49,7 +49,11 @@ impl ToolOperator {
             .map(|(index, line)| format!("{:>5}\t{}", start + index + 1, line))
             .collect();
         let header = if start > 0 || end < total {
-            format!("(showing lines {}-{} of {total})\n", start + 1, end)
+            let next = match end < total {
+                true => format!(", next offset {}", end + 1),
+                false => String::new(),
+            };
+            format!("(showing lines {}-{end} of {total}{next})\n", start + 1)
         } else {
             String::new()
         };
