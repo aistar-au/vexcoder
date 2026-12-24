@@ -14,6 +14,9 @@
 - Finished: cut and reread with vex-3d71415, seeds 1 to 3, both protocols, 12 of 12 pass. Published on the recovery branch, live/results/3d71415.
 - vex-cf25281, fix chat 2: FAILS (615 s, 11 requests), result delivery: the end of the test output reached no request. vex-3d71415 passes the same scene, protocol and seed.
 - FIRST FAILURE of vex-3d71415 (report of machine 3): fix messages 3 ends at the limit of 12 rounds. Edits in rounds 11 and 12 are right, the test run after them was refused by the limit. 25 of 26 on machine 3.
+- SECOND FAILURE of vex-3d71415 (report of machine 3): survey chat 3, context management. The lines with 12 and 24 were in request 9, a cut removed them before request 11, rounds 11 and 12 read other parts again. 25 of 27 on machine 3.
+- Finding, not changed: admission.rs cut_history also cuts to half for the request that asks for the final answer, where no next cut follows in that pulse. About 1,490 tokens stayed unused there. It is not the cause of this failure.
+- After queue6: bash S/live/queue7.sh = survey chat 3 with 24 rounds.
 - Running: live/queue6.sh = fix messages 3 with 12 rounds (control on this machine), then fix messages 3 and fix chat 3 with 24 rounds (live/3d71415-r24, the existing setting VEX_MAX_TOOL_ROUNDS), then live/queue5.sh (vex-cf25281: fix and correct, chat, seeds 2 and 3). Resume: bash S/live/queue6.sh
 - Text for REF-05 3.1: scratchpad/ref05-live.md, tables come from table.py when all runs are in.
 - Running since 13:43: live/queue4.sh (vex-cf25281, the uncorrected program: correct, fix, survey, both protocols, seed 1, as comparison).
