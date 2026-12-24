@@ -1,4 +1,8 @@
-# Two recorded runs through the local API
+# Recorded runs through the local API
+
+Two parts: two runs of one small task with `5aed2b8`, and [whole tasks](#whole-tasks) for later programs.
+
+## Two runs with 5aed2b8
 
 [Specification](../../../../../TASKS/REF-05-16gb-local-inference.md), section 3.1. These runs check that a real model works with the runtime contract. They say nothing about speed and are not part of the comparison in `../matrix.json`.
 
@@ -31,7 +35,7 @@ VEX=../../../../../target/debug/vex python3 live.py mock /tmp/trial chat
 
 **Credentials.** The records hold only the names of the request headers. The runs used no real key.
 
-## Not shown
+### Not shown
 
 - One run for each protocol. This is no rate of success.
 - No context was removed, because the task is short. Section 3.1 has a run where it was.
@@ -39,3 +43,26 @@ VEX=../../../../../target/debug/vex python3 live.py mock /tmp/trial chat
 - The local API used the default window of 8,192, which is the window of the server here. It does not ask the server. This is defect B21.
 - Both answers say that both values were updated. The model changed one, and the other already had its value. The two numbers are right.
 - No denied, cancelled or cut call. The cases in `../../ingress` cover those with a scripted server.
+
+## Whole tasks
+
+`scenes.py` records a whole task and judges it from the record. `tasks.py` holds the tasks, `runs.sh` starts a fresh server for each run, `setup.py` keeps the SHA-256 of the program, model, server and recorder. These are research tools. The rules they found are tests in `tests/runtime_integration/`.
+
+| Scene | What is hard |
+| --- | --- |
+| `edit` | Read, change, read again |
+| `broken` | The recorder takes the new text out of the first change, so the program has to refuse it and the model has to repair it |
+| `cut` | The answer limit is 800 tokens and the file needs more |
+| `same` | Four different commands with the same empty output |
+| `fix`, `correct` | Two mistakes in two files, a failing test. `correct` asks for it in other words |
+| `reread` | Three long files, then the first one again after its first reading has left the prompt |
+| `survey` | A question about this repository, with the answer in two files |
+
+```bash
+cd tests/fixtures/runtime_contract/inference/live
+VEX=PROGRAM SERVER=SERVER_PROGRAM MODEL=MODEL_FILE ./runs.sh OUT "edit chat 1" "edit messages 1"
+python3 scenes.py check OUT/*-1
+SCENE=edit VEX=PROGRAM python3 scenes.py mock /tmp/trial chat
+```
+
+`OUT` has to be outside the repository. A run passes only if every row of `check` is ok and the hard part really happened. Each failed row names its cause: parsing, admission, execution, result delivery, context management or inference. The commands that the recorder allows are in `PROGRAMS`. A denied command is a decision of the recorder and no defect of the program.
