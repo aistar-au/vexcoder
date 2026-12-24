@@ -145,3 +145,10 @@
 ## 20:35 UTC
 
 - Machine 1, integrated program: `fix` 1, `survey` 1 (430 s, 435 s) pass on both protocols, `cut` 2 chat done, `cut` 2 messages running. Then `fix` 2 on both, last start before 21:00.
+
+## 20:40 UTC, first runs on a Mac (reported by the user, records not seen yet)
+
+- Integrated program, MoE model, `edit` 1 on chat and messages: pass on the CPU and with 2 layers on Metal. Metal 170 s and 165 s, CPU about 173 s and 189 s. Server memory 10,144 and 10,339 MiB, swap unchanged. GPU: 500 MiB model, 16 MiB cache, about 655 MiB in all. That is 1 of 48 repeating layers and the output layer.
+- Open: does the sum of the converted file match `8c3c5cb7...`? Records wanted: `vex-runs.tgz`.
+- Running there: `fix` 3 messages, `survey` 5 both, `survey` 3 chat, Metal and then CPU.
+- Integrated program in the cloud: 14 of 16. Both failures are `cut` with a closing text over 800 tokens.
