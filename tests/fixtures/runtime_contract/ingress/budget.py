@@ -79,7 +79,7 @@ def main():
             ('window too small for the tools',dict(proto=pr,window=2048),'small',None),
             ('no window reported, 8192',dict(proto=pr,window=8192,report=False),'Completed',None),
             ('no window, refusal without numbers',dict(proto=pr,window=5000,report=False,numbers=False),'refused',None),
-            ('no window, refusal with numbers',dict(proto=pr,window=5400,report=False),'refused',None),
+            ('no window, refusal with numbers',dict(proto=pr,window=5400 if pr=='chat' else 5170,report=False),'refused',None),
             ('refused, and too small to go on',dict(proto=pr,window=5000 if pr=='chat' else 4700,report=False),'stops',None),
             # The model needs a page again after its result was removed. That is no repeat.
             ('reads 5 pages again and again',dict(proto=pr,window=8192,pages=5),'Completed',None),

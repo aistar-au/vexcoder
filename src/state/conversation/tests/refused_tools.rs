@@ -29,7 +29,7 @@ fn answer(protocol: usize, calls: &[(&str, &str)]) -> Vec<String> {
 
 /// Runs these answers and an end of the pulse on both protocols, which must leave the same behind.
 async fn both(
-    question: &str,
+    policy: PulseToolPolicy,
     allowed: bool,
     sent: &[&[(&str, &str)]],
 ) -> Result<serde_json::Value> {
@@ -37,14 +37,14 @@ async fn both(
     for protocol in 0..2 {
         let mut sent: Vec<_> = sent.iter().map(|calls| answer(protocol, calls)).collect();
         sent.push(ended(vec![], "end_turn"));
-        seen.push(left_behind_by(question, allowed, sent).await?);
+        seen.push(left_behind_by(policy, allowed, sent).await?);
     }
     assert_eq!(seen[0], seen[1], "the two protocols");
     Ok(seen.remove(0))
 }
 
 async fn goes_on(sent: &[&[(&str, &str)]]) -> Result<serde_json::Value> {
-    let left = both("Write a.txt", true, sent).await?;
+    let left = both(PulseToolPolicy::Default, true, sent).await?;
     assert_eq!(left["pulse"]["type"], "completed", "{left:#}");
     each_call_has_its_result(&left, sent);
     Ok(left)
@@ -52,7 +52,7 @@ async fn goes_on(sent: &[&[(&str, &str)]]) -> Result<serde_json::Value> {
 
 /// The pulse fails at the last of these answers, in which no call runs.
 async fn ends_at_the_last(sent: &[&[(&str, &str)]], tool: &str) -> Result<serde_json::Value> {
-    let left = both("Write a.txt", true, sent).await?;
+    let left = both(PulseToolPolicy::Default, true, sent).await?;
     let end = left["returned"]["Err"].as_str().expect("the pulse went on");
     let start = format!("Wrong tool arguments twice. {tool} did not run: ");
     assert!(end.starts_with(&start), "{end}");
@@ -129,15 +129,15 @@ async fn plan_05_two_names_of_one_tool_are_one_tool() -> Result<()> {
     Ok(())
 }
 
-/// The runtime refuses a right call because the question only asks to read. That is no correction.
+/// The runtime refuses a right call because this pulse may only change tests. That is no correction.
 #[tokio::test]
 async fn plan_05_a_call_that_a_rule_refuses_uses_no_chance() -> Result<()> {
-    let question = "show me a.txt";
-    let left = both(question, true, &[&[WRITE], &[WRITE_BROKEN], &[LIST]]).await?;
+    let policy = PulseToolPolicy::TestsOnlyMutations;
+    let left = both(policy, true, &[&[WRITE], &[WRITE_BROKEN], &[LIST]]).await?;
     assert_eq!(left["pulse"]["type"], "completed", "{left:#}");
     let blocked = left["calls"][1]["output"].as_str().unwrap();
     assert!(
-        blocked.starts_with("Blocked mutating tool call"),
+        blocked.starts_with("Dropped non-test patch target"),
         "{blocked}"
     );
     assert_eq!((&left["asked"], &left["files"]), (&json!(0), &json!(0)));
@@ -148,7 +148,7 @@ async fn plan_05_a_call_that_a_rule_refuses_uses_no_chance() -> Result<()> {
 #[tokio::test]
 async fn plan_05_a_call_that_the_user_denies_uses_no_chance() -> Result<()> {
     let sent: [&[_]; 3] = [&[WRITE], &[WRITE_BROKEN], &[LIST]];
-    let left = both("Write a.txt", false, &sent).await?;
+    let left = both(PulseToolPolicy::Default, false, &sent).await?;
     assert_eq!(left["pulse"]["type"], "completed", "{left:#}");
     let denied = left["calls"][1]["output"].as_str().unwrap();
     assert!(denied.starts_with("Stopped: approval denied"), "{denied}");
@@ -193,7 +193,7 @@ async fn plan_05_large_refused_arguments_are_told_once() -> Result<()> {
             "{reason}"
         );
 
-        let left = both("Write a.txt", true, &[&[large], &[large]]).await?;
+        let left = both(PulseToolPolicy::Default, true, &[&[large], &[large]]).await?;
         let end = left["returned"]["Err"].as_str().expect("the pulse went on");
         assert!(end.starts_with("Wrong tool arguments twice. "), "{end}");
         assert!(

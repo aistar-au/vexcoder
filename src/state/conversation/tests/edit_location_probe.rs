@@ -54,6 +54,7 @@ fn probe_a_anchored_match_resolves_ambiguous_edit() {
         "read_file",
         &json!({"path": "module.rs", "offset": offset, "limit": 3}),
         &search_config,
+        usize::MAX,
     )
     .expect("read_file should succeed");
     assert!(read_output.contains("fn second"));
@@ -101,6 +102,7 @@ fn probe_b_ledger_invalidates_after_external_mutation() {
         "read_file",
         &json!({"path": "module.rs", "offset": offset, "limit": 3}),
         &search_config,
+        usize::MAX,
     )
     .expect("read_file should succeed");
     assert!(find_pulse_read(&file_path).is_some());
@@ -144,6 +146,7 @@ fn probe_c_ledger_clears_between_pulses() {
         "read_file",
         &json!({"path": "module.rs", "offset": offset, "limit": 3}),
         &search_config,
+        usize::MAX,
     )
     .expect("read_file should succeed");
     assert!(find_pulse_read(&file_path).is_some());

@@ -83,3 +83,20 @@ data: {"type":"message_stop"}"#
             .to_string(),
     ]
 }
+
+/// Gives every question for approval the same answer and returns the tools that were asked for.
+pub(super) fn approval_responder(
+    mut rx: mpsc::UnboundedReceiver<UiUpdate>,
+    approved: bool,
+) -> tokio::task::JoinHandle<Result<Vec<String>>> {
+    tokio::spawn(async move {
+        let mut names = Vec::new();
+        while let Some(update) = rx.recv().await {
+            if let UiUpdate::ToolApprovalRequest(req) = update {
+                names.push(req.tool_name.clone());
+                let _ = req.response_tx.send(approved);
+            }
+        }
+        Ok(names)
+    })
+}

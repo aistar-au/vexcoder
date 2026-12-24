@@ -26,6 +26,8 @@ mod policy;
 mod provider;
 #[path = "runtime_integration/provider_results.rs"]
 mod provider_results;
+#[path = "runtime_integration/readbacks.rs"]
+mod readbacks;
 #[path = "runtime_integration/surfaces.rs"]
 mod surfaces;
 #[path = "runtime_integration/tui.rs"]
@@ -36,6 +38,7 @@ mod window;
 use compare::{Runs, end, kinds};
 use envelopes::{check, document, named};
 use provider::{End, Protocol, Step};
+use readbacks::told;
 use serde_json::{Value, json};
 use surfaces::{Cancel, Run, Script};
 use tui::Tui;
@@ -147,27 +150,13 @@ async fn two_calls_in_one_answer() {
                 };
                 assert_eq!(call, of);
                 assert!(output.contains(text), "{name}: {output}");
-                let told = told(&run.requests[1], call).unwrap();
+                let mut told = told(&run.requests[1]).into_iter();
+                let (_, told) = told.find(|(id, _)| id == call).unwrap();
                 assert!(told.contains(text), "{name}: {told}");
             }
         }
     })
     .await;
-}
-
-/// The result that a request gives for this call, in either protocol.
-fn told(request: &Value, call: &str) -> Option<String> {
-    match request {
-        Value::Object(fields) => {
-            let mut names = ["tool_call_id", "tool_use_id"].iter();
-            if names.any(|name| fields.get(*name).is_some_and(|id| id == call)) {
-                return Some(fields["content"].to_string());
-            }
-            fields.values().find_map(|value| told(value, call))
-        }
-        Value::Array(items) => items.iter().find_map(|item| told(item, call)),
-        _ => None,
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,5 +1,5 @@
-//! A call that the output limit cut never starts, so it has no result. The model gets one more
-//! request for it, with more room where the window has it.
+//! A call that the output limit cut never starts, so it has no result. The model is asked for it
+//! once more, with more room where the window has it.
 use super::ConversationManager;
 use crate::runtime::RuntimeSignal;
 use crate::runtime::UiUpdate;
@@ -12,16 +12,31 @@ pub(super) struct CutCall {
     /// The round and the output limit that cut it.
     pub round: usize,
     pub limit: usize,
+    /// The complete call has not come yet.
+    pub open: bool,
 }
 
 impl CutCall {
+    /// The room for an answer. The model may take another step before it sends the complete call.
+    pub(super) fn wanted_output(&self) -> usize {
+        if self.open { self.limit * 2 } else { 0 }
+    }
+
+    pub(super) fn close_when_complete(&mut self, calls: &[ContentBlock]) {
+        self.open &= !calls
+            .iter()
+            .any(|call| matches!(call, ContentBlock::ToolUse { name, .. } if *name == self.tool));
+    }
+
     /// Why the pulse ends after the second cut.
     pub(super) fn cut_again(&self, first: &CutCall) -> String {
-        let more = match self.limit < first.limit * 2 {
-            true => {
+        let more = match (first.open, self.limit < first.limit * 2) {
+            (true, true) => {
                 " There was no room for a longer answer. Start the model server with a larger window, or ask for less at once."
             }
-            false => "",
+            (true, false) => "",
+            // The complete call came. This is another one, and a pulse recovers only one.
+            (false, _) => " Ask for less at once.",
         };
         format!(
             "incomplete_tool_call: {} was cut at {} tokens and again at {}. It did not run.{more}",
@@ -66,7 +81,12 @@ impl ConversationManager {
         let line = format!("[cut call] {tool} was cut at {limit} tokens and did not run.");
         let signal = RuntimeSignal::TranscriptLine { line };
         self.publish(signal, updates);
-        CutCall { tool, round, limit }
+        CutCall {
+            tool,
+            round,
+            limit,
+            open: true,
+        }
     }
 
     /// Adds the request for a new call.

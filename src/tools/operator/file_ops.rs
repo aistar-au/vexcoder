@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::edit_diff::format_edit_hunks;
 
 use super::super::pulse_ledger::find_pulse_read;
-use super::{PendingPatch, ToolOperator, WriteFileOutcome};
+use super::{FilePart, PendingPatch, ToolOperator, WriteFileOutcome};
 
 const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
 const MAX_EDIT_SNIPPET_LINES: usize = 80;
@@ -20,44 +20,58 @@ impl ToolOperator {
         fs::read_to_string(resolved).context("Failed to read file")
     }
 
+    /// Whole lines from `offset` on, at most `limit` of them and no more than fit into
+    /// `max_chars`. The first line is always shown, however long it is.
     pub fn read_file_range(
         &self,
         path: &str,
         offset: Option<usize>,
         limit: Option<usize>,
-    ) -> Result<String> {
+        max_chars: usize,
+    ) -> Result<FilePart> {
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
         }
         let content = fs::read_to_string(&resolved).context("Failed to read file")?;
-        let user_offset = offset.unwrap_or(1);
-        let start = user_offset.saturating_sub(1);
-        let lines: Vec<&str> = content.lines().collect();
-        let total = lines.len();
-        if start >= total {
-            return Ok(format!(
-                "(file has {total} lines, offset {user_offset} is past end)"
-            ));
+        let total = content.lines().count();
+        let first = offset.unwrap_or(1).max(1);
+        if first > total {
+            return Ok(FilePart {
+                text: format!("(file has {total} lines, offset {first} is past end)"),
+                lines: None,
+            });
         }
-        let end = limit
-            .map(|value| (start + value).min(total))
-            .unwrap_or(total);
-        let selected: Vec<String> = lines[start..end]
-            .iter()
-            .enumerate()
-            .map(|(index, line)| format!("{:>5}\t{}", start + index + 1, line))
-            .collect();
-        let header = if start > 0 || end < total {
-            let next = match end < total {
-                true => format!(", next offset {}", end + 1),
+
+        // No number in the first line of a part is higher than `total`.
+        let widest = format!("(showing lines {total}-{total} of {total}, next offset {total})\n");
+        let mut room = max_chars.saturating_sub(widest.len());
+        let most = limit.unwrap_or(total).max(1);
+        let mut shown = Vec::new();
+        for (index, line) in content.lines().enumerate().skip(first - 1).take(most) {
+            let line = format!("{:>5}\t{line}", index + 1);
+            let chars = line.chars().count() + 1;
+            if chars > room && !shown.is_empty() {
+                break;
+            }
+            room = room.saturating_sub(chars);
+            shown.push(line);
+        }
+        let last = first + shown.len() - 1;
+        if shown.len() < total {
+            let next = match last < total {
+                true => format!(", next offset {}", last + 1),
                 false => String::new(),
             };
-            format!("(showing lines {}-{end} of {total}{next})\n", start + 1)
-        } else {
-            String::new()
-        };
-        Ok(format!("{}{}", header, selected.join("\n")))
+            shown.insert(
+                0,
+                format!("(showing lines {first}-{last} of {total}{next})"),
+            );
+        }
+        Ok(FilePart {
+            text: shown.join("\n"),
+            lines: Some((first, last)),
+        })
     }
 
     pub fn read_file_if_exists(&self, path: &str) -> Result<Option<String>> {

@@ -17,6 +17,8 @@ const LOCAL_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 20;
 const REMOTE_DEFAULT_MAX_ASSISTANT_HISTORY_CHARS: usize = 3_000;
 const REMOTE_DEFAULT_MAX_TOOL_RESULT_HISTORY_CHARS: usize = 6_000;
 const REMOTE_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 60;
+/// The text around a read, without the path, which it names three times.
+const READ_FRAME_CHARS: usize = 300;
 
 #[derive(Clone, Copy)]
 pub(super) struct HistoryLimits {
@@ -240,6 +242,15 @@ pub(super) fn resolve_history_limits(is_local_endpoint: bool) -> HistoryLimits {
     }
 }
 
+/// How many characters of a file one read may return, so that the history takes the read whole.
+/// The rest is for what `format_read_file_result_for_model_context` puts around it.
+pub(super) fn max_read_chars(is_local_endpoint: bool, input: &serde_json::Value) -> usize {
+    let path = read_file_path(input).map_or(0, |path| path.chars().count());
+    let limits = resolve_history_limits(is_local_endpoint);
+    let frame = READ_FRAME_CHARS + 3 * path;
+    limits.max_tool_result_history_chars.saturating_sub(frame)
+}
+
 pub(super) fn resolve_tool_timeout(is_local_endpoint: bool) -> Duration {
     let default_secs = if is_local_endpoint {
         LOCAL_DEFAULT_TOOL_TIMEOUT_SECS
@@ -272,9 +283,7 @@ pub(super) fn env_override_usize(key: &str, default: usize, min: usize, max: usi
         .unwrap_or(default)
 }
 
-const ENRICHED_TOOL_RESULT_PREVIEW_LINES: usize = 5;
 const ENRICHED_TOOL_RESULT_INLINE_CHARS: usize = 240;
-const ENRICHED_TOOL_RESULT_PREVIEW_LINE_CHARS: usize = 160;
 
 pub(super) fn truncate_for_history(text: &str, max_chars: usize) -> String {
     if max_chars == 0 {
@@ -337,8 +346,8 @@ fn format_generic_tool_result_for_model_context(
     rendered.push_str(&format!("\nResult: {chars} chars, {lines} lines."));
 
     if !output.trim().is_empty() {
-        rendered.push_str("\nOutput preview:\n");
-        rendered.push_str(&indent_block(&preview_tool_output(output), "  "));
+        rendered.push_str("\nOutput:\n");
+        rendered.push_str(output);
     }
 
     rendered
@@ -350,13 +359,7 @@ fn format_tool_error_for_model_context(
     error: &str,
     call_is_kept: bool,
 ) -> String {
-    let preserve_full_error = missing_read_only_location_prompt(name, input).is_some();
-    let normalized_error = preferred_tool_error_message(name, input, error);
-    let error_body = if preserve_full_error {
-        normalized_error.clone()
-    } else {
-        preview_tool_output(&normalized_error)
-    };
+    let error = preferred_tool_error_message(name, input, error);
     let request = if call_is_kept {
         String::new()
     } else {
@@ -373,7 +376,7 @@ fn format_tool_error_for_model_context(
         rendered.push_str(&indent_block(&request, "  "));
     }
     rendered.push_str("\nError:\n");
-    rendered.push_str(&indent_block(&error_body, "  "));
+    rendered.push_str(&indent_block(&error, "  "));
 
     if let Some(hint) = tool_error_hint(name) {
         rendered.push_str("\nSuggested next step:\n  ");
@@ -408,39 +411,6 @@ fn tool_error_hint(name: &str) -> Option<&'static str> {
         }
         GitWrite | Command => None,
     }
-}
-
-fn preview_tool_output(output: &str) -> String {
-    let lines: Vec<&str> = output.lines().collect();
-    if lines.is_empty() {
-        return "<empty>".to_string();
-    }
-
-    let mut rendered = lines
-        .iter()
-        .take(ENRICHED_TOOL_RESULT_PREVIEW_LINES)
-        .map(|line| truncate_preview_line(line, ENRICHED_TOOL_RESULT_PREVIEW_LINE_CHARS))
-        .collect::<Vec<_>>()
-        .join("\n");
-
-    if lines.len() > ENRICHED_TOOL_RESULT_PREVIEW_LINES {
-        rendered.push_str(&format!(
-            "\n... ({} more lines)",
-            lines.len() - ENRICHED_TOOL_RESULT_PREVIEW_LINES
-        ));
-    }
-
-    rendered
-}
-
-fn truncate_preview_line(line: &str, max_chars: usize) -> String {
-    let chars = line.chars().collect::<Vec<_>>();
-    if chars.len() <= max_chars {
-        return line.to_string();
-    }
-
-    let shortened = chars.into_iter().take(max_chars).collect::<String>();
-    format!("{shortened}...")
 }
 
 fn indent_block(text: &str, indent: &str) -> String {

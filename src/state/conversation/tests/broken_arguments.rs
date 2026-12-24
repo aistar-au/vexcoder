@@ -25,11 +25,11 @@ fn once(answer: Vec<String>) -> Vec<Vec<String>> {
 
 /// All that the calls of a pulse leave behind. Their random names become numbers.
 pub(super) async fn left_behind(answers: Vec<Vec<String>>) -> Result<serde_json::Value> {
-    left_behind_by("Write a.txt", true, answers).await
+    left_behind_by(PulseToolPolicy::Default, true, answers).await
 }
 
 pub(super) async fn left_behind_by(
-    question: &str,
+    policy: PulseToolPolicy,
     allowed: bool,
     answers: Vec<Vec<String>>,
 ) -> Result<serde_json::Value> {
@@ -39,7 +39,9 @@ pub(super) async fn left_behind_by(
     let mut manager = ConversationManager::new(client, ToolOperator::new(dir.path().to_path_buf()));
     let (sender, mut updates) = tokio::sync::mpsc::unbounded_channel();
     let pulse = async {
-        let outcome = manager.send_message(question.into(), Some(&sender)).await;
+        let outcome = manager
+            .send_message_with_policy("Write a.txt".into(), Some(&sender), policy, None)
+            .await;
         drop(sender);
         outcome
     };

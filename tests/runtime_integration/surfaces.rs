@@ -137,12 +137,20 @@ pub struct Headless {
 
 /// The program, `vex exec` with JSONL output.
 pub async fn headless(protocol: Protocol, script: &Script) -> Headless {
+    let options: &[&str] = if script.approve { &["-f"] } else { &[] };
+    headless_with(protocol, script, options, TASK).await
+}
+
+pub async fn headless_with(
+    protocol: Protocol,
+    script: &Script,
+    options: &[&str],
+    task: &str,
+) -> Headless {
     let space = Workspace::new(protocol, script).await;
     let mut command = space.program();
-    if script.approve {
-        command.arg("-f");
-    }
-    command.args(["-p", TASK, "-m", "jsonl", "exec"]);
+    command.args(options);
+    command.args(["-p", task, "-m", "jsonl", "exec"]);
     let output = tokio::time::timeout(LIMIT, command.output()).await;
     let output = output.expect("headless did not end").unwrap();
     let text = String::from_utf8(output.stdout).unwrap();

@@ -132,7 +132,7 @@ impl ConversationManager {
             }
 
             let retry = cut_call.as_ref().filter(|cut| cut.round + 1 == rounds);
-            let wanted_output = retry.map_or(0, |cut| cut.limit * 2);
+            let wanted_output = cut_call.as_ref().map_or(0, CutCall::wanted_output);
             let (mut stream, counted_prompt, reply_limit) = loop {
                 let admitted = match self.admit_request(turn_user_anchor_index, wanted_output) {
                     Ok(admitted) => admitted,
@@ -420,6 +420,9 @@ impl ConversationManager {
                 let error = lost.unwrap_or_else(|| refused.to_string().into());
                 return Err(self.fail(error, turn_tokens));
             }
+            if let Some(cut) = &mut cut_call {
+                cut.close_when_complete(&tool_use_blocks);
+            }
             let assistant_text_for_history = assistant_text.clone();
             let use_structured_round = use_structured_tool_protocol
                 && (!self.client.is_local_endpoint() || saw_native_tool_call_block);
@@ -565,7 +568,6 @@ impl ConversationManager {
                 let completed_calls = self
                     .execute_parallel_tool_round(
                         &tool_use_blocks,
-                        &original_user_input,
                         tool_timeout,
                         true,
                         stream_delta_tx,
@@ -655,9 +657,6 @@ impl ConversationManager {
                                     ));
                                 }
                                 reason
-                            })
-                            .or_else(|| {
-                                mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
                             })
                             .or_else(|| {
                                 tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)

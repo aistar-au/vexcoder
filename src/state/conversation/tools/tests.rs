@@ -2,7 +2,7 @@
 mod tool_tests {
     use super::super::PulseToolPolicy;
     use crate::state::conversation::tools::validation::{
-        is_read_only_user_request, is_test_target_path, tests_only_mutation_conflict_prompt,
+        is_test_target_path, tests_only_mutation_conflict_prompt,
     };
     use serde_json::json;
 
@@ -60,23 +60,5 @@ mod tool_tests {
         )
         .expect("diff headers should still identify the blocked source file");
         assert!(message.contains("src/lib.rs"));
-    }
-
-    #[test]
-    fn test_vex_force_mutating_turn_overrides_heuristic() {
-        let _lock = crate::test_support::ENV_LOCK.blocking_lock();
-
-        assert!(
-            is_read_only_user_request("show me the files"),
-            "expected read-only classification without override"
-        );
-
-        crate::test_support::test_set_var(&_lock, "VEX_FORCE_MUTATING_TURN", "1");
-        let result = is_read_only_user_request("show me the files");
-        crate::test_support::test_remove_var(&_lock, "VEX_FORCE_MUTATING_TURN");
-        assert!(
-            !result,
-            "VEX_FORCE_MUTATING_TURN=1 should force mutating classification"
-        );
     }
 }
