@@ -1,0 +1,340 @@
+oom_kill 0
+## fit_q8_none start s 9.2 props n_ctx 40960 slots 1 MiB anon 5824.0 file 4805.3 HWM 10629.2
+   0.00.203.992 I common_params_fit_impl: projected to use 10701 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.204.013 I common_params_fit_impl: will leave 5385 >= 1024 MiB of system memory, no changes needed
+   0.02.907.852 I load_tensors:   CPU_Mapped model buffer size =  4789.19 MiB
+   0.02.916.154 I NAME_context: n_seq_max             = 1
+   0.02.916.155 I NAME_context: n_ctx                 = 40960
+   0.02.916.155 I NAME_context: n_ctx_seq             = 40960
+   0.02.916.296 I NAME_context:        CPU  output buffer size =     0.58 MiB
+   0.05.002.524 I NAME_kv_cache:        CPU KV buffer size =  5760.00 MiB
+   0.05.007.897 I sched_reserve:        CPU compute buffer size =   152.02 MiB
+## fit_q8_t9000 start s 3.1 props n_ctx 15360 slots 1 MiB anon 2224.0 file 4807.6 HWM 7031.7
+   0.00.204.418 I common_params_fit_impl: projected to use 10701 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.204.439 I common_params_fit_impl: cannot meet free memory target of 9000 MiB, need to reduce device memory by 3614 MiB
+   0.00.385.523 I common_params_fit_impl: context size reduced from 40960 to 15360 -> need 3625 MiB less memory in total
+   0.00.618.100 I load_tensors:   CPU_Mapped model buffer size =  4789.19 MiB
+   0.00.623.186 I NAME_context: n_seq_max             = 1
+   0.00.623.186 I NAME_context: n_ctx                 = 15360
+   0.00.623.187 I NAME_context: n_ctx_seq             = 15360
+   0.00.623.194 I NAME_context: n_ctx_seq (15360) < n_ctx_train (40960) -- the full capacity of the model will not be utilized
+   0.00.623.273 I NAME_context:        CPU  output buffer size =     0.58 MiB
+   0.01.250.776 I NAME_kv_cache:        CPU KV buffer size =  2160.00 MiB
+   0.01.257.564 I sched_reserve:        CPU compute buffer size =   127.02 MiB
+## fit_q8_auto4 start s 3.1 props n_ctx 15360 slots 4 MiB anon 2225.0 file 4807.6 HWM 7032.7
+   0.00.242.551 I common_params_fit_impl: projected to use 10701 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.242.577 I common_params_fit_impl: cannot meet free memory target of 9000 MiB, need to reduce device memory by 3614 MiB
+   0.00.426.276 I common_params_fit_impl: context size reduced from 40960 to 15360 -> need 3625 MiB less memory in total
+   0.00.677.747 I load_tensors:   CPU_Mapped model buffer size =  4789.19 MiB
+   0.00.690.058 I NAME_context: n_seq_max             = 4
+   0.00.690.059 I NAME_context: n_ctx                 = 15360
+   0.00.690.059 I NAME_context: n_ctx_seq             = 15360
+   0.00.690.073 I NAME_context: n_ctx_seq (15360) < n_ctx_train (40960) -- the full capacity of the model will not be utilized
+   0.00.690.561 I NAME_context:        CPU  output buffer size =     2.32 MiB
+   0.01.401.849 I NAME_kv_cache:        CPU KV buffer size =  2160.00 MiB
+   0.01.407.936 I sched_reserve:        CPU compute buffer size =   127.25 MiB
+## fit_q8_expl start s 3.1 props n_ctx 16384 slots 1 MiB anon 2368.0 file 4808.0 HWM 7176.0
+   0.00.204.231 I common_params_fit_impl: projected to use 7221 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.204.252 I common_params_fit_impl: cannot meet free memory target of 12000 MiB, need to reduce device memory by 3134 MiB
+   0.00.204.253 I common_params_fit_impl: context size set by user to 16384 -> no change
+   0.00.204.376 W common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+   0.00.453.610 I load_tensors:   CPU_Mapped model buffer size =  4789.19 MiB
+   0.00.466.532 I NAME_context: n_seq_max             = 1
+   0.00.466.532 I NAME_context: n_ctx                 = 16384
+   0.00.466.533 I NAME_context: n_ctx_seq             = 16384
+   0.00.466.547 I NAME_context: n_ctx_seq (16384) < n_ctx_train (40960) -- the full capacity of the model will not be utilized
+   0.00.466.996 I NAME_context:        CPU  output buffer size =     0.58 MiB
+   0.01.204.639 I NAME_kv_cache:        CPU KV buffer size =  2304.00 MiB
+   0.01.210.419 I sched_reserve:        CPU compute buffer size =   128.02 MiB
+## fit_oss_none start s 11.8 props n_ctx 131072 slots 1 MiB anon 3214.4 file 10298.6 HWM 13512.9
+   0.00.497.917 I common_params_fit_impl: projected to use 14624 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.497.941 I common_params_fit_impl: will leave 1462 >= 1024 MiB of system memory, no changes needed
+   0.06.816.935 I load_tensors:   CPU_Mapped model buffer size = 11309.95 MiB
+   0.06.826.035 I NAME_context: n_seq_max             = 1
+   0.06.826.035 I NAME_context: n_ctx                 = 131072
+   0.06.826.036 I NAME_context: n_ctx_seq             = 131072
+   0.06.826.116 I NAME_context:        CPU  output buffer size =     0.77 MiB
+   0.07.812.593 I NAME_kv_cache:        CPU KV buffer size =  3072.00 MiB
+   0.07.818.578 I NAME_kv_cache:        CPU KV buffer size =    18.00 MiB
+   0.07.823.290 I sched_reserve:        CPU compute buffer size =   224.40 MiB
+## fit_oss_t4096 start s 3.1 props n_ctx 23040 slots 1 MiB anon 682.5 file 11328.0 HWM 12010.5
+   0.00.474.601 I common_params_fit_impl: projected to use 14624 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.474.623 I common_params_fit_impl: cannot meet free memory target of 4096 MiB, need to reduce device memory by 2633 MiB
+   0.00.941.739 I common_params_fit_impl: context size reduced from 131072 to 23040 -> need 2637 MiB less memory in total
+   0.02.062.844 I load_tensors:   CPU_Mapped model buffer size = 11309.95 MiB
+   0.02.072.332 I NAME_context: n_seq_max             = 1
+   0.02.072.332 I NAME_context: n_ctx                 = 23040
+   0.02.072.332 I NAME_context: n_ctx_seq             = 23040
+   0.02.072.342 I NAME_context: n_ctx_seq (23040) < n_ctx_train (131072) -- the full capacity of the model will not be utilized
+   0.02.072.410 I NAME_context:        CPU  output buffer size =     0.77 MiB
+   0.02.265.093 I NAME_kv_cache:        CPU KV buffer size =   540.00 MiB
+   0.02.270.891 I NAME_kv_cache:        CPU KV buffer size =    18.00 MiB
+   0.02.275.737 I sched_reserve:        CPU compute buffer size =   118.90 MiB
+#### repack on
+## rp_q8_8k start s 6.7 props n_ctx 8192 slots 1 MiB anon 5759.0 file 4282.7 HWM 10041.7
+   0.00.208.988 I common_params_fit_impl: projected to use 1607 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.209.008 I common_params_fit_impl: will leave 14480 >= 1024 MiB of system memory, no changes needed
+   0.03.262.781 I load_tensors:          AMX model buffer size =  4543.04 MiB
+   0.03.262.797 I load_tensors:   CPU_Mapped model buffer size =   333.86 MiB
+   0.03.262.798 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.799 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.799 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.800 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.800 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.801 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.801 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.802 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.802 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.802 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.803 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.803 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.804 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.804 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.804 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.805 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.805 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.805 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.806 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.806 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.806 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.807 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.807 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.807 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.808 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.808 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.808 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.809 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.809 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.809 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.810 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.810 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.811 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.811 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.812 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.812 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.813 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.813 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.813 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.813 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.814 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.814 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.815 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.815 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.815 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.815 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.816 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.816 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.817 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.817 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.818 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.818 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.818 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.819 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.819 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.819 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.820 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.820 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.820 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.820 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.821 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.821 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.821 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.822 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.822 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.823 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.823 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.824 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.824 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.824 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.824 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.825 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.825 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.825 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.826 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.826 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.826 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.827 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.827 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.827 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.828 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.828 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.829 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.829 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.829 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.830 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.830 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.831 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.831 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.831 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.832 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.832 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.832 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.833 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.833 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.833 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.834 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.834 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.834 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.835 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.835 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.835 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.836 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.836 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.836 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.836 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.03.262.837 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+   0.03.262.837 I load_tensors:   CPU_Mapped model buffer size =     0.02 MiB
+   0.04.489.963 I NAME_context: n_seq_max             = 1
+   0.04.489.963 I NAME_context: n_ctx                 = 8192
+   0.04.489.964 I NAME_context: n_ctx_seq             = 8192
+   0.04.490.059 I NAME_context: n_ctx_seq (8192) < n_ctx_train (40960) -- the full capacity of the model will not be utilized
+   0.04.490.157 I NAME_context:        CPU  output buffer size =     0.58 MiB
+   0.04.993.958 I NAME_kv_cache:        CPU KV buffer size =  1152.00 MiB
+   0.05.000.508 I sched_reserve:        CPU compute buffer size =   120.02 MiB
+## rp_oss_8k start s 14.3 props n_ctx 8192 slots 1 MiB anon 10875.8 file 2693.9 HWM 13606.5
+   0.00.470.822 I common_params_fit_impl: projected to use 1156 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.470.848 I common_params_fit_impl: will leave 14930 >= 1024 MiB of system memory, no changes needed
+   0.05.313.765 I load_tensors:          AMX model buffer size =   859.24 MiB
+   0.05.313.787 I load_tensors:   CPU_Mapped model buffer size =   587.83 MiB
+   0.05.313.788 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.789 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.790 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.790 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.791 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.791 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.792 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.792 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.793 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.793 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.798 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.799 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.799 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.800 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.800 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.801 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.801 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.802 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.802 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.803 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.803 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.803 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.804 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.804 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.804 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.805 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.805 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.806 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.806 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.807 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.807 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.807 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.808 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.808 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.808 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.809 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.809 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.810 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.810 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.810 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.811 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.811 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.812 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.812 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.812 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.813 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.813 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.813 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.814 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.814 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.814 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.814 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.815 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.815 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.816 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.816 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.817 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.817 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.817 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.818 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.818 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.818 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.818 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.819 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.819 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.819 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.820 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.826 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.827 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.827 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.828 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.845 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.846 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.847 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.847 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.848 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.848 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.849 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.849 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.850 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.850 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.851 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.851 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.851 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.852 I load_tensors:   CPU_Mapped model buffer size =     9.07 MiB
+   0.05.313.852 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.853 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.853 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.853 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.854 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.854 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.854 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.855 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.855 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.855 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.855 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.856 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.856 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.857 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.857 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.858 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.858 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.859 I load_tensors:   CPU_Mapped model buffer size =     1.00 MiB
+   0.05.313.859 I load_tensors:   CPU_Mapped model buffer size =     7.75 MiB
+   0.05.313.860 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.860 I load_tensors:   CPU_Mapped model buffer size =     0.35 MiB
+   0.05.313.860 I load_tensors:   CPU_Mapped model buffer size =     0.70 MiB
+   0.05.313.861 I load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+   0.05.313.862 I load_tensors:   CPU_REPACK model buffer size =  9682.03 MiB
+   0.13.139.170 I NAME_context: n_seq_max             = 1
+   0.13.139.170 I NAME_context: n_ctx                 = 8192
+   0.13.139.170 I NAME_context: n_ctx_seq             = 8192
+   0.13.139.180 I NAME_context: n_ctx_seq (8192) < n_ctx_train (131072) -- the full capacity of the model will not be utilized
+   0.13.139.433 I NAME_context:        CPU  output buffer size =     0.77 MiB
+   0.13.198.613 I NAME_kv_cache:        CPU KV buffer size =   192.00 MiB
+   0.13.204.306 I NAME_kv_cache:        CPU KV buffer size =    18.00 MiB
+   0.13.209.788 I sched_reserve:        CPU compute buffer size =   104.40 MiB
+#### repack off
+## nr_q8_8k start s 4.6 props n_ctx 8192 slots 1 MiB anon 1216.0 file 4807.6 HWM 6023.5
+   0.00.211.323 I common_params_fit_impl: projected to use 6061 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.211.339 I common_params_fit_impl: will leave 10025 >= 1024 MiB of system memory, no changes needed
+   0.02.728.525 I load_tensors:   CPU_Mapped model buffer size =  4789.19 MiB
+   0.02.737.455 I NAME_context: n_seq_max             = 1
+   0.02.737.455 I NAME_context: n_ctx                 = 8192
+   0.02.737.456 I NAME_context: n_ctx_seq             = 8192
+   0.02.737.473 I NAME_context: n_ctx_seq (8192) < n_ctx_train (40960) -- the full capacity of the model will not be utilized
+   0.02.737.582 I NAME_context:        CPU  output buffer size =     0.58 MiB
+   0.03.150.732 I NAME_kv_cache:        CPU KV buffer size =  1152.00 MiB
+   0.03.156.694 I sched_reserve:        CPU compute buffer size =   120.02 MiB
+## nr_oss_8k start s 8.7 props n_ctx 8192 slots 1 MiB anon 334.4 file 10808.6 HWM 11157.8
+   0.00.535.724 I common_params_fit_impl: projected to use 11624 MiB of host memory vs. 16087 MiB of total host memory
+   0.00.535.771 I common_params_fit_impl: will leave 4462 >= 1024 MiB of system memory, no changes needed
+   0.07.333.206 I load_tensors:   CPU_Mapped model buffer size = 11309.95 MiB
+   0.07.346.241 I NAME_context: n_seq_max             = 1
+   0.07.346.241 I NAME_context: n_ctx                 = 8192
+   0.07.346.242 I NAME_context: n_ctx_seq             = 8192
+   0.07.346.262 I NAME_context: n_ctx_seq (8192) < n_ctx_train (131072) -- the full capacity of the model will not be utilized
+   0.07.346.356 I NAME_context:        CPU  output buffer size =     0.77 MiB
+   0.07.413.340 I NAME_kv_cache:        CPU KV buffer size =   192.00 MiB
+   0.07.419.906 I NAME_kv_cache:        CPU KV buffer size =    18.00 MiB
+   0.07.425.099 I sched_reserve:        CPU compute buffer size =   104.40 MiB
+oom_kill 0

@@ -1,0 +1,126 @@
+## dense8b -c 8192 -np 1 --no-repack
+Host 4789 1152 352
+exit 0
+projected to use 6293 MiB of host memory vs. 16087 MiB of total host memory
+will leave 9793 >= 1024 MiB of system memory, no changes needed
+-c 8192 -ngl -1
+## dense8b -c 32768 -np 1 --no-repack
+Host 4789 4608 376
+exit 0
+projected to use 9773 MiB of host memory vs. 16087 MiB of total host memory
+will leave 6313 >= 1024 MiB of system memory, no changes needed
+-c 32768 -ngl -1
+## dense8b -c 65536 -np 1 --no-repack
+Host 4789 9216 400
+exit 0
+projected to use 14405 MiB of host memory vs. 16087 MiB of total host memory
+will leave 1681 >= 1024 MiB of system memory, no changes needed
+-c 65536 -ngl -1
+## dense8b -c 32768 -np 2 --no-repack
+Host 4789 4608 360
+exit 0
+projected to use 9757 MiB of host memory vs. 16087 MiB of total host memory
+will leave 6329 >= 1024 MiB of system memory, no changes needed
+-c 32768 -ngl -1
+## dense8b -c 32768 -np 1 -ctk q8_0 -ctv q8_0 --no-repack
+Host 4789 2450 376
+exit 0
+projected to use 7616 MiB of host memory vs. 16087 MiB of total host memory
+will leave 8470 >= 1024 MiB of system memory, no changes needed
+-c 32768 -ngl -1
+## moe20b -c 8192 -np 1 --no-repack
+Host 11309 210 429
+exit 0
+projected to use 11949 MiB of host memory vs. 16087 MiB of total host memory
+will leave 4137 >= 1024 MiB of system memory, no changes needed
+-c 8192 -ngl -1
+## moe20b -c 32768 -np 1 --no-repack
+Host 11309 786 453
+exit 0
+projected to use 12549 MiB of host memory vs. 16087 MiB of total host memory
+will leave 3537 >= 1024 MiB of system memory, no changes needed
+-c 32768 -ngl -1
+## moe20b -c 131072 -np 1 --no-repack
+Host 11309 3090 549
+exit 0
+projected to use 14949 MiB of host memory vs. 16087 MiB of total host memory
+will leave 1137 >= 1024 MiB of system memory, no changes needed
+-c 131072 -ngl -1
+#### repack on
+## dense8b -c 8192 -np 1
+Host 335 1152 352
+exit 0
+projected to use 1839 MiB of host memory vs. 16087 MiB of total host memory
+will leave 14247 >= 1024 MiB of system memory, no changes needed
+-c 8192 -ngl -1
+## moe20b -c 8192 -np 1
+Host 842 210 429
+exit 0
+projected to use 1481 MiB of host memory vs. 16087 MiB of total host memory
+will leave 14605 >= 1024 MiB of system memory, no changes needed
+-c 8192 -ngl -1
+#### no window given
+## dense8b -np 1 --no-repack
+Host 4789 5760 376
+exit 0
+projected to use 10925 MiB of host memory vs. 16087 MiB of total host memory
+will leave 5161 >= 1024 MiB of system memory, no changes needed
+-c 40960 -ngl -1
+## moe20b -np 1 --no-repack
+Host 11309 3090 549
+exit 0
+projected to use 14949 MiB of host memory vs. 16087 MiB of total host memory
+will leave 1137 >= 1024 MiB of system memory, no changes needed
+-c 131072 -ngl -1
+## moe20b -np 1 --no-repack --fit-target 4096
+Host 11309 3090 549
+exit 0
+projected to use 14949 MiB of host memory vs. 16087 MiB of total host memory
+cannot meet free memory target of 4096 MiB, need to reduce device memory by 2958 MiB
+context size reduced from 131072 to 9728 -> need 2962 MiB less memory in total
+-c 9728 -ngl -1
+## moe20b -np 1 --no-repack --fit-target 4700
+Host 11309 3090 549
+exit 1
+projected to use 14949 MiB of host memory vs. 16087 MiB of total host memory
+cannot meet free memory target of 4700 MiB, need to reduce device memory by 3562 MiB
+context size reduced from 131072 to 4096 -> need 3100 MiB less memory in total
+0.00.847.624 W common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+0.00.847.654 E NAME_fit_params: failed to fit CLI arguments to free memory, exiting...
+## dense8b -np 1 --no-repack --fit-target 9000
+Host 4789 5760 376
+exit 0
+projected to use 10925 MiB of host memory vs. 16087 MiB of total host memory
+cannot meet free memory target of 9000 MiB, need to reduce device memory by 3838 MiB
+context size reduced from 40960 to 13824 -> need 3842 MiB less memory in total
+-c 13824 -ngl -1
+#### window given, target not met
+## moe20b -c 131072 -np 1 --no-repack --fit-target 4096
+Host 11309 3090 549
+exit 1
+projected to use 14949 MiB of host memory vs. 16087 MiB of total host memory
+cannot meet free memory target of 4096 MiB, need to reduce device memory by 2958 MiB
+context size set by user to 131072 -> no change
+0.00.454.282 W common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+0.00.454.302 E NAME_fit_params: failed to fit CLI arguments to free memory, exiting...
+## moe20b -c 0 -np 1 --no-repack --fit-target 4096
+Host 11309 3090 549
+exit 1
+projected to use 14949 MiB of host memory vs. 16087 MiB of total host memory
+cannot meet free memory target of 4096 MiB, need to reduce device memory by 2958 MiB
+user has requested full context size of 131072 -> no change
+0.00.449.373 W common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+0.00.449.409 E NAME_fit_params: failed to fit CLI arguments to free memory, exiting...
+#### more layers args
+## moe20b -c 8192 -np 1 --no-repack --cpu-moe
+Host 11309 210 429
+exit 0
+projected to use 11949 MiB of host memory vs. 16087 MiB of total host memory
+will leave 4137 >= 1024 MiB of system memory, no changes needed
+-c 8192 -ngl -1 -ot "\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU"
+## moe20b -c 8192 -np 1 --no-repack -ngl auto
+Host 11309 210 429
+exit 0
+projected to use 11949 MiB of host memory vs. 16087 MiB of total host memory
+will leave 4137 >= 1024 MiB of system memory, no changes needed
+-c 8192 -ngl -1

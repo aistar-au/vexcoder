@@ -1,0 +1,83 @@
+## 09:24:19 row-coder-8192
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 8192 --parallel 1 --jinja
+start s 1.7 rest anon 833.1 file 12688.8 MiB
+warm: read 8 tok 0.5 s 16.18 t/s | write 8 tok 9.32 t/s | disk 0 MiB | anon 838 file 12689 MiB
+short1: read 8 tok 0.5 s 16.80 t/s | write 40 tok 9.79 t/s | disk 0 MiB | anon 838 file 12689 MiB
+short2: read 8 tok 0.5 s 15.85 t/s | write 40 tok 8.89 t/s | disk 0 MiB | anon 838 file 12689 MiB
+read500: read 500 tok 8.8 s 57.02 t/s | write 1 tok 0.00 t/s | disk 0 MiB | anon 919 file 12689 MiB
+long: read 7700 tok 268.0 s 28.73 t/s | write 20 tok 2.49 t/s | disk 0 MiB | anon 930 file 12680 MiB
+peak anon 930 rss 13610 HWM 13610 cgroup-anon 947 MiB oom 0
+    common_params_fit_impl: projected to use 13535 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: will leave 2552 >= 1024 MiB of system memory, no changes needed
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 8192
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =   768.00 MiB
+    sched_reserve:        CPU compute buffer size =    96.02 MiB
+## 09:29:16 row-coder-16384
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 16384 --parallel 1 --jinja
+start s 2.7 rest anon 1601.1 file 11961.7 MiB
+warm: read 8 tok 1.8 s 4.53 t/s | write 8 tok 5.95 t/s | disk 291 MiB | anon 1605 file 11958 MiB
+short1: read 8 tok 0.6 s 13.75 t/s | write 40 tok 7.78 t/s | disk 109 MiB | anon 1606 file 11960 MiB
+short2: read 8 tok 0.6 s 14.23 t/s | write 40 tok 8.67 t/s | disk 0 MiB | anon 1606 file 11959 MiB
+read500: read 500 tok 7.7 s 64.64 t/s | write 1 tok 0.00 t/s | disk 193 MiB | anon 1687 file 11880 MiB
+long: read 15800 tok 824.0 s 19.17 t/s | write 20 tok 1.41 t/s | disk 94 MiB | anon 1708 file 11864 MiB
+peak anon 1708 rss 13572 HWM 13609 cgroup-anon 1726 MiB oom 0
+    common_params_fit_impl: projected to use 14311 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: will leave 1776 >= 1024 MiB of system memory, no changes needed
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 16384
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =  1536.00 MiB
+    sched_reserve:        CPU compute buffer size =   104.02 MiB
+## 09:44:49 row-coder-8192-code
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 8192 --parallel 1 --jinja
+start s 1.6 rest anon 833.1 file 12689.6 MiB
+warm: read 8 tok 0.5 s 16.22 t/s | write 8 tok 10.50 t/s | disk 0 MiB | anon 838 file 12690 MiB
+short1: read 8 tok 0.5 s 17.68 t/s | write 40 tok 10.80 t/s | disk 0 MiB | anon 838 file 12690 MiB
+short2: read 8 tok 0.5 s 16.01 t/s | write 40 tok 9.46 t/s | disk 0 MiB | anon 838 file 12690 MiB
+read500: read 500 tok 7.5 s 67.10 t/s | write 1 tok 0.00 t/s | disk 14 MiB | anon 919 file 12677 MiB
+code: read 7700 tok 283.3 s 27.18 t/s | write 100 tok 2.52 t/s | disk 197 MiB | anon 943 file 12647 MiB
+after code, new chat: read 8 tok 0.6 s 13.16 t/s | write 40 tok 9.13 t/s | disk 8 MiB | anon 943 file 12648 MiB
+peak anon 943 rss 13600 HWM 13600 cgroup-anon 962 MiB oom 0
+    common_params_fit_impl: projected to use 13535 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: will leave 2552 >= 1024 MiB of system memory, no changes needed
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 8192
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =   768.00 MiB
+    sched_reserve:        CPU compute buffer size =    96.02 MiB
+## 09:50:36 row-coder-16384-code
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 16384 --parallel 1 --jinja
+start s 2.6 rest anon 1601.1 file 11979.5 MiB
+warm: read 8 tok 1.6 s 4.91 t/s | write 8 tok 5.62 t/s | disk 229 MiB | anon 1606 file 11978 MiB
+short1: read 8 tok 0.6 s 14.16 t/s | write 40 tok 7.71 t/s | disk 69 MiB | anon 1606 file 11980 MiB
+short2: read 8 tok 0.6 s 14.10 t/s | write 40 tok 8.62 t/s | disk 0 MiB | anon 1606 file 11977 MiB
+read500: read 500 tok 10.5 s 47.67 t/s | write 1 tok 0.00 t/s | disk 340 MiB | anon 1687 file 11896 MiB
+code: read 7700 tok 279.1 s 27.59 t/s | write 100 tok 2.81 t/s | disk 7537 MiB | anon 1711 file 11857 MiB
+after code, new chat: read 8 tok 1.2 s 6.89 t/s | write 40 tok 9.76 t/s | disk 192 MiB | anon 1711 file 11856 MiB
+peak anon 1711 rss 13593 HWM 13602 cgroup-anon 1732 MiB oom 0
+    common_params_fit_impl: projected to use 14311 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: will leave 1776 >= 1024 MiB of system memory, no changes needed
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 16384
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =  1536.00 MiB
+    sched_reserve:        CPU compute buffer size =   104.02 MiB
+## 09:56:23 row-coder-4096
+CMD build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 4096 --parallel 1 --jinja
+start s 2.6 rest anon 449.2 file 12689.5 MiB
+warm: read 8 tok 0.5 s 15.15 t/s | write 8 tok 10.17 t/s | disk 0 MiB | anon 453 file 12690 MiB
+short1: read 8 tok 0.5 s 17.20 t/s | write 40 tok 10.84 t/s | disk 0 MiB | anon 454 file 12690 MiB
+short2: read 8 tok 0.4 s 18.58 t/s | write 40 tok 11.03 t/s | disk 0 MiB | anon 454 file 12690 MiB
+read500: read 500 tok 7.2 s 69.53 t/s | write 1 tok 0.00 t/s | disk 0 MiB | anon 535 file 12690 MiB
+long: read 3800 tok 88.3 s 43.02 t/s | write 20 tok 4.86 t/s | disk 0 MiB | anon 541 file 12690 MiB
+peak anon 541 rss 13231 HWM 13231 cgroup-anon 560 MiB oom 0
+    common_params_fit_impl: projected to use 13147 MiB of host memory vs. 16087 MiB of total host memory
+    common_params_fit_impl: will leave 2940 >= 1024 MiB of system memory, no changes needed
+    load_tensors:   CPU_Mapped model buffer size = 12670.99 MiB
+    NAME_context: n_ctx_seq             = 4096
+    NAME_context:        CPU  output buffer size =     0.58 MiB
+    NAME_kv_cache:        CPU KV buffer size =   384.00 MiB
+    sched_reserve:        CPU compute buffer size =    92.02 MiB
+## 09:58:14 row-coder-32768-code

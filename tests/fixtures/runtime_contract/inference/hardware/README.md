@@ -1,0 +1,86 @@
+# Hardware and context records
+
+Measured on 2026-12-24. The tools here are research tools and no part of the program. Vexcoder does not place tensors and does not size the cache: that is the task of the inference server.
+
+## Setup
+
+| Item | Value |
+| --- | --- |
+| Machine | 4 virtual x86 cores, 2.10 GHz, 16,087 MiB, no swap, no graphics processor. See `machine.txt` |
+| Memory limit of the test programs | 13,674 MiB (control group). Smaller than the machine |
+| Server | props server at b73db588ec6e54fec6a08850c596d951e0731901, release build, gcc 13.3.0 |
+| SHA-256 of the server program | 0ed9d6b8d6ba28cb1629e963b16ecc797b8c3b5407610e5e1e8e160cee4d9981 |
+| SHA-256 of its server library | 138948a45dc6eedd095b447ccbd32742d6fbe85d16496dc16ac6bc722ac6fb92 |
+| SHA-256 of its CPU library | f5f258622853ac055be4030e77deff547d06d2222bcbd2b8c65ca7ebcefdc680 |
+| Model "coder" | 3-bit mixture-of-experts coder with 30B weights, 13,292,481,120 bytes |
+| SHA-256 of the model file | 8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0 |
+| Server options | `--device none --no-repack --cache-ram 0 --parallel 1 --jinja`, and `--ctx-size` as named |
+| Other models | "dense8b" and "moe20b" only served to check the formula |
+
+## Memory of the coder, measured
+
+`memory-coder.txt`, `server/`. Peak MiB. No program was stopped for lack of memory: the counter of the kernel stayed at 0.
+
+| Window | Private memory | Resident memory | Projection of the server |
+| ---: | ---: | ---: | ---: |
+| 4,096 | 541 | 13,231 | |
+| 8,192 | 930 to 954 | 13,610 | 13,535 |
+| 16,384 | 1,708 to 1,711 | 13,609 | 14,311 |
+
+At 16,384 about 700 MiB of the weights are not resident. In the run with 7,700 tokens of source code the server read 7,537 MiB from the disk, against 197 MiB at 8,192. The speed was equal.
+
+## Speed of the coder at 8,192, measured
+
+`rounds-coder.txt`. Two runs each.
+
+| Tokens in the window | Read them, s | Write, tokens/s |
+| ---: | ---: | ---: |
+| 1,000 | 19.5, 17.0 | 7.65, 8.65 |
+| 2,000 | 43.7, 37.8 | 6.70, 6.75 |
+| 4,000 | 102.5, 99.8 | 5.16, 3.64 |
+| 6,000 | 200.7, 214.5 | 2.76, 2.68 |
+
+300 new tokens at the end of a chat take 14 to 16 s. After 1,000 tokens were removed near the start, 3,600 tokens were read again in 128 to 137 s. At 16,384, 15,800 tokens took 824 s, and the server then wrote 1.4 tokens/s.
+
+## Calculated, not measured
+
+`calculate.py`, `calculated.txt`. Need in MiB = 12,671.57 weights and output + 0.09375 x C cache + 88.02 + C / 1,024 compute + about 65 for the process. The formula agrees with the measured buffers up to 16,384. Everything above that is calculated.
+
+- Largest window on 16 GiB with 2 GiB for other programs: 15,872. On 32 GiB with 4 GiB for others: 167,168.
+- Reading a full window from the start takes 1, 2 and 5 minutes at about 2,500, 4,300 and 8,300 tokens on this processor.
+
+So on this machine the reading time sets the practical window, before the memory does.
+
+## Automatic fitting of the server
+
+`fit-coder.txt`, `fit-params-other.txt`, `fit-server-other.txt`.
+
+- Fitting works without a graphics processor, but it uses the total memory of the machine. It does not see a control group limit and does not subtract what other programs use.
+- Its own choice for the coder is 24,320. That needs 15,063 MiB, more than the limit of 13,674 MiB here. `--fit-target 2500` gives 8,704.
+- An explicit `--ctx-size` was never changed.
+- The separate fitting program asks for 228 MiB more than the server, so it chooses smaller windows (21,760 and 6,144).
+
+## Tokens: local count against the model
+
+`tokens.json`, made by `tools/ctxm.py tokens`. The local count is that of `admission.rs` at cf25281 (`o200k_base`). The model count is that of the server.
+
+| Text | Local | Model | Model / local |
+| --- | ---: | ---: | ---: |
+| Instructions and 21 tools | 2,305 | 3,247 | 1.41 |
+| Source code, 16,000 characters | 3,104 | 3,108 | 1.00 |
+| Command output, 16,000 characters | 3,867 | 4,140 | 1.07 |
+| Prose, 16,000 characters | 3,780 | 4,017 | 1.06 |
+| Number table, 16,000 characters | 9,119 | 15,969 | 1.75 |
+
+One factor learned from the first prompt is too high for code and prose and too low for number tables. The model gives every digit its own token, the local count groups up to three. With one token for each digit the four texts are within 2 %.
+
+## Not usable or missing
+
+- The first benchmark overlapped with a search on the disk. It was discarded and repeated.
+- `bench-other-1.txt` ends early at a time limit. `bench-other-2.txt` continues without the warm-up.
+- The row at 32,768 was stopped by request before it had a result.
+- Nothing was measured on other machines or on machines with a graphics processor.
+
+## Changes to the records
+
+`export.py` copied the records. Paths became `PATH` or `REPO`, model files `MODEL_FILE`, rejected names `NAME`, and the labels of the models became `coder`, `dense8b` and `moe20b`. Spaces at line ends were removed. `ORIGINAL-SHA256SUMS` has the checksums before these changes, `SHA256SUMS` those of the files here. The tools in `tools/` are copies with the same changes: they need their paths set before they run.

@@ -1,0 +1,24 @@
+== fit-params
+0.00.230.922 I common_params_fit_impl: projected to use 37819 MiB of host memory vs. 16087 MiB of total host memory
+0.00.230.941 I common_params_fit_impl: cannot meet free memory target of 1024 MiB, need to reduce device memory by 22756 MiB
+0.00.430.983 I common_params_fit_impl: context size reduced from 262144 to 21760 -> need 22770 MiB less memory in total
+-c 21760 -ngl -1
+== fit-params -c 8192
+0.00.312.169 I common_params_fit_impl: projected to use 13763 MiB of host memory vs. 16087 MiB of total host memory
+0.00.312.192 I common_params_fit_impl: will leave 2323 >= 1024 MiB of system memory, no changes needed
+-c 8192 -ngl -1
+== fit-params -c 16384
+0.00.246.184 I common_params_fit_impl: projected to use 14543 MiB of host memory vs. 16087 MiB of total host memory
+0.00.246.204 I common_params_fit_impl: will leave 1543 >= 1024 MiB of system memory, no changes needed
+-c 16384 -ngl -1
+== fit-params --fit-target 2500
+0.00.231.781 I common_params_fit_impl: projected to use 37819 MiB of host memory vs. 16087 MiB of total host memory
+0.00.231.809 I common_params_fit_impl: cannot meet free memory target of 2500 MiB, need to reduce device memory by 24232 MiB
+0.00.431.199 I common_params_fit_impl: context size reduced from 262144 to 6144 -> need 24250 MiB less memory in total
+-c 6144 -ngl -1
+== fit-params --fit-target 3437
+0.00.233.833 I common_params_fit_impl: projected to use 37819 MiB of host memory vs. 16087 MiB of total host memory
+0.00.233.852 I common_params_fit_impl: cannot meet free memory target of 3437 MiB, need to reduce device memory by 25169 MiB
+0.00.454.145 I common_params_fit_impl: context size reduced from 262144 to 4096 -> need 24444 MiB less memory in total
+0.00.457.795 W common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+0.00.457.837 E NAME_fit_params: failed to fit CLI arguments to free memory, exiting...

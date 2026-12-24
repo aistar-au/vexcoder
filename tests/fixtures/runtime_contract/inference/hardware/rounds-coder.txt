@@ -1,0 +1,20 @@
+## 09:58:28 CMD PATH/build/bin/NAME-server -m MODEL_FILE --host 127.0.0.1 --port 18099 --device none --no-repack --cache-ram 0 -lv 4 --ctx-size 8192 --parallel 1 --jinja
+warm: prompt 50 | cached 0 read 50 in 1.4 s (35.7 t/s) | write 8 in 0.7 s (9.92 t/s) | disk 0 MiB
+depth 1000 run 1: prompt 1000 | cached 0 read 1000 in 19.5 s (51.3 t/s) | write 60 in 7.7 s (7.65 t/s) | disk 921 MiB
+depth 1000 run 2: prompt 1000 | cached 0 read 1000 in 17.0 s (59.0 t/s) | write 60 in 6.8 s (8.65 t/s) | disk 113 MiB
+depth 2000 run 1: prompt 2000 | cached 0 read 2000 in 43.7 s (45.8 t/s) | write 60 in 8.8 s (6.70 t/s) | disk 38 MiB
+depth 2000 run 2: prompt 2000 | cached 0 read 2000 in 37.8 s (52.9 t/s) | write 60 in 8.7 s (6.75 t/s) | disk 14 MiB
+depth 4000 run 1: prompt 4000 | cached 0 read 4000 in 102.5 s (39.0 t/s) | write 60 in 11.4 s (5.16 t/s) | disk 56 MiB
+depth 4000 run 2: prompt 4000 | cached 0 read 4000 in 99.8 s (40.1 t/s) | write 60 in 16.2 s (3.64 t/s) | disk 12 MiB
+depth 6000 run 1: prompt 6000 | cached 0 read 6000 in 200.7 s (29.9 t/s) | write 60 in 21.4 s (2.76 t/s) | disk 26 MiB
+depth 6000 run 2: prompt 6000 | cached 0 read 6000 in 214.5 s (28.0 t/s) | write 60 in 22.0 s (2.68 t/s) | disk 17 MiB
+after part 1: anon 945 file 12630 peak anon 945 HWM 13589 disk since start 1197 MiB oom 0
+round 1 a first: prompt 6000 | cached 0 read 6000 in 214.1 s (28.0 t/s) | write 1 in 0.0 s (0.00 t/s) | disk 13 MiB
+round 1 b +300 at the end: prompt 6300 | cached 6000 read 300 in 16.2 s (18.6 t/s) | write 60 in 21.4 s (2.75 t/s) | disk 9 MiB
+round 1 c 1000 tokens removed after 1700: prompt 5300 | cached 1700 read 3600 in 137.0 s (26.3 t/s) | write 60 in 19.4 s (3.04 t/s) | disk 1 MiB
+tokens in file 102629 - round 2 (new offset 40000), same server
+round 2 a first: prompt 6000 | cached 0 read 6000 in 194.5 s (30.8 t/s) | write 1 in 0.0 s (0.00 t/s) | disk 0 MiB
+round 2 b +300 at the end: prompt 6300 | cached 6000 read 300 in 13.9 s (21.7 t/s) | write 60 in 19.0 s (3.11 t/s) | disk 1 MiB
+round 2 c 1000 tokens removed after 1700: prompt 5300 | cached 1700 read 3600 in 127.9 s (28.1 t/s) | write 60 in 17.4 s (3.39 t/s) | disk 0 MiB
+after part 2: anon 954 file 12632 HWM 13589 MiB, disk since start 1222 MiB oom 0
+END

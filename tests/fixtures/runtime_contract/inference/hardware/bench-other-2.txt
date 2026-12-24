@@ -1,0 +1,14 @@
+## 08:16:38 dense8b --no-warmup --repack 0 -t 4 -p 4096,8192,16384 -n 0 -r 1
+norepack t 4 p 4096 n 0 d 0 sec 113.2 t/s 36.183 sd 0.000
+norepack t 4 p 8192 n 0 d 0 sec 281.5 t/s 29.102 sd 0.000
+norepack t 4 p 16384 n 0 d 0 sec 728.3 t/s 22.497 sd 0.000
+disk KiB in 1880 load 3.93 oom 0
+## 08:35:32 moe20b --no-warmup --repack 1 -t 4 -p 4096,8192,16384 -n 0 -r 1
+repack t 4 p 4096 n 0 d 0 sec 207.0 t/s 19.791 sd 0.000
+repack t 4 p 8192 n 0 d 0 sec 455.9 t/s 17.970 sd 0.000
+repack t 4 p 16384 n 0 d 0 sec 1031.2 t/s 15.888 sd 0.000
+disk KiB in 12869600 load 3.37 oom 0
+## 09:04:04 dense8b --no-warmup --repack 1 -t 4 -p 0 -n 32 -d 8192 -r 1
+repack t 4 p 0 n 32 d 8192 sec 19.6 t/s 1.637 sd 0.000
+disk KiB in 23600 load 3.87 oom 0
+DONE 09:09:48

@@ -1,0 +1,19 @@
+coder repack off a 18.3 ms b 2.14e-03 check 500 10 vs 8 s windows 60/120/300 s: [2528, 4344, 8308] T(32768) 2900 s
+8B repack on a 12.1 ms b 2.10e-03 check 4096 85 vs 95 s windows 60/120/300 s: [3187, 5203, 9405] T(32768) 2654 s
+8B repack off a 24.3 ms b 1.23e-03 check 4096 120 vs 113 s windows 60/120/300 s: [2221, 4093, 8603] T(32768) 2118 s
+20B repack on a 48.4 ms b 8.90e-04 check 4096 213 vs 207 s windows 60/120/300 s: [1213, 2377, 5621] T(32768) 2540 s
+coder K 96KiB; table; GiB = 13292481120 B file weights 12670.99 MiB
+4096 KV GiB 0.38 need MiB 13213 GiB 12.90 GB 13.85
+8192 KV GiB 0.75 need MiB 13601 GiB 13.28 GB 14.26
+16384 KV GiB 1.50 need MiB 14377 GiB 14.04 GB 15.07
+32768 KV GiB 3.00 need MiB 15929 GiB 15.56 GB 16.70
+65536 KV GiB 6.00 need MiB 19033 GiB 18.59 GB 19.96
+131072 KV GiB 12.00 need MiB 25241 GiB 24.65 GB 26.47
+262144 KV GiB 24.00 need MiB 37657 GiB 36.77 GB 39.49
+16 GiB other use 2048 max window 15872 ; 16 GB other use 2048 max window 3840 ; 16 GiB other use 4096 max window 0 ; 16 GB other use 4096 max window 0 ; 16 GiB other use 25% max window 0 ; 16 GB other use 25% max window 0 ;
+32 GiB other use 2048 max window 188672 ; 32 GB other use 2048 max window 165120 ; 32 GiB other use 4096 max window 167168 ; 32 GB other use 4096 max window 143360 ; 32 GiB other use 25% max window 123904 ; 32 GB other use 25% max window 100096 ;
+64 GiB other use 2048 max window 262144 ; 64 GB other use 2048 max window 262144 ; 64 GiB other use 4096 max window 262144 ; 64 GB other use 4096 max window 262144 ; 64 GiB other use 25% max window 262144 ; 64 GB other use 25% max window 262144 ;
+128 GiB other use 2048 max window 262144 ; 128 GB other use 2048 max window 262144 ; 128 GiB other use 4096 max window 262144 ; 128 GB other use 4096 max window 262144 ; 128 GiB other use 25% max window 262144 ; 128 GB other use 25% max window 262144 ;
+limit 13674 reserve 0 8960
+limit 13674 reserve 256 6144
+limit 13674 reserve 512 3328

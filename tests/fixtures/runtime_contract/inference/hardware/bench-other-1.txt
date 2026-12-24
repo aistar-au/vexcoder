@@ -1,0 +1,38 @@
+## 06:16:39 dense8b --repack 1 -t 4,2,1 -p 512 -n 32 -r 3
+repack t 4 p 512 n 0 d 0 sec 8.7 t/s 58.713 sd 0.672
+repack t 4 p 0 n 32 d 0 sec 6.2 t/s 5.191 sd 0.082
+repack t 2 p 512 n 0 d 0 sec 17.6 t/s 29.081 sd 0.343
+repack t 2 p 0 n 32 d 0 sec 11.8 t/s 2.721 sd 0.060
+repack t 1 p 512 n 0 d 0 sec 37.0 t/s 13.820 sd 0.151
+repack t 1 p 0 n 32 d 0 sec 23.4 t/s 1.366 sd 0.038
+disk KiB in 9132 load 1.03 oom 0
+## 06:23:04 moe20b --repack 1 -t 4,2,1 -p 512 -n 32 -r 3
+repack t 4 p 512 n 0 d 0 sec 15.4 t/s 33.326 sd 2.036
+repack t 4 p 0 n 32 d 0 sec 3.2 t/s 9.914 sd 0.227
+repack t 2 p 512 n 0 d 0 sec 30.4 t/s 16.868 sd 0.149
+repack t 2 p 0 n 32 d 0 sec 6.2 t/s 5.156 sd 0.118
+repack t 1 p 512 n 0 d 0 sec 60.4 t/s 8.488 sd 0.309
+repack t 1 p 0 n 32 d 0 sec 14.3 t/s 2.235 sd 0.025
+disk KiB in 9391156 load 1.01 oom 0
+## 06:32:08 dense8b --repack 0 -t 4,2,1 -p 512 -n 32 -r 3
+norepack t 4 p 512 n 0 d 0 sec 9.1 t/s 56.425 sd 1.620
+norepack t 4 p 0 n 32 d 0 sec 8.0 t/s 4.019 sd 0.133
+norepack t 2 p 512 n 0 d 0 sec 17.3 t/s 29.661 sd 0.649
+norepack t 2 p 0 n 32 d 0 sec 15.2 t/s 2.103 sd 0.016
+norepack t 1 p 512 n 0 d 0 sec 34.8 t/s 14.723 sd 0.370
+norepack t 1 p 0 n 32 d 0 sec 25.8 t/s 1.241 sd 0.018
+disk KiB in 11964 load 1.03 oom 0
+## 06:38:46 moe20b --repack 0 -t 4,2,1 -p 512 -n 32 -r 3
+norepack t 4 p 512 n 0 d 0 sec 19.7 t/s 26.032 sd 0.139
+norepack t 4 p 0 n 32 d 0 sec 3.8 t/s 8.420 sd 0.145
+norepack t 2 p 512 n 0 d 0 sec 41.3 t/s 12.400 sd 0.133
+norepack t 2 p 0 n 32 d 0 sec 8.1 t/s 3.976 sd 0.145
+norepack t 1 p 512 n 0 d 0 sec 79.6 t/s 6.436 sd 0.055
+norepack t 1 p 0 n 32 d 0 sec 14.8 t/s 2.163 sd 0.121
+disk KiB in 8768284 load 1.05 oom 0
+## 06:49:33 dense8b --repack 1 -t 4 -p 4096,8192 -n 0 -r 2
+repack t 4 p 4096 n 0 d 0 sec 95.0 t/s 43.178 sd 2.097
+repack t 4 p 8192 n 0 d 0 sec 240.4 t/s 34.082 sd 0.924
+disk KiB in 4735344 load 4.03 oom 0
+## 07:06:19 dense8b --repack 1 -t 4 -p 16384,32768 -n 0 -r 1
+repack t 4 p 16384 n 0 d 0 sec 762.9 t/s 21.475 sd 0.000
