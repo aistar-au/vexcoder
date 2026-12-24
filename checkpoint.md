@@ -186,3 +186,5 @@
 - 21:31 UTC: clang 18: default 297 bytes differ, with the option 0. Mac guide corrected in stack-3-recovery. The user gets the steps in chat: stop the queue after the current run, convert again, new folders moe-exact-*.
 
 - 21:35 UTC hourly check: nothing running here, machines 2 and 3 finished with no open work. Open: Mac checksum and records from the user; closing report after 22:25 UTC, then delete the scheduled task.
+
+- 21:45 UTC, reported by the user: the Mac now has the exact model file (sum 8c3c5cb7…95b0, 93 s). 12 runs started: exact-cpu, then exact-metal-2, 4 threads. The earlier Mac results were deleted there, so the earlier times are reports without records. Waiting for vex-runs.tgz.
