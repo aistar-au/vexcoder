@@ -46,6 +46,8 @@ VEX=../../../../../target/debug/vex python3 live.py mock /tmp/trial chat
 
 ## Whole tasks
 
+[How to check these records without a model](REVIEW.md).
+
 `scenes.py` records a whole task and judges it from the record. `tasks.py` holds the tasks, `runs.sh` starts a fresh server for each run, `setup.py` keeps the SHA-256 of the program, model, server and recorder. These are research tools. The rules they found are tests in `tests/runtime_integration/`.
 
 | Scene | What is hard |
