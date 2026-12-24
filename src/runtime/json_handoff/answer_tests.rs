@@ -1,4 +1,5 @@
 //! What one answer of a provider may start, and when it counts as finished.
+use super::tool_calls::PARSED_ARGUMENT_BYTES;
 use super::*;
 use crate::api::stream::ChatCompatPayload;
 use serde_json::{Value, json};
@@ -201,4 +202,49 @@ fn plan_05_a_provider_never_names_a_call_and_names_do_not_repeat() {
         assert_ne!(name, NAMED);
         assert!(names.insert(name), "two calls have one name");
     }
+}
+
+#[test]
+fn plan_05_the_local_api_shows_every_fragment_and_the_arguments_last() {
+    let mut normalizer = normalizer();
+    let mut signals = |update| -> Vec<RuntimeSignal> {
+        let out = normalizer.normalize_ui_update(&update, None);
+        out.into_iter().map(|item| item.signal).collect()
+    };
+    let block = StreamBlock::ToolCall {
+        id: NAMED.into(),
+        name: "read_file".into(),
+        input: json!({}),
+        status: ToolStatus::Pending,
+    };
+    signals(UiUpdate::StreamBlockStart { index: 0, block });
+    // The runtime passes an empty fragment on when the call closes.
+    let fragments = ["{\"path\":", "\"a\"}", " ", ""];
+    PARSED_ARGUMENT_BYTES.set(0);
+    let mut out = Vec::new();
+    for delta in fragments.map(String::from) {
+        out.extend(signals(UiUpdate::StreamBlockDelta { index: 0, delta }));
+    }
+    assert_eq!(PARSED_ARGUMENT_BYTES.get(), 0, "parsed before the close");
+    out.extend(signals(UiUpdate::StreamBlockComplete { index: 0 }));
+    assert_eq!(PARSED_ARGUMENT_BYTES.get(), 13, "parsed once");
+
+    let (mut text, mut shown) = (Vec::new(), Vec::new());
+    for signal in out {
+        match signal {
+            RuntimeSignal::TranscriptBlockDelta { delta, .. } => text.push(delta),
+            RuntimeSignal::ToolCallArgumentsDelta {
+                delta, arguments, ..
+            } => shown.push((delta, arguments)),
+            _ => {}
+        }
+    }
+    assert_eq!(text, fragments[..3]);
+    let values = [None, None, Some(json!({ "path": "a" }))];
+    let expected: Vec<_> = fragments
+        .map(String::from)
+        .into_iter()
+        .zip(values)
+        .collect();
+    assert_eq!(shown, expected);
 }
