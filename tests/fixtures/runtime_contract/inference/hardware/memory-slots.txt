@@ -1,0 +1,8 @@
+slots-1          anon   835 MiB  peak  13502 MiB  slots 1  window of a slot 8192  answer ' Paris. The capital'
+slots-2          anon   835 MiB  peak  13497 MiB  slots 2  window of a slot 4096  answer ' Paris. The capital'
+slots-2-split    anon   835 MiB  peak  13503 MiB  slots 2  window of a slot 4096  answer ' Paris. The capital'
+slots-4-split    anon   836 MiB  peak  13475 MiB  slots 4  window of a slot 2048  answer ' Paris. The capital'
+slots-auto       anon   836 MiB  peak  13477 MiB  slots 4  window of a slot 8192  answer ' Paris. The capital'
+slots-2-of-8192  anon  1604 MiB  peak  13460 MiB  slots 2  window of a slot 8192  answer ' Paris. The capital'
+cpu-moe          anon   835 MiB  peak  13454 MiB  slots 1  window of a slot 8192  answer ' Paris. The capital'
+n-cpu-moe-24     anon   835 MiB  peak  13454 MiB  slots 1  window of a slot 8192  answer ' Paris. The capital'

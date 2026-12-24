@@ -9,10 +9,13 @@ FILES = {
     'fit-coder.txt': 'logs/fit30.txt', 'fit-params-other.txt': 'logs/fitparams.txt', 'fit-server-other.txt': 'logs/fitserver.txt',
     'memory-other.txt': 'logs/table.txt', 'bench-other-1.txt': 'logs/bench_part1.txt', 'bench-other-2.txt': 'logs/bench_part2.txt',
     'calculated.txt': 'logs/calc3.txt', 'calculate.py': 'calc3.py', 'tokens.json': 'ctx/tokens.json',
+    'fit-slots.txt': 'fit-slots.txt', 'memory-slots.txt': 'memory-slots.txt', 'tools/slots.py': 'run2_slots.py', 'tools/slots.sh': 'slots.sh',
     'chats-8192.txt': 'ctx/live-8192.txt', 'chats-16384.txt': 'ctx/live-16384.txt',
 }
 for n in ('run', 'row', 'rounds', 'ctxm'):
     FILES[f'tools/{n}.py'] = f'v2/{n}.py'
+for n in ('slots-1', 'slots-2', 'slots-auto', 'slots-2-of-8192', 'cpu-moe'):
+    FILES[f'server/{n}.log'] = f'logs/{n}.log'
 for n in ('4096', '8192', '8192-code', '16384', '16384-code'):
     FILES[f'server/memory-{n}.log'] = f'logs/row-coder30-q3ks-{n}.log'
 RULES = [(re.escape(W) + r'/models/[\w.-]+\.gguf', 'MODEL_FILE'), (r'models/[\w.-]+\.gguf', 'MODEL_FILE'), (re.escape(W), 'PATH'),

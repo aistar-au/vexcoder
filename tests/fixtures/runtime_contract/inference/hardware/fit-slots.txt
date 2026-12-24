@@ -1,0 +1,34 @@
+== fit-params -c 8192 -np 1
+0.00.293.469 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 8192 -ngl -1
+== fit-params -c 8192 -np 2
+0.00.320.932 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 8192 -ngl -1
+== fit-params -c 8192 -np 4
+0.00.293.500 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 8192 -ngl -1
+== fit-params -c 8192 -np 2 -no-kvu
+error: invalid argument: -no-kvu
+== fit-params -np 1
+0.00.592.268 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 21760 -ngl -1
+== fit-params -np 4
+0.00.859.407 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 21504 -ngl -1
+== fit-params -np 4 -no-kvu
+error: invalid argument: -no-kvu
+== fit-params -c 8192 -np 1 --cpu-moe
+0.00.314.942 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 8192 -ngl -1 -ot "\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU"
+== fit-params -c 8192 -np 1 --n-cpu-moe 24
+0.00.389.461 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 8192 -ngl -1 -ot "blk\.0\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.1\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.2\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.3\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.4\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.5\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.6\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.7\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.8\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.9\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.10\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.11\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.12\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.13\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.14\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.15\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.16\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.17\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.18\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.19\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.20\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.21\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.22\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU,blk\.23\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU"
+== fit-params --cpu-moe
+0.00.599.044 I NAME_fit_params: printing fitted CLI arguments to stdout...
+-c 21760 -ngl -1 -ot "\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU"
+== fit-params --fit-target 2500 --fit-ctx 8192
+0.00.659.429 W common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+0.00.659.468 E NAME_fit_params: failed to fit CLI arguments to free memory, exiting...
+== fit-params --fit-target 3437 --fit-ctx 2048
+0.00.677.373 W common_fit_params: failed to fit params to free device memory: was unable to fit model into system memory by reducing context, abort
+0.00.677.427 E NAME_fit_params: failed to fit CLI arguments to free memory, exiting...

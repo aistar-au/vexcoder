@@ -60,6 +60,28 @@ So on this machine the reading time sets the practical window, before the memory
 - An explicit `--ctx-size` was never changed.
 - The separate fitting program asks for 228 MiB more than the server, so it chooses smaller windows (21,760 and 6,144).
 
+## Several slots and the options for experts
+
+`memory-slots.txt`, `fit-slots.txt`, five of the logs in `server/`, made by `tools/slots.sh`. Each server answered one prompt of a few tokens, so the private memory is lower than in the table above, where the window was filled. No program was stopped for lack of memory.
+
+| Options | Slots | Window of one slot | Cache, MiB | Private memory, MiB |
+| --- | ---: | ---: | ---: | ---: |
+| `--ctx-size 8192 --parallel 1` | 1 | 8,192 | 768 | 835 |
+| `--ctx-size 8192 --parallel 2`, also with `--no-kv-unified` | 2 | 4,096 | 768 | 835 |
+| `--ctx-size 8192 --parallel 4 --no-kv-unified` | 4 | 2,048 | 768 | 836 |
+| `--ctx-size 8192`, slots not named | 4 | 8,192, shared by all slots | 768 | 836 |
+| `--ctx-size 16384 --parallel 2 --no-kv-unified` | 2 | 8,192 | 1,536 | 1,604 |
+| `--ctx-size 8192 --parallel 1 --cpu-moe` | 1 | 8,192 | 768 | 835 |
+| `--ctx-size 8192 --parallel 1 --n-cpu-moe 24` | 1 | 8,192 | 768 | 835 |
+
+- `--ctx-size` is the total. With a named number of slots each slot gets its part. The instructions and tools of Vexcoder need 3,247 tokens, so a slot of 2,048 cannot hold them.
+- Without `--parallel` the server takes four slots with one shared cache. Every slot reports 8,192, but together they have 8,192.
+- `--cpu-moe` and `--n-cpu-moe` changed neither the window nor the memory on this machine: all weights are on the processor already.
+- For its own choice of the window the fitting program gave 21,760 with one slot and with `--cpu-moe`, and 21,504 with four.
+- `--fit-target 2500 --fit-ctx 8192` ended with an error, because the window that fits is 6,144. `--fit-target 3437 --fit-ctx 2048` ended with an error too.
+- Two calls of the fitting program in `fit-slots.txt` have an option that it does not know (`-no-kvu`). They measured nothing.
+- Not measured: speed with several requests at the same time.
+
 ## Tokens: local count against the model
 
 `tokens.json`, made by `tools/ctxm.py tokens`. The local count is that of `admission.rs` at cf25281 (`o200k_base`). The model count is that of the server.
