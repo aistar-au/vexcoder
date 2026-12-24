@@ -71,7 +71,7 @@ SCENE=edit VEX=PROGRAM python3 scenes.py mock /tmp/trial chat
 
 ### Other hardware
 
-[`hardware.sh`](hardware.sh) runs the scenes on Linux and macOS with the recorder in Rust: without a graphics processor, with some layers on it or with all. The [Mac guide](../../../../../docs/src/macos-16gb.md) has the commands. It was tried on Linux with a scripted server, **not yet on a Mac** and not with a graphics processor.
+[`hardware.sh`](hardware.sh) runs the scenes on Linux and macOS with the recorder in Rust: without a graphics processor, with some layers on it or with all. The [Mac guide](../../../../../docs/src/macos-16gb.md) has the commands. It checks the sums again at each start, stops if the server did not place the model as asked, and repeats a run whose record is not whole. It was tried on Linux, **not yet on a Mac** and not with a graphics processor.
 
 ### In Rust
 
