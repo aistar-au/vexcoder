@@ -175,7 +175,7 @@ One rule for every host. Vexcoder has no part of it: the server fits the model t
 
 `need(C) = W + R + 0.09375 · C + (88 + C / 1024) + 65` MiB, for the 3-bit coder with one slot
 
-W is the file, 12,672 MiB as the server loads it. R is the second copy, 0 with `--no-repack`. The third term is the cache, 96 KiB per token. The fourth is the compute buffer, the last is the rest of the process. Private memory measured at windows of 4,096, 8,192 and 16,384 was 541, 954 and 1,711 MiB, and the formula is within 2.5 % of each.
+W is the file, 12,672 MiB as the server loads it. R is the second copy, 0 with `--no-repack`. The third term is the cache, 96 KiB per token. The fourth is the compute buffer, the last is the rest of the process. Private memory measured at windows of 4,096, 8,192 and 16,384 was 541, 930 to 954 and 1,711 MiB, and the formula is within 3 % of each.
 
 | Window | 8,192 | 16,384 | 32,768 | 65,536 | 131,072 | 262,144 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -183,20 +183,20 @@ W is the file, 12,672 MiB as the server loads it. R is the second copy, 0 with `
 
 **The usable window is the smallest of four limits.** Each comes from a measurement of the host, not from a table of machines:
 
-| Limit | From | 16 GB x86 host with 4 threads |
+| Limit | From | x86 container with 4 threads: machine 16,087 MiB, limit of the container 13,674 MiB |
 | --- | --- | ---: |
 | Model | Trained length, in the file | 262,144 |
-| Memory | `need(C)` against the memory that is left | About 8,900 with nothing kept for other programs |
-| Backend | The largest window that was run without heavy reading from the disk | 8,192 |
+| Memory | `need(C)` against the memory that is left | About 8,900 with nothing kept for other programs. The limit is that of the container. Without it, and with 2 GiB kept, 16 GiB would allow 15,872 (calculated) |
+| Backend | The largest window that runs without reading weights again from the disk | 8,192 did, 16,384 did not. Nothing between was tried |
 | Time | A full first read in two minutes | 4,300 |
 
-- **16,384 on this host is not usable.** The server starts, but with real code as the prompt it read 7,537 MiB from the disk, against 197 MiB at 8,192.
+- **16,384 needs 14,377 MiB, more than this container has.** The server starts, but with real code as the prompt it read 7,537 MiB from the disk, against 197 MiB at 8,192. The speed was the same. It is slow for another reason: the first read of 15,800 tokens took 824 s.
 - **Time is the second limit, before memory on larger hosts.** Reading gets slower with length: 51 to 59 tokens per second at 1,000 tokens, 39 to 40 at 4,000, 28 to 30 at 6,000. Writing goes from about 8 to 2.7.
 - **Keep the start of the prompt.** A round with 300 new tokens costs 14 to 16 s of reading. Removing 1,000 tokens near the start costs 128 to 137 s, because everything after them is read again.
-- **To let the server decide:** leave out `--ctx-size`, keep `--no-repack` and `--cache-ram 0`, and give `--fit-target` the memory that must stay free. Then look for `unable to fit` in its log: it starts even when the fit failed (**Source**, pin `b73db588` · `common/fit.cpp` L443-453, L1034-1036).
+- **To let the server decide:** leave out `--ctx-size`, keep `--no-repack` and `--cache-ram 0`, and give `--fit-target` the memory that must stay free, plus what other programs already use, plus what a container limit takes from the total. The server fits against the total memory of the machine and sees neither of the last two. Here it chose 24,320 by itself, which needs 15,063 MiB. Then look for `unable to fit` in its log: it starts even when the fit failed (**Source**, pin `b73db588` · `common/fit.cpp` L443-453, L1034-1036).
 - **No upstream rule** names a share of the memory, such as 80 %, for a CPU. Use the need in MiB and a reserve in MiB.
 
-**Only calculated, never run:** hosts with 32, 64 and 128 GiB, windows above 24,320, and every graphics processor. With 4 GiB kept free the memory alone allows 167,168 tokens on 32 GiB, and the trained length from 64 GiB on. The often used steps 8K, 16K, 32K for 16, 32 and 64 GB therefore do not follow from the memory of this model. If they are right, they are limits of time, and those depend on the processor.
+**Only calculated, never run:** hosts with 32, 64 and 128 GiB, windows above 16,384, and every graphics processor. With 4 GiB kept free the memory alone allows 167,168 tokens on 32 GiB, and the trained length from 64 GiB on. The often used steps 8K, 16K, 32K for 16, 32 and 64 GB therefore do not follow from the memory of this model. If they are right, they are limits of time, and those depend on the processor.
 
 ## 3. The budget (P08a)
 
