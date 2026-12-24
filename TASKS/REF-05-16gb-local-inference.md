@@ -360,7 +360,7 @@ The program of `765f203` told the model three things that were false. A read wit
 
 - **A refusal by the schema has no copy.** The value is masked in the error, and [emit_tool_error](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/send_message.rs#L847) adds only the error. Nothing to change.
 - **A failure inside the tool had one (B24).** [format_tool_error_for_model_context](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/history.rs#L347) put a preview of the arguments before the error. For a native call the same request already has the call. When a pulse is interrupted, [abandon_pulse](https://github.com/aistar-au/vexcoder/blob/cdb951a59c7416acaabd79fea0dc55c38bc324f0/src/state/conversation/state.rs#L411) sends the plain error from the task document, without a copy.
-- **Built in P08d, `cdb951a`:** in a native round the preview is left out. The error, the next step, the ID and the error flag stay, and the task document is unchanged. A call that was written as text keeps the preview, because its history has only a shortened line without an ID.
+- **Built in P08d, `cdb951a`:** in a native round the preview is left out. The error, the next step, the ID and the error flag stay, and the task document is unchanged. Admission, the assembly of arguments and the budget are not touched. A call that was written as text keeps the preview, because its history has only a shortened line without an ID.
 - **Nothing else read the preview:** the history is sent to the model and counted. The TUI, headless and the local API take the plain error from the task document. The line about a removed call uses the call and the first line of the result.
 - **How large can it get?** The answer limit bounds what a model can send: 1,024 tokens in a window of 8,192, and 2,048 after one cut. The limit of 1 MiB for the arguments protects the memory. It does not say that they fit the window. The budget does that, and answers `context_too_small` before anything is sent.
 - **Repeated refusals:** the same refused call ends the pulse after the fourth time. Four different ones do not end it, until the limit of rounds. The bound for each refused call is being built on its own branch.
@@ -377,6 +377,8 @@ Tokens, counted with the tokenizer and the template of the 30B model. Each row i
 | `write_file`, 600 short lines, limit 500 | 2,308 | 1,337 | 72 | 6,998 | 5,661 |
 | `read_file`, no such file | 12 | 10 | 35 | 3,337 | 3,327 |
 | `run_command`, no such program | 23 | 26 | 17 | 3,347 | 3,321 |
+
+None of the seven calls changed a file: a passing case here means that the failure was reported correctly, not that the tool did its work. The case with 60 lines is refused by the limit of `edit_file` for one text, 2,000 characters or 80 lines. That is a limit of the tool, not of the window: the request fits. The regression test is `plan_08_a_failed_call_repeats_no_arguments`, the counts are in `results-p08d.txt`.
 
 The whole request is smaller by exactly the preview. The `write_file` row has a window of 32,768, the others 8,192. For `edit_file` the error itself quotes the first lines of the text that was not found. That part stays, because it says what did not match.
 
@@ -775,7 +777,7 @@ Not part of the work above. Do not open one of these because another task comes 
 | `cases.py` over HTTP | 50 of 50 | Fixed input |
 | Streams ended at every byte, both protocols | 1,335 positions, no early run, no false success | Fixed input |
 | `budget.py`, windows from 4,096 to 131,072 | 34 of 34. The program before `5aed2b8` fails 3 | Fixed input |
-| `cut_call.py`, cut calls and large arguments, with missing, true and wrong reports of the prompt length, and the local API | 100 of 100 | Fixed input |
+| `cut_call.py`, cut calls and large arguments, with missing, true and wrong reports of the prompt length, and the local API | 100 of 100. The first version had 34 cases, with `1e3784a`, `5aed2b8` and `b0afccf`: `results-d4.txt`, `results-p08b.txt`, `results-p08c.txt` | Fixed input |
 | Fixed history against the budget, live model, programs before `5aed2b8` | 4 of 6 and 3 of 6 answers are right. Section 3.1 | Live model |
 | Two recorded runs through the local API, `5aed2b8` | 2 of 2, every check passes | Live model |
 | Seed 3 again with every request recorded | `765f203`: line 283 never reached the model, wrong. `5aed2b8` and `b0afccf`: it did, right. Section 3.3 | Live model |
