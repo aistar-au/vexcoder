@@ -9,20 +9,21 @@ Python 3 with the package `jsonschema`.
 ```bash
 git clone https://github.com/aistar-au/vexcoder && cd vexcoder
 git checkout REVISION_OF_THIS_FILE
-git worktree add ../machine-3 24ee4cdf3051819f88ad7b3d7133bfa47e394b23
+git worktree add ../machine-3 40d5d90e8308588e354f64975ff6dfa45dc6d8ea
 R=tests/fixtures/runtime_contract/inference/live
 $R/review.sh /tmp/review $R/results/cf25281 $R/results/3d71415 $R/results/3d71415/pairs-12 \
   $R/results/3d71415/pairs-24 $R/results/3d71415/rounds-24 $R/results/3d71415/again \
-  $R/results/137ddd1 $R/results/4d784a3 \
+  $R/results/137ddd1 $R/results/4d784a3 $R/results/99e0caf \
   ../machine-3/$R/results/3d71415-machine-3 ../machine-3/$R/results/3d71415-rounds-24-machine-3
 ```
 
 It compares the SHA-256 sums and judges each run again. **Failed runs are part of the result:** the column `causes` names why.
 
-The second judge is written in Rust and shares no code with the first one. It says whether its verdicts are the published ones. The folders of machine 3 have no file with verdicts yet, so there only the first judge runs.
+The second judge is written in Rust and shares no code with the first one. It says whether its verdicts are the published ones.
 
 ```bash
-for name in cf25281 3d71415 3d71415-pairs-12 3d71415-pairs-24 3d71415-rounds-24 3d71415-again; do
+for name in cf25281 3d71415 3d71415-pairs-12 3d71415-pairs-24 3d71415-rounds-24 3d71415-again \
+  3d71415-machine-3 3d71415-rounds-24-machine-3; do
   VEX_LIVE_RESULTS=/tmp/review/$name/flat cargo test --quiet --test runtime_integration every_record_has
 done
 ```
@@ -32,14 +33,17 @@ done
 | Program | Limit | Passed | Failed |
 | --- | --- | --- | --- |
 | `cf25281`, before the corrections | 12 rounds | 7 of 15 | `fix` and `correct`, all 8 |
-| `3d71415`, corrected | 12 rounds | 55 of 60 | `fix` 3 messages-v1, `survey` 3 and 5 on both protocols |
+| `3d71415`, corrected | 12 rounds | 68 of 73 | `fix` 3 messages-v1, `survey` 3 and 5 on both protocols |
 | `3d71415`, the five failed runs again | 24 rounds | 5 of 5 | none |
 | `137ddd1`, with the canonical runtime API | 12 rounds | 16 of 16 | none |
 | `4d784a3`, with the correction of the cut call | 12 rounds | 21 of 21 | none |
+| `99e0caf`, with the default of 24 | 24 rounds | 23 of 24 | `cut` 1 messages-v1 |
 
-- The 60 runs are `3d71415` (12), `3d71415-machine-3` (44) and `pairs-12` (4).
+- The 73 runs are `3d71415` (13), `3d71415-machine-3` (56) and `pairs-12` (4).
+- Two of them, `same` 5 on both protocols, failed at first. The model read the file with `cat`, and the judge knew only the form of `read_file`. The judge was corrected for this form, and no other verdict changed. `check.txt` of machine 3 has the first verdicts, `check-corrected.txt` the new ones.
 - The five runs with 24 rounds are `fix` 3 messages-v1 and `survey` 3 messages-v1 of machine 3, `survey` 3 chat-compat in `rounds-24`, and `survey` 5 on both protocols in `pairs-24`. The other runs with 24 rounds are extra and also pass.
 - `again` is a repeat of a failed run. It fails again and is not counted.
+- The 24 runs of `99e0caf` are 12 in `99e0caf` and 12 of machine 3, in commit `6ff29f9`, folder `results/99e0caf-machine-3`. Both machines had the same program file. In the failed run the file is right, but the last answer repeats it and ends at the limit of 800 tokens. The program reports the pulse as failed. One of the 24 used more than 12 rounds: `correct` 1 messages-v1 of machine 3, with 17, and it passes. That the limit of 12 made runs fail is shown by the pairs of `3d71415`, not by these runs.
 - `cf25281` and `3d71415` did not run the same set of scenes and seeds. Only equal rows may be compared.
 
 ## What a reviewer should look at

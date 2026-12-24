@@ -181,9 +181,42 @@ Each run ends with one line. `[]` is a passed run, every other entry names a cau
 tar -czf ~/vex-runs.tgz -C ~ vex-runs
 ```
 
-`setup.txt` has the commit, the options and the SHA-256 of program, model and server. The records hold the tasks and the answers of the model, and paths of temporary folders. Keep the same model for all setups. A smaller model may fail tasks that a larger one passes, and that says nothing about the hardware.
+`setup.txt` has the commit, the options and the SHA-256 of program, model and server, and `libraries.txt` those of the libraries that the server loaded. The script makes them again at each start and refuses a folder of another setup. The records hold the tasks and the answers of the model, and paths of temporary folders. Keep the same model for all setups. A smaller model may fail tasks that a larger one passes, and that says nothing about the hardware.
 
-**Memory.** The script shows the memory of the server process and the swap before and after. Swap that grows makes the times useless, not the verdicts.
+**Placement.** The script reads from the log of the server where the model really is, and stops before the task if that is not the setup you asked for. The server's line "offloaded 2/49 layers" is not enough, because it also appears without a graphics processor.
+
+**Memory.** The script shows the memory of the server process, the buffers that the server made on the graphics processor, and the swap before and after. Do not add the first two: on this machine both can count the same pages of the model file. The file `RUN.memory.txt` has the limit and the free memory of the graphics processor, as the server reports them. Swap that grows makes the times useless, not the verdicts.
+
+### The model of the published records
+
+A small model without experts shows that a setup works. Only the model of the records can be compared with them. It is a mixture of experts with 30 billion parameters, made in two steps, and needs 31 GB of free disk. The first file can go afterwards.
+
+```bash
+FILE=2841aa314d916434860cfb8990347528dcdfe5c350dbcb9d1461dbee88ff2533
+TOKEN=$(curl -sS "https://auth.docker.io/token?service=registry.docker.io&scope=repository:ai/qwen3-coder:pull" | jq -r .token)
+curl -L --fail -H "Authorization: Bearer $TOKEN" -o ~/coder30-q4.gguf "https://registry-1.docker.io/v2/ai/qwen3-coder/blobs/sha256:$FILE"
+shasum -a 256 ~/coder30-q4.gguf
+```
+
+The sum has to be the value of `FILE`. The quantize program comes with the server package. Its name is the first part of the name of the server program, then `-quantize`:
+
+```bash
+"${SERVER_BIN%-server}-quantize" --allow-requantize ~/coder30-q4.gguf ~/coder30-q3ks.gguf Q3_K_S 4
+shasum -a 256 ~/coder30-q3ks.gguf
+```
+
+The records used a file with 13,292,481,120 bytes and the sum `8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0`. Another sum can come from another version or processor. Then say so beside the results.
+
+```bash
+export MODEL="$HOME/coder30-q3ks.gguf"
+$LIVE/hardware.sh ~/vex-runs/moe-cpu cpu "edit chat 1" "edit messages 1"
+```
+
+```bash
+$LIVE/hardware.sh ~/vex-runs/moe-layers-2 2 "edit chat 1" "edit messages 1"
+```
+
+The file is larger than the part of 16 GB that the graphics processor may use, so `all` is not expected to work here. Nobody has measured this model on a Mac yet.
 
 ## 9. Stop
 

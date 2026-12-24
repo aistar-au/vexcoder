@@ -71,7 +71,7 @@ SCENE=edit VEX=PROGRAM python3 scenes.py mock /tmp/trial chat
 
 ### Other hardware
 
-[`hardware.sh`](hardware.sh) runs the scenes on Linux and macOS with the recorder in Rust: without a graphics processor, with some layers on it or with all. The [Mac guide](../../../../../docs/src/macos-16gb.md) has the commands. It was tried on Linux with a scripted server, **not yet on a Mac** and not with a graphics processor.
+[`hardware.sh`](hardware.sh) runs the scenes on Linux and macOS with the recorder in Rust: without a graphics processor, with some layers on it or with all. The [Mac guide](../../../../../docs/src/macos-16gb.md) has the commands. It checks the sums again at each start, stops if the server did not place the model as asked, and repeats a run whose record is not whole. It was tried on Linux, **not yet on a Mac** and not with a graphics processor.
 
 ### In Rust
 
@@ -85,13 +85,14 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
 | Folder of `results` | Runs |
 | --- | --- |
 | `cf25281` | Before the corrections. `broken`, seed 1, as plain files. 13 more runs compressed: `fix` and `correct` fail in all eight, `cut`, `reread` and `survey` pass. `verdicts-compressed.json` has their causes, `records.sha256` the sums of the unpacked files |
-| `3d71415` | `reread` and `cut`, seeds 1 to 3, both protocols. All 12 pass. `reread` seed 1 is a plain file that the tests judge. The others are compressed to keep the repository small: unpack them into one folder with a `verdicts.json` and name it in `VEX_LIVE_RESULTS` |
+| `3d71415` | `reread` and `cut`, seeds 1 to 3, both protocols, and `cut` 4 on chat-compat. All 13 pass. `reread` seed 1 is a plain file that the tests judge. The others are compressed to keep the repository small: unpack them into one folder with a `verdicts.json` and name it in `VEX_LIVE_RESULTS` |
 | `3d71415/again` | `fix`, messages-v1, seed 3, a second time after it had failed on another machine. It fails again. Not counted |
 | `3d71415/rounds-24` | Runs with `VEX_MAX_TOOL_ROUNDS=24`. `fix`, seed 3, passes on both protocols, `survey`, seed 3, on chat-compat. The first 12 requests of `survey` have the same messages as in the failed run |
-| `137ddd1` | All eight scenes with the canonical runtime API joined, seed 1, both protocols, recorded by the Rust recorder. All 16 pass |
+| `137ddd1` | All eight scenes with the canonical runtime API joined, seed 1, both protocols, recorded by the Rust recorder. All 16 pass. Four starts before them, `reread` and `survey`, are not published and not counted: the server did not start, because another one still had its port, and they ended within a second |
 | `4d784a3` | The same with the correction of the cut call, limit of 12 rounds: all scenes with seed 1, `fix` and `survey` with seed 3 on both protocols, `cut` with seed 3 on chat-compat. All 21 pass. Three of them needed the last of the 12 rounds: `correct` seed 1 on messages-v1 and `survey` seed 3 on both |
+| `99e0caf` | The same program with the default of 24 rounds, no variable set: `fix`, `survey` and `correct` with seed 3, `survey` with seed 5, `broken` and `edit` with seed 1. All 12 pass. The five runs that `3d71415` failed with 12 rounds are among them: `fix` 3 on messages-v1, `survey` 3 and 5 on both. None of the 12 used more than 12 rounds |
 | `3d71415/pairs-12`, `3d71415/pairs-24` | `survey`, seeds 4 and 5, both protocols, with 12 and with 24 rounds in the same folder path. Messages of requests 1 to 12 are equal. With 12, seed 5 fails on both. With 24, all pass |
 
-The other runs of `3d71415`, 44 with the default limit, are in commit `f475ac7`, folder `results/3d71415-machine-3`, with the three failures.
+The other runs of `3d71415`, 56 with the default limit, are in commit `40d5d90`, folder `results/3d71415-machine-3`, with the three failures.
 
 Both judges give the same verdicts for all of these records. `scenes.py` was corrected for that in two places, only in the part that judges. The Rust judge has one more row: a change that is reported as done must be in the file. The Python tools stay until the Rust recorder has recorded each scene.
