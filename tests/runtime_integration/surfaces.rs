@@ -1,11 +1,11 @@
 //! What the three surfaces share, and the headless surface.
 
-use super::events::Event;
 use super::provider::{Protocol, Provider, Step};
 use serde_json::Value;
 use std::time::Duration;
 use tempfile::TempDir;
 use tokio::process::Command;
+use vexcoder::runtime::RuntimeEnvelope;
 
 pub const TASK: &str = "Write out.txt";
 pub const LIMIT: Duration = Duration::from_secs(60);
@@ -29,30 +29,11 @@ pub struct Script {
     pub errors: usize,
 }
 
-/// The end of a call: `complete`, `error`, `cancelled` or `open`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Call {
-    pub tool: String,
-    pub arguments: Value,
-    pub end: &'static str,
-}
-
-/// What a surface says about the pulse when it is over.
-#[derive(Clone, Debug, PartialEq)]
-pub struct State {
-    pub calls: Option<Vec<Call>>,
-    pub changed_files: Vec<String>,
-    pub outcome: String,
-}
-
 pub struct Run {
-    pub events: Vec<Event>,
-    pub state: State,
+    pub envelopes: Vec<RuntimeEnvelope>,
     pub requests: Vec<Value>,
     /// `out.txt` after the pulse.
     pub file: Option<String>,
-    /// How often the pulse was reported as failed.
-    pub errors: usize,
 }
 
 pub struct Workspace {
@@ -101,11 +82,9 @@ impl Workspace {
         command
     }
 
-    pub fn finish(&self, events: Vec<Event>, state: State, errors: usize) -> Run {
+    pub fn finish(&self, envelopes: Vec<RuntimeEnvelope>) -> Run {
         Run {
-            events,
-            state,
-            errors,
+            envelopes,
             requests: self.provider.requests(),
             file: std::fs::read_to_string(self.dir.path().join("out.txt")).ok(),
         }
@@ -133,15 +112,8 @@ pub async fn headless(protocol: Protocol, script: &Script) -> Headless {
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
-    let summary = records.last().expect("headless wrote no summary");
-    assert_eq!(summary["summary"], true, "{text}");
-    let state = State {
-        calls: None,
-        changed_files: serde_json::from_value(summary["changed_files"].clone()).unwrap(),
-        outcome: summary["status"].as_str().unwrap().to_lowercase(),
-    };
     Headless {
-        run: space.finish(Vec::new(), state, 0),
+        run: space.finish(Vec::new()),
         code: output.status.code(),
         records,
     }

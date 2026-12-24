@@ -1,19 +1,33 @@
 //! The TUI state, run in this process.
 
-use super::events::{Event, Log};
+use super::api::TASK_ID;
 use super::provider::{Protocol, Provider};
-use super::surfaces::{Call, Cancel, LIMIT, Run, Script, State, TASK, Workspace};
-use std::path::Path;
+use super::surfaces::{Cancel, LIMIT, Run, Script, TASK, Workspace};
+use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use vexcoder::app::{StepLifecycle, TaskState, TuiMode, build_facade_runtime, build_runtime};
+use vexcoder::app::{TaskLayoutState, TaskState, TuiMode, build_facade_runtime, build_runtime};
 use vexcoder::config::Config;
-use vexcoder::runtime::UiUpdate;
 use vexcoder::runtime::context::RuntimeContext;
 use vexcoder::runtime::frontend::{FrontendAdapter, InputOccurrence};
+use vexcoder::runtime::json_handoff::RuntimeEnvelopeNormalizer;
 use vexcoder::runtime::mode::RuntimeMode;
+use vexcoder::runtime::{RuntimeEnvelope, RuntimeSignal, UiUpdate};
 
-/// Keeps a copy of each update on its way into the TUI.
+/// The TUI does not show canonical events. It gets `UiUpdate`s, and these are turned into
+/// envelopes by the converter of the runtime that the local API uses, in the same way.
+struct Log {
+    normalizer: RuntimeEnvelopeNormalizer,
+    envelopes: Vec<RuntimeEnvelope>,
+}
+
+impl Log {
+    fn count(&self, wanted: fn(&RuntimeSignal) -> bool) -> usize {
+        let signals = self.envelopes.iter().map(|envelope| &envelope.signal);
+        signals.filter(|signal| wanted(signal)).count()
+    }
+}
+
 struct Recorder {
     tui: TuiMode,
     log: Arc<Mutex<Log>>,
@@ -21,10 +35,19 @@ struct Recorder {
 
 impl RuntimeMode for Recorder {
     fn on_user_input(&mut self, input: String, ctx: &mut RuntimeContext) {
+        if self.log.lock().unwrap().envelopes.is_empty() {
+            let mut log = self.log.lock().unwrap();
+            let start = log.normalizer.start_pulse(1, Some(input.clone()));
+            log.envelopes.push(start);
+        }
         RuntimeMode::on_user_input(&mut self.tui, input, ctx);
     }
     fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
-        self.log.lock().unwrap().update(&update);
+        {
+            let mut log = self.log.lock().unwrap();
+            let envelopes = log.normalizer.normalize_ui_update(&update, None);
+            log.envelopes.extend(envelopes);
+        }
         RuntimeMode::on_model_update(&mut self.tui, update, ctx);
     }
     fn on_interrupt(&mut self, ctx: &mut RuntimeContext) {
@@ -43,11 +66,6 @@ struct User<'a> {
     interrupted: bool,
 }
 
-fn has_result(log: &Log) -> bool {
-    let result = |event: &Event| matches!(event, Event::Result { .. });
-    log.events.iter().any(result)
-}
-
 impl FrontendAdapter<Recorder> for User<'_> {
     fn poll_user_input(&mut self, mode: &Recorder) -> Option<InputOccurrence> {
         if self.started.is_none() {
@@ -60,7 +78,10 @@ impl FrontendAdapter<Recorder> for User<'_> {
                 Cancel::Never => false,
                 Cancel::BeforeResult => asked,
                 Cancel::AfterResult => {
-                    self.provider.request_count() == 2 && has_result(&self.log.lock().unwrap())
+                    self.provider.request_count() == 2 && {
+                        let result = |s: &_| matches!(s, RuntimeSignal::ToolCallCompleted { .. });
+                        self.log.lock().unwrap().count(result) > 0
+                    }
                 }
             };
         if interrupt {
@@ -80,13 +101,22 @@ impl FrontendAdapter<Recorder> for User<'_> {
             "the pulse did not end, or not with the errors of the script"
         );
         let log = self.log.lock().unwrap();
-        log.ended && log.errors >= self.script.errors
+        log.count(|s| matches!(s, RuntimeSignal::PulseEnd { .. })) > 0
+            && log.count(|s| matches!(s, RuntimeSignal::Error { .. })) >= self.script.errors
     }
 }
 
-/// The TUI state itself in this process. Its answer to a request is read from the task file and
-/// the timeline, because `TuiMode` gives no access to its task document.
-pub async fn tui(protocol: Protocol, script: &Script) -> Run {
+pub struct Tui {
+    pub run: Run,
+    /// `TuiMode` gives no access to its task document. This is what it saves of it.
+    pub saved: TaskState,
+    /// The only place where the TUI shows the arguments of a call.
+    pub layout: TaskLayoutState,
+    /// Known wrong arguments, in the order of the calls, with their issue.
+    pub arguments: Vec<(Value, &'static str)>,
+}
+
+pub async fn tui(protocol: Protocol, script: &Script) -> Tui {
     // The record of files read in a pulse belongs to the process, so one pulse runs at a time.
     static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _one = ONE.lock().await;
@@ -94,7 +124,10 @@ pub async fn tui(protocol: Protocol, script: &Script) -> Run {
     let mut config = Config::load_for_tests(space.dir.path(), None, None).unwrap();
     config.auto_memory.enabled = false;
     config.notes_path = None;
-    let log = Arc::new(Mutex::new(Log::default()));
+    let log = Arc::new(Mutex::new(Log {
+        normalizer: RuntimeEnvelopeNormalizer::new(TASK_ID),
+        envelopes: Vec::new(),
+    }));
     let (runtime, _) = build_runtime(config.clone()).unwrap();
     let mode = Recorder {
         tui: runtime.mode,
@@ -111,43 +144,13 @@ pub async fn tui(protocol: Protocol, script: &Script) -> Run {
     };
     runtime.run(&mut user, &mut ctx).await;
     ctx.shutdown_resources().await;
-    let state = tui_state(&runtime.mode.tui, space.dir.path());
-    let mut log = log.lock().unwrap();
-    space.finish(std::mem::take(&mut log.events), state, log.errors)
-}
-
-fn tui_state(tui: &TuiMode, dir: &Path) -> State {
-    let layout = tui.task_layout_state().unwrap();
-    let saved = TaskState::load_from_search_dirs_from(dir, &tui.current_task_id()).unwrap();
-    let mut calls = Vec::new();
-    for entry in &layout.timeline_entries {
-        if entry.lifecycle == StepLifecycle::UserInput {
-            continue;
-        }
-        let detail = entry.detail.strip_prefix("Tool: ").unwrap();
-        let (tool, arguments) = detail.split_once("\nInput:\n").unwrap();
-        let mut saved_calls = saved.pulses.iter().flat_map(|p| &p.tool_invocations);
-        let call = saved_calls.find(|call| call.step_id == entry.step_id);
-        let end = match call.unwrap().outcome.as_str() {
-            _ if entry.label.ends_with(": not run") => "cancelled",
-            "ok" => "complete",
-            "pending" => "open",
-            _ => "error",
-        };
-        calls.push(Call {
-            tool: tool.into(),
-            arguments: serde_json::from_str(arguments).unwrap(),
-            end,
-        });
-    }
-    // The TUI keeps the status of the task. After a completed pulse the task is ready again.
-    let outcome = match format!("{:?}", saved.status).to_lowercase() {
-        ready if ready == "ready" => "completed".into(),
-        other => other,
-    };
-    State {
-        calls: Some(calls),
-        changed_files: layout.changed_files,
-        outcome,
+    let tui = &runtime.mode.tui;
+    let id = tui.current_task_id();
+    let envelopes = std::mem::take(&mut log.lock().unwrap().envelopes);
+    Tui {
+        run: space.finish(envelopes),
+        saved: TaskState::load_from_search_dirs_from(space.dir.path(), &id).unwrap(),
+        layout: tui.task_layout_state().unwrap(),
+        arguments: Vec::new(),
     }
 }

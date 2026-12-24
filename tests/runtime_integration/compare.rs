@@ -1,218 +1,170 @@
-//! The checks inside one run and the comparison between runs.
+//! The comparison of one script on the surfaces. It uses the types and conversions of the runtime:
+//! `RuntimeEnvelope`, `TaskDocument`, `TaskState` and the JSONL export. What a surface cannot show
+//! is said where it is taken out.
 
 use super::api::local_api;
-use super::events::{Event, Labels, check_call_names, label};
-use super::provider::{Protocol, told};
-use super::surfaces::{Call, Cancel, Headless, Run, Script, State, headless};
+use super::envelopes::{calls_in, check, document, kind, named};
+use super::known;
+use super::provider::Protocol;
+use super::surfaces::{Cancel, Headless, Run, Script, headless};
+use super::tui::{Tui, tui};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
-use vexcoder::runtime::{RuntimeEnvelope, RuntimeSignal};
-use vexcoder::state::ToolStatus;
+use vexcoder::app::StepLifecycle;
+use vexcoder::export::{ExportFormat, render_task_export};
+use vexcoder::runtime::{
+    PulseEntry, RuntimeEnvelope, RuntimeSignal, TaskDocumentCondenser, TaskStatus,
+};
 
-/// The state a client of the local API has when the pulse is over.
-pub fn state_of(events: &[Event], envelopes: &[RuntimeEnvelope]) -> State {
-    let mut calls: Vec<(String, Call)> = Vec::new();
-    for event in events {
-        if let Event::Start {
-            call,
-            tool,
-            arguments,
-        } = event
-        {
-            let new = Call {
-                tool: tool.clone(),
-                arguments: arguments.clone(),
-                end: "open",
-            };
-            calls.push((call.clone(), new));
-            continue;
-        }
-        let name = event.call();
-        // A name that no call has is reported by `check_call_names`.
-        let mut named = calls
-            .iter_mut()
-            .filter(|(call, _)| Some(call) == name.as_ref());
-        let Some((_, call)) = named.next() else {
-            continue;
-        };
-        match event {
-            Event::Arguments { arguments, .. } => call.arguments = arguments.clone(),
-            Event::Status { status, .. } if *status == ToolStatus::Cancelled => {
-                call.end = "cancelled";
-            }
-            Event::Result { is_error: true, .. } => call.end = "error",
-            Event::Result { .. } => call.end = "complete",
-            _ => {}
-        }
-    }
-    let mut ends = envelopes.iter().filter_map(|e| match &e.signal {
-        RuntimeSignal::PulseEnd {
-            status,
-            changed_files,
-            ..
-        } => Some((status.clone(), changed_files.clone())),
-        _ => None,
-    });
-    let (outcome, changed_files) = ends.next().expect("the local API sent no end of the pulse");
-    State {
-        calls: Some(calls.into_iter().map(|(_, call)| call).collect()),
-        changed_files,
-        outcome,
-    }
-}
-
-/// The same relations in the envelopes as they are sent: calls, frames and approvals.
-pub fn check_envelopes(envelopes: &[Value]) -> Result<(), String> {
-    let mut started: HashMap<String, String> = HashMap::new();
-    let mut blocks = HashSet::new();
-    let mut frames = HashSet::new();
-    let mut approvals = HashSet::new();
-    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
-    for envelope in envelopes {
-        let signal = &envelope["signal"];
-        if envelope["task_id"] != envelopes[0]["task_id"] {
-            return Err(format!("another task: {envelope}"));
-        }
-        if !frames.insert(text(&envelope["frame_id"])) {
-            return Err(format!("the frame is not new: {envelope}"));
-        }
-        if signal["type"] == "tool_call_started" {
-            let (call, frame) = (text(&signal["tool_call_id"]), text(&envelope["frame_id"]));
-            if started.insert(call, frame).is_some() {
-                return Err(format!("two calls share a name: {envelope}"));
-            }
-        }
-        if signal["block"]["type"] == "tool_call" {
-            blocks.insert(text(&signal["block"]["id"]));
-        }
-        let request = text(&envelope["request_id"]);
-        match signal["type"].as_str() {
-            Some("approval_request") if !approvals.insert(request.clone()) => {
-                return Err(format!("two approvals share a name: {envelope}"));
-            }
-            Some("approval_resolved") if !approvals.contains(&request) => {
-                return Err(format!("no approval has this name: {envelope}"));
-            }
-            _ => {}
-        }
-    }
-    if blocks != started.keys().cloned().collect() {
-        return Err(format!("blocks {blocks:?}, calls {started:?}"));
-    }
-    for envelope in envelopes {
-        let signal = &envelope["signal"];
-        for named in [&signal["tool_call_id"], &signal["block"]["tool_call_id"]] {
-            if !named.is_null() && !started.contains_key(&text(named)) {
-                return Err(format!("no call has this name: {envelope}"));
-            }
-        }
-        let parent = &envelope["parent_frame_id"];
-        let frame = started.get(&text(&signal["tool_call_id"]));
-        if !parent.is_null() && frame != Some(&text(parent)) {
-            return Err(format!(
-                "the parent is not the start of its call: {envelope}"
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// One script on the surfaces that can play it.
 pub struct Runs {
-    pub protocol: Protocol,
-    pub tui: Run,
+    pub tui: Tui,
     pub api: Run,
-    pub envelopes: Vec<RuntimeEnvelope>,
     /// `None` for a cancel, which headless cannot be asked for.
     pub headless: Option<Headless>,
 }
 
+/// The status in the first end of the pulse.
+pub fn end(envelopes: &mut [RuntimeEnvelope]) -> &mut String {
+    let mut ends = envelopes.iter_mut().filter_map(|e| match &mut e.signal {
+        RuntimeSignal::PulseEnd { status, .. } => Some(status),
+        _ => None,
+    });
+    ends.next().expect("no end of the pulse")
+}
+
 impl Runs {
     pub async fn of(protocol: Protocol, script: &Script) -> Self {
-        let (tui, (api, envelopes)) = tokio::join!(
-            super::tui::tui(protocol, script),
-            local_api(protocol, script)
-        );
+        let (tui, api) = tokio::join!(tui(protocol, script), local_api(protocol, script));
         let headless = match script.cancel {
             Cancel::Never => Some(headless(protocol, script).await),
             _ => None,
         };
-        Self {
-            protocol,
-            tui,
-            api,
-            envelopes,
-            headless,
-        }
-    }
-
-    /// What the model was told in each request, with labels in place of names.
-    fn told(&self, run: &Run) -> Vec<Vec<(String, String, Value)>> {
-        let mut labels = Labels::default();
-        let mut label = |(id, tool, value): (String, String, Value)| (labels.of(&id), tool, value);
-        let requests = run.requests.iter();
-        requests
-            .map(|request| {
-                told(self.protocol, request)
-                    .into_iter()
-                    .map(&mut label)
-                    .collect()
-            })
-            .collect()
-    }
-
-    pub fn agree(&self) {
-        let (tui, api) = (&self.tui, &self.api);
-        for run in [tui, api] {
-            check_call_names(&run.events).unwrap();
-            let named: HashSet<_> = run.events.iter().filter_map(Event::call).collect();
-            for (id, ..) in run.requests.iter().flat_map(|r| told(self.protocol, r)) {
-                assert!(
-                    named.contains(&id),
-                    "the model was told of {id}, no event was"
-                );
+        let mut runs = Self { tui, api, headless };
+        for run in [&runs.tui.run, &runs.api] {
+            let sent: Vec<Value> = run.envelopes.iter().map(|e| json!(e)).collect();
+            let calls = check(&sent).unwrap();
+            for call in calls_in(&json!(run.requests)) {
+                assert!(calls.contains(&call), "only the model knows {call}");
             }
         }
-        let wire: Vec<_> = self.envelopes.iter().map(|e| json!(e)).collect();
-        check_envelopes(&wire).unwrap();
-        assert_eq!(label(&tui.events), label(&api.events), "TUI and local API");
-        assert_eq!(tui.state, api.state, "TUI and local API");
-        assert_eq!(tui.file, api.file, "TUI and local API");
-        assert_eq!(self.told(tui), self.told(api), "TUI and local API");
+        runs.take_out_answers(script);
+        runs
+    }
 
+    /// The TUI gets a request for approval with no name, and its answer is no event (#453). So the
+    /// name and the answer in the envelopes of the local API have nothing to compare them with.
+    fn take_out_answers(&mut self, script: &Script) {
+        let is_request = |s: &_| matches!(s, RuntimeSignal::ApprovalRequest { .. });
+        let answered = script.cancel != Cancel::BeforeResult;
+        let (mut requests, mut answers) = (0, 0);
+        for envelope in &self.tui.run.envelopes {
+            assert_eq!(envelope.request_id, None, "#453: compare this name");
+        }
+        self.api.envelopes.retain_mut(|envelope| {
+            if is_request(&envelope.signal) {
+                requests += 1;
+                assert!(envelope.request_id.take().is_some());
+            }
+            if let RuntimeSignal::ApprovalResolved { approved, .. } = envelope.signal {
+                answers += 1;
+                assert_eq!(approved, script.approve);
+                return false;
+            }
+            true
+        });
+        assert_eq!(answers, if answered { requests } else { 0 });
+    }
+
+    pub fn agree(&mut self) {
+        let (tui, api) = (&self.tui.run, &self.api);
+        let lines = |run: &Run| named(&run.envelopes).as_array().unwrap().clone();
+        for (tui, api) in lines(tui).iter().zip(&lines(api)) {
+            assert_eq!(tui, api, "TUI and local API");
+        }
+        assert_eq!(tui.envelopes.len(), api.envelopes.len());
+        assert_eq!(tui.file, api.file, "TUI and local API");
+        assert_eq!(named(&tui.requests), named(&api.requests));
+        self.tui_state_agrees();
+        self.headless_agrees();
+    }
+
+    /// The TUI writes its document by hand. It must be the one that the condenser makes.
+    pub fn tui_state_agrees(&mut self) {
+        let doc = document(&self.tui.run.envelopes);
+        let mut state = TaskDocumentCondenser::new().persistable_snapshot(&doc);
+        let saved = &self.tui.saved;
+        // Each surface names its task itself.
+        state.id = saved.id.clone();
+        if *end(&mut self.tui.run.envelopes) == "completed" {
+            let (now, shown) = (&mut state.pulses[0], &saved.pulses[0]);
+            let answer = format!("{}finished", now.response);
+            let issue = "#495: envelopes do not say that the last text is the answer";
+            let before = now.response.clone();
+            known(&mut now.response, before, answer, issue);
+            let issue = "#495: no envelope has the tokens of the pulse";
+            assert_ne!(shown.tokens, Default::default());
+            known(&mut now.tokens, Default::default(), shown.tokens, issue);
+        }
+        assert_eq!(named(saved), named(&state), "TUI state");
+
+        let steps = self.tui.layout.timeline_entries.iter();
+        let shown: Vec<_> = steps
+            .filter(|step| step.lifecycle != StepLifecycle::UserInput)
+            .map(|step| step.detail.as_str())
+            .collect();
+        let calls = doc.completed_turns[0].entries.iter();
+        let calls: Vec<_> = calls
+            .filter_map(|entry| match entry {
+                PulseEntry::ToolCall { name, input, .. } => Some((name, input)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(shown.len(), calls.len());
+        for (index, (shown, (name, input))) in shown.iter().zip(calls).enumerate() {
+            let shown = shown.strip_prefix(&format!("Tool: {name}\nInput:\n"));
+            let mut shown: Value = serde_json::from_str(shown.unwrap()).unwrap();
+            if let Some((now, issue)) = self.tui.arguments.get(index) {
+                known(&mut shown, now.clone(), input.clone(), issue);
+            }
+            assert_eq!(shown, *input, "TUI arguments");
+        }
+    }
+
+    /// Headless shows no envelope and no document, only its records. The export of a saved task
+    /// has the same records, so they are compared with the export of the TUI state.
+    fn headless_agrees(&self) {
         let Some(Headless { run, code, records }) = &self.headless else {
             return;
         };
-        let state = State {
-            calls: None,
-            ..tui.state.clone()
+        let tui = &self.tui;
+        let export = render_task_export(&tui.saved, ExportFormat::Jsonl).unwrap();
+        let mut export: Vec<Value> = export
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let [pulse, summary] = &mut export[..] else {
+            panic!("not one pulse and one summary: {export:?}");
         };
-        assert_eq!(state, run.state, "TUI and headless");
-        assert_eq!(tui.file, run.file, "TUI and headless");
-        assert_eq!(self.told(tui), self.told(run), "TUI and headless");
-        let exit = i32::from(run.state.outcome != "completed");
-        assert_eq!(*code, Some(exit), "headless exit status");
-        let said = tui.events.iter().filter_map(|event| match event {
-            Event::Text(text) | Event::Error(text) => Some(text.as_str()),
-            _ => None,
-        });
-        assert_eq!(records[0]["response"], said.collect::<String>());
-        // Known gap (#495): a record has no field for the calls of the pulse, so a refused, a
-        // denied and a cut call are not shown.
-        let fields: Vec<_> = records[0].as_object().unwrap().keys().collect();
-        let known = [
-            "changed_files",
-            "command_history",
-            "input",
-            "instructions_path",
-            "pulse",
-            "response",
-            "tokens",
-        ];
-        assert_eq!(
-            fields, known,
-            "#495: headless shows more, so compare it too"
-        );
-        assert_eq!(records.len(), 2, "one pulse and the summary");
+        // Each surface names its task itself.
+        summary["task_id"] = records.last().unwrap()["task_id"].clone();
+        if tui.saved.status == TaskStatus::Ready {
+            let issue = "#495: the TUI saves a completed pulse as ready, headless as completed";
+            let status = &mut summary["status"];
+            known(status, json!("Ready"), json!("Completed"), issue);
+        } else {
+            let issue = "#495: headless writes the error as the answer, the TUI saves no answer";
+            let error = document(&tui.run.envelopes).last_error.unwrap().message;
+            known(&mut pulse["response"], json!(""), json!(error), issue);
+        }
+        // Known gap (#495): no field of a record shows a call, its arguments or its result.
+        assert_eq!(*records, export, "TUI and headless");
+        assert_eq!(tui.run.file, run.file, "TUI and headless");
+        assert_eq!(named(&tui.run.requests), named(&run.requests));
+        let failed = tui.saved.status != TaskStatus::Ready;
+        assert_eq!(*code, Some(i32::from(failed)), "headless exit status");
     }
+}
+
+/// The type of each signal, in order.
+pub fn kinds(envelopes: &[RuntimeEnvelope]) -> Vec<String> {
+    envelopes.iter().map(kind).collect()
 }
