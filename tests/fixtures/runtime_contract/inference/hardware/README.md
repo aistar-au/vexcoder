@@ -84,3 +84,21 @@ One factor learned from the first prompt is too high for code and prose and too 
 ## Changes to the records
 
 `export.py` copied the records. Paths became `PATH` or `REPO`, model files `MODEL_FILE`, rejected names `NAME`, and the labels of the models became `coder`, `dense8b` and `moe20b`. Spaces at line ends were removed. `ORIGINAL-SHA256SUMS` has the checksums before these changes, `SHA256SUMS` those of the files here. The tools in `tools/` are copies with the same changes: they need their paths set before they run.
+
+## Answers in a window of 8,192, temperature 0, seed 1
+
+`chats-8192.txt`, made by `tools/ctxm.py live`. A chat of file reads, then one question: two numbers from the reads, or one exact change of a file.
+
+| Text | Reads | Prompt tokens | Numbers | Change |
+|---|---|---|---|---|
+| Source code | 1 | 4,347 | right | right |
+| Source code | 3 | 5,959 | right | right |
+| Command output | 1 | 4,357 | right | right |
+| Command output | 3 | 6,378 | right | searched first |
+| Number table | 1 | 6,348 | right | right |
+| Prose | 1 | 4,465 | right | right |
+| Prose | 3 | 6,553 | right | searched first |
+
+- "Searched first": the model called `search_files` in place of `edit_file`. The chat ended there, so these two rows show neither a right nor a wrong change.
+- With one read both questions name the same number. The first version of the tool expected it once and wrote `"ok": false` for source code and command output. The answers name it twice and are right. The rows are kept as they were written.
+- One read of the number table does not fit in 4,600 local tokens, so it has one row. 16,384 was not measured.

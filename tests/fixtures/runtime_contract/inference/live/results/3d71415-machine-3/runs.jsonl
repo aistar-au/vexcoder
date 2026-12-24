@@ -1,0 +1,4 @@
+{"scene":"fix","protocol":"chat","seed":1,"recorder_exit":0,"seconds":413,"peak_mib":13572,"private_mib":932,"disk_read_mib":273,"load_before":0.73}
+{"scene":"fix","protocol":"messages","seed":1,"recorder_exit":0,"seconds":368,"peak_mib":13537,"private_mib":932,"disk_read_mib":2209,"load_before":3.71}
+{"scene":"survey","protocol":"chat","seed":1,"recorder_exit":0,"seconds":433,"peak_mib":13523,"private_mib":954,"disk_read_mib":2215,"load_before":4.14}
+{"scene":"survey","protocol":"messages","seed":1,"recorder_exit":0,"seconds":428,"peak_mib":13522,"private_mib":954,"disk_read_mib":2157,"load_before":4.04}

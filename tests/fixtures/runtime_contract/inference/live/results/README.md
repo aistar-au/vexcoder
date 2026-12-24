@@ -17,3 +17,5 @@ A failed run stays here as it is. It is not repeated with the same program.
 | `48a2aa6` | fix, chat | Failed. The last test ran after the round limit and its result did not reach the model |
 | `9ddc6c2` | fix, chat | Failed. The last change ran after the round limit, so the model did not test it. `write_file` on a file that existed said completed and wrote nothing, which `check.txt` does not show |
 | `9ddc6c2` | fix, messages | Passed |
+| `3d71415` | fix, chat and messages | Passed. 9 requests, largest prompt 6,423, nothing removed. The corrections since `9ddc6c2` were not reached |
+| `3d71415` | survey, chat and messages | Passed. Four results were removed before the last request and not read again |
