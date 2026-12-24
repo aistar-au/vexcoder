@@ -19,6 +19,8 @@ pub struct Scene {
     pub files: Start,
     #[serde(default)]
     pub needed: Vec<String>,
+    /// The needed lines as a command prints them. `read_file` puts numbers in front of them.
+    pub printed: Option<String>,
     #[serde(default)]
     pub answer: Vec<String>,
     pub files_after: Option<BTreeMap<String, String>>,
@@ -38,6 +40,13 @@ pub struct Scene {
     #[serde(default)]
     pub fault: bool,
     pub max_tokens: Option<u64>,
+}
+
+impl Scene {
+    pub fn shows(&self, text: &str, line: &str) -> bool {
+        let printed = self.printed.as_ref();
+        text.contains(line) || printed.is_some_and(|lines| text.contains(lines))
+    }
 }
 
 /// The files that the task starts with.

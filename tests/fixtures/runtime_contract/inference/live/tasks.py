@@ -160,7 +160,7 @@ SCENES={
    needed=[],answer=[],rows_after={'data/states.jsonl':[dict(zip(('name','capital','code'),s)) for s in STATES]}),
  'same':dict(files={'mark.py':"import sys\n\nwith open('marks.txt', 'a') as f:\n    f.write(sys.argv[1] + '\\n')\n"},
    task='Add four marks to marks.txt. Run these four commands, one after the other, each in a call of its own: python3 mark.py red, python3 mark.py green, python3 mark.py blue, python3 mark.py white. They print nothing. Then read marks.txt and tell me its lines in their order.',
-   needed=['1\tred','2\tgreen','3\tblue','4\twhite'],answer=[r'red[\s\S]*green[\s\S]*blue[\s\S]*white'],files_after={'marks.txt':''.join(c+'\n' for c in COLOURS)}),
+   needed=['1\tred','2\tgreen','3\tblue','4\twhite'],printed='red\ngreen\nblue\nwhite',answer=[r'red[\s\S]*green[\s\S]*blue[\s\S]*white'],files_after={'marks.txt':''.join(c+'\n' for c in COLOURS)}),
  'fix':dict(files={'shop/__init__.py':'','shop/prices.py':PRICES,'shop/stock.py':STOCK,'test_shop.py':TESTS},
    task='python3 test_shop.py fails. Fix the two mistakes in the shop folder. Do not change test_shop.py. Run the tests again at the end and tell me how many tests ran and whether all passed.',
    needed=['Ran 12 tests'],answer=[r'\b12\b|[Tt]welve'],only=['shop/prices.py','shop/stock.py'],passes=['python3','test_shop.py'],

@@ -110,7 +110,8 @@ async fn pass(State(kept): State<Arc<Kept>>, request: Request) -> Response {
     let (head, body) = request.into_parts();
     let url = kept.server.clone() + head.uri.path();
     let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
-    let asks = head.uri.path() == kept.protocol.path();
+    // The search for the protocol reads the same address with GET.
+    let asks = head.method == axum::http::Method::POST && head.uri.path() == kept.protocol.path();
     let mut place = None;
     if asks {
         let now = changed(&kept.before, &files(&kept.root));
