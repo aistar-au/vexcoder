@@ -42,13 +42,6 @@ pub struct Scene {
     pub max_tokens: Option<u64>,
 }
 
-impl Scene {
-    pub fn shows(&self, text: &str, line: &str) -> bool {
-        let printed = self.printed.as_ref();
-        text.contains(line) || printed.is_some_and(|lines| text.contains(lines))
-    }
-}
-
 /// The files that the task starts with.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -242,13 +235,16 @@ impl<'a> Judge<'a> {
         let task = json!(self.record.task).to_string();
         let task = task.trim_matches('"');
         let first = &self.record.requests[0].request["tools"];
+        let last = self.record.requests.len();
         let mut wrong = Vec::new();
         for (n, (sent, answer)) in self.record.requests.iter().zip(&self.answers).enumerate() {
             let n = n + 1;
             if !sent.request["messages"].to_string().contains(task) {
                 wrong.push(format!("request {n} has no task"));
             }
-            if sent.request["tools"] != *first {
+            // No call may run after the round limit, so only that request goes without tools.
+            let no_tools = n == last && sent.asks_only_for_the_answer();
+            if !no_tools && sent.request["tools"] != *first {
                 wrong.push(format!("request {n} has other tools"));
             }
             if answer.prompt > LONGEST_PROMPT || answer.prompt + sent.limit() > WINDOW {

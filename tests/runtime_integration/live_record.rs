@@ -121,6 +121,12 @@ impl Exchange {
         limits.next().unwrap_or_default()
     }
 
+    /// The request after the round limit, without tools.
+    pub fn asks_only_for_the_answer(&self) -> bool {
+        let limit = "You have reached the tool-call budget for this turn.";
+        self.request.get("tools").is_none() && self.request["messages"].to_string().contains(limit)
+    }
+
     /// The result of one call, as this request tells it to the model.
     pub fn told(&self, call: &str) -> Option<String> {
         let mut told = told(&self.request["messages"]).into_iter();

@@ -97,13 +97,17 @@ fn a_changed_record_is_noticed() {
     notice("ContextManagement", &|r| {
         r["requests"][last]["request"]["tools"] = json!([])
     });
+    notice("ContextManagement", &|r| {
+        let request = &mut r["requests"][last]["request"];
+        request.as_object_mut().unwrap().remove("tools");
+    });
     notice("Inference", &|r| r["changed"] = json!({}));
     notice("NotExercised", &|r| {
         for request in r["requests"].as_array_mut().unwrap() {
             request.as_object_mut().unwrap().remove("fault");
         }
     });
-    assert_eq!(wrong, 6);
+    assert_eq!(wrong, 7);
 }
 
 /// Needs a model server. `inference/live/README.md` has the command.

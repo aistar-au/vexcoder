@@ -218,7 +218,9 @@ def judge(path):
     row('result delivery','events fit the schema, one end',bad,f"{len(sig)} events, end: {[(e['status'],e.get('failure_reason') or e.get('error')) for e in end]}")
     # context management
     bad=[f'request {i+1} has no task' for i,x in enumerate(q) if r['task'] not in ' '.join(m['content'] if isinstance(m['content'],str) else ' '.join(b.get('text','') for b in m['content'] if isinstance(b,dict)) for m in x['request']['messages'] if m['role']=='user')]
-    if len({json.dumps(x['request'].get('tools'),sort_keys=True) for x in q})>1: bad.append('the tool list changed')
+    # No call may run after the round limit, so only that request goes without tools.
+    no_more='tools' not in q[-1]['request'] and 'You have reached the tool-call budget for this turn.' in json.dumps(q[-1]['request']['messages'])
+    if len({json.dumps(x['request'].get('tools'),sort_keys=True) for x in (q[:-1] if no_more else q)})>1: bad.append('the tool list changed')
     prompts=[e[1]+e[2] for e in ends]
     for i,x in enumerate(q):
         top=x['request'].get('max_tokens') or x['request'].get('max_completion_tokens') or 0

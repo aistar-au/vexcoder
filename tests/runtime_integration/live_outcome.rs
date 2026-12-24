@@ -7,6 +7,13 @@ use regex_lite::Regex;
 use serde_json::Value;
 use vexcoder::runtime::PulseOutcome;
 
+impl Scene {
+    pub fn shows(&self, text: &str, line: &str) -> bool {
+        let printed = self.printed.as_ref();
+        text.contains(line) || printed.is_some_and(|lines| text.contains(lines))
+    }
+}
+
 impl Judge<'_> {
     pub fn outcome(&mut self, scene: &Scene) {
         let mut wrong = Vec::new();
