@@ -111,6 +111,10 @@ impl CommandHandle {
         self.pid
     }
 
+    /// Request asynchronous cleanup. Dropping the handle also wakes the runner.
+    /// Returning here or receiving a pulse completion does not confirm process exit.
+    /// The runner waits for the direct child. Group or tree termination is best
+    /// effort and detached descendants can survive. Use `wait` to observe child exit.
     pub fn cancel(&mut self) -> Result<()> {
         if let Some(tx) = self.cancel_tx.take() {
             let _ = tx.send(());

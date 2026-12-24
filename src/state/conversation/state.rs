@@ -10,7 +10,7 @@ use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
 use crate::tool_preview::ReadFileRollupCache;
 use crate::tools::ToolOperator;
-use crate::types::{ApiMessage, Content, StreamChunkMetadata};
+use crate::types::{ApiMessage, Content, ContentBlock, StreamChunkMetadata};
 use crate::usage::PulseTokens;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -385,6 +385,106 @@ impl ConversationManager {
             self.condenser.finish_turn(doc, outcome, tokens, now);
         }
         self.tool_call_started_at.clear();
+    }
+
+    /// Recover the unfinished round before moving its entries to completed turns.
+    pub(crate) fn abandon_pulse(&mut self, outcome: PulseOutcome) {
+        use super::history::{resolve_history_limits, truncate_for_history};
+        use crate::runtime::task_document::PulseEntry;
+        use crate::state::ToolStatus;
+
+        let Some(active) = self
+            .task_doc
+            .as_ref()
+            .and_then(|doc| doc.active_pulse.as_ref())
+        else {
+            return;
+        };
+        let reason = if matches!(outcome, PulseOutcome::Cancelled) {
+            "Cancelled"
+        } else {
+            "Worker failed"
+        };
+        let entries = active
+            .entries
+            .get(self.current_round_entry_start..)
+            .unwrap_or_default();
+        let limit =
+            resolve_history_limits(self.client.is_local_endpoint()).max_tool_result_history_chars;
+        let reply_for = |id: &str| {
+            // Stop at this call's start. Never reuse a result from an older call.
+            let latest = entries.iter().rev().find(|entry| match entry {
+                PulseEntry::ToolResult { tool_call_id, .. } => tool_call_id == id,
+                PulseEntry::ToolCall { id: call_id, .. } => call_id == id,
+                _ => false,
+            });
+            match latest {
+                Some(PulseEntry::ToolResult {
+                    output, is_error, ..
+                }) => (truncate_for_history(output, limit), *is_error),
+                Some(PulseEntry::ToolCall {
+                    status: ToolStatus::Pending | ToolStatus::WaitingApproval,
+                    ..
+                }) => (format!("{reason} before execution"), true),
+                _ => (
+                    format!(
+                        "{reason} during execution, outcome unknown. Verify effects before retrying."
+                    ),
+                    true,
+                ),
+            }
+        };
+        if let Some(last) = self.api_messages.last()
+            && last.role == "assistant"
+        {
+            let reply = match &last.content {
+                Content::Blocks(blocks) => {
+                    let mut answers = Vec::new();
+                    for block in blocks {
+                        if let ContentBlock::ToolUse { id, .. } = block {
+                            let (content, is_error) = reply_for(id);
+                            answers.push(ContentBlock::ToolResult {
+                                tool_use_id: id.clone(),
+                                content,
+                                is_error,
+                            });
+                        }
+                    }
+                    (!answers.is_empty()).then_some(Content::Blocks(answers))
+                }
+                Content::Text(_) => {
+                    // Written calls have no IDs in history. Use this round's recorded
+                    // starts in order and never interpret assistant prose as a call.
+                    let mut answers = Vec::new();
+                    let mut seen = std::collections::HashSet::new();
+                    for entry in entries {
+                        if let PulseEntry::ToolCall { id, name, .. } = entry
+                            && seen.insert(id)
+                        {
+                            let (output, is_error) = reply_for(id);
+                            let kind = if is_error {
+                                "tool_error"
+                            } else {
+                                "tool_result"
+                            };
+                            answers.push(truncate_for_history(
+                                &format!("{kind} {name}:\n{output}"),
+                                limit,
+                            ));
+                        }
+                    }
+                    (!answers.is_empty()).then(|| Content::Text(answers.join("\n\n")))
+                }
+            };
+            if let Some(content) = reply {
+                self.api_messages.push(ApiMessage {
+                    role: "user".to_string(),
+                    content,
+                    cache_hint: None,
+                });
+            }
+        }
+        self.finish_turn_doc(outcome, PulseTokens::default());
     }
 
     pub(super) fn apply_doc_delta(&mut self, signal: RuntimeSignal) -> TaskMutationSummary {
