@@ -431,9 +431,6 @@ impl ConversationManager {
                 );
                 anyhow::bail!(message);
             }
-            if let Some(cut) = &mut cut_call {
-                cut.close_when_complete(&tool_use_blocks);
-            }
             let assistant_text_for_history = assistant_text.clone();
             let use_structured_round = use_structured_tool_protocol
                 && (!self.client.is_local_endpoint() || saw_native_tool_call_block);
@@ -472,6 +469,10 @@ impl ConversationManager {
                         invalid_json: false,
                     });
                 }
+            }
+
+            if let Some(cut) = &mut cut_call {
+                cut.close_when_complete(&tool_use_blocks, &refused_arguments);
             }
 
             let assistant_history_source = if !tool_use_blocks.is_empty() && !use_structured_round {

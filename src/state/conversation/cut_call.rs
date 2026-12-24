@@ -2,9 +2,11 @@
 //! once more, with more room where the window has it.
 use super::streaming::emit_stream_update;
 use super::{ConversationManager, ConversationStreamUpdate};
+use crate::api::client::canonical_tool_name;
 use crate::runtime::RuntimeSignal;
 use crate::state::ToolStatus;
 use crate::types::{ApiMessage, Content, ContentBlock};
+use std::collections::HashMap;
 use tokio::sync::mpsc;
 
 pub(super) struct CutCall {
@@ -22,10 +24,17 @@ impl CutCall {
         if self.open { self.limit * 2 } else { 0 }
     }
 
-    pub(super) fn close_when_complete(&mut self, calls: &[ContentBlock]) {
-        self.open &= !calls
-            .iter()
-            .any(|call| matches!(call, ContentBlock::ToolUse { name, .. } if *name == self.tool));
+    /// A call with wrong arguments is not complete: the model has to send all of it again.
+    pub(super) fn close_when_complete(
+        &mut self,
+        calls: &[ContentBlock],
+        refused: &HashMap<String, String>,
+    ) {
+        let cut = canonical_tool_name(&self.tool);
+        self.open &= !calls.iter().any(|call| {
+            matches!(call, ContentBlock::ToolUse { id, name, .. }
+                if canonical_tool_name(name) == cut && !refused.contains_key(id))
+        });
     }
 
     /// Why the pulse ends after the second cut.
