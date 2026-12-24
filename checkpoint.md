@@ -152,3 +152,5 @@
 - Open: does the sum of the converted file match `8c3c5cb7...`? Records wanted: `vex-runs.tgz`.
 - Running there: `fix` 3 messages, `survey` 5 both, `survey` 3 chat, Metal and then CPU.
 - Integrated program in the cloud: 14 of 16. Both failures are `cut` with a closing text over 800 tokens.
+
+- 20:48 UTC: the Mac's converted model is a **separate file**: SHA-256 `4644cde984d90702f7e0e75c9b4b382521a745a830f91454f7348594a6e659ec`, 13,292,481,120 bytes, same source `2841aa31...2533`. Its runs are not exact pairs with the cloud. CPU against Metal on the Mac is one model file.
