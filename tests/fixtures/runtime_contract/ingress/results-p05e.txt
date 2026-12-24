@@ -1,0 +1,12 @@
+Arguments of a call are parsed once, when it closes. Limit 1,048,576 bytes.
+Program: built from 4d62470's sources, SHA-256 372155652db1317759bcf06c8d1ba3a4c6778d2bbbea6bfc2d1299702c6a4ee0
+
+corpus: 50 of 50 cases pass exit 0
+long: messages: 12 requests, 11 runs. Without the question: []. Call and result not together: [] exit 0
+budget: 34 of 34 cases pass exit 0
+cuts-chat: chat: 472 positions, stop reason complete at 456. Runs before it: 0 []. Success before it: 0 [] exit 0
+cuts-messages: messages: 863 positions, stop reason complete at 809. Runs before it: 0 []. Success before it: 0 [] exit 0
+cut-call: 100 of 100 cases pass exit 0
+read_parts: 2 of 2 cases pass
+
+The limit itself is tested in Rust: tests/live_server_test/argument_limit.rs.
