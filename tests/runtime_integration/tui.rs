@@ -95,13 +95,9 @@ impl FrontendAdapter<Recorder> for User<'_> {
 
     fn should_quit(&self) -> bool {
         let late = self.started.is_some_and(|start| start.elapsed() > LIMIT);
-        assert!(
-            !late,
-            "the pulse did not end, or not with the errors of the script"
-        );
+        assert!(!late, "the pulse did not end");
         let log = self.log.lock().unwrap();
         log.count(|s| matches!(s, RuntimeSignal::PulseEnd { .. })) > 0
-            && log.count(|s| matches!(s, RuntimeSignal::Error { .. })) >= self.script.errors
     }
 }
 

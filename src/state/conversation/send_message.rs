@@ -114,9 +114,7 @@ impl ConversationManager {
                 let admitted = match self.admit_request(turn_user_anchor_index, wanted_output) {
                     Ok(admitted) => admitted,
                     Err(error) => {
-                        let message = error.to_string();
-                        self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
-                        return Err(error);
+                        return Err(self.fail(error, turn_tokens));
                     }
                 };
                 turn_user_anchor_index = admitted.question;
@@ -165,19 +163,13 @@ impl ConversationManager {
             let mut stream_usage = None;
             let mut incomplete_response = false;
             let mut limit_reached = false;
-            let mut stream_errors = Vec::new();
+            let mut stream_error = None;
             let mut saw_native_tool_call_block = false;
             while let Some(signal_outcome) = stream.next().await {
                 let signal = match signal_outcome {
                     Ok(envelope) => envelope.signal,
                     Err(error) => {
-                        self.finish_turn_doc(
-                            PulseOutcome::Failed {
-                                message: error.to_string(),
-                            },
-                            turn_tokens,
-                        );
-                        return Err(error);
+                        return Err(self.fail(error, turn_tokens));
                     }
                 };
 
@@ -394,7 +386,7 @@ impl ConversationManager {
                             || code != "incomplete_tool_arguments"
                             || broken_calls.is_empty();
                         let message = format!("stream error ({code}): {message}");
-                        stream_errors.push(PulseError { code, message });
+                        stream_error.get_or_insert(PulseError { code, message });
                     }
                 }
             }
@@ -417,37 +409,19 @@ impl ConversationManager {
                     self.record_cut_calls(&tool_use_blocks, rounds, reply_limit, stream_delta_tx);
                 if let Some(first) = &cut_call {
                     let message = cut.cut_again(first);
-                    self.finish_turn_doc(
-                        PulseOutcome::Failed {
-                            message: message.clone(),
-                        },
-                        turn_tokens,
-                    );
-                    return Err(PulseError::new("incomplete_tool_call", message).into());
+                    let error = PulseError::new("incomplete_tool_call", message);
+                    return Err(self.fail(error, turn_tokens));
                 }
                 // The call never started, so asking for it once more repeats nothing.
                 self.retry_cut_call(&cut, &assistant_text);
                 cut_call = Some(cut);
                 continue;
             }
-            if !incomplete_response {
-                stream_errors.clear();
-            }
-            for error in stream_errors {
-                emit_stream_update(
-                    stream_delta_tx,
-                    ConversationStreamUpdate::StreamError(error),
-                );
-            }
+            let lost = stream_error.filter(|_| incomplete_response);
             if incomplete_response && !tool_use_blocks.is_empty() {
-                let message = "Incomplete provider response cannot authorize a tool call";
-                self.finish_turn_doc(
-                    PulseOutcome::Failed {
-                        message: message.into(),
-                    },
-                    turn_tokens,
-                );
-                anyhow::bail!(message);
+                let refused = "Incomplete provider response cannot authorize a tool call";
+                let error = lost.unwrap_or_else(|| refused.to_string().into());
+                return Err(self.fail(error, turn_tokens));
             }
             let assistant_text_for_history = assistant_text.clone();
             let use_structured_round = use_structured_tool_protocol
@@ -502,13 +476,7 @@ impl ConversationManager {
                 wrong_again(&tool_use_blocks, &refused_arguments, &refused_before)
             {
                 self.refuse_again(&tool_use_blocks, &refused_arguments, stream_delta_tx);
-                self.finish_turn_doc(
-                    PulseOutcome::Failed {
-                        message: message.clone(),
-                    },
-                    turn_tokens,
-                );
-                anyhow::bail!(message);
+                return Err(self.fail(PulseError::from(message), turn_tokens));
             }
 
             // Only a round in which every call passed the check gives the chance again.
@@ -563,12 +531,11 @@ impl ConversationManager {
             last_assistant_text_for_history = assistant_text_for_history.clone();
 
             if tool_use_blocks.is_empty() {
-                if self.client.is_local_endpoint()
+                let needs_evidence = lost.is_none()
+                    && self.client.is_local_endpoint()
                     && requires_tool_evidence
-                    && !saw_any_tool_round
-                    && forced_tool_retry_count < 2
-                    && rounds < max_tool_rounds
-                {
+                    && !saw_any_tool_round;
+                if needs_evidence && forced_tool_retry_count < 2 && rounds < max_tool_rounds {
                     forced_tool_retry_count += 1;
                     self.api_messages.push(ApiMessage {
                         role: "user".to_string(),
@@ -577,8 +544,7 @@ impl ConversationManager {
                     });
                     continue;
                 }
-                if self.client.is_local_endpoint() && requires_tool_evidence && !saw_any_tool_round
-                {
+                if needs_evidence {
                     let msg =
                         render_missing_tool_evidence_guard_message(&assistant_text_for_history);
                     if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
@@ -593,14 +559,8 @@ impl ConversationManager {
                 self.promote_thinking_blocks_to_final_text(stream_delta_tx);
                 self.last_turn_tokens = turn_tokens;
                 if incomplete_response {
-                    let message = "The answer is incomplete";
-                    self.finish_turn_doc(
-                        PulseOutcome::Failed {
-                            message: message.into(),
-                        },
-                        turn_tokens,
-                    );
-                    anyhow::bail!(message);
+                    let unnamed = || "The answer is incomplete".to_string().into();
+                    return Err(self.fail(lost.unwrap_or_else(unnamed), turn_tokens));
                 }
                 self.finish_turn_doc(PulseOutcome::Completed, turn_tokens);
                 return Ok(assistant_text_for_history);
@@ -886,13 +846,7 @@ impl ConversationManager {
                 });
             } else if rounds_without_progress > 2 {
                 let message = render_repeated_tool_guard_message(&last_assistant_text_for_history);
-                self.finish_turn_doc(
-                    PulseOutcome::Failed {
-                        message: message.clone(),
-                    },
-                    self.last_turn_tokens,
-                );
-                anyhow::bail!(message);
+                return Err(self.fail(PulseError::from(message), self.last_turn_tokens));
             }
         }
     }

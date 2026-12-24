@@ -1,9 +1,11 @@
 use super::UiUpdate;
+use super::task_document::PulseOutcome;
 use crate::runtime::AssistantPhase;
 use crate::runtime::delta_accumulator::DeltaAccumulator;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::state::{StreamBlock, ToolStatus};
 use crate::types::StreamChunkMetadata;
+use crate::usage::PulseTokens;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -282,6 +284,19 @@ pub struct TokenUsageEnvelope {
     pub cache_read_input: u64,
 }
 
+impl From<PulseTokens> for TokenUsageEnvelope {
+    fn from(tokens: PulseTokens) -> Self {
+        Self {
+            input: tokens.input,
+            output: tokens.output,
+            estimated: tokens.estimated,
+            cache_creation_input: tokens.cache_creation_input_tokens,
+            cache_read_input: tokens.cache_read_input_tokens,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PulseEndContext {
     pub usage: Option<TokenUsageEnvelope>,
@@ -493,7 +508,18 @@ impl RuntimeEnvelopeNormalizer {
                 ));
                 envelopes
             }
-            UiUpdate::PulseComplete => self.complete_turn(turn_end.unwrap_or_default()),
+            UiUpdate::PulseComplete { outcome, tokens } => {
+                let status = match outcome {
+                    PulseOutcome::Cancelled => "cancelled",
+                    PulseOutcome::Failed { .. } => "failed",
+                    PulseOutcome::Completed | PulseOutcome::MaxTurnsReached => "completed",
+                };
+                let turn_end = turn_end.unwrap_or_else(|| PulseEndContext {
+                    usage: (!tokens.is_zero()).then(|| (*tokens).into()),
+                    changed_files: Vec::new(),
+                });
+                self.finish_turn_with_status(status, turn_end)
+            }
             UiUpdate::Error(error) => self.emit_error(
                 error.code.clone(),
                 error.message.clone(),
@@ -556,10 +582,6 @@ impl RuntimeEnvelopeNormalizer {
         }
 
         envelopes
-    }
-
-    pub fn emit_cancelled(&mut self, turn_end: PulseEndContext) -> Vec<RuntimeEnvelope> {
-        self.finish_turn_with_status("cancelled", turn_end)
     }
 
     pub fn emit_signal(&mut self, signal: RuntimeSignal) -> RuntimeEnvelope {

@@ -73,7 +73,7 @@ impl TuiMode {
                 Err(error) => {
                     ctx.emit_transcript_line(format!("[command session] error: {error}"));
                     ctx.emit_command_session_finished(session_id);
-                    ctx.emit_turn_complete();
+                    ctx.emit_turn_complete(PulseOutcome::Completed);
                     return;
                 }
             };
@@ -83,7 +83,7 @@ impl TuiMode {
                 Err(error) => {
                     ctx.emit_transcript_line(format!("[command session] error: {error}"));
                     ctx.emit_command_session_finished(session_id);
-                    ctx.emit_turn_complete();
+                    ctx.emit_turn_complete(PulseOutcome::Completed);
                     return;
                 }
             };
@@ -124,7 +124,11 @@ impl TuiMode {
                 }
             }
             ctx.emit_command_session_finished(session_id);
-            ctx.emit_turn_complete();
+            ctx.emit_turn_complete(if cancel_requested {
+                PulseOutcome::Cancelled
+            } else {
+                PulseOutcome::Completed
+            });
         });
     }
 }

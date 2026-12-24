@@ -42,6 +42,7 @@ use crate::tools::ToolOperator;
 use crate::types::ModelProfile;
 #[cfg(test)]
 use crate::ui::tui::input::{KeyCode, KeyModifiers};
+use crate::usage::PulseTokens;
 use anyhow::Result;
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
@@ -424,7 +425,7 @@ pub struct TuiMode {
 
     last_error_message: Option<String>,
 
-    turn_completion_pending: bool,
+    turn_completion_pending: Option<(PulseOutcome, PulseTokens)>,
 
     plan_turn_active: bool,
 

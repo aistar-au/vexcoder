@@ -47,7 +47,7 @@ pub(super) async fn drain_until_turn_complete(
             .await
             .expect("timed out waiting for ui update")
             .expect("ui update channel closed");
-        let is_final_update = matches!(update, UiUpdate::PulseComplete | UiUpdate::Error(_));
+        let is_final_update = matches!(update, UiUpdate::PulseComplete { .. } | UiUpdate::Error(_));
         mode.on_model_update(update, ctx);
         if is_final_update && !mode.is_pulse_in_progress() {
             break;

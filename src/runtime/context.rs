@@ -101,7 +101,7 @@ impl RuntimeContext {
                     )
                     .await;
                 let turn_tokens = mgr.take_last_turn_tokens();
-                (result, turn_tokens)
+                (result, turn_tokens, mgr.last_outcome())
             });
 
             let mut open_text_blocks = std::collections::BTreeSet::new();
@@ -147,20 +147,26 @@ impl RuntimeContext {
             set_runtime_prompt(&conversation, None).await;
 
             match send_result {
-                Ok((Ok(response_text), turn_tokens)) => {
+                Ok((Ok(response_text), turn_tokens, outcome)) => {
                     let recorded =
                         normalize_turn_tokens(&input_for_estimate, &response_text, turn_tokens);
                     if let Ok(mut tokens) = session_tokens.lock() {
                         tokens.record_pulse(recorded);
                     }
-                    let _ = tx.send(UiUpdate::PulseComplete);
+                    let _ = tx.send(UiUpdate::PulseComplete {
+                        outcome,
+                        tokens: recorded,
+                    });
                 }
-                Ok((Err(e), _)) => {
+                Ok((Err(e), ..)) => {
                     let _ = tx.send(UiUpdate::Error(e.into()));
                 }
                 Err(e) => {
                     if e.is_cancelled() {
-                        let _ = tx.send(UiUpdate::PulseComplete);
+                        let _ = tx.send(UiUpdate::PulseComplete {
+                            outcome: PulseOutcome::Cancelled,
+                            tokens: PulseTokens::default(),
+                        });
                     } else {
                         let _ = tx.send(UiUpdate::Error(e.to_string().into()));
                     }
@@ -314,8 +320,11 @@ impl RuntimeContext {
         self.cancel.child_token()
     }
 
-    pub fn emit_turn_complete(&self) {
-        let _ = self.update_tx.send(UiUpdate::PulseComplete);
+    pub fn emit_turn_complete(&self, outcome: PulseOutcome) {
+        let tokens = PulseTokens::default();
+        let _ = self
+            .update_tx
+            .send(UiUpdate::PulseComplete { outcome, tokens });
     }
 
     pub fn emit_command_session_attached(&self, session_id: u64, pid: Option<u32>) {
@@ -603,10 +612,6 @@ fn forward_conversation_update(
                 messages_after,
                 summary,
             });
-        }
-
-        ConversationStreamUpdate::StreamError(error) => {
-            let _ = tx.send(UiUpdate::Error(error));
         }
     }
 }

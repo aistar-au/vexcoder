@@ -159,7 +159,7 @@ impl TuiMode {
                 }
             }
             ctx.emit_command_session_finished(session_id);
-            ctx.emit_turn_complete();
+            ctx.emit_turn_complete(PulseOutcome::Completed);
         });
     }
 

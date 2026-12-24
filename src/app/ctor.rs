@@ -76,7 +76,7 @@ impl TuiMode {
             last_turn_ttft: None,
             last_turn_duration: None,
             last_error_message: None,
-            turn_completion_pending: false,
+            turn_completion_pending: None,
             plan_turn_active: false,
             auto_memory_enabled: config.auto_memory.enabled,
             auto_memory_max_notes: config.auto_memory.max_notes_per_turn,

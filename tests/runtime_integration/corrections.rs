@@ -41,11 +41,7 @@ async fn two_wrong_calls_end_the_pulse() {
     let missing = "write_file did not run: \"content\" is a required property";
     for (arguments, said) in [(BROKEN, broken), (r#"{"path": "out.txt"}"#, missing)] {
         let steps = vec![wrong("p1", arguments), wrong("p2", arguments)];
-        let twice = Script {
-            errors: 1,
-            ..script(steps)
-        };
-        row(twice, |runs| {
+        row(script(steps), |runs| {
             assert_eq!(ends(&runs.tui.run), [Error, Error]);
             // The first refusal is shown as text, as before. The second one is the error.
             runs.tui.said = said;
@@ -79,11 +75,7 @@ async fn wrong_calls_of_two_tools() {
     })
     .await;
     let again = vec![wrong("p1", BROKEN), read(), wrong("p3", BROKEN)];
-    let again = Script {
-        errors: 1,
-        ..script(again)
-    };
-    row(again, |runs| {
+    row(script(again), |runs| {
         runs.tui.said = said;
         assert_eq!(ends(&runs.tui.run), [Error, Error, Error]);
         assert_eq!(runs.tui.run.requests.len(), 3);

@@ -63,7 +63,6 @@ fn script(steps: Vec<Step>) -> Script {
         steps,
         approve: true,
         cancel: Cancel::Never,
-        errors: 0,
     }
 }
 
@@ -240,25 +239,16 @@ async fn repeated_round() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn early_end() {
-    // Known (#495): the runtime reports one lost answer as two errors, and the local API sends an
-    // end of the pulse for each of them. The TUI run stops only when it has seen both.
-    let lost = Script {
-        errors: 2,
-        ..script(vec![Step::Answer(vec![write("p1")], End::Lost)])
-    };
-    row(lost, |runs| {
+    let lost = Step::Answer(vec![write("p1")], End::Lost);
+    row(script(vec![lost]), |runs| {
         assert_eq!(ends(&runs.tui.run), [Pending]);
         assert_eq!(runs.tui.saved.status, TaskStatus::Failed);
         assert_eq!(runs.tui.run.file, None);
-        for (run, least) in [(&mut runs.tui.run, 2), (&mut runs.api, 1)] {
-            let mut kinds = kinds(&run.envelopes);
-            let first = kinds.iter().position(|kind| kind == "pulse_end").unwrap();
-            let mut late = kinds.split_off(first - 1);
-            late.retain(|kind| kind != "transcript_block_complete");
-            let ends = late.len() / 2;
-            assert_eq!(late, ["error", "pulse_end"].repeat(ends));
-            assert!((least..=2).contains(&ends), "#495: {ends} errors now");
-            run.envelopes.truncate(first + 1);
+        for run in [&runs.tui.run, &runs.api] {
+            let kinds = kinds(&run.envelopes);
+            let ends = |kind: &&String| ["error", "pulse_end"].contains(&kind.as_str());
+            let ends: Vec<_> = kinds.iter().filter(ends).collect();
+            assert_eq!(ends, ["error", "pulse_end"], "one end");
         }
     })
     .await;

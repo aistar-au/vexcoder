@@ -563,7 +563,7 @@ impl TuiMode {
                 self.transcript_scroll_offset = 0;
                 self.inspector_scroll_offset = 0;
                 self.read_only_turn_active = false;
-                self.turn_completion_pending = false;
+                self.turn_completion_pending = None;
             }
 
             UiUpdate::CommandSessionStarted {
@@ -591,8 +591,8 @@ impl TuiMode {
                 self.complete_turn_if_idle(ctx);
             }
 
-            UiUpdate::PulseComplete => {
-                self.turn_completion_pending = true;
+            UiUpdate::PulseComplete { outcome, tokens } => {
+                self.turn_completion_pending = Some((outcome, tokens));
                 self.complete_turn_if_idle(ctx);
             }
 
@@ -636,7 +636,7 @@ impl TuiMode {
                     crate::runtime::session_task::now_millis(),
                 );
                 self.set_task_status(TaskStatus::Failed);
-                self.turn_completion_pending = false;
+                self.turn_completion_pending = None;
                 self.reset_turn_capture();
             }
         }

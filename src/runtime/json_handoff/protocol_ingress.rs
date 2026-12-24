@@ -239,13 +239,10 @@ impl RuntimeEnvelopeNormalizer {
                 ],
             );
         }
-        envelopes.extend(self.normalize_ui_update(
-            &super::UiUpdate::PulseComplete,
-            Some(PulseEndContext {
-                usage,
-                changed_files: Vec::new(),
-            }),
-        ));
+        envelopes.extend(self.complete_turn(PulseEndContext {
+            usage,
+            changed_files: Vec::new(),
+        }));
 
         self.protocol_ingress = ProtocolIngressState::default();
         envelopes

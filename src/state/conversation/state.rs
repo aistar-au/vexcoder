@@ -70,7 +70,6 @@ pub enum ConversationStreamUpdate {
         messages_after: usize,
         summary: String,
     },
-    StreamError(crate::runtime::PulseError),
 }
 
 pub struct ToolApprovalRequest {
@@ -405,6 +404,27 @@ impl ConversationManager {
             self.condenser.finish_turn(doc, outcome, tokens, now);
         }
         self.tool_call_started_at.clear();
+    }
+
+    /// Ends the pulse with this error, which the surfaces get too.
+    pub(super) fn fail(
+        &mut self,
+        error: impl Into<anyhow::Error>,
+        tokens: PulseTokens,
+    ) -> anyhow::Error {
+        let error = error.into();
+        let message = error.to_string();
+        self.finish_turn_doc(PulseOutcome::Failed { message }, tokens);
+        error
+    }
+
+    /// How the last pulse ended.
+    pub(crate) fn last_outcome(&self) -> PulseOutcome {
+        let pulse = self
+            .task_doc
+            .as_ref()
+            .and_then(|doc| doc.completed_turns.last());
+        pulse.map_or(PulseOutcome::Completed, |pulse| pulse.outcome.clone())
     }
 
     /// Recover the unfinished round before moving its entries to completed turns.

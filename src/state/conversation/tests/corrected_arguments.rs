@@ -90,7 +90,6 @@ async fn plan_05_wrong_arguments_may_be_corrected_once_on_both_protocols() -> Re
         for (wrong, right) in wrong.into_iter().zip(right) {
             let done = ended(vec![], "end_turn");
             let left = left_behind(vec![wrong.clone(), right, done]).await?;
-            assert_eq!(left["errors"], json!([]), "{sent}: {left:#}");
             assert_eq!(left["pulse"]["type"], "completed", "{sent}: {left:#}");
             assert_eq!(
                 (&left["asked"], &left["files"]),
@@ -203,9 +202,17 @@ async fn plan_05_a_call_that_never_closed_is_not_corrected() -> Result<()> {
     let mut open = messages.clone();
     open.remove(3);
     // Neither has the end of the call. The last one is told that the answer is whole.
-    for answer in [chat[..1].to_vec(), messages[..3].to_vec(), open] {
+    let (object, block) = (
+        "Tool arguments did not form an object",
+        "The block of a tool call did not close",
+    );
+    for (answer, reason) in [
+        (chat[..1].to_vec(), object),
+        (messages[..3].to_vec(), block),
+        (open, block),
+    ] {
+        let end = format!("stream error (incomplete_tool_arguments): {reason}");
         let left = left_behind(vec![answer, ended(vec![], "end_turn")]).await?;
-        let end = "Incomplete provider response cannot authorize a tool call";
         assert_eq!(left["returned"]["Err"], end, "{left:#}");
         assert_eq!(left["told"].as_array().unwrap().len(), 1, "{left:#}");
         assert_eq!(left["calls"].as_array().unwrap().len(), 1, "{left:#}");

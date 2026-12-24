@@ -100,9 +100,7 @@ impl Runs {
             let issue = "#495: envelopes do not say that the last text is the answer";
             let before = now.response.clone();
             known(&mut now.response, before, answer, issue);
-            let issue = "#495: no envelope has the tokens of the pulse";
             assert_ne!(shown.tokens, Default::default());
-            known(&mut now.tokens, Default::default(), shown.tokens, issue);
         }
         assert_eq!(named(saved), named(&state), "TUI state");
 

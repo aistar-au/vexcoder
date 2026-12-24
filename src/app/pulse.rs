@@ -16,7 +16,7 @@ impl TuiMode {
         self.inspector_scroll_offset = 0;
         self.last_assembled_context = None;
         self.read_only_turn_active = false;
-        self.turn_completion_pending = false;
+        self.turn_completion_pending = None;
         self.reset_turn_capture();
     }
 
@@ -92,7 +92,7 @@ impl TuiMode {
         self.inspector_scroll_offset = 0;
         self.turn_started_at = None;
         self.ttft = None;
-        self.turn_completion_pending = false;
+        self.turn_completion_pending = None;
         self.plan_turn_active = false;
     }
 
@@ -202,26 +202,28 @@ impl TuiMode {
             .active_pulse
             .as_ref()
             .is_none_or(|t| t.command_sessions.is_empty());
-        if !self.turn_completion_pending || !sessions_empty {
+        if !sessions_empty {
             return false;
         }
+        let Some((outcome, tokens)) = self.turn_completion_pending.take() else {
+            return false;
+        };
         self.last_error_message = None;
         self.resolve_pending_approval(false, ctx);
         self.resolve_pending_patch_approval(false);
-        self.commit_completed_turn(ctx);
+        self.commit_completed_turn(outcome, tokens);
         self.append_turn_timing_line();
         self.maybe_extract_auto_memory();
         if let Some(active) = self.task_doc.active_pulse.as_mut() {
             active.cancel_pending = false;
         }
         self.read_only_turn_active = false;
-        self.turn_completion_pending = false;
         self.transcript_scroll_offset = 0;
         self.inspector_scroll_offset = 0;
         true
     }
 
-    pub(super) fn commit_completed_turn(&mut self, ctx: &RuntimeContext) {
+    pub(super) fn commit_completed_turn(&mut self, outcome: PulseOutcome, tokens: PulseTokens) {
         let has_content = self.task_doc.active_pulse.as_ref().is_some_and(|active| {
             !active.input.trim().is_empty()
                 || active
@@ -252,8 +254,6 @@ impl TuiMode {
             }
         }
 
-        let turn_tokens = ctx.session_tokens_rollup().last_pulse();
-
         if !has_content {
             self.task_doc.info.status = TaskStatus::Completed;
             self.persist_task_document();
@@ -265,12 +265,8 @@ impl TuiMode {
         self.last_turn_ttft = self.ttft;
         self.last_error_message = None;
 
-        self.task_doc_condenser.finish_turn(
-            &mut self.task_doc,
-            PulseOutcome::Completed,
-            turn_tokens,
-            now_millis(),
-        );
+        self.task_doc_condenser
+            .finish_turn(&mut self.task_doc, outcome, tokens, now_millis());
 
         self.persist_task_document();
         let _ = self.write_working_set_sidecar();

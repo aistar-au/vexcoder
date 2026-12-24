@@ -168,7 +168,7 @@ pub fn document(envelopes: &[RuntimeEnvelope]) -> TaskDocument {
                 let input = input.clone().unwrap();
                 condenser.begin_turn(&mut doc, input, 0, Default::default());
             }
-            RuntimeSignal::PulseEnd { status, .. } => {
+            RuntimeSignal::PulseEnd { status, usage, .. } => {
                 let outcome = match (status.as_str(), &doc.last_error) {
                     ("completed", None) => PulseOutcome::Completed,
                     ("cancelled", None) => PulseOutcome::Cancelled,
@@ -177,7 +177,15 @@ pub fn document(envelopes: &[RuntimeEnvelope]) -> TaskDocument {
                     },
                     other => panic!("{other:?}"),
                 };
-                condenser.finish_turn(&mut doc, outcome, Default::default(), 0);
+                let usage = usage.clone().unwrap_or_default();
+                let tokens = vexcoder::usage::PulseTokens {
+                    input: usage.input,
+                    output: usage.output,
+                    estimated: usage.estimated,
+                    cache_creation_input_tokens: usage.cache_creation_input,
+                    cache_read_input_tokens: usage.cache_read_input,
+                };
+                condenser.finish_turn(&mut doc, outcome, tokens, 0);
                 break;
             }
             _ => {}

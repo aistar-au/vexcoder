@@ -4,22 +4,19 @@ use super::compare::{Runs, end, kinds};
 use super::envelopes::named;
 use super::provider::{Protocol, Step};
 use super::surfaces::{Cancel, Run, Script};
-use super::{calls, ends, known, row, script, write};
+use super::{calls, ends, row, script, write};
 use vexcoder::runtime::TaskStatus;
 use vexcoder::state::ToolStatus;
 
 /// The local API asks the model again in about four of five pulses.
 const PULSES: usize = 60;
 
-/// Known (#449, #495): `UiUpdate::PulseComplete` does not say that the pulse was cancelled, and the
-/// TUI saves it as completed.
+/// Both surfaces say that the pulse was cancelled, and the TUI saves it so.
 fn cancelled(runs: &mut Runs) {
-    let issue = "#449, #495: the TUI knows that the pulse was cancelled";
-    assert_eq!(*end(&mut runs.api.envelopes), "cancelled");
-    let status = end(&mut runs.tui.run.envelopes);
-    known(status, "completed".into(), "cancelled".into(), issue);
-    let status = &mut runs.tui.saved.status;
-    known(status, TaskStatus::Ready, TaskStatus::Cancelled, issue);
+    for run in [&mut runs.tui.run, &mut runs.api] {
+        assert_eq!(*end(&mut run.envelopes), "cancelled");
+    }
+    assert_eq!(runs.tui.saved.status, TaskStatus::Cancelled);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,7 +1,9 @@
 use super::edit_loop::EditLoopOutcome;
+use super::task_document::PulseOutcome;
 use super::validation::ValidationResult;
 use crate::state::{StreamBlock, ToolApprovalRequest};
 use crate::types::StreamChunkMetadata;
+use crate::usage::PulseTokens;
 
 /// The end of a pulse that failed: the code and the text of `RuntimeSignal::Error`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -70,7 +72,12 @@ pub enum UiUpdate {
     CommandSessionFinished {
         session_id: u64,
     },
-    PulseComplete,
+    /// The one end of a pulse, as the conversation recorded it. A pulse that failed ends with
+    /// `Error`, which has the code.
+    PulseComplete {
+        outcome: PulseOutcome,
+        tokens: PulseTokens,
+    },
     Error(PulseError),
 
     ContextCompacted {

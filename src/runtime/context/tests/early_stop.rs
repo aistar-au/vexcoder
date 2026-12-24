@@ -15,6 +15,7 @@ use axum::{Json, Router, routing::post};
 use serde_json::{Value, json};
 use std::sync::Mutex;
 
+mod one_end;
 mod round;
 
 const PROTOCOLS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];
@@ -171,7 +172,7 @@ impl Session {
 }
 
 fn is_complete(update: &UiUpdate) -> bool {
-    matches!(update, UiUpdate::PulseComplete)
+    matches!(update, UiUpdate::PulseComplete { .. })
 }
 
 async fn wait_for(

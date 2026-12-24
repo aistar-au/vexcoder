@@ -31,7 +31,7 @@ async fn start_pulse_dispatches_stream_delta_and_completion() {
             Ok(Some(UiUpdate::StreamDelta(_))) | Ok(Some(UiUpdate::StreamBlockDelta { .. })) => {
                 saw_delta = true
             }
-            Ok(Some(UiUpdate::PulseComplete)) => {
+            Ok(Some(UiUpdate::PulseComplete { .. })) => {
                 saw_complete = true;
                 break;
             }

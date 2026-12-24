@@ -30,8 +30,6 @@ pub struct Script {
     pub steps: Vec<Step>,
     pub approve: bool,
     pub cancel: Cancel,
-    /// The TUI reads on until it has seen this many errors.
-    pub errors: usize,
 }
 
 pub struct Run {

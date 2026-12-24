@@ -7,8 +7,7 @@ use crate::runtime::context::RuntimeContext;
 use crate::runtime::delta_accumulator::{DeltaAccumulator, PeerDelta};
 use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
 use crate::runtime::json_handoff::{
-    PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
-    approval_request_signal,
+    RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal, approval_request_signal,
 };
 use crate::runtime::mode::RuntimeMode;
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, broadcast, mpsc, oneshot};
@@ -48,7 +47,8 @@ pub(crate) struct LocalApiTaskShared {
     pub turn_in_progress: bool,
     pub interrupted: bool,
     pub active_command_sessions: BTreeSet<u64>,
-    pub turn_completion_pending: bool,
+    /// The end of a pulse that waits for its last command session.
+    pub turn_completion_pending: Option<UiUpdate>,
 }
 
 impl LocalApiTaskShared {
@@ -77,7 +77,7 @@ impl LocalApiTaskShared {
             turn_in_progress: false,
             interrupted: false,
             active_command_sessions: BTreeSet::new(),
-            turn_completion_pending: false,
+            turn_completion_pending: None,
         }
     }
 
@@ -195,18 +195,18 @@ impl LocalApiMode {
     }
 
     fn complete_turn_if_idle(shared: &mut LocalApiTaskShared) {
-        if !shared.turn_completion_pending || !shared.active_command_sessions.is_empty() {
+        if !shared.active_command_sessions.is_empty() {
             return;
         }
+        if let Some(end) = shared.turn_completion_pending.take() {
+            Self::end_pulse(shared, &end);
+        }
+    }
 
-        let envelopes = if shared.interrupted {
-            shared.normalizer.emit_cancelled(PulseEndContext::default())
-        } else {
-            shared
-                .normalizer
-                .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()))
-        };
-        shared.turn_completion_pending = false;
+    fn end_pulse(shared: &mut LocalApiTaskShared, end: &UiUpdate) {
+        let envelopes = shared.normalizer.normalize_ui_update(end, None);
+        shared.active_command_sessions.clear();
+        shared.turn_completion_pending = None;
         shared.pending_approvals.clear();
         shared.turn_in_progress = false;
         shared.quit.store(true, Ordering::SeqCst);
@@ -221,7 +221,7 @@ impl RuntimeMode for LocalApiMode {
         shared.turn_in_progress = true;
         shared.interrupted = false;
         shared.active_command_sessions.clear();
-        shared.turn_completion_pending = false;
+        shared.turn_completion_pending = None;
         shared.quit.store(false, Ordering::SeqCst);
         let start = shared.normalizer.start_pulse(1, Some(input.clone()));
         Self::emit_envelopes(&mut shared, vec![start]);
@@ -278,24 +278,11 @@ impl RuntimeMode for LocalApiMode {
                 Self::request_approval(&mut shared, request);
             }
             UiUpdate::ServerMetadata(_) => {}
-            UiUpdate::PulseComplete => {
-                shared.turn_completion_pending = true;
+            end @ UiUpdate::PulseComplete { .. } => {
+                shared.turn_completion_pending = Some(end);
                 Self::complete_turn_if_idle(&mut shared);
             }
-            UiUpdate::Error(error) => {
-                let envelopes = shared.normalizer.emit_error(
-                    error.code,
-                    error.message,
-                    false,
-                    PulseEndContext::default(),
-                );
-                shared.active_command_sessions.clear();
-                shared.turn_completion_pending = false;
-                shared.pending_approvals.clear();
-                shared.turn_in_progress = false;
-                shared.quit.store(true, Ordering::SeqCst);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
+            error @ UiUpdate::Error(_) => Self::end_pulse(&mut shared, &error),
             UiUpdate::CommandSessionStarted { session_id, .. } => {
                 shared.active_command_sessions.insert(session_id);
             }
@@ -341,10 +328,16 @@ impl LocalApiState {
 mod tests {
     use super::*;
     use crate::api::mock_client::MockApiClient;
+    use crate::runtime::PulseOutcome;
     use crate::runtime::json_handoff::{RuntimeEnvelope, RuntimeRequest};
     use crate::state::StreamBlock;
     use serde_json::json;
     use tokio_util::sync::CancellationToken;
+
+    fn ended(outcome: PulseOutcome) -> UiUpdate {
+        let tokens = Default::default();
+        UiUpdate::PulseComplete { outcome, tokens }
+    }
 
     #[tokio::test]
     async fn test_local_api_mode_interrupt_emits_cancelled_turn_end() {
@@ -360,7 +353,7 @@ mod tests {
             turn_in_progress: false,
             interrupted: false,
             active_command_sessions: BTreeSet::new(),
-            turn_completion_pending: false,
+            turn_completion_pending: None,
         }));
         let mut mode = LocalApiMode::new(Arc::clone(&shared));
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
@@ -372,7 +365,7 @@ mod tests {
         mode.on_user_input("review src/app.rs".to_string(), &mut ctx);
         let _ = envelope_rx.recv().await.unwrap();
         mode.on_interrupt(&mut ctx);
-        mode.on_model_update(UiUpdate::PulseComplete, &mut ctx);
+        mode.on_model_update(ended(PulseOutcome::Cancelled), &mut ctx);
 
         let final_envelope: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
@@ -380,6 +373,34 @@ mod tests {
             final_envelope.signal,
             RuntimeSignal::PulseEnd { ref status, .. } if status == "cancelled"
         ));
+    }
+
+    /// The worker says how the pulse ended. A cancel that came too late does not change it.
+    #[tokio::test]
+    async fn test_local_api_mode_interrupt_after_the_answer_is_completed() {
+        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let quit = Arc::new(AtomicBool::new(false));
+        let shared = LocalApiTaskShared::new("task-1".into(), envelope_tx, quit, 1 << 20);
+        let mut mode = LocalApiMode::new(Arc::new(Mutex::new(shared)));
+        let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+        let operator = ToolOperator::new(std::env::temp_dir());
+        let conversation = ConversationManager::new(client, operator);
+        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
+
+        mode.on_user_input("review src/app.rs".to_string(), &mut ctx);
+        mode.on_interrupt(&mut ctx);
+        mode.on_model_update(ended(PulseOutcome::Completed), &mut ctx);
+        drop(mode);
+
+        let mut ends = Vec::new();
+        while let Some(text) = envelope_rx.recv().await {
+            let envelope: RuntimeEnvelope = serde_json::from_str(&text).unwrap();
+            if let RuntimeSignal::PulseEnd { status, .. } = envelope.signal {
+                ends.push(status);
+            }
+        }
+        assert_eq!(ends, ["completed"]);
     }
 
     #[tokio::test]
@@ -396,7 +417,7 @@ mod tests {
             turn_in_progress: false,
             interrupted: false,
             active_command_sessions: BTreeSet::new(),
-            turn_completion_pending: false,
+            turn_completion_pending: None,
         }));
         let mut mode = LocalApiMode::new(Arc::clone(&shared));
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
@@ -465,7 +486,7 @@ mod tests {
             turn_in_progress: false,
             interrupted: false,
             active_command_sessions: BTreeSet::new(),
-            turn_completion_pending: false,
+            turn_completion_pending: None,
         }));
         let mut mode = LocalApiMode::new(Arc::clone(&shared));
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
@@ -476,7 +497,7 @@ mod tests {
 
         mode.on_user_input("review src/local_api.rs".to_string(), &mut ctx);
         mode.on_model_update(UiUpdate::StreamDelta("working".to_string()), &mut ctx);
-        mode.on_model_update(UiUpdate::PulseComplete, &mut ctx);
+        mode.on_model_update(ended(PulseOutcome::Completed), &mut ctx);
 
         let envelopes = [
             serde_json::from_str::<RuntimeEnvelope>(&envelope_rx.recv().await.unwrap()).unwrap(),
@@ -745,7 +766,7 @@ mod tests {
             turn_in_progress: false,
             interrupted: false,
             active_command_sessions: BTreeSet::new(),
-            turn_completion_pending: false,
+            turn_completion_pending: None,
         }));
         let mut mode = LocalApiMode::new(Arc::clone(&shared));
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
@@ -766,12 +787,12 @@ mod tests {
             },
             &mut ctx,
         );
-        mode.on_model_update(UiUpdate::PulseComplete, &mut ctx);
+        mode.on_model_update(ended(PulseOutcome::Completed), &mut ctx);
 
         {
             let shared = shared.lock().unwrap();
             assert!(shared.turn_in_progress);
-            assert!(shared.turn_completion_pending);
+            assert!(shared.turn_completion_pending.is_some());
             assert!(shared.active_command_sessions.contains(&41));
         }
         assert!(!quit.load(Ordering::SeqCst));
@@ -792,7 +813,7 @@ mod tests {
         {
             let shared = shared.lock().unwrap();
             assert!(!shared.turn_in_progress);
-            assert!(!shared.turn_completion_pending);
+            assert!(shared.turn_completion_pending.is_none());
             assert!(shared.active_command_sessions.is_empty());
         }
         assert!(quit.load(Ordering::SeqCst));
@@ -812,7 +833,7 @@ mod tests {
             turn_in_progress: false,
             interrupted: false,
             active_command_sessions: BTreeSet::new(),
-            turn_completion_pending: false,
+            turn_completion_pending: None,
         }));
         let mut mode = LocalApiMode::new(Arc::clone(&shared));
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));

@@ -296,7 +296,7 @@ impl RuntimeMode for BatchMode {
         ctx.start_pulse(input);
     }
 
-    fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
+    fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
         if self.done {
             return;
         }
@@ -305,8 +305,8 @@ impl RuntimeMode for BatchMode {
             UiUpdate::StreamDelta(text) => {
                 self.current_response.push_str(&text);
             }
-            UiUpdate::PulseComplete => {
-                self.finish_turn(ctx.session_tokens_rollup().last_pulse());
+            UiUpdate::PulseComplete { tokens, .. } => {
+                self.finish_turn(tokens);
                 if !self.done {
                     self.status = TaskStatus::Completed;
                     self.append_summary();

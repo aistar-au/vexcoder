@@ -28,21 +28,13 @@ async fn gives(script: Script, code: &str, text: &str) {
     }
 }
 
-/// The provider's stream is refused, and the conversation then refuses its call.
-fn two_errors(step: Step) -> Script {
-    Script {
-        errors: 2,
-        ..script(vec![step])
-    }
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn arguments_that_are_too_large() {
     let large = json!({"path": "out.txt", "content": "a".repeat(1_048_576)}).to_string();
     let code = "tool_arguments_too_large";
     let text = "stream error (tool_arguments_too_large): ";
     gives(
-        two_errors(calls(vec![("p1", "write_file", large)])),
+        script(vec![calls(vec![("p1", "write_file", large)])]),
         code,
         text,
     )
@@ -53,7 +45,7 @@ async fn arguments_that_are_too_large() {
 async fn answer_that_is_lost() {
     let lost = Step::Answer(vec![write("p1")], End::Lost);
     let text = "stream error (incomplete_stream): ";
-    gives(two_errors(lost), "incomplete_stream", text).await;
+    gives(script(vec![lost]), "incomplete_stream", text).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

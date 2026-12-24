@@ -45,20 +45,16 @@ pub(super) async fn left_behind_by(
     };
     // The user gives the same answer for every call that is shown to them.
     let user = async {
-        let (mut errors, mut asked) = (Vec::new(), 0);
+        let mut asked = 0;
         while let Some(update) = updates.recv().await {
-            match update {
-                ConversationStreamUpdate::StreamError(error) => errors.push(error.message),
-                ConversationStreamUpdate::ToolApprovalRequest(request) => {
-                    asked += 1;
-                    request.response_tx.send(allowed).unwrap();
-                }
-                _ => {}
+            if let ConversationStreamUpdate::ToolApprovalRequest(request) = update {
+                asked += 1;
+                request.response_tx.send(allowed).unwrap();
             }
         }
-        (errors, asked)
+        asked
     };
-    let (outcome, (errors, asked)) = tokio::join!(pulse, user);
+    let (outcome, asked) = tokio::join!(pulse, user);
     if let Err(error) = &outcome {
         // As the runtime does after an error.
         let message = error.to_string();
@@ -76,7 +72,6 @@ pub(super) async fn left_behind_by(
         }
     }
     let left = json!({
-        "errors": errors,
         "asked": asked,
         "calls": calls,
         "files": std::fs::read_dir(dir.path())?.count(),
@@ -109,7 +104,7 @@ async fn plan_05_null_means_no_arguments_on_both_protocols() -> Result<()> {
     let null = serde_json::Value::Null;
     for answer in [chat_call(null.clone()), messages_whole(&null)] {
         let left = left_behind(once(answer)).await?;
-        assert_eq!(left["errors"], json!([]), "{left:#}");
+        assert_eq!(left["pulse"]["type"], "completed", "{left:#}");
         assert_eq!(left["calls"][0]["input"], json!({}), "{left:#}");
         assert_eq!(left["files"], 0, "write_file needs arguments: {left:#}");
     }
@@ -169,7 +164,6 @@ async fn plan_05_a_call_too_large_and_cut_is_a_cut_call_on_both_protocols() -> R
         let end = left["returned"]["Err"].as_str().unwrap_or_default();
         assert!(end.starts_with("incomplete_tool_call"), "{left:#}");
         assert_eq!(left["pulse"]["message"], end, "{left:#}");
-        assert_eq!(left["errors"], json!([]), "{left:#}");
         assert_eq!(left["files"], 0, "{left:#}");
         let calls = left["calls"].as_array().unwrap();
         assert_eq!(calls.len(), 2, "no result: {left:#}");
