@@ -37,6 +37,8 @@ pub struct Script {
 pub struct Run {
     pub envelopes: Vec<RuntimeEnvelope>,
     pub requests: Vec<Value>,
+    /// What the program asked the server about itself.
+    pub questions: Vec<String>,
     /// `out.txt` after the pulse.
     pub file: Option<String>,
 }
@@ -99,6 +101,7 @@ impl Workspace {
         Run {
             envelopes,
             requests: self.provider.requests(),
+            questions: self.provider.questions(),
             file: std::fs::read_to_string(self.dir.path().join("out.txt")).ok(),
         }
     }

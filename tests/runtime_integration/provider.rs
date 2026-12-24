@@ -3,8 +3,9 @@
 use axum::{
     Json, Router,
     body::{Body, Bytes},
-    extract::State,
-    http::{StatusCode, header},
+    extract::{Request, State},
+    http::{Method, StatusCode, header},
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -53,6 +54,7 @@ struct Script {
     window: Option<usize>,
     steps: Vec<Step>,
     requests: Mutex<Vec<Value>>,
+    questions: Mutex<Vec<String>>,
 }
 
 pub struct Provider {
@@ -74,10 +76,12 @@ impl Provider {
             window,
             steps,
             requests: Mutex::default(),
+            questions: Mutex::default(),
         });
         let router = Router::new()
             .route("/props", get(props))
             .route(protocol.path(), post(answer).get(probe))
+            .layer(middleware::from_fn_with_state(Arc::clone(&script), note))
             .with_state(Arc::clone(&script));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -93,9 +97,22 @@ impl Provider {
         self.script.requests.lock().unwrap().clone()
     }
 
+    /// The paths that were asked for with GET, in order.
+    pub fn questions(&self) -> Vec<String> {
+        self.script.questions.lock().unwrap().clone()
+    }
+
     pub fn request_count(&self) -> usize {
         self.script.requests.lock().unwrap().len()
     }
+}
+
+async fn note(State(script): State<Arc<Script>>, request: Request, next: Next) -> Response {
+    if request.method() == Method::GET {
+        let path = request.uri().path().to_string();
+        script.questions.lock().unwrap().push(path);
+    }
+    next.run(request).await
 }
 
 async fn props(State(script): State<Arc<Script>>) -> Response {

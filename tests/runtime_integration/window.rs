@@ -86,3 +86,26 @@ async fn silent_server_gets_the_window_of_the_settings() {
     completes(asks(None, Some(BIG), large_call())).await;
     is_too_small(asks(None, Some(2_048), vec![])).await;
 }
+
+/// One lookup for each run of a program: the two paths of the protocols until one answers, then the
+/// window. The model list is only for a server that names no window.
+#[tokio::test(flavor = "multi_thread")]
+async fn server_is_asked_once() {
+    for window in [Some(BIG), None] {
+        for protocol in Protocol::BOTH {
+            let script = asks(window, None, vec![calls(vec![write("p1")])]);
+            let runs = Runs::of(protocol, &script).await;
+            let mut once = vec!["/v1/messages"];
+            if protocol == Protocol::ChatCompat {
+                once.push("/v1/chat/completions");
+            }
+            once.push("/props");
+            if window.is_none() {
+                once.push("/v1/models");
+            }
+            assert_eq!(runs.tui.run.questions, once, "TUI");
+            assert_eq!(runs.headless.unwrap().run.questions, once, "headless");
+            assert_eq!(runs.api.questions, once, "local API");
+        }
+    }
+}
