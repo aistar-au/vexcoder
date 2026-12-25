@@ -138,6 +138,11 @@ pub async fn record(
     let (space, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let root = space.path();
     prepare(root, scene);
+    let before = scene.change.as_ref().map(|change| {
+        let text = std::fs::read_to_string(root.join(&change.path)).unwrap();
+        assert_eq!(text.matches(&change.from).count(), 1, "{}", change.path);
+        text
+    });
     let relay = Relay::start(server.into(), protocol, root, scene.fault).await;
     configure(root, scene, &format!("{}{}", relay.url, protocol.path()));
     let mut command = clean(program, root, home.path());
@@ -194,7 +199,7 @@ pub async fn record(
     };
     json!({
         "scene": name, "protocol": protocol, "task": scene.task, "seconds": seconds,
-        "changed": changed, "test_after": test, "approvals": approvals,
+        "changed": changed, "start": before, "test_after": test, "approvals": approvals,
         "requests": relay.exchanges(), "events": events
     })
 }

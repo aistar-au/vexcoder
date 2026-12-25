@@ -1,6 +1,6 @@
 //! Whether the hard part of a recorded task really happened, and how the runtime dealt with it.
 
-use super::live_judge::{Cause, Judge, Scene};
+use super::live_judge::{CHANGES, Cause, Judge, Scene};
 use super::live_record::{Call, Exchange};
 use std::collections::{HashMap, HashSet};
 
@@ -14,6 +14,14 @@ impl Judge<'_> {
         }
         if scene.same_results > 0 {
             self.same_results(scene.same_results);
+        }
+        let before = self
+            .calls
+            .iter()
+            .take_while(|c| !CHANGES.contains(&&*c.name));
+        let searches = before.filter(|c| c.name.contains("search") && c.runs > 0 && !c.failed);
+        if searches.count() < scene.searches {
+            self.found(Cause::NotExercised, "changed without a search");
         }
         let Some(path) = &scene.again else { return };
         let mut reads = self.calls.iter();

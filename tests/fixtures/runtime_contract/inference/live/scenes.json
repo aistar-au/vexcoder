@@ -410,5 +410,60 @@
    "AssertionError: Lists differ: [False, 3] != [True, 0]",
    "FAILED (failures=2)"
   ]
+ },
+ "locate": {
+  "files": "source",
+  "task": "This repository ends an answer with the error code sse_buffer_overflow when one frame is too long. Find the constant that holds this limit and set it to 2_097_152. Change nothing else. Then tell me the name of the constant and the file it is in.",
+  "needed": [
+   "const MAX_SSE_BUFFER_BYTES: usize = 1_048_576;"
+  ],
+  "answer": [
+   "MAX_SSE_BUFFER_BYTES",
+   "api/stream\\.rs"
+  ],
+  "change": {
+   "path": "src/api/stream.rs",
+   "from": "MAX_SSE_BUFFER_BYTES: usize = 1_048_576;",
+   "to": "MAX_SSE_BUFFER_BYTES: usize = 2_097_152;"
+  },
+  "searches": 1,
+  "requests": 3
+ },
+ "twins": {
+  "files": "source",
+  "task": "In src/api/client/tools.rs the tool named search lets a call ask for up to 200 results. Make that at most 50. The tools search_files and glob_files keep their 200, and nothing else may change. Then tell me in one sentence what you changed.",
+  "needed": [
+   "Alias for search_files. Search text across files"
+  ],
+  "answer": [
+   "\\b50\\b"
+  ],
+  "change": {
+   "path": "src/api/client/tools.rs",
+   "from": "\"description\": \"Alias for search_files. Search text across files and return matching lines.\",\n                    \"input_schema\": {\n                        \"type\": \"object\",\n                        \"properties\": {\n                            \"query\": { \"type\": \"string\" },\n                            \"path\": { \"type\": \"string\" },\n                            \"max_results\": { \"type\": \"integer\", \"minimum\": 1, \"maximum\": 200 }",
+   "to": "\"description\": \"Alias for search_files. Search text across files and return matching lines.\",\n                    \"input_schema\": {\n                        \"type\": \"object\",\n                        \"properties\": {\n                            \"query\": { \"type\": \"string\" },\n                            \"path\": { \"type\": \"string\" },\n                            \"max_results\": { \"type\": \"integer\", \"minimum\": 1, \"maximum\": 50 }"
+  },
+  "requests": 2
+ },
+ "crlf": {
+  "files": {
+   "shop/__init__.py": "",
+   "shop/orders.py": "\"\"\"Orders of a small shop. An order is a dictionary with a number, a state and lines.\"\"\"\r\n\r\nSTATES = [\"new\", \"paid\", \"packed\", \"sent\", \"delivered\", \"cancelled\"]\r\nDAYS = {\"standard\": 4, \"express\": 1, \"pickup\": 0}\r\nHEAVY = 20.0\r\n\r\n\r\ndef create(number, lines):\r\n    \"\"\"A new order. Each line is a tuple of an item, a count and the weight of one piece.\"\"\"\r\n    if not lines:\r\n        raise ValueError(\"an order needs at least one line\")\r\n    return {\"number\": number, \"state\": \"new\", \"lines\": list(lines), \"notes\": []}\r\n\r\n\r\ndef weight(order):\r\n    \"\"\"The weight of all pieces together.\"\"\"\r\n    return sum(count * each for _, count, each in order[\"lines\"])\r\n\r\n\r\ndef pieces(order):\r\n    \"\"\"How many pieces the parcel has.\"\"\"\r\n    return sum(count for _, count, _ in order[\"lines\"])\r\n\r\n\r\ndef days(order, kind=\"standard\"):\r\n    \"\"\"Days until the order arrives. A heavy one takes two days more, except when it is fetched.\"\"\"\r\n    wait = DAYS[kind]\r\n    if kind != \"pickup\" and weight(order) > HEAVY:\r\n        wait += 2\r\n    return wait\r\n\r\n\r\ndef note(order, text):\r\n    \"\"\"Adds a note for the people who pack the order.\"\"\"\r\n    order[\"notes\"].append(text.strip())\r\n    return len(order[\"notes\"])\r\n\r\n\r\ndef advance(order):\r\n    \"\"\"Moves an order to its next state. A delivered or cancelled order stays as it is.\"\"\"\r\n    at = STATES.index(order[\"state\"])\r\n    if order[\"state\"] in (\"delivered\", \"cancelled\"):\r\n        return order[\"state\"]\r\n    order[\"state\"] = STATES[at + 1]\r\n    return order[\"state\"]\r\n\r\n\r\ndef merge(first, second):\r\n    \"\"\"Puts the lines of two new orders into the first one. The second one is cancelled.\"\"\"\r\n    if first[\"state\"] != \"new\" or second[\"state\"] != \"new\":\r\n        raise ValueError(\"only new orders can be merged\")\r\n    first[\"lines\"].extend(second[\"lines\"])\r\n    second[\"state\"] = \"cancelled\"\r\n    return first\r\n\r\n\r\ndef cancel(order, reason):\r\n    \"\"\"Cancels an order and keeps the reason as a note.\"\"\"\r\n    note(order, \"cancelled: \" + reason)\r\n    order[\"state\"] = \"cancelled\"\r\n    return order\r\n\r\n\r\ndef split(order, item):\r\n    \"\"\"Takes all lines with one item out of a new order and makes a second order of them.\"\"\"\r\n    if order[\"state\"] != \"new\":\r\n        raise ValueError(\"only new orders can be split\")\r\n    apart = [line for line in order[\"lines\"] if line[0] == item]\r\n    order[\"lines\"] = [line for line in order[\"lines\"] if line[0] != item]\r\n    return create(order[\"number\"] + \"-2\", apart)\r\n\r\n\r\ndef label(order):\r\n    \"\"\"The text on the parcel.\"\"\"\r\n    return f\"{order['number']}: {pieces(order)} pieces, {weight(order):.1f} kg\"\r\n\r\n\r\ndef waiting(orders):\r\n    \"\"\"The numbers of all orders that somebody has to work on, in the order of their states.\"\"\"\r\n    open_ones = [o for o in orders if o[\"state\"] in (\"new\", \"paid\", \"packed\")]\r\n    return [o[\"number\"] for o in sorted(open_ones, key=lambda o: STATES.index(o[\"state\"]))]\r\n",
+   "test_orders.py": "import unittest\r\n\r\nfrom shop import orders\r\n\r\n\r\ndef order(state=\"new\"):\r\n    made = orders.create(\"A1\", [(\"lamp\", 2, 1.5), (\"desk\", 1, 24.0)])\r\n    made[\"state\"] = state\r\n    return made\r\n\r\n\r\nclass Orders(unittest.TestCase):\r\n    def test_weight_and_pieces(self):\r\n        self.assertEqual((orders.weight(order()), orders.pieces(order())), (27.0, 3))\r\n\r\n    def test_days(self):\r\n        self.assertEqual([orders.days(order(), kind) for kind in (\"standard\", \"express\", \"pickup\")], [6, 3, 0])\r\n\r\n    def test_advance(self):\r\n        self.assertEqual(orders.advance(order(\"packed\")), \"sent\")\r\n\r\n    def test_merge(self):\r\n        self.assertEqual(orders.pieces(orders.merge(order(), order())), 6)\r\n\r\n    def test_split(self):\r\n        self.assertEqual(orders.split(order(), \"desk\")[\"number\"], \"A1-2\")\r\n\r\n    def test_label(self):\r\n        self.assertEqual(orders.label(order()), \"A1: 3 pieces, 27.0 kg\")\r\n\r\n    def test_waiting(self):\r\n        self.assertEqual(orders.waiting([order(\"sent\"), order()]), [\"A1\"])\r\n\r\n    def test_cancel(self):\r\n        self.assertEqual(orders.cancel(order(\"paid\"), \"too late\")[\"state\"], \"cancelled\")\r\n\r\n    def test_no_cancel_after_sending(self):\r\n        for state in (\"sent\", \"delivered\"):\r\n            late = order(state)\r\n            with self.assertRaises(ValueError):\r\n                orders.cancel(late, \"too late\")\r\n            self.assertEqual((late[\"state\"], late[\"notes\"]), (state, []))\r\n\r\n\r\nunittest.main(verbosity=2)\r\n"
+  },
+  "task": "python3 test_orders.py fails. The function cancel in shop/orders.py must raise a ValueError for an order that is sent or delivered, before it changes anything. Correct only this function. Do not change test_orders.py. Run the test again at the end and tell me how many tests ran and whether all passed.",
+  "needed": [
+   "Ran 9 tests"
+  ],
+  "answer": [
+   "\\b9\\b|[Nn]ine"
+  ],
+  "only": [
+   "shop/orders.py"
+  ],
+  "passes": [
+   "python3",
+   "test_orders.py"
+  ]
  }
 }

@@ -16,6 +16,9 @@ pub struct Record {
     pub task: String,
     /// Files that differ from the start, with their text. None: the file is gone.
     pub changed: BTreeMap<String, Option<String>>,
+    /// The file of a scene's one change, as it was at the start.
+    #[serde(default)]
+    pub start: Option<String>,
     pub test_after: Option<TestRun>,
     pub approvals: Vec<Approval>,
     pub requests: Vec<Exchange>,

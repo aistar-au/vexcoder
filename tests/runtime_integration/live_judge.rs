@@ -3,60 +3,14 @@
 
 use super::envelopes::check;
 use super::live_record::{Answer, Call, Record};
-use serde::Deserialize;
+pub use super::live_scene::{Scene, Start};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
 /// The window of the server in all records, and the longest prompt that leaves room to answer.
 const WINDOW: u64 = 8_192;
 const LONGEST_PROMPT: u64 = 6_656;
 pub const CHANGES: [&str; 3] = ["edit_file", "write_file", "apply_patch"];
-
-/// A task: what the model has to be shown, what it has to answer, and the files at the end.
-#[derive(Deserialize)]
-pub struct Scene {
-    pub task: String,
-    pub files: Start,
-    #[serde(default)]
-    pub needed: Vec<String>,
-    /// The needed lines as a command prints them. `read_file` puts numbers in front of them.
-    pub printed: Option<String>,
-    #[serde(default)]
-    pub answer: Vec<String>,
-    pub files_after: Option<BTreeMap<String, String>>,
-    #[serde(default)]
-    pub rows_after: BTreeMap<String, Vec<Value>>,
-    pub only: Option<Vec<String>>,
-    /// The command of the test that has to run after the last change.
-    pub passes: Option<Vec<String>>,
-    /// The file that has to be read again after its first result has left the prompt.
-    pub again: Option<String>,
-    /// The fewest requests that make the task what it is.
-    #[serde(default)]
-    pub requests: usize,
-    /// So many different commands have to give the same result.
-    #[serde(default)]
-    pub same_results: usize,
-    #[serde(default)]
-    pub fault: bool,
-    pub max_tokens: Option<u64>,
-}
-
-impl Scene {
-    pub fn shows(&self, text: &str, line: &str) -> bool {
-        let printed = self.printed.as_ref();
-        text.contains(line) || printed.is_some_and(|lines| text.contains(lines))
-    }
-}
-
-/// The files that the task starts with.
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub enum Start {
-    Files(BTreeMap<String, String>),
-    /// `"source"`: the source of this repository.
-    Source(String),
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Cause {

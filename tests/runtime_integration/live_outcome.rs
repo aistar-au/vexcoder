@@ -1,7 +1,7 @@
 //! Judges the end of a recorded task: the answer, the files, and what they rest on.
 
 use super::envelopes::document;
-use super::live_judge::{CHANGES, Cause, Judge, Scene};
+use super::live_judge::{CHANGES, Cause, Judge, Scene, Start};
 use super::live_record::Exchange;
 use regex_lite::Regex;
 use serde_json::Value;
@@ -28,6 +28,24 @@ impl Judge<'_> {
                 .map(|(path, text)| (path.clone(), Some(text.clone())));
             if *changed != files.collect() {
                 wrong.push(format!("the files: {changed:?}"));
+            }
+        }
+        if let Some(change) = &scene.change {
+            let start = self.record.start.as_deref().unwrap_or_default();
+            let wanted = start.replacen(&change.from, &change.to, 1);
+            if *changed != [(change.path.clone(), Some(wanted))].into() {
+                let names: Vec<_> = changed.keys().collect();
+                wrong.push(format!("not only the one place was changed: {names:?}"));
+            }
+        }
+        if let Start::Files(start) = &scene.files {
+            for (path, text) in changed {
+                let ends = |text: &str| (text.matches("\r\n").count(), text.matches('\n').count());
+                let was = start.get(path).map_or((0, 0), |text| ends(text));
+                let now = ends(text.as_deref().unwrap_or_default());
+                if was.0 > 0 && was.0 == was.1 && now.0 != now.1 {
+                    self.found(Cause::Execution, format!("{path} has other line ends"));
+                }
             }
         }
         for (path, rows) in &scene.rows_after {

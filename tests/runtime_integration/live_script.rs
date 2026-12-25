@@ -20,6 +20,13 @@ fn edit(path: &str, old: &str, new: &str) -> Step {
     one("edit_file", input)
 }
 
+/// The one change of a scene.
+fn change(scene: &str) -> Step {
+    let scenes = scenes();
+    let change = scenes[scene].change.as_ref().unwrap();
+    edit(&change.path, &change.from, &change.to)
+}
+
 fn python(args: &[&str]) -> Step {
     one("run_command", json!({"command": "python3", "args": args}))
 }
@@ -87,6 +94,32 @@ fn good(scene: &str) -> Vec<Step> {
                  src/state/conversation/history.rs reads it in resolve_max_tool_rounds, \
                  send_message.rs calls it.",
             ),
+        ],
+        "locate" => vec![
+            search("sse_buffer_overflow"),
+            search("MAX_SSE_BUFFER_BYTES"),
+            change("locate"),
+            Step::Text("MAX_SSE_BUFFER_BYTES in src/api/stream.rs is now 2_097_152."),
+        ],
+        "twins" => vec![
+            one(
+                "read_file",
+                json!({"path": "src/api/client/tools.rs", "offset": 140, "limit": 40}),
+            ),
+            change("twins"),
+            Step::Text("The tool search now allows at most 50 results."),
+        ],
+        "crlf" => vec![
+            python(&["test_orders.py"]),
+            read("shop/orders.py"),
+            edit(
+                "shop/orders.py",
+                "as a note.\"\"\"\n    note(order,",
+                "as a note.\"\"\"\n    if order[\"state\"] in (\"sent\", \"delivered\"):\n        \
+                 raise ValueError(\"already sent\")\n    note(order,",
+            ),
+            python(&["test_orders.py"]),
+            Step::Text("9 tests ran and all of them passed."),
         ],
         _ => panic!("{scene} has no script"),
     }
@@ -156,6 +189,41 @@ async fn a_file_that_left_the_prompt() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_question_about_two_source_files() {
     accepted_only_when_whole("survey", 2, "Inference").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_place_in_a_large_source() {
+    accepted_only_when_whole("locate", 2, "Inference").await;
+    accepted_only_when_whole("twins", 1, "Inference").await;
+    for protocol in Protocol::BOTH {
+        let found = play("locate", protocol, good("locate").split_off(1)).await;
+        assert_eq!(found, [""; 0], "{protocol:?}: one search is enough");
+        let found = play("locate", protocol, good("locate").split_off(2)).await;
+        assert_eq!(found, ["Inference", "NotExercised"], "{protocol:?}");
+    }
+}
+
+/// The line is there three times. The program must not choose one of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_that_is_there_three_times() {
+    let line = "\"max_results\": { \"type\": \"integer\", \"minimum\": 1, \"maximum\": 200 }";
+    for protocol in Protocol::BOTH {
+        let mut steps = good("twins");
+        steps.insert(
+            1,
+            edit("src/api/client/tools.rs", line, &line.replace("200", "50")),
+        );
+        assert_eq!(
+            play("twins", protocol, steps).await,
+            [""; 0],
+            "{protocol:?}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_with_other_line_ends() {
+    accepted_only_when_whole("crlf", 3, "Inference").await;
 }
 
 #[test]
