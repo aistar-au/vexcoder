@@ -139,6 +139,7 @@ pub(crate) fn call_tool_routing_with_config(
         "apply_patch" => {
             let path = required_tool_string(input, name, "path")?;
             let content = non_empty_text(input, name, "content")?;
+            refuse_a_diff_as_the_file(path, content)?;
             let old_content = tool_operator.read_file_if_exists(path)?.unwrap_or_default();
             let pending = tool_operator.propose_patch(path, &old_content, content)?;
             tool_operator.apply_patch(pending)?;

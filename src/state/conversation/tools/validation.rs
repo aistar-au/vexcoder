@@ -43,6 +43,23 @@ fn mutating_tool_target_paths(tool_name: &str, input: &serde_json::Value) -> Vec
     }
 }
 
+/// `apply_patch` writes its content as the whole file. The name suggests a diff, and a diff would
+/// replace the file with itself.
+pub(super) fn refuse_a_diff_as_the_file(path: &str, content: &str) -> anyhow::Result<()> {
+    let mut lines = content.lines().skip_while(|line| line.trim().is_empty());
+    let first = lines.next().unwrap_or_default();
+    let is_diff = first.starts_with("diff --git ")
+        || first.starts_with("@@ ")
+        || first.starts_with("*** Begin Patch")
+        || (first.starts_with("--- ") && lines.next().is_some_and(|line| line.starts_with("+++ ")));
+    let holds_diffs = path.ends_with(".patch") || path.ends_with(".diff");
+    anyhow::ensure!(
+        !is_diff || holds_diffs,
+        "apply_patch did not run: its content is the whole new text of {path}, and this is a diff. Change one place with edit_file."
+    );
+    Ok(())
+}
+
 fn extract_apply_patch_target_path(content: &str) -> Option<String> {
     content.lines().find_map(|line| {
         let path = line
