@@ -513,9 +513,9 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 502 | `src/tools/operator/policy.rs` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/policy.rs> |
 | 503 | `src/tools/operator/search.rs` | 194 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/search.rs> |
 | 504 | `src/tools/operator/search_words.rs` | 268 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/search_words.rs> |
-| 505 | `src/tools/pages.rs` | 436 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages.rs> |
+| 505 | `src/tools/pages.rs` | 451 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages.rs> |
 | 506 | `src/tools/pages_ends_tests.rs` | 45 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages_ends_tests.rs> |
-| 507 | `src/tools/pages_tests.rs` | 264 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages_tests.rs> |
+| 507 | `src/tools/pages_tests.rs` | 282 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages_tests.rs> |
 | 508 | `src/tools/pulse_ledger.rs` | 252 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pulse_ledger.rs> |
 | 509 | `src/tools/records.rs` | 273 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/records.rs> |
 | 510 | `src/tools/records_tests.rs` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/records_tests.rs> |

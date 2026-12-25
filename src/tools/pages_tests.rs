@@ -134,6 +134,24 @@ fn an_offset_past_the_end_and_an_empty_file_say_so() {
     let told = |text: &str| read_text(text, &past, 500).unwrap().text();
     assert_eq!(told(""), "(a.rs: the file exists and is empty)");
     assert!(told("1\n2\n3\n").contains("has 3 lines"));
+    // One long line among 1,599 short ones, as in issue 500.
+    let long = format!("{}\n{}", "é".repeat(20_000), "short\n".repeat(1_599));
+    let past = Start::Line {
+        first: 9_000,
+        most: 9,
+    };
+    let told = |text: &str| read_text(text, &past, 500).unwrap().text();
+    assert!(
+        told(&long).contains("needs its \"next cursor\""),
+        "{}",
+        told(&long)
+    );
+    assert!(!told(&"short\n".repeat(1_600)).contains("cursor"));
+    let told = |text: &str| {
+        read_text(text, &Start::Line { first: 4, most: 9 }, 500)
+            .unwrap()
+            .text()
+    };
     assert!(told("1\n2\n3\n4").contains("line 4 of 4, 1 bytes from 6"));
 }
 

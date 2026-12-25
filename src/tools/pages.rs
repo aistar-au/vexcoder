@@ -34,6 +34,8 @@ pub struct FilePage {
     /// The file.
     total: usize,
     len: u64,
+    /// Bytes of the longest line before the part.
+    longest: u64,
     /// The part. No line: the offset is past the end.
     at: u64,
     first: Option<usize>,
@@ -69,6 +71,9 @@ struct Taker<'a> {
     room: usize,
     seen: u64,
     line: usize,
+    /// Bytes of the line that `pass` is in, and of the longest line that it went through.
+    inside: u64,
+    longest: u64,
     began: Option<(u64, usize)>,
     text: String,
     chars: usize,
@@ -136,7 +141,14 @@ impl Taker<'_> {
 
     fn pass(&mut self, part: &str) {
         self.seen += part.len() as u64;
-        self.line += part.bytes().filter(|byte| *byte == b'\n').count();
+        for line in part.split_inclusive('\n') {
+            self.inside += line.len() as u64;
+            self.longest = self.longest.max(self.inside);
+            if line.ends_with('\n') {
+                self.line += 1;
+                self.inside = 0;
+            }
+        }
     }
 }
 
@@ -180,6 +192,8 @@ fn page(
         room: room.saturating_add(2),
         seen: 0,
         line: 1,
+        inside: 0,
+        longest: 0,
         began: None,
         text: String::with_capacity(most),
         chars: 0,
@@ -237,6 +251,7 @@ fn page(
         version,
         total,
         len: taker.seen,
+        longest: taker.longest,
         memory: room_for_text,
         whole: taker.whole || at + taker.text.len() as u64 == taker.seen,
         at,
@@ -352,7 +367,7 @@ impl FilePage {
                 0 => format!("({}: the file exists and is empty)", self.path),
                 total => {
                     // Whoever counts on in letters does so because a page ended inside a line.
-                    let cursor = match self.len / total as u64 >= LONG_LINE {
+                    let cursor = match self.longest >= LONG_LINE {
                         true => {
                             ". An offset counts lines; the rest of a long line needs its \"next cursor\""
                         }
