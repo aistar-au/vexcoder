@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+pub(crate) mod counters;
 mod derived;
 mod protocol_ingress;
 mod tool_calls;
@@ -328,6 +329,8 @@ pub struct RuntimeEnvelopeNormalizer {
     call_frames: HashMap<ToolCallId, String>,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
     protocol_ingress: ProtocolIngressState,
+    /// Of the last answer, also after its end.
+    pub(crate) counters: counters::Counters,
 }
 
 impl RuntimeEnvelopeNormalizer {
@@ -357,6 +360,7 @@ impl RuntimeEnvelopeNormalizer {
             call_frames: HashMap::new(),
             delta_accumulator,
             protocol_ingress: ProtocolIngressState::default(),
+            counters: Default::default(),
         }
     }
 
@@ -662,6 +666,9 @@ mod answer_tests;
 
 #[cfg(test)]
 mod usage_tests;
+
+#[cfg(test)]
+mod counters_tests;
 
 #[cfg(test)]
 mod argument_tests;

@@ -1,5 +1,6 @@
+pub(crate) mod attempt;
 pub mod client;
-mod logging;
+pub(crate) mod logging;
 #[cfg(test)]
 pub mod mock_client;
 pub mod stream;

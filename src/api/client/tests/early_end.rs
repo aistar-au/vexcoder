@@ -6,6 +6,11 @@ const CALL: &str = "event: content_block_start\ndata: {\"type\":\"content_block_
 
 /// Streams `body` and closes. A request without streaming gets a complete answer.
 async fn run(body: String) -> (usize, Vec<RuntimeSignal>) {
+    let (sent, signals, _) = run_recorded(body).await;
+    (sent, signals)
+}
+
+async fn run_recorded(body: String) -> (usize, Vec<RuntimeSignal>, Vec<Value>) {
     type Shared = (RequestLog, String);
     async fn handler(
         State((log, body)): State<Shared>,
@@ -26,12 +31,15 @@ async fn run(body: String) -> (usize, Vec<RuntimeSignal>) {
     let (server, addr) = spawn_axum_server(routes.with_state((log.clone(), body))).await;
     let url = format!("http://{addr}/v1/messages");
     let client = ApiClient::new(&local_stream_test_config(url, ModelProtocol::MessagesV1)).unwrap();
-    let stream = client.create_stream(&single_user_message("Hi")).await;
+    let attempts = Attempts::default();
+    let hi = single_user_message("Hi");
+    let stream = client.create_stream_limited(&hi, 64, &attempts).await;
     let items: Vec<_> = stream.unwrap().collect().await;
     server.abort();
     let signals = items.into_iter().map(|item| item.unwrap().signal).collect();
     let sent = log.lock().unwrap().len();
-    (sent, signals)
+    let rows = attempts.rows();
+    (sent, signals, rows)
 }
 
 fn incomplete(signals: &[RuntimeSignal]) -> bool {
@@ -55,4 +63,17 @@ async fn plan_05_whole_call_without_an_end_is_incomplete() {
     let (sent, signals) = run(format!("{HEADER}{CALL}")).await;
     assert_eq!(sent, 1, "an answer with content is never asked for again");
     assert!(incomplete(&signals));
+}
+
+/// The answer came from the second request. The counts of the first one are not its counts.
+#[tokio::test]
+async fn each_request_has_its_own_counts() {
+    let (_, _, rows) = run_recorded(HEADER.into()).await;
+    let field = |name: &str| rows.iter().map(|row| row[name].clone()).collect::<Vec<_>>();
+    assert_eq!(field("whole_input"), [json!(11), Value::Null]);
+    assert_eq!(field("cache_read"), [Value::Null, Value::Null]);
+    assert_eq!(
+        field("outcome"),
+        [json!("no_initial_sse_frame"), json!("whole_answer")]
+    );
 }

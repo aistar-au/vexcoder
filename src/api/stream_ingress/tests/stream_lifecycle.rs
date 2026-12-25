@@ -32,6 +32,7 @@ async fn eof_flushes_pulse_end_and_does_not_repoll_upstream() {
         last_usage: None,
         final_status: None,
         summary_emitted: false,
+        attempts: Attempts::default(),
     };
 
     let envelope = next_stream_item(&mut state).await.unwrap().unwrap();
@@ -73,6 +74,7 @@ async fn chat_compat_done_finalizes_without_waiting_for_transport_eof() {
         last_usage: None,
         final_status: None,
         summary_emitted: false,
+        attempts: Attempts::default(),
     };
 
     let mut emitted = Vec::new();

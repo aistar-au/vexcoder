@@ -1,4 +1,5 @@
 use super::{protocol_name, retry_local_connect_errors};
+use crate::api::attempt::{Attempt, Attempts};
 use crate::api::client::{map_api_request_error, map_api_status_error};
 use crate::api::logging::{debug_payload_enabled, emit_log_value};
 use crate::api::stream::StreamParser;
@@ -9,6 +10,7 @@ use futures::stream;
 use serde_json::{Value, json};
 use std::time::Instant;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn create_non_stream_fallback_stream(
     http: reqwest::Client,
     request_url: &str,
@@ -17,10 +19,19 @@ pub(super) async fn create_non_stream_fallback_stream(
     protocol: ModelProtocol,
     request_id: &str,
     fallback_reason: &'static str,
+    attempts: &Attempts,
 ) -> Result<SignalStream> {
+    // The request before it gave nothing. Its counts, if any, are not those of the answer.
+    attempts.end(fallback_reason);
     let fallback_start = Instant::now();
     let request_url_for_logs = crate::runtime::rewrite_url_for_logs(request_url);
     let is_local_endpoint = crate::util::is_local_endpoint_url(request_url);
+    attempts.begin(Attempt {
+        request_id: request_id.to_string(),
+        protocol: protocol_name(protocol),
+        local: is_local_endpoint,
+        ..Attempt::default()
+    });
     let mut request_headers = headers.clone();
     request_headers.insert(
         reqwest::header::ACCEPT,
@@ -76,6 +87,7 @@ pub(super) async fn create_non_stream_fallback_stream(
 
     let (status, retry_after, body) = request_future
         .await
+        .inspect_err(|_| attempts.end("refused"))
         .map_err(|error| map_api_request_error(error, request_url))?;
 
     let latency_ms = fallback_start.elapsed().as_millis() as u64;
@@ -106,6 +118,7 @@ pub(super) async fn create_non_stream_fallback_stream(
     }
 
     if !status.is_success() {
+        attempts.end("refused");
         return Err(map_api_status_error(
             status,
             &body,
@@ -115,7 +128,7 @@ pub(super) async fn create_non_stream_fallback_stream(
     }
 
     let envelopes =
-        normalize_non_stream_response(protocol, &body, request_id, &request_url_for_logs)
+        normalize_non_stream_response(protocol, &body, request_id, &request_url_for_logs, attempts)
             .with_context(|| {
                 format!(
                     "failed to normalize non-streaming fallback response from '{}'",
@@ -141,6 +154,7 @@ fn normalize_non_stream_response(
     body: &str,
     request_id: &str,
     request_url_for_logs: &str,
+    attempts: &Attempts,
 ) -> Result<Vec<RuntimeEnvelope>> {
     tracing::debug!(
         target: "vex::protocol",
@@ -234,6 +248,7 @@ fn normalize_non_stream_response(
                             .unwrap_or(Value::Null),
                     },
                     "usage": response.get("usage").cloned().unwrap_or(Value::Null),
+                    "timings": response.get("timings").cloned().unwrap_or(Value::Null),
                 }),
             )?;
         }
@@ -306,6 +321,8 @@ fn normalize_non_stream_response(
     }
 
     envelopes.extend(parser.finish());
+    attempts.update(parser.counters());
+    attempts.end("whole_answer");
     tracing::debug!(
         target: "vex::protocol",
         request_id = %request_id,
@@ -609,6 +626,7 @@ fn non_stream_refusal_is_visible_without_becoming_a_tool() {
         &response.to_string(),
         "req",
         "local",
+        &Attempts::default(),
     )
     .unwrap();
     use crate::runtime::RuntimeSignal;
@@ -634,6 +652,7 @@ fn evidence_tests_stream_and_fallback_agree_on_result() {
         &response.to_string(),
         "req",
         "fixture",
+        &Attempts::default(),
     )
     .unwrap();
     let mut parser = StreamParser::new();

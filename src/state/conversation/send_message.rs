@@ -3,6 +3,7 @@ use super::core::CompletedToolCall;
 use super::cut_call::CutCall;
 use super::refused_call::{broken_arguments, refused_tools, with_missing_path, wrong_again};
 use super::{ConversationManager, PulseToolPolicy, history::*, tools::*};
+use crate::api::attempt::Attempts;
 use crate::runtime::UiUpdate;
 use crate::runtime::json_handoff::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
@@ -13,6 +14,7 @@ use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
 use anyhow::Result;
 use futures::StreamExt;
+use serde_json::json;
 use std::collections::{HashMap, HashSet, VecDeque};
 use tokio::sync::mpsc;
 
@@ -130,6 +132,12 @@ impl ConversationManager {
                 }
             }
 
+            let attempts = Attempts::at(json!({
+                "task": self.task_doc.as_ref().map(|doc| doc.info.id.clone()),
+                "pulse": self.task_doc.as_ref().map(|doc| doc.completed_turns.len() + 1),
+                "round": rounds,
+                "context_tokens": self.client.budget().window,
+            }));
             let retry = cut_call.as_ref().filter(|cut| cut.round + 1 == rounds);
             let wanted_output = cut_call.as_ref().map_or(0, CutCall::wanted_output);
             let (mut stream, counted_prompt, reply_limit) = loop {
@@ -152,9 +160,9 @@ impl ConversationManager {
                 if let Some(cut) = retry {
                     self.ask_for_cut_call_again(cut, reply_limit);
                 }
-                let request = self
-                    .client
-                    .create_stream_limited(&self.api_messages, reply_limit);
+                let request =
+                    self.client
+                        .create_stream_limited(&self.api_messages, reply_limit, &attempts);
                 match request.await {
                     Ok(stream) => break (stream, admitted.counted, reply_limit),
                     Err(error) if crate::api::client::is_context_refusal(&error) => {

@@ -30,6 +30,7 @@ impl IngressProtocolAdapter {
             INCOMPLETE_FRAME.1.to_string(),
         )];
         self.normalizer.early_end_is_reported();
+        self.normalizer.counters.invalid_frames += 1;
         envelopes.extend(self.finish_stream_turn());
         envelopes
     }
@@ -104,6 +105,12 @@ impl StreamParser {
         self.output_mode = StreamOutputMode::ProtocolAdapter;
         self.protocol_adapter_mut()
             .emit_protocol_error(code.to_string(), message)
+    }
+
+    /// What this answer has said about its prompt so far.
+    pub(crate) fn counters(&self) -> crate::runtime::json_handoff::counters::Counters {
+        let adapter = self.protocol_adapter.as_ref();
+        adapter.map_or_else(Default::default, |adapter| adapter.normalizer.counters)
     }
 
     pub(crate) fn protocol_stream_terminated(&self) -> bool {

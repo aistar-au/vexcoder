@@ -1,4 +1,5 @@
 use super::TokenUsageEnvelope;
+use super::counters::Route;
 use super::derived::empty_json_object;
 use super::tool_calls::{Added, ArgumentText, MAX_ARGUMENT_BYTES};
 use super::{RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal};
@@ -305,10 +306,19 @@ impl RuntimeEnvelopeNormalizer {
                 self.protocol_ingress.server_indices.remove(&index);
                 self.close_provider_stream_block(index)
             }
-            ProviderStreamItem::MessageDelta { delta, usage } => {
+            ProviderStreamItem::MessageDelta {
+                delta,
+                usage,
+                timings,
+            } => {
                 let mut envelopes = Vec::new();
                 if let Some(usage) = usage {
                     envelopes.extend(self.emit_provider_usage(usage));
+                }
+                // Only for the private counters. A strange form of it is no error of the answer.
+                let timings = timings.and_then(|timings| serde_json::from_value(timings).ok());
+                if let Some(timings) = timings {
+                    self.counters.timings(&timings);
                 }
                 if delta.stop_sequence.is_some()
                     && delta.stop_reason.as_deref() != Some("stop_sequence")
@@ -331,11 +341,16 @@ impl RuntimeEnvelopeNormalizer {
                 Vec::new()
             }
             ProviderStreamItem::Ping | ProviderStreamItem::Unknown => Vec::new(),
-            ProviderStreamItem::Error { error } => vec![self.emit_signal(RuntimeSignal::Error {
-                code: error.error_type,
-                message: error.message,
-                recoverable: true,
-            })],
+            ProviderStreamItem::Error { error } => {
+                if error.error_type == "sse_parse_error" {
+                    self.counters.invalid_frames += 1;
+                }
+                vec![self.emit_signal(RuntimeSignal::Error {
+                    code: error.error_type,
+                    message: error.message,
+                    recoverable: true,
+                })]
+            }
         }
     }
 
@@ -648,15 +663,17 @@ impl RuntimeEnvelopeNormalizer {
     }
 
     fn emit_provider_usage(&mut self, usage: ApiUsage) -> Vec<RuntimeEnvelope> {
-        self.emit_usage(usage, PromptCount::WithoutCache)
+        self.emit_usage(Route::Messages, usage, PromptCount::WithoutCache)
     }
 
     fn emit_usage(
         &mut self,
+        route: Route,
         usage: ApiUsage,
         count: impl Fn(u64) -> PromptCount,
     ) -> Vec<RuntimeEnvelope> {
         let mut envelopes = self.ensure_protocol_ingress_turn_started();
+        self.counters.usage(route, &usage);
         let ingress = &mut self.protocol_ingress;
         if let Some(prompt) = usage.input_tokens {
             ingress.prompt_count = Some(count(prompt));
@@ -670,6 +687,12 @@ impl RuntimeEnvelopeNormalizer {
 
     fn normalize_chat_compat_chunk(&mut self, mut chunk: ChatCompatChunk) -> Vec<RuntimeEnvelope> {
         let mut envelopes = self.emit_chat_compat_message_start(&chunk);
+        if let Some(timings) = &chunk.timings {
+            self.counters.timings(timings);
+        }
+        if let Some(progress) = &chunk.prompt_progress {
+            self.counters.progress(progress);
+        }
 
         if let Some(mut usage) = chunk.usage.take() {
             if usage.service_tier.is_none() {
@@ -678,7 +701,7 @@ impl RuntimeEnvelopeNormalizer {
             if let Some(metadata) = chat_compat_metadata(&chunk, None, None) {
                 envelopes.extend(self.emit_provider_metadata(metadata));
             }
-            envelopes.extend(self.emit_usage(usage, PromptCount::Whole));
+            envelopes.extend(self.emit_usage(Route::Chat, usage, PromptCount::Whole));
         }
 
         if chunk.choices.is_empty() {

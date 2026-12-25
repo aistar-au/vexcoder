@@ -1,4 +1,5 @@
 use self::protocol_discovery::discover_protocol;
+use super::attempt::Attempts;
 use super::logging::{debug_payload_enabled, emit_debug_payload};
 use super::stream_ingress::open_signal_stream;
 use crate::config::Config;
@@ -657,7 +658,7 @@ impl ApiClient {
     }
 
     pub async fn create_stream(&self, messages: &[ApiMessage]) -> Result<SignalStream> {
-        self.create_stream_limited(messages, self.reply_limit(0, 0))
+        self.create_stream_limited(messages, self.reply_limit(0, 0), &Attempts::default())
             .await
     }
 
@@ -676,6 +677,7 @@ impl ApiClient {
         &self,
         messages: &[ApiMessage],
         max_tokens: usize,
+        attempts: &Attempts,
     ) -> Result<SignalStream> {
         #[cfg(test)]
         {
@@ -897,6 +899,7 @@ impl ApiClient {
                 ApiProtocol::ChatCompat => ModelProtocol::ChatCompat,
             },
             &request_id,
+            attempts,
         )
         .instrument(request_span)
         .await

@@ -22,6 +22,8 @@ pub(crate) enum ProviderStreamItem {
         delta: ProviderMessageDelta,
         #[serde(default)]
         usage: Option<ApiUsage>,
+        #[serde(default)]
+        timings: Option<serde_json::Value>,
     },
     MessageStop,
     Ping,

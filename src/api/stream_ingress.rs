@@ -1,5 +1,6 @@
 mod non_stream;
 
+use crate::api::attempt::{Attempt, Attempts};
 use crate::api::client::{map_api_request_error, map_api_status_error};
 use crate::api::stream::StreamParser;
 use crate::runtime::backend::SignalStream;
@@ -23,6 +24,7 @@ const LOCAL_CONNECT_RETRY_MAX_INTERVAL: Duration = Duration::from_millis(400);
 type UpstreamByteStream =
     futures::stream::BoxStream<'static, std::result::Result<Bytes, anyhow::Error>>;
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn open_signal_stream(
     http: reqwest::Client,
     request_url: &str,
@@ -31,9 +33,16 @@ pub(crate) async fn open_signal_stream(
     headers: &reqwest::header::HeaderMap,
     protocol: ModelProtocol,
     request_id: &str,
+    attempts: &Attempts,
 ) -> Result<SignalStream> {
     let request_start = Instant::now();
     let is_local_endpoint = crate::util::is_local_endpoint_url(request_url);
+    attempts.begin(Attempt {
+        request_id: request_id.to_string(),
+        protocol: protocol_name(protocol),
+        local: is_local_endpoint,
+        ..Attempt::default()
+    });
     let (state, first_frame) = if is_local_endpoint {
         let response = send_streaming_request(
             http.clone(),
@@ -42,7 +51,8 @@ pub(crate) async fn open_signal_stream(
             headers,
             request_id,
         )
-        .await?;
+        .await
+        .inspect_err(|_| attempts.end("refused"))?;
 
         if !response_is_sse(&response) {
             tracing::warn!(
@@ -64,12 +74,14 @@ pub(crate) async fn open_signal_stream(
                 protocol,
                 request_id,
                 "non_sse_streaming_response",
+                attempts,
             )
             .await;
         }
 
         let mut state =
             build_signal_stream_state(response, request_url, request_id, protocol, request_start);
+        state.attempts = attempts.clone();
         let mut first_frame = next_stream_item(&mut state).await?;
         // A local endpoint may close after only the message header. Keep the
         // original fallback in that case without losing identity on a live stream.
@@ -112,9 +124,11 @@ pub(crate) async fn open_signal_stream(
             headers,
             request_id,
         )
-        .await?;
+        .await
+        .inspect_err(|_| attempts.end("refused"))?;
         let mut state =
             build_signal_stream_state(response, request_url, request_id, protocol, request_start);
+        state.attempts = attempts.clone();
         let first_frame = next_stream_item(&mut state).await?;
         (state, first_frame)
     };
@@ -135,6 +149,7 @@ pub(crate) async fn open_signal_stream(
             protocol,
             request_id,
             "no_initial_sse_frame",
+            attempts,
         )
         .await;
     }
@@ -178,6 +193,7 @@ struct SignalStreamState {
     last_usage: Option<TokenUsageEnvelope>,
     final_status: Option<String>,
     summary_emitted: bool,
+    attempts: Attempts,
 }
 
 fn build_signal_stream_state(
@@ -203,6 +219,7 @@ fn build_signal_stream_state(
         last_usage: None,
         final_status: None,
         summary_emitted: false,
+        attempts: Attempts::default(),
     }
 }
 fn finalize_pending_signals(state: &mut SignalStreamState) -> Option<RuntimeEnvelope> {
@@ -245,6 +262,8 @@ fn emit_stream_summary(state: &mut SignalStreamState, outcome: &'static str) {
         return;
     }
     state.summary_emitted = true;
+    state.attempts.update(state.parser.counters());
+    state.attempts.end(outcome);
 
     let usage = state.last_usage.as_ref();
     tracing::info!(
@@ -302,6 +321,7 @@ async fn read_unobserved_item(state: &mut SignalStreamState) -> Result<Option<Ru
                     continue;
                 }
                 let parsed = state.parser.process(&chunk)?;
+                state.attempts.update(state.parser.counters());
                 state.pending.extend(parsed);
                 if state.parser.protocol_stream_terminated() {
                     state.pending.extend(state.parser.finish());
