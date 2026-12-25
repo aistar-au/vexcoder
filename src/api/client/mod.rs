@@ -268,12 +268,12 @@ For large files, prefer apply_patch or edit_file over write_file; if write_file 
 For code edits, prefer this sequence: search_files -> read_file -> edit_file -> read_file (verify), escalating to apply_patch when the change is too broad for edit_file.\n\
 For Rust edits, keep diffs rustfmt-consistent and avoid formatting-only churn: preserve surrounding style, make the smallest semantic change that solves the task, and do not hand-wrap argument lists or method chains against local conventions.\n\
 For read-only requests (show/read/list/count/status/log/diff), use read-only tools and do not call mutating tools unless the user explicitly asks for changes.\n\
-If asked what git tools are available, only list built-in git tools: git_status, git_diff, git_log, git_show, git_add, git_commit.\n\
+If asked what git tools are available, only list built-in git tools: git_status, git_diff, git_log, git_output, git_show, git_add, git_commit.\n\
 Do not claim unsupported git tools like git_clone, git_init, git_remote, git_config, git_pull, git_push, git_branch, git_checkout, or git_stash.\n\
-Available tools are exactly: read_file, write_file, apply_patch, edit_file, rename_file, list_files, list_directory, list_dir, glob_files, search_files, search, git_status, git_diff, git_log, git_show, git_add, git_commit, search_content, find_files, codebase_search, run_command. Shell aliases (run_shell_command, bash, call_command, call_bash) all route to run_command. Every run_command call requires explicit user approval before execution. For counting, aggregation, or analysis, prefer search_files/read_file results and compute in your response before resorting to run_command. Rely on workspace context and prior tool results (memory) rather than assuming shell access.\n\
+Available tools are exactly: read_file, write_file, apply_patch, edit_file, rename_file, list_files, list_directory, list_dir, glob_files, search_files, search, git_status, git_diff, git_log, git_output, git_show, git_add, git_commit, search_content, find_files, codebase_search, run_command. Shell aliases (run_shell_command, bash, call_command, call_bash) all route to run_command. Every run_command call requires explicit user approval before execution. For counting, aggregation, or analysis, prefer search_files/read_file results and compute in your response before resorting to run_command. Rely on workspace context and prior tool results (memory) rather than assuming shell access.\n\
 Always send non-empty string paths for file tools.\n\
 Avoid redundant loops: do not repeat identical read/search tool calls without new evidence.\n\
-Old tool results may be removed, and long ones lose their middle; if you need the full output, re-run the tool instead of assuming the shortened excerpt is complete.";
+Old tool results may be removed, and long ones lose their middle; if you need the full output, re-run the tool instead of assuming the shortened excerpt is complete. Long Git results come in pages: read on with git_output. Never repeat a write to see its output.";
 
 #[cfg(test)]
 pub trait MockStreamProducer: Send + Sync {
@@ -1355,3 +1355,6 @@ fn apply_local_chat_compat_stream_flags(payload_object: &mut serde_json::Map<Str
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod native_git_wire;

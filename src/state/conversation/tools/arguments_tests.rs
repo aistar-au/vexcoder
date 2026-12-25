@@ -91,3 +91,29 @@ fn plan_05_a_union_without_text_is_converted() {
     check_arguments("t", &mut input, true, &extra).unwrap();
     assert_eq!(input, json!({ "n": 7, "s": "7" }));
 }
+
+#[test]
+fn schema_domain_regression() {
+    for (name, input) in [
+        ("read_file", json!({"path":"x","offset":-1})),
+        ("read_file", json!({"path":"x","limit":-1})),
+        ("rename_file", json!({"old_path":" ","new_path":"y"})),
+        ("edit_file", json!({"path":"a","old_str":"","new_str":"y"})),
+        ("apply_patch", json!({"path":"a","patch":""})),
+        ("search", json!({"query":"   "})),
+        ("find_files", json!({"name_glob":""})),
+    ] {
+        assert!(native(name, input).is_err(), "{name}");
+    }
+    native("write_file", json!({"path":"a","content":""})).unwrap();
+    native("edit_file", json!({"path":"a","old_str":" ","new_str":""})).unwrap();
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("x"), "alpha\nbeta\ngamma\n").unwrap();
+    let op = crate::tools::ToolOperator::new(d.path().to_path_buf());
+    let args = native("read_file", json!({"path":"x","offset":2.0,"limit":1.0})).unwrap();
+    let text = super::super::routing::call_tool_routing(&op, "read_file", &args).unwrap();
+    assert!(
+        text.contains("beta") && !text.contains("alpha") && !text.contains("gamma"),
+        "{text}"
+    );
+}

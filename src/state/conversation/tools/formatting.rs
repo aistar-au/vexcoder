@@ -163,7 +163,7 @@ pub(crate) fn builtin_supported_git_tools_response(input: &str) -> Option<String
     }
 
     Some(
-        "Built-in git tools available here: git_status, git_diff, git_log, git_show, git_add, git_commit."
+        "Built-in git tools available here: git_status, git_diff, git_log, git_output, git_show, git_add, git_commit."
             .to_string(),
     )
 }

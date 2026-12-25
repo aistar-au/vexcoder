@@ -1,6 +1,7 @@
 mod admission;
 mod core;
 mod cut_call;
+mod git_output;
 mod history;
 mod refused_call;
 mod send_message;

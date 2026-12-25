@@ -118,6 +118,8 @@ impl ConversationManager {
                 stream_delta_tx,
             )
             .await
+        } else if name == "git_output" {
+            self.saved_git_output(input)
         } else if name == "codebase_search" {
             execute_codebase_search_tool(&self.tool_operator, &self.search_config, input).await
         } else if name.starts_with("mcp.") {
@@ -610,3 +612,6 @@ fn send_line(tx: &mpsc::UnboundedSender<UiUpdate>, line: String) {
     let signal = Box::new(RuntimeSignal::TranscriptLine { line });
     let _ = tx.send(UiUpdate::Signal(signal));
 }
+
+#[cfg(test)]
+mod native_git_cases;

@@ -1,7 +1,7 @@
 //! Admits a request only when it fits the window. History is cut here and nowhere else, and
 //! only when the prompt would not fit: an unchanged start of the prompt is read once.
 use super::ConversationManager;
-use super::history::{message_contains_tool_result, truncate_for_history};
+use super::history::message_contains_tool_result;
 use super::tools::tool_input_preview;
 use crate::api::client::is_readonly_tool;
 use crate::runtime::PulseError;
@@ -166,12 +166,12 @@ impl ConversationManager {
                 Content::Blocks(blocks) => {
                     for block in blocks {
                         if let ContentBlock::ToolResult { content, .. } = block {
-                            *content = truncate_for_history(content, chars);
+                            *content = super::git_output::shrink(content, chars);
                         }
                     }
                 }
                 Content::Text(text) if is_result_text(text) => {
-                    *text = truncate_for_history(text, chars);
+                    *text = super::git_output::shrink(text, chars);
                 }
                 Content::Text(_) => {}
             }

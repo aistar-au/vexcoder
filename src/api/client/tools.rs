@@ -174,7 +174,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_status",
-                    "description": "Show git repository status.",
+                    "description": "Show git repository status, short by default.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -185,7 +185,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_diff",
-                    "description": "Show git diff for working tree or staged changes.",
+                    "description": "Show unstaged changes of tracked files, or with cached=true the staged ones.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -195,8 +195,19 @@ pub(super) fn tool_definitions() -> &'static Value {
                     }
                 },
                 {
+                    "name": "git_output",
+                    "description": "Read on in a Git result that came in pages. cursor is the ID in the first line of the page, a colon and the next byte. END marks the last page.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "cursor": { "type": "string", "pattern": "^tx_[0-9a-f]{32}:[0-9]{1,9}$" }
+                        },
+                        "required": ["cursor"]
+                    }
+                },
+                {
                     "name": "git_log",
-                    "description": "Show recent git commit history.",
+                    "description": "Show commit IDs and subjects, newest first. max_count is 10 by default.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -206,7 +217,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_show",
-                    "description": "Show details for a git revision.",
+                    "description": "Show the subject of a commit and the files that it changed. revision is for example HEAD~1.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -217,7 +228,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_add",
-                    "description": "Stage a file or directory for commit.",
+                    "description": "Stage one file or directory for commit.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -228,7 +239,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_commit",
-                    "description": "Create a commit with the provided message.",
+                    "description": "Commit everything that is staged, with this message.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -329,7 +340,7 @@ pub(crate) fn tool_kind(name: &str) -> Option<ToolKind> {
         "search" | "search_files" | "search_content" | "codebase_search" => ToolKind::Search,
         "write_file" | "edit_file" | "rename_file" => ToolKind::Write,
         "apply_patch" => ToolKind::Patch,
-        "git_status" | "git_diff" | "git_log" | "git_show" => ToolKind::GitRead,
+        "git_status" | "git_diff" | "git_log" | "git_show" | "git_output" => ToolKind::GitRead,
         "git_add" | "git_commit" => ToolKind::GitWrite,
         "run_command" => ToolKind::Command,
         _ => return None,
@@ -449,6 +460,7 @@ mod tests {
                 "find_files",
                 "git_diff",
                 "git_log",
+                "git_output",
                 "git_show",
                 "git_status",
                 "glob_files",

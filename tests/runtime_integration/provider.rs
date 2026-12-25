@@ -46,6 +46,7 @@ pub enum End {
 
 #[derive(Clone)]
 pub enum Step {
+    GitNext,
     /// The provider's own ID, the tool and the text of its arguments.
     Answer(Vec<(&'static str, &'static str, String)>, End),
     /// A call that the provider ran itself, and its result for the call with this ID. Only the
@@ -155,8 +156,12 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
     let prompt = prompt_tokens(&body);
     let step = {
         let mut requests = script.requests.lock().unwrap();
+        let mut step = script.steps.get(requests.len()).cloned();
+        if matches!(step, Some(Step::GitNext)) {
+            step = super::git_pages::next_page(&body);
+        }
         requests.push(body);
-        script.steps.get(requests.len() - 1).cloned()
+        step
     };
     let head = [(header::CONTENT_TYPE, "text/event-stream")];
     let text = match step {
@@ -174,7 +179,7 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
         Some(Step::Slow(text)) => {
             return (StatusCode::OK, head, slowly(script.protocol, prompt, text)).into_response();
         }
-        None => last(script.protocol, prompt, "finished"),
+        None | Some(Step::GitNext) => last(script.protocol, prompt, "finished"),
     };
     (StatusCode::OK, head, text).into_response()
 }

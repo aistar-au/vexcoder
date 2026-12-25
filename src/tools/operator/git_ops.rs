@@ -19,7 +19,7 @@ impl ToolOperator {
         if short {
             args.push("--short".to_string());
         }
-        if let Some(pathspec) = path.and_then(non_empty_trimmed) {
+        if let Some(pathspec) = path {
             args.push("--".to_string());
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
@@ -32,7 +32,7 @@ impl ToolOperator {
         if cached {
             args.push("--cached".to_string());
         }
-        if let Some(pathspec) = path.and_then(non_empty_trimmed) {
+        if let Some(pathspec) = path {
             args.push("--".to_string());
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
@@ -93,20 +93,27 @@ impl ToolOperator {
     }
 
     fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {
-        let path = non_empty_trimmed(path).context("Path cannot be empty")?;
+        if path.trim().is_empty() {
+            bail!("Path cannot be empty");
+        }
         if path == "." {
             return Ok(path.to_string());
         }
-        let resolved = self.resolve_path(path)?;
+        let resolved = self.resolve_literal_path(path)?;
         let relative = resolved
             .strip_prefix(&self.working_dir)
             .context("Path escapes working directory")?;
-        Ok(path_to_repo_relative_string(relative))
+        Ok(format!(
+            ":(literal){}",
+            path_to_repo_relative_string(relative)
+        ))
     }
 
     fn run_git(&self, args: Vec<String>) -> Result<String> {
         let output = git::run(&self.working_dir, args)?;
-        let stdout = String::from_utf8_lossy(&output).trim().to_owned();
+        let stdout = String::from_utf8_lossy(&output)
+            .trim_end_matches('\n')
+            .to_owned();
         Ok(stdout)
     }
 

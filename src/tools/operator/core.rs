@@ -16,7 +16,10 @@ impl ToolOperator {
     }
 
     pub(in super::super) fn resolve_path(&self, path: &str) -> Result<PathBuf> {
-        let path = path.trim();
+        self.resolve_literal_path(path.trim())
+    }
+
+    pub(super) fn resolve_literal_path(&self, path: &str) -> Result<PathBuf> {
         if path.is_empty() {
             bail!("Path cannot be empty");
         }

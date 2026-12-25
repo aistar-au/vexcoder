@@ -76,25 +76,21 @@ pub(crate) fn call_tool_routing_with_config(
 ) -> Result<String> {
     let get_bool =
         |key: &str, default: bool| input.get(key).and_then(|v| v.as_bool()).unwrap_or(default);
-    let get_usize = |key: &str, default: usize| {
+    // A JSON Schema integer may be written with a zero fractional part.
+    let number = |key: &str| {
         input
-            .get(key)
-            .and_then(|v| v.as_u64())
-            .map(|v| v as usize)
-            .unwrap_or(default)
+            .get(key)?
+            .as_f64()
+            .filter(|n| n.fract() == 0.0 && (1.0..=2147483647.0).contains(n))
+            .map(|n| n as usize)
     };
+    let get_usize = |key: &str, default: usize| number(key).unwrap_or(default);
 
     match name {
         "read_file" => {
             let path = required_tool_string(input, name, "path")?;
-            let offset = input
-                .get("offset")
-                .and_then(|v| v.as_u64())
-                .map(|v| v as usize);
-            let limit = input
-                .get("limit")
-                .and_then(|v| v.as_u64())
-                .map(|v| v as usize);
+            let offset = number("offset");
+            let limit = number("limit");
 
             let limit = limit.or(Some(read_file_max_lines()));
             let part = tool_operator.read_file_range(path, offset, limit, max_read_chars)?;
@@ -186,6 +182,7 @@ pub(crate) fn call_tool_routing_with_config(
             let query = required_tool_string(input, name, "query")?;
             tool_operator.search_files(query, input["path"].as_str(), get_usize("max_results", 30))
         }
+        "git_output" => bail!("git_output needs a conversation with a saved Git result"),
         "git_status" => tool_operator.git_status(
             get_bool("short", true),
             input.get("path").and_then(|v| v.as_str()),
@@ -194,9 +191,23 @@ pub(crate) fn call_tool_routing_with_config(
             get_bool("cached", false),
             input.get("path").and_then(|v| v.as_str()),
         ),
-        "git_log" => tool_operator.git_log(get_usize("max_count", 10)),
+        "git_log" => {
+            let count = match input.get("max_count") {
+                None => 10,
+                Some(value) => {
+                    let Some(n) = value
+                        .as_f64()
+                        .filter(|n| n.fract() == 0.0 && (1.0..=100.0).contains(n))
+                    else {
+                        bail!("git_log requires an integer max_count from 1 through 100");
+                    };
+                    n as usize
+                }
+            };
+            tool_operator.git_log(count)
+        }
         "git_show" => tool_operator.git_show(required_tool_string(input, name, "revision")?),
-        "git_add" => tool_operator.git_add(required_tool_string(input, name, "path")?),
+        "git_add" => tool_operator.git_add(non_empty_text(input, name, "path")?),
         "git_commit" => tool_operator.git_commit(required_tool_string(input, name, "message")?),
         "search_content" => {
             let query = required_tool_string(input, name, "query")?;
@@ -235,10 +246,7 @@ pub(crate) fn call_tool_routing_with_config(
                 bail!("codebase_search is disabled by [search].enabled=false");
             }
             let query = required_tool_string(input, name, "query")?;
-            let max_results = input
-                .get("max_results")
-                .and_then(|v| v.as_u64())
-                .map(|v| v as usize);
+            let max_results = number("max_results");
             let idx_mutex = CODEBASE_INDEX.get_or_init(|| {
                 let chunks = build_codebase_index(tool_operator.working_dir(), search_config);
                 Mutex::new(chunks)

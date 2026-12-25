@@ -613,13 +613,12 @@ impl ConversationManager {
                         stream_delta_tx,
                     );
 
-                    let history_content = truncate_for_history(
-                        &self.format_tool_result_for_history(
-                            &name,
-                            &input,
-                            &result,
-                            use_structured_round,
-                        ),
+                    let history_content = self.history_for_call(
+                        &id,
+                        &name,
+                        &input,
+                        &result,
+                        use_structured_round,
                         limits.max_tool_result_history_chars,
                     );
                     if use_structured_round {
@@ -782,13 +781,12 @@ impl ConversationManager {
                             stream_delta_tx,
                         );
 
-                        let history_content = truncate_for_history(
-                            &self.format_tool_result_for_history(
-                                &name,
-                                &input,
-                                &result,
-                                use_structured_round,
-                            ),
+                        let history_content = self.history_for_call(
+                            &id,
+                            &name,
+                            &input,
+                            &result,
+                            use_structured_round,
                             limits.max_tool_result_history_chars,
                         );
                         if use_structured_round {

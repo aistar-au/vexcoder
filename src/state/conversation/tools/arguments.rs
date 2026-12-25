@@ -43,7 +43,8 @@ static BUILT_IN: LazyLock<BTreeMap<String, ToolSchema>> = LazyLock::new(|| {
     let definitions = crate::api::client::builtin_tool_schemas();
     definitions
         .map(|(name, mut schema)| {
-            // A field that no tool reads would be a silent loss.
+            // A field that no tool reads would be a silent loss. The rule stays out of the
+            // prompt, where every tool would repeat it.
             schema["additionalProperties"] = false.into();
             let validator = jsonschema::validator_for(&schema).expect("built-in tool schema");
             (name, ToolSchema { schema, validator })
@@ -74,6 +75,9 @@ pub(crate) fn check_arguments(
             return refuse(reason);
         }
         first_errors(&known.validator, input).or_else(refuse)?;
+        if let Err(reason) = usable_values(tool, input, &known.schema) {
+            return refuse(reason);
+        }
         if tool == "run_command"
             && let Err(reason) = super::ProgramCall::read(input)
         {
@@ -140,6 +144,39 @@ fn give_types(fields: &mut Map<String, Value>, schema: &Value) -> Result<(), Str
         if let (false, Some(text)) = (stays_text, value.as_str()) {
             *value = serde_json::from_str(text.trim())
                 .map_err(|_| format!("\"{name}\" must be of type {}", Value::Array(kinds)))?;
+        }
+    }
+    Ok(())
+}
+
+/// Values of the right type that no tool can use. The schema does not name these rules: each
+/// would be in every prompt, and a model server may not know the pattern.
+fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String> {
+    let required = |name: &str| {
+        let mut names = schema["required"].as_array().into_iter().flatten();
+        names.any(|entry| entry == name)
+    };
+    for (name, value) in input.as_object().into_iter().flatten() {
+        if value.as_f64().is_some_and(|number| number < 0.0) {
+            return Err(format!("\"{name}\" must not be negative"));
+        }
+        let Some(text) = value.as_str() else {
+            continue;
+        };
+        let git = tool.starts_with("git_");
+        let empty = match name.as_str() {
+            "content" | "new_str" => false, // An empty file, or text that is taken out.
+            "old_str" => text.is_empty(),
+            _ => text.trim().is_empty(),
+        };
+        if empty && (git || required(name)) {
+            return Err(format!("\"{name}\" is empty"));
+        }
+        if git && text.contains('\0') {
+            return Err(format!("\"{name}\" has a NUL character"));
+        }
+        if name == "revision" && text.trim_start().starts_with('-') {
+            return Err("\"revision\" names a commit, for example HEAD~1, not an option".into());
         }
     }
     Ok(())
