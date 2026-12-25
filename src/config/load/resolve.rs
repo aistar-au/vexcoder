@@ -163,6 +163,7 @@ pub(super) fn resolve_config(
         model_protocol,
         tool_call_mode,
         tool_policy: ToolPolicy::Full,
+        tools: parse_tool_set(merged.tools.as_deref().unwrap_or("full"))?,
         model_profile,
         max_project_instructions_tokens,
         max_memory_tokens,

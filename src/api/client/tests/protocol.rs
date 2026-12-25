@@ -105,6 +105,7 @@ fn native_protocol_overrides_configured_for_bare_base_url() {
         model_protocol: ModelProtocol::MessagesV1,
         tool_call_mode: ToolCallMode::Structured,
         tool_policy: ToolPolicy::Full,
+        tool_set: Arc::default(),
         model_headers: reqwest::header::HeaderMap::new(),
         temperature: 0.3,
         top_p: 1.0,

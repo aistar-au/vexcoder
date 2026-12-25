@@ -190,7 +190,7 @@ pub(super) const SLASH_COMMANDS: &[SlashCommandSpec] = &[
             exact: "/tools",
             prefix: "/tools ",
         },
-        "/tools [desc]",
+        "/tools [desc|add <name>]",
         "show active tool registry; no model pulse",
     ),
     SlashCommandSpec::new(

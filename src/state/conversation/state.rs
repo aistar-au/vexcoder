@@ -1,4 +1,6 @@
+use super::prompt_log::{PromptLog, RewriteCause};
 use crate::api::ApiClient;
+use crate::api::client::projection::Projection;
 use crate::api::client::{ToolKind, is_readonly_tool, tool_kind};
 use crate::config::{CompactionConfig, HookConfig, HttpHookConfig, SearchConfig};
 use crate::mcp::McpRegistry;
@@ -78,6 +80,9 @@ pub struct ConversationManager {
     /// Local count of the shortest prompt that the server refused.
     pub(super) refused_prompt: Option<usize>,
     pub(super) working_set: Option<WorkingSetRecord>,
+    pub(super) prompt_log: PromptLog,
+    /// The last request, for the private record of the next one.
+    pub(super) last_prompt: Option<Arc<Projection>>,
     /// Of the pulse that runs now.
     pub(super) cancel: CancellationToken,
     /// Held for reading while a file tool has its thread. It cannot be stopped there.
@@ -131,6 +136,8 @@ impl ConversationManager {
             token_ratio: TokenRatio::UNKNOWN,
             refused_prompt: None,
             working_set: None,
+            prompt_log: PromptLog::default(),
+            last_prompt: None,
             cancel: CancellationToken::new(),
             file_tools: Arc::default(),
             #[cfg(test)]
@@ -224,6 +231,8 @@ impl ConversationManager {
             token_ratio: TokenRatio::UNKNOWN,
             refused_prompt: None,
             working_set: None,
+            prompt_log: PromptLog::default(),
+            last_prompt: None,
             cancel: CancellationToken::new(),
             file_tools: Arc::default(),
             mock_tool_operator_responses: Some(Arc::new(Mutex::new(tool_operator_responses))),
@@ -253,7 +262,10 @@ impl ConversationManager {
     }
 
     pub fn clear_messages(&mut self) {
-        self.api_messages.clear();
+        let all = 0..self.api_messages.len();
+        self.rewrite_history(RewriteCause::SessionReset, all, |this| {
+            this.api_messages.clear();
+        });
         self.task_doc = None;
         self.current_round_entry_start = 0;
         self.progress_start = 0;

@@ -33,6 +33,15 @@ pub enum ToolPolicy {
     Chat,
 }
 
+/// Which of the permitted tools a request offers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ToolSet {
+    #[default]
+    Full,
+    /// Search, read and edit, with the named tools beside them.
+    Targeted(Vec<String>),
+}
+
 pub trait ModelBackend: Send + Sync {
     fn backend_kind(&self) -> ModelBackendKind;
     fn protocol(&self) -> ModelProtocol;

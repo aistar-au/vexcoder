@@ -1,9 +1,7 @@
+{{context}}
 Generate tests for the code described below using the existing project test patterns.
 Preferred test framework: {{framework}}
 Limit changes to test files unless the request explicitly says otherwise.
 
 Request:
 {{instruction}}
-
-Context:
-{{context}}

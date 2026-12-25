@@ -237,6 +237,13 @@ impl RuntimeContext {
         }
     }
 
+    /// The user adds a permitted tool to a targeted set.
+    pub(crate) fn admit_tool(&self, name: &str) -> Result<(), String> {
+        let conversation = self.conversation.try_lock();
+        let conversation = conversation.map_err(|_| "a pulse is running".to_string())?;
+        conversation.client().admit_tool(name)
+    }
+
     pub fn set_model_name(&self, name: String) -> Result<(), &'static str> {
         let mut conversation = self
             .conversation

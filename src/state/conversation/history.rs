@@ -1,4 +1,5 @@
 use super::ConversationManager;
+use super::prompt_log::RewriteCause;
 use crate::api::client::{ToolKind, is_readonly_tool, tool_kind};
 use crate::config::CompactionConfig;
 use crate::edit_diff::DEFAULT_EDIT_DIFF_CONTEXT_LINES;
@@ -86,22 +87,23 @@ impl ConversationManager {
             return 0;
         }
 
-        let removed = boundary;
-        self.api_messages.drain(0..boundary);
-        self.results_left_the_prompt();
+        // The summary goes into the first message that stays.
+        self.rewrite_history(RewriteCause::Compaction, 0..boundary + 1, |this| {
+            this.api_messages.drain(0..boundary);
+            this.results_left_the_prompt();
 
-        if !summary_text.is_empty()
-            && let Some(first_message) = self.api_messages.first_mut()
-            && first_message.role == "user"
-            && !message_contains_tool_result(first_message)
-            && let Content::Text(text) = &mut first_message.content
-        {
-            *text = format!(
-                "[conversation summary] {summary_text}\n\nUse the summary only as background context. Treat the current request below as authoritative and do not continue earlier file targets unless the current request asks for them.\n\n[current request]\n{text}"
-            );
-        }
-
-        removed
+            if !summary_text.is_empty()
+                && let Some(first_message) = this.api_messages.first_mut()
+                && first_message.role == "user"
+                && !message_contains_tool_result(first_message)
+                && let Content::Text(text) = &mut first_message.content
+            {
+                *text = format!(
+                    "[conversation summary] {summary_text}\n\nUse the summary only as background context. Treat the current request below as authoritative and do not continue earlier file targets unless the current request asks for them.\n\n[current request]\n{text}"
+                );
+            }
+        });
+        boundary
     }
 
     /// Only when the user switched `compaction` on. Fitting the window is not its task.

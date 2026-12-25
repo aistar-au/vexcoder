@@ -1,4 +1,4 @@
-use super::tools::{tool_definitions_chat_compat_for_policy, tool_definitions_for_policy};
+use super::selection::{tool_definitions_chat_compat_for_policy, tool_definitions_for_policy};
 use super::*;
 use crate::runtime::RuntimeSignal;
 use crate::runtime::backend::{ModelBackendKind, ModelProtocol, ToolCallMode};

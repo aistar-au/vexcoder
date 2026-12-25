@@ -83,7 +83,7 @@ impl TuiMode {
                 SlashCommandId::Test => self.handle_test_command(),
                 SlashCommandId::Context => self.handle_context_command(ctx),
                 SlashCommandId::Mcp => self.handle_mcp_command(args),
-                SlashCommandId::Tools => self.handle_tools_command(args),
+                SlashCommandId::Tools => self.handle_tools_command(args, ctx),
                 SlashCommandId::Usage => self.handle_usage_command(ctx),
                 SlashCommandId::GenerateTests => self.handle_generate_tests_command(args, ctx),
                 SlashCommandId::Agents => self.handle_agents_command(),

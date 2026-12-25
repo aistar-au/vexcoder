@@ -1,5 +1,4 @@
 use crate::runtime::approval::Capability;
-use crate::runtime::backend::ToolPolicy;
 use serde_json::{Value, json};
 use std::sync::OnceLock;
 
@@ -300,15 +299,6 @@ pub(super) fn tool_definitions() -> &'static Value {
         })
 }
 
-pub(super) fn tool_definitions_with_extra(extra: &[Value]) -> serde_json::Value {
-    if extra.is_empty() {
-        return tool_definitions().clone();
-    }
-    let mut definitions = tool_definitions().as_array().cloned().unwrap_or_default();
-    definitions.extend(extra.iter().cloned());
-    Value::Array(definitions)
-}
-
 /// What a built-in tool does. Permissions, parallel runs, hints and menus follow from this,
 /// so a new tool needs its definition above and one line here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -364,59 +354,23 @@ pub(crate) fn is_readonly_tool(name: &str) -> bool {
     tool_capability(name) == Some(Capability::ReadFile)
 }
 
-pub(super) fn tool_definitions_for_policy(policy: ToolPolicy, extra: &[Value]) -> Value {
-    match policy {
-        ToolPolicy::Full => tool_definitions_with_extra(extra),
-        ToolPolicy::Plan => {
-            let mut defs: Vec<Value> = tool_definitions()
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|t| {
-                    t.get("name")
-                        .and_then(|n| n.as_str())
-                        .is_some_and(is_readonly_tool)
-                })
-                .cloned()
-                .collect();
-
-            defs.extend(extra.iter().cloned());
-            Value::Array(defs)
-        }
-        ToolPolicy::Chat => Value::Array(vec![]),
-    }
-}
-
-pub(super) fn tool_definitions_chat_compat_for_policy(
-    policy: ToolPolicy,
-    extra: &[Value],
-) -> Value {
-    let base = tool_definitions_for_policy(policy, extra);
-    wrap_as_chat_compat_functions(&base)
-}
-
-fn wrap_as_chat_compat_functions(base: &Value) -> Value {
-    let converted = base
-        .as_array()
-        .map(|tools| {
-            tools
-                .iter()
-                .map(|tool| {
-                    json!({
-                        "type": "function",
-                        "function": {
-                            "name": tool.get("name").cloned().unwrap_or_else(|| json!("")),
-                            "description": tool.get("description").cloned().unwrap_or_else(|| json!("")),
-                            "parameters": tool
-                                .get("input_schema")
-                                .cloned()
-                                .unwrap_or_else(|| json!({ "type": "object" })),
-                        }
-                    })
-                })
-                .collect::<Vec<_>>()
+pub(super) fn wrap_as_chat_compat_functions(base: &[Value]) -> Value {
+    let converted: Vec<Value> = base
+        .iter()
+        .map(|tool| {
+            json!({
+                "type": "function",
+                "function": {
+                    "name": tool.get("name").cloned().unwrap_or_else(|| json!("")),
+                    "description": tool.get("description").cloned().unwrap_or_else(|| json!("")),
+                    "parameters": tool
+                        .get("input_schema")
+                        .cloned()
+                        .unwrap_or_else(|| json!({ "type": "object" })),
+                }
+            })
         })
-        .unwrap_or_default();
+        .collect();
     Value::Array(converted)
 }
 

@@ -237,11 +237,12 @@ Commands entered inside the interactive UI start with `/`.
   - `/mcp` and `/mcp list` show loaded servers, transports, and tool counts.
   - `/mcp show <server>` lists the server's fully qualified `mcp.<server>.<tool>` names.
   - If no servers are loaded, the transcript shows `[mcp] no MCP servers loaded`.
-- `/tools [desc]`
+- `/tools [desc|add <name>]`
   - Zero-pulse tool inventory.
   - Always shows built-in tools and retrieval/mutation guidance.
   - Includes loaded MCP tools under a dedicated `[tools:mcp]` section.
   - `/tools desc` adds one-line descriptions from the tool schemas.
+  - `/tools add git_diff` offers one more permitted tool when `tools` is `targeted`.
 - `/usage`
 - `/commands`
 - `/help`

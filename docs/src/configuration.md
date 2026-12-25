@@ -48,6 +48,7 @@ These keys are read by the current runtime from config files:
 | `max_project_instructions_tokens` | Project instructions token budget | `4096` |
 | `max_memory_tokens` | Notes token budget | `2048` |
 | `context_tokens` | Upper limit for the model's window, 2048 or more. A smaller window reported by the server applies | unset |
+| `tools` | `full`, or `targeted` for search, read and edit only. More can be named: `targeted,git_diff` | `full` |
 | `sandbox` | Command sandbox driver: `passthrough`, `macos-exec`, `container`, or `bubblewrap` | `passthrough` |
 | `sandbox_profile` | Sandbox profile path, container image name, or extra bubblewrap arguments | unset |
 | `sandbox_require` | Abort startup instead of falling back to passthrough when the sandbox probe fails | `false` |
@@ -467,6 +468,16 @@ Controls startup fallback when the selected sandbox probe fails.
 - Accepts `true`, `false`, `1`, or `0`.
 - When `false`, startup emits a warning and falls back to `passthrough`.
 - When `true`, startup aborts instead of running without containment.
+
+### `VEX_TOOLS`
+
+Which of the permitted tools each request offers. `full` offers all of them.
+`targeted` offers `search_files`, `read_file`, `edit_file` and `apply_patch`,
+and in read-only mode only the first two. That start is much shorter, which
+helps with a window of 4,096 tokens. Names after it add tools:
+`targeted,git_diff` also adds `git_output`, which reads on in a long result.
+A tool that is not offered is refused when the model names it anyway.
+`/tools add <name>` offers one more from the next request on.
 
 ### `VEX_CONTEXT_TOKENS`
 

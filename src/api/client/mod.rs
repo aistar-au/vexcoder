@@ -1,3 +1,4 @@
+use self::projection::{Projection, PromptHead};
 use self::protocol_discovery::discover_protocol;
 use super::attempt::Attempts;
 use super::logging::{debug_payload_enabled, emit_debug_payload};
@@ -5,7 +6,7 @@ use super::stream_ingress::open_signal_stream;
 use crate::config::Config;
 use crate::observability::REQUEST_ID_HEADER;
 use crate::runtime::backend::{
-    ModelBackend, ModelBackendKind, ModelProtocol, SignalStream, ToolCallMode, ToolPolicy,
+    ModelBackend, ModelBackendKind, ModelProtocol, SignalStream, ToolCallMode, ToolPolicy, ToolSet,
 };
 use crate::runtime::multiplex_prefix::{SharedPrefix, ToolDescriptor};
 use crate::runtime::token_budget::{ContextExceeded, LOCAL_WINDOW, ModelBudget, REMOTE_WINDOW};
@@ -25,6 +26,7 @@ use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use tracing::Instrument;
+use xxhash_rust::xxh3::xxh3_128;
 
 #[derive(Debug, Clone, Default)]
 pub struct ServerInfo {
@@ -293,6 +295,7 @@ pub struct ApiClient {
     model_protocol: ModelProtocol,
     tool_call_mode: ToolCallMode,
     tool_policy: ToolPolicy,
+    tool_set: Arc<RwLock<ToolSet>>,
     model_headers: reqwest::header::HeaderMap,
     temperature: f32,
     top_p: f32,
@@ -342,6 +345,7 @@ impl ApiClient {
                 .unwrap_or(config.model_protocol),
             tool_call_mode: config.tool_call_mode,
             tool_policy: config.tool_policy,
+            tool_set: Arc::new(RwLock::new(config.tools.clone())),
             model_headers: config.model_headers.clone(),
             temperature: config.model_profile.temperature,
             top_p: config.model_profile.top_p,
@@ -376,6 +380,7 @@ impl ApiClient {
             model_protocol: ModelProtocol::MessagesV1,
             tool_call_mode: ToolCallMode::Structured,
             tool_policy: ToolPolicy::Full,
+            tool_set: Arc::default(),
             model_headers: reqwest::header::HeaderMap::new(),
             temperature: 0.3,
             top_p: 1.0,
@@ -488,8 +493,7 @@ impl ApiClient {
     /// Local count of what every request carries besides the history.
     pub(crate) fn fixed_prompt_tokens(&self) -> usize {
         let tools = match self.supports_structured_tool_protocol() {
-            true => tool_definitions_for_policy(self.tool_policy, &self.extra_tool_definitions)
-                .to_string(),
+            true => Value::Array(self.selected_tools()).to_string(),
             false => String::new(),
         };
         token_count(&self.system_prompt()) + token_count(&tools)
@@ -548,6 +552,20 @@ impl ApiClient {
             .filter(|value| !value.is_empty());
     }
 
+    /// What every request begins with, for telling why a prompt is not the last one with more.
+    pub(crate) fn prompt_head(&self) -> PromptHead {
+        let tools = match self.supports_structured_tool_protocol() {
+            true => Value::Array(self.selected_tools()).to_string(),
+            false => String::new(),
+        };
+        PromptHead {
+            model: self.model_name(),
+            protocol: dialect(self.api_protocol()),
+            system: xxh3_128(self.system_prompt().as_bytes()),
+            tools: xxh3_128(tools.as_bytes()),
+        }
+    }
+
     pub(crate) fn shared_prefix_fingerprint(&self, workspace_context: &str) -> Option<String> {
         let workspace_context = workspace_context.trim();
         if workspace_context.is_empty() {
@@ -569,10 +587,8 @@ impl ApiClient {
             return Vec::new();
         }
 
-        tool_definitions_for_policy(self.tool_policy, &self.extra_tool_definitions)
-            .as_array()
-            .into_iter()
-            .flatten()
+        self.selected_tools()
+            .iter()
             .filter_map(|tool| {
                 let name = tool.get("name")?.as_str()?.to_string();
                 let schema = tool
@@ -602,7 +618,7 @@ impl ApiClient {
     }
 
     fn effective_system_prompt(&self) -> String {
-        let mut prompt = BASE_SYSTEM_PROMPT.to_string();
+        let mut prompt = selection::guidance(BASE_SYSTEM_PROMPT, &self.selected_tools());
 
         if let Some(supplementary) = self
             .supplementary_system_prompt
@@ -706,10 +722,7 @@ impl ApiClient {
                         .as_object_mut()
                         .expect("payload must be a JSON object");
                     payload_object.insert("tool_choice".to_string(), json!({ "type": "auto" }));
-                    payload_object.insert(
-                        "tools".to_string(),
-                        tool_definitions_for_policy(self.tool_policy, &self.extra_tool_definitions),
-                    );
+                    payload_object.insert("tools".to_string(), Value::Array(self.selected_tools()));
                 }
                 if !self.stop_sequences.is_empty() {
                     let payload_object = payload
@@ -744,10 +757,7 @@ impl ApiClient {
                     }
                     payload_object.insert(
                         "tools".to_string(),
-                        tool_definitions_chat_compat_for_policy(
-                            self.tool_policy,
-                            &self.extra_tool_definitions,
-                        ),
+                        wrap_as_chat_compat_functions(&self.selected_tools()),
                     );
                 }
                 if !self.stop_sequences.is_empty() {
@@ -769,6 +779,9 @@ impl ApiClient {
 
         if debug_payload_enabled() {
             emit_debug_payload(&request_url, &payload);
+        }
+        if cfg!(test) || debug_payload_enabled() {
+            attempts.prompt(Projection::of(dialect(api_protocol), &payload));
         }
 
         if self.tls_verification_disabled {
@@ -910,6 +923,13 @@ impl ApiClient {
             ApiProtocol::MessagesV1 => adapt_to_messages_v1_url(&self.api_url),
             ApiProtocol::ChatCompat => adapt_to_chat_compat_url(&self.api_url),
         }
+    }
+}
+
+fn dialect(protocol: ApiProtocol) -> &'static str {
+    match protocol {
+        ApiProtocol::MessagesV1 => "messages",
+        ApiProtocol::ChatCompat => "chat",
     }
 }
 
@@ -1337,12 +1357,14 @@ fn tool_input_to_json_string(value: &Value) -> String {
 
 pub mod protocol_discovery;
 
+pub(crate) mod projection;
+mod selection;
 mod tools;
+use tools::wrap_as_chat_compat_functions;
 pub(crate) use tools::{
     ToolKind, builtin_tool_schemas, builtin_tool_summaries, canonical_tool_name, is_readonly_tool,
     tool_capability, tool_kind,
 };
-use tools::{tool_definitions_chat_compat_for_policy, tool_definitions_for_policy};
 
 fn apply_local_chat_compat_stream_flags(payload_object: &mut serde_json::Map<String, Value>) {
     payload_object.insert("return_progress".to_string(), json!(true));

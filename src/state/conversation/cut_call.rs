@@ -1,9 +1,11 @@
 //! A call that the output limit cut never starts, so it has no result. The model is asked for it
 //! once more, with more room where the window has it.
 use super::ConversationManager;
+use super::prompt_log::RewriteCause;
 use crate::api::client::canonical_tool_name;
 use crate::runtime::RuntimeSignal;
 use crate::runtime::UiUpdate;
+use crate::runtime::token_count::token_count;
 use crate::state::ToolStatus;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use std::collections::HashMap;
@@ -113,10 +115,25 @@ impl ConversationManager {
         }
     }
 
-    /// The new limit is known only after the history was cut for it.
+    /// The new limit is known only after the request was admitted, so the longest text that it can
+    /// lead to is admitted.
+    pub(super) fn make_room_for_correction(&mut self, cut: &CutCall) {
+        let texts = [cut.correction(cut.limit * 2), cut.correction(cut.limit)];
+        let longest = texts.into_iter().max_by_key(|text| token_count(text));
+        self.set_correction(longest.unwrap_or_default());
+    }
+
     pub(super) fn ask_for_cut_call_again(&mut self, cut: &CutCall, new_limit: usize) {
-        if let Some(message) = self.api_messages.last_mut() {
-            message.content = Content::Text(cut.correction(new_limit));
-        }
+        self.set_correction(cut.correction(new_limit));
+    }
+
+    fn set_correction(&mut self, text: String) {
+        let last = self.api_messages.len().saturating_sub(1);
+        let all = last..self.api_messages.len();
+        self.rewrite_history(RewriteCause::BudgetPrune, all, |this| {
+            if let Some(message) = this.api_messages.last_mut() {
+                message.content = Content::Text(text);
+            }
+        });
     }
 }

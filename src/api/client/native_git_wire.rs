@@ -1,5 +1,6 @@
 #[test]
 fn native_git_wire() {
+    use super::selection::{tool_definitions_chat_compat_for_policy, tool_definitions_for_policy};
     use super::*;
     use serde_json::json;
     let mut dump = json!({});

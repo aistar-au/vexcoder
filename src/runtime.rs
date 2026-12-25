@@ -35,7 +35,9 @@ pub use approval::{
     ApprovalPolicy, ApprovalScope, Capability, FileApprovalPolicy, PolicyAction,
     load_policy_from_env,
 };
-pub use backend::{ModelBackend, ModelBackendKind, ModelProtocol, ToolCallMode, ToolPolicy};
+pub use backend::{
+    ModelBackend, ModelBackendKind, ModelProtocol, ToolCallMode, ToolPolicy, ToolSet,
+};
 pub use command::{
     CommandHandle, CommandRequest, CommandResult, CommandRunner, DefaultCommandRunner, OutputChunk,
     StreamKind,

@@ -2,6 +2,7 @@
 //! only when the prompt would not fit: an unchanged start of the prompt is read once.
 use super::ConversationManager;
 use super::history::message_contains_tool_result;
+use super::prompt_log::RewriteCause::BudgetPrune;
 use super::tools::tool_input_preview;
 use crate::api::client::is_readonly_tool;
 use crate::runtime::PulseError;
@@ -59,7 +60,9 @@ impl ConversationManager {
             question = self.cut_history(question, limit.saturating_sub(fixed));
             history = self.counted_history();
             if fixed + history > limit {
-                forget_earlier_requests(&mut self.api_messages[question]);
+                self.rewrite_history(BudgetPrune, question..question + 1, |this| {
+                    forget_earlier_requests(&mut this.api_messages[question]);
+                });
                 history = self.counted_history();
             }
             for chars in [1_200, 600, 300] {
@@ -69,9 +72,13 @@ impl ConversationManager {
                 self.shorten_new_results(question, chars);
                 history = self.counted_history();
             }
-            while fixed + history > limit && forget_oldest_entry(&mut self.api_messages[question]) {
-                history = self.counted_history();
-            }
+            self.rewrite_history(BudgetPrune, question..question + 1, |this| {
+                while fixed + history > limit
+                    && forget_oldest_entry(&mut this.api_messages[question])
+                {
+                    history = this.counted_history();
+                }
+            });
             let certain = budget.known || self.refused_prompt.is_some();
             if certain && fixed + history > limit {
                 let tokens = |counted| self.token_ratio.model_tokens(counted);
@@ -143,20 +150,29 @@ impl ConversationManager {
         entries.extend(removed_entries(&messages[..earlier]));
         entries.extend(removed_entries(&messages[first..finished]));
         entries.extend(removed_reads(&messages[first..finished]));
-        self.api_messages.drain(first..finished);
-        self.api_messages.drain(..earlier);
-        if finished > first || earlier > 0 {
-            self.results_left_the_prompt();
-        }
-        let question = question - earlier;
-        add_note(&mut self.api_messages[question], entries);
-        question
+        self.rewrite_history(BudgetPrune, 0..finished, |this| {
+            this.api_messages.drain(first..finished);
+            this.api_messages.drain(..earlier);
+            if finished > first || earlier > 0 {
+                this.results_left_the_prompt();
+            }
+            let question = question - earlier;
+            add_note(&mut this.api_messages[question], entries);
+            question
+        })
     }
 
     /// Results that the model has not read yet. Shortening them costs no reuse. The model may
     /// read the same part again and gets the content, not "no changes since the last read".
     /// That read still counts as a repeat, so it cannot go on for ever.
     pub(super) fn shorten_new_results(&mut self, question: usize, chars: usize) {
+        let new = question + 1..self.api_messages.len();
+        self.rewrite_history(BudgetPrune, new, |this| {
+            this.make_results_shorter(question, chars);
+        });
+    }
+
+    fn make_results_shorter(&mut self, question: usize, chars: usize) {
         self.read_file_history_cache = ReadFileRollupCache::default();
         let mut messages = std::mem::take(&mut self.api_messages);
         for message in messages.iter_mut().skip(question + 1) {
@@ -233,7 +249,7 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                 // What an earlier pulse has read does not matter any more.
                 let kept = note.lines().filter(|line| !line.ends_with(READ_REMOVED));
                 entries.extend(kept.map(str::to_string));
-                entries.push(format!("- asked: {}", first_line(asked)));
+                entries.push(format!("- asked: {}", first_line(request_in(asked))));
             }
             Content::Blocks(blocks) => {
                 for block in blocks {
@@ -294,6 +310,18 @@ fn removed_reads(messages: &[ApiMessage]) -> Vec<String> {
     reads.retain(|call| is_readonly_tool(tool_name(call)));
     let entry = |call: &String| format!("- {} {READ_REMOVED}", first_line(call));
     reads.iter().map(entry).collect()
+}
+
+/// A prompt that begins with the block about the workspace names the request at its end.
+fn request_in(asked: &str) -> &str {
+    let names = ["\nRequest:\n", "\nTask:\n"];
+    let found = names
+        .iter()
+        .filter_map(|name| Some(asked.rfind(name)? + name.len()));
+    match asked.starts_with("## Context\n") {
+        true => found.max().map_or(asked, |at| &asked[at..]),
+        false => asked,
+    }
 }
 
 fn tool_name(call: &str) -> &str {

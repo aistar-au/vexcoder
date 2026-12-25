@@ -102,12 +102,21 @@ impl TuiMode {
         }
     }
 
-    pub(crate) fn handle_tools_command(&mut self, args: &str) {
+    pub(crate) fn handle_tools_command(&mut self, args: &str, ctx: &RuntimeContext) {
         let include_descriptions = match args.trim() {
             "" => false,
             "desc" => true,
+            words if words.starts_with("add ") => {
+                let name = words["add ".len()..].trim();
+                let line = match ctx.admit_tool(name) {
+                    Ok(()) => format!("[tools] {name} is available from the next request on"),
+                    Err(reason) => format!("[tools] not added: {reason}"),
+                };
+                self.push_history_line(line);
+                return;
+            }
             _ => {
-                self.push_history_line("[tools] usage: /tools [desc]".to_string());
+                self.push_history_line("[tools] usage: /tools [desc|add <name>]".to_string());
                 return;
             }
         };

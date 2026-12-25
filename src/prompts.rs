@@ -170,7 +170,7 @@ mod tests {
             "/run [command]",
             "/test",
             "/context",
-            "/tools [desc]",
+            "/tools [desc|add <name>]",
             "/generate-tests [path] [--framework <name>]",
             "/commands",
             "/help",

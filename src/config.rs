@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::runtime::{ModelBackendKind, ModelProtocol, SandboxConfig, ToolCallMode, ToolPolicy};
+use crate::runtime::{
+    ModelBackendKind, ModelProtocol, SandboxConfig, ToolCallMode, ToolPolicy, ToolSet,
+};
 use crate::types::ModelProfile;
 use crate::util::is_local_endpoint_url;
 
@@ -285,6 +287,7 @@ pub struct Config {
     pub model_protocol: ModelProtocol,
     pub tool_call_mode: ToolCallMode,
     pub tool_policy: ToolPolicy,
+    pub tools: ToolSet,
     pub model_profile: ModelProfile,
 
     pub max_project_instructions_tokens: usize,
@@ -356,6 +359,7 @@ struct ConfigLayer {
     max_project_instructions_tokens: Option<usize>,
     max_memory_tokens: Option<usize>,
     context_tokens: Option<usize>,
+    tools: Option<String>,
     notes_path: Option<PathBuf>,
     api: Option<ApiConfigLayer>,
     hooks: Option<Vec<HookConfig>>,
@@ -436,6 +440,7 @@ impl Config {
             model_protocol: ModelProtocol::MessagesV1,
             tool_call_mode: ToolCallMode::Structured,
             tool_policy: ToolPolicy::Full,
+            tools: ToolSet::Full,
             model_profile: ModelProfile::default_for_backend(ModelBackendKind::LocalRuntime),
             max_project_instructions_tokens: 4096,
             max_memory_tokens: 2048,

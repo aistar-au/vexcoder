@@ -1,5 +1,6 @@
 //! A private record of the requests behind one answer, for the debug log and for tests. It holds
 //! counts and digests, no text and no secret. A request that is sent again is an attempt of its own.
+use super::client::projection::Projection;
 use super::logging::{debug_payload_enabled, emit_log_value};
 use crate::runtime::json_handoff::counters::Counters;
 use serde_json::{Value, json};
@@ -45,6 +46,8 @@ pub(crate) struct Attempts(Arc<Mutex<Record>>);
 struct Record {
     /// Of which task, pulse and round.
     place: Value,
+    earlier: Option<Arc<Projection>>,
+    prompt: Option<Arc<Projection>>,
     attempts: Vec<Attempt>,
 }
 
@@ -54,6 +57,18 @@ impl Record {
         let rows = self.attempts.iter().enumerate().map(|(at, attempt)| {
             let mut row = attempt.row();
             row["attempt"] = json!(at + 1);
+            if let Some(prompt) = &self.prompt {
+                row["projected_prompt_xxh3"] = json!(prompt.digest());
+                row["projected_prompt_bytes"] = json!(prompt.len());
+                // Only the server knows its tokens. Equal bytes do not prove equal tokens.
+                row["rendered_prompt"] = json!("unmeasured");
+            }
+            if let (Some(prompt), Some(earlier)) = (&self.prompt, &self.earlier) {
+                let common = prompt.common_with(earlier);
+                row["protected_bytes"] = json!(earlier.len());
+                row["common_bytes"] = json!(common.bytes);
+                row["first_change"] = json!(common.first_change);
+            }
             for (name, value) in place.into_iter().flatten() {
                 row[name] = value.clone();
             }
@@ -75,9 +90,32 @@ impl Drop for Record {
 }
 
 impl Attempts {
-    pub(crate) fn at(place: Value) -> Self {
-        let attempts = Vec::new();
-        Self(Arc::new(Mutex::new(Record { place, attempts })))
+    /// `earlier`: what was sent before in this conversation.
+    pub(crate) fn at(place: Value, earlier: Option<Arc<Projection>>) -> Self {
+        Self(Arc::new(Mutex::new(Record {
+            place,
+            earlier,
+            prompt: None,
+            attempts: Vec::new(),
+        })))
+    }
+
+    /// Adds to every row.
+    pub(crate) fn note(&self, name: &str, value: Value) {
+        self.with(|record| {
+            if !record.place.is_object() {
+                record.place = json!({});
+            }
+            record.place[name] = value;
+        });
+    }
+
+    pub(crate) fn prompt(&self, prompt: Projection) {
+        self.with(|record| record.prompt = Some(Arc::new(prompt)));
+    }
+
+    pub(crate) fn sent(&self) -> Option<Arc<Projection>> {
+        self.with(|record| record.prompt.clone())
     }
 
     pub(crate) fn begin(&self, attempt: Attempt) {

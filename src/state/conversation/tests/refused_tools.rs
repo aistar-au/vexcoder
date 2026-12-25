@@ -204,3 +204,31 @@ async fn plan_05_large_refused_arguments_are_told_once() -> Result<()> {
     }
     Ok(())
 }
+
+/// Nobody is asked about a tool that the request did not offer, and it does not run.
+#[tokio::test]
+async fn a_tool_that_was_not_offered_does_not_run() -> Result<()> {
+    use crate::runtime::backend::ToolSet;
+    for protocol in 0..2 {
+        let sent = vec![answer(protocol, &[WRITE]), ended(vec![], "end_turn")];
+        let client = ApiClient::new_mock(Arc::new(MockApiClient::new(sent)))
+            .with_tools(ToolSet::Targeted(Vec::new()));
+        let dir = TempDir::new()?;
+        let files = ToolOperator::new(dir.path().to_path_buf());
+        let mut manager = ConversationManager::new(client, files);
+        let (updates, mut seen) = mpsc::unbounded_channel();
+        manager
+            .send_message("Write it".into(), Some(&updates))
+            .await?;
+        let history = serde_json::to_string(&manager.api_messages)?;
+        assert!(
+            history.contains("not available here. Use read_file, "),
+            "{history}"
+        );
+        assert!(!dir.path().join("a.txt").exists());
+        while let Ok(update) = seen.try_recv() {
+            assert!(!matches!(update, UiUpdate::ToolApprovalRequest(_)));
+        }
+    }
+    Ok(())
+}

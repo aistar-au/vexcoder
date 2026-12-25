@@ -188,10 +188,8 @@ impl ContextAssembler {
     }
 
     pub fn render(&self, ctx: &AssembledContext) -> String {
-        let mut out = String::new();
-        out.push_str("## Context\n");
-
-        self.render_file_rollups(ctx, &mut out);
+        // First what stays the same while the files do. The state of Git changes more often.
+        let mut out = self.render_shared_prefix(ctx);
 
         out.push_str("\n### Git status\n");
         match &ctx.git_status_summary {
@@ -219,19 +217,14 @@ impl ContextAssembler {
             _ => out.push_str("[context: unavailable]\n"),
         }
 
-        if !ctx.related_paths.is_empty() {
-            out.push_str("\n### Related paths\n");
-            for path in &ctx.related_paths {
-                out.push_str(&format!("- {}\n", path.display()));
-            }
-        }
-
         out
     }
 
+    /// The block about the workspace. The prompt begins with these bytes, and the identity of the
+    /// shared prefix is made of the same ones.
     pub fn render_shared_prefix(&self, ctx: &AssembledContext) -> String {
         let mut out = String::new();
-        out.push_str("## Shared context prefix\n");
+        out.push_str("## Context\n");
 
         self.render_file_rollups(ctx, &mut out);
 
@@ -391,7 +384,7 @@ mod tests {
 
         let rendered = assembler.render_shared_prefix(&ctx);
 
-        assert!(rendered.contains("## Shared context prefix"));
+        assert!(rendered.starts_with("## Context\n"));
         assert!(rendered.contains("src/lib.rs"));
         assert!(rendered.contains("src/runtime/context.rs"));
         assert!(
@@ -402,6 +395,40 @@ mod tests {
             !rendered.contains("### Recent diff"),
             "shared prefix must exclude mutable git diff data"
         );
+
+        // The prompt of every command begins with the same block, whatever Git says.
+        let calm = AssembledContext {
+            git_status_summary: None,
+            recent_diff: None,
+            ..ctx.clone()
+        };
+        use crate::prompts::*;
+        for context in [assembler.render(&ctx), assembler.render(&calm)] {
+            for prompt in [
+                render_edit_prompt("do it", &context),
+                render_explain_prompt("do it", &context),
+                render_plan_prompt("do it", &context, "here"),
+                render_generate_tests_prompt("do it", &context, "cargo-test"),
+                render_review_prompt("do it", "", &context),
+                render_pr_summary_prompt("do it", "", &context),
+            ] {
+                assert!(prompt.starts_with(&rendered), "{prompt}");
+                assert_eq!(prompt.matches("pub fn run()").count(), 1);
+                assert!(
+                    prompt
+                        .trim_end()
+                        .ends_with(if prompt.contains("\nScope:\n") {
+                            "here"
+                        } else {
+                            "do it"
+                        })
+                );
+            }
+        }
+        // Another excerpt is another block.
+        let mut other = ctx.clone();
+        other.file_rollups[0].content = Some("pub fn ran() {}\n".into());
+        assert_ne!(assembler.render_shared_prefix(&other), rendered);
     }
 
     #[tokio::test]

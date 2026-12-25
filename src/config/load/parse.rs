@@ -1,8 +1,9 @@
 use anyhow::Result;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 
+use crate::api::client::tool_capability;
 use crate::config::ApiTransport;
-use crate::runtime::{ModelBackendKind, ModelProtocol, SandboxKind, ToolCallMode};
+use crate::runtime::{ModelBackendKind, ModelProtocol, SandboxKind, ToolCallMode, ToolSet};
 
 pub(crate) fn parse_model_backend(value: String) -> Option<ModelBackendKind> {
     match value.trim().to_ascii_lowercase().as_str() {
@@ -24,6 +25,22 @@ pub(crate) fn parse_tool_call_mode(value: String) -> Option<ToolCallMode> {
     match value.trim().to_ascii_lowercase().as_str() {
         "structured" => Some(ToolCallMode::Structured),
         _ => None,
+    }
+}
+
+/// `full`, or `targeted` with the names of more built-in tools: `targeted,git_diff`.
+pub(crate) fn parse_tool_set(value: &str) -> anyhow::Result<ToolSet> {
+    let mut words = value.split(',').map(str::trim);
+    let (first, more) = (words.next(), words.collect::<Vec<_>>());
+    let unknown = |name: &&&str| tool_capability(name).is_none();
+    match (first, more.iter().find(unknown)) {
+        (Some("full"), None) if more.is_empty() => Ok(ToolSet::Full),
+        (Some("targeted"), None) => Ok(ToolSet::Targeted(
+            more.iter().map(ToString::to_string).collect(),
+        )),
+        _ => anyhow::bail!(
+            "Invalid tools (VEX_TOOLS) '{value}': expected full, or targeted with names of tools, as in targeted,git_diff"
+        ),
     }
 }
 
@@ -72,4 +89,28 @@ pub(crate) fn parse_model_headers_json() -> Result<HeaderMap> {
         headers.insert(name, value);
     }
     Ok(headers)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tool_set_is_read_or_refused_and_never_guessed() {
+        let targeted =
+            |more: &[&str]| ToolSet::Targeted(more.iter().map(|name| name.to_string()).collect());
+        assert_eq!(parse_tool_set("full").unwrap(), ToolSet::Full);
+        assert_eq!(parse_tool_set("targeted").unwrap(), targeted(&[]));
+        let more = parse_tool_set("targeted, git_diff,codebase_search").unwrap();
+        assert_eq!(more, targeted(&["git_diff", "codebase_search"]));
+        for wrong in [
+            "",
+            "small",
+            "full,git_diff",
+            "targeted,git_dif",
+            "targeted,",
+        ] {
+            assert!(parse_tool_set(wrong).is_err(), "{wrong}");
+        }
+    }
 }

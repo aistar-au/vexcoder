@@ -23,6 +23,7 @@ pub(super) fn apply_over(base: ConfigLayer, over: ConfigLayer) -> ConfigLayer {
             .max_project_instructions_tokens
             .or(base.max_project_instructions_tokens),
         max_memory_tokens: over.max_memory_tokens.or(base.max_memory_tokens),
+        tools: over.tools.or(base.tools),
         context_tokens: over.context_tokens.or(base.context_tokens),
         notes_path: over.notes_path.or(base.notes_path),
         api: apply_api_over(base.api, over.api),

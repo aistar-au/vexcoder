@@ -1,4 +1,3 @@
-use reqwest::header::HeaderMap;
 use vexcoder::batch_mode::{AutoApproveScope, BatchRunOpts, OutputFormat, build_batch_runtime};
 use vexcoder::config::Config;
 use vexcoder::runtime::{ModelBackendKind, ModelProtocol, ToolCallMode, ToolPolicy};
@@ -51,21 +50,7 @@ fn make_local_config(temp: &std::path::Path) -> Config {
         max_project_instructions_tokens: 4096,
         max_memory_tokens: 2048,
         context_tokens: None,
-        sandbox: vexcoder::runtime::SandboxConfig::default(),
-        model_headers: HeaderMap::new(),
-        mcp_servers: Vec::new(),
-        http_hooks: Vec::new(),
-        compaction: vexcoder::config::CompactionConfig::default(),
-        undo: vexcoder::config::UndoConfig::default(),
-        search: vexcoder::config::SearchConfig::default(),
-        notes_path: None,
-        api: vexcoder::config::ApiConfig::default(),
-        hooks: Vec::new(),
-        auto_memory: vexcoder::config::AutoMemoryConfig::default(),
-        api_client: vexcoder::config::ApiClientConfig::default(),
-        force: false,
-        bypass_policy: false,
-        expand_context: false,
+        ..Config::default_for_tui()
     }
 }
 

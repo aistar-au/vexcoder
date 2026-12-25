@@ -1,14 +1,14 @@
 use super::history::max_read_chars;
 use super::{ConversationManager, PulseToolPolicy, ToolApprovalRequest};
-use crate::api::client::{canonical_tool_name, is_readonly_tool};
+use crate::api::client::canonical_tool_name;
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::UiUpdate;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::{
     CommandRequest, CommandRunner, ConfiguredSandbox, DefaultCommandRunner, SandboxDriver,
-    ToolPolicy, format_command_session_cancelled, format_command_session_exit,
-    format_command_session_output, format_command_session_started,
+    format_command_session_cancelled, format_command_session_exit, format_command_session_output,
+    format_command_session_started,
 };
 use crate::tool_evidence::{Evidence, Outcome, Source};
 use crate::tools::ToolOperator;
@@ -94,15 +94,8 @@ impl ConversationManager {
     ) -> Result<String> {
         let name = canonical_tool_name(name);
 
-        let policy = self.client.tool_policy();
-        match policy {
-            ToolPolicy::Chat => {
-                bail!("tool use is disabled in chat mode");
-            }
-            ToolPolicy::Plan if !is_readonly_tool(name) => {
-                bail!("tool '{}' is not available in plan (read-only) mode", name);
-            }
-            _ => {}
+        if let Some(reason) = self.client.refused_tool(name) {
+            bail!("{reason}");
         }
 
         let tool_name = name.to_string();

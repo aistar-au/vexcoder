@@ -58,6 +58,7 @@ impl ConversationManager {
         let original_user_input = content.clone();
         self.ensure_task_doc();
         self.begin_turn_doc(content.clone(), turn_tool_policy);
+        self.workspace_block(shared_prefix_context.as_deref());
         let cache_hint = self.shared_prefix_cache_hint(shared_prefix_context.as_deref());
         self.push_user_message(content, cache_hint);
         if let Some(response) = builtin_supported_git_tools_response(&original_user_input) {
@@ -132,16 +133,22 @@ impl ConversationManager {
                 }
             }
 
-            let attempts = Attempts::at(json!({
-                "task": self.task_doc.as_ref().map(|doc| doc.info.id.clone()),
-                "pulse": self.task_doc.as_ref().map(|doc| doc.completed_turns.len() + 1),
-                "round": rounds,
-                "context_tokens": self.client.budget().window,
-            }));
+            let attempts = Attempts::at(
+                json!({
+                    "task": self.task_doc.as_ref().map(|doc| doc.info.id.clone()),
+                    "pulse": self.task_doc.as_ref().map(|doc| doc.completed_turns.len() + 1),
+                    "round": rounds,
+                    "context_tokens": self.client.budget().window,
+                }),
+                self.last_prompt.take(),
+            );
             let retry = cut_call.as_ref().filter(|cut| cut.round + 1 == rounds);
             let wanted_output = cut_call.as_ref().map_or(0, CutCall::wanted_output);
             let (mut stream, counted_prompt, reply_limit) = loop {
-                let admitted = match self.admit_request(turn_user_anchor_index, wanted_output) {
+                if let Some(cut) = retry {
+                    self.make_room_for_correction(cut);
+                }
+                let mut admitted = match self.admit_request(turn_user_anchor_index, wanted_output) {
                     Ok(admitted) => admitted,
                     Err(error) => {
                         return Err(self.fail(error, turn_tokens));
@@ -159,12 +166,21 @@ impl ConversationManager {
                 let reply_limit = self.client.reply_limit(admitted.prompt, wanted_output);
                 if let Some(cut) = retry {
                     self.ask_for_cut_call_again(cut, reply_limit);
+                    // The text is another one than was admitted, and never a longer one.
+                    let counted = self.client.fixed_prompt_tokens() + self.counted_history();
+                    debug_assert!(counted <= admitted.counted);
+                    admitted.counted = counted;
                 }
+                let rewrites = self.rewrites_before_sending();
+                attempts.note("rewrites", json!(rewrites));
                 let request =
                     self.client
                         .create_stream_limited(&self.api_messages, reply_limit, &attempts);
                 match request.await {
-                    Ok(stream) => break (stream, admitted.counted, reply_limit),
+                    Ok(stream) => {
+                        self.last_prompt = attempts.sent();
+                        break (stream, admitted.counted, reply_limit);
+                    }
                     Err(error) if crate::api::client::is_context_refusal(&error) => {
                         self.learn_from_refusal(&error, admitted.counted);
                     }
@@ -439,6 +455,8 @@ impl ConversationManager {
                         // Only the call without its text goes back to the provider.
                         *input = serde_json::json!({});
                         Some(broken_arguments(name))
+                    } else if let Some(reason) = self.client.refused_tool(name) {
+                        Some(format!("{name} did not run: {reason}"))
                     } else {
                         let checked = check_arguments(
                             name,

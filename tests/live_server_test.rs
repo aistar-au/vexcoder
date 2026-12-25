@@ -146,6 +146,7 @@ fn make_config(
         max_project_instructions_tokens: 0,
         max_memory_tokens: 0,
         context_tokens: None,
+        tools: Default::default(),
         sandbox: vexcoder::runtime::SandboxConfig::default(),
         model_headers: HeaderMap::new(),
         mcp_servers: Vec::new(),
