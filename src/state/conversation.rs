@@ -1,4 +1,6 @@
 mod admission;
+mod admit;
+mod comparisons;
 mod core;
 mod cut_call;
 mod excerpt;

@@ -154,11 +154,6 @@ keyring = { version = "3", features = [
 ] }
 launchdarkly-sdk-transport = { version = "0.1", default-features = false }
 grep-matcher = "0.1"
-grep-regex = "0.1"
-grep-searcher = "0.1"
-memmap2 = "0.9"
-bstr = "1"
-rayon = "1"
 tree-sitter-python = "0.25"
 tree-sitter-typescript = "0.23.2"
 tree-sitter-javascript = "0.25"
@@ -388,12 +383,6 @@ keyring.workspace = true
 launchdarkly-sdk-transport.workspace = true
 
 grep-matcher.workspace = true
-grep-regex.workspace = true
-grep-searcher.workspace = true
-memmap2.workspace = true
-bstr.workspace = true
-
-rayon.workspace = true
 
 tree-sitter-python.workspace = true
 tree-sitter-typescript.workspace = true

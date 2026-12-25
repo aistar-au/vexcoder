@@ -136,6 +136,7 @@ pub(crate) fn call_tool_routing_with_config(
             let query = required_tool_string(input, name, "query")?;
             tool_operator.search_files(query, input["path"].as_str(), get_usize("max_results", 30))
         }
+        "compare_records" => bail!("compare_records needs a conversation that has read its inputs"),
         "git_output" => bail!("git_output needs a conversation with a saved Git result"),
         "git_status" => tool_operator.git_status(
             get_bool("short", true),
@@ -166,22 +167,7 @@ pub(crate) fn call_tool_routing_with_config(
         "search_content" => {
             let query = required_tool_string(input, name, "query")?;
             let path_glob = input.get("path_glob").and_then(|v| v.as_str());
-            let matches = tool_operator.search_content(query, path_glob)?;
-            if matches.is_empty() {
-                return tool_operator.no_content(query, path_glob);
-            }
-            Ok(matches
-                .iter()
-                .map(|m| {
-                    format!(
-                        "{}:{}: {}",
-                        tool_operator.to_workspace_relative_display(&m.file),
-                        m.line_number,
-                        m.line_text
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n"))
+            tool_operator.search_content_text(query, path_glob)
         }
         "find_files" => {
             let name_glob = required_tool_string(input, name, "name_glob")?;

@@ -6,6 +6,8 @@ use super::tools::{canonical_tool_name, is_readonly_tool, tool_definitions};
 use crate::runtime::backend::{ToolPolicy, ToolSet};
 use serde_json::Value;
 
+/// Not in the full set, whose requests stay the ones of the earlier measurements.
+const ON_REQUEST: [&str; 1] = ["compare_records"];
 /// Enough to find a place, to read it and to change it.
 const TARGETED: [&str; 4] = ["read_file", "apply_patch", "edit_file", "search_files"];
 
@@ -18,8 +20,12 @@ fn permitted(policy: ToolPolicy, name: &str) -> bool {
 }
 
 fn needed(set: &ToolSet, name: &str) -> bool {
-    let ToolSet::Targeted(more) = set else {
-        return true;
+    let more = match set {
+        ToolSet::Full => return !ON_REQUEST.contains(&name),
+        ToolSet::FullWith(more) => {
+            return !ON_REQUEST.contains(&name) || more.iter().any(|one| one == name);
+        }
+        ToolSet::Targeted(more) => more,
     };
     let named = |name: &str| more.iter().any(|one| one == name);
     // A long Git result ends with a cursor. Without this tool nobody could use it.
@@ -64,13 +70,9 @@ impl ApiClient {
     }
 
     fn registered(&self, name: &str) -> bool {
-        let mut all = select(
-            ToolPolicy::Full,
-            &ToolSet::Full,
-            &self.extra_tool_definitions,
-        )
-        .into_iter();
-        all.any(|tool| name_of(&tool) == name)
+        let all = tool_definitions().as_array().into_iter().flatten();
+        let mut all = all.chain(&self.extra_tool_definitions);
+        all.any(|tool| name_of(tool) == name)
     }
 
     /// Why a registered tool may not run now. A name that nobody registered is for dispatch.
@@ -95,7 +97,7 @@ impl ApiClient {
         })
     }
 
-    /// Adds one tool to a targeted set. Only the user does this, and it cannot go around the
+    /// Adds one tool to the set. Only the user does this, and it cannot go around the
     /// policy. The next request has other tools, so its budget is counted anew.
     pub(crate) fn admit_tool(&self, name: &str) -> Result<(), String> {
         if !self.registered(name) {
@@ -108,8 +110,9 @@ impl ApiClient {
         if needed(&set, name) {
             return Err(format!("'{name}' is already available"));
         }
-        if let ToolSet::Targeted(more) = &mut *set {
-            more.push(name.into());
+        match &mut *set {
+            ToolSet::Targeted(more) | ToolSet::FullWith(more) => more.push(name.into()),
+            ToolSet::Full => *set = ToolSet::FullWith(vec![name.into()]),
         }
         tracing::info!(target: "vex::prompt", tool = name, "the user admitted a tool");
         Ok(())

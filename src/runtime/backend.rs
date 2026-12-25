@@ -36,8 +36,11 @@ pub enum ToolPolicy {
 /// Which of the permitted tools a request offers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ToolSet {
+    /// All but those that a task has to ask for.
     #[default]
     Full,
+    /// These too.
+    FullWith(Vec<String>),
     /// Search, read and edit, with the named tools beside them.
     Targeted(Vec<String>),
 }

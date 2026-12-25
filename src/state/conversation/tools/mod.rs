@@ -1,7 +1,9 @@
+use super::admit::Admitted;
+use super::comparisons::{COMPARE, Compared, Input};
 use super::core::Produced;
 use super::history::resolve_history_limits;
 use super::{ConversationManager, PulseToolPolicy, ToolApprovalRequest};
-use crate::api::client::canonical_tool_name;
+use crate::api::client::{canonical_tool_name, is_readonly_tool};
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::UiUpdate;
@@ -12,16 +14,18 @@ use crate::runtime::{
     format_command_session_started,
 };
 use crate::tool_evidence::{Evidence, Outcome, Source};
-use crate::tools::ToolOperator;
 use crate::tools::embed::EmbeddingConfig;
+use crate::tools::memory::Room;
+use crate::tools::records::{self, Comparison, Side};
 use crate::tools::search;
 use crate::tools::semantic;
+use crate::tools::{FilePage, ToolOperator};
 use anyhow::{Context, Result, bail};
 use reqwest;
+use std::sync::Arc;
 #[cfg(test)]
 use std::sync::LazyLock;
 #[cfg(all(test, not(windows)))]
-#[cfg(test)]
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -84,6 +88,7 @@ impl ConversationManager {
     ) -> Result<String> {
         self.execute(
             &mut Produced::default(),
+            self.admit(name, tool_timeout).await?,
             name,
             input,
             tool_timeout,
@@ -95,6 +100,7 @@ impl ConversationManager {
     pub(super) async fn execute(
         &self,
         produced: &mut Produced,
+        admitted: Option<Admitted>,
         name: &str,
         input: &serde_json::Value,
         tool_timeout: Duration,
@@ -119,6 +125,13 @@ impl ConversationManager {
             place = Some((path, start));
         }
         let input = named.as_ref().unwrap_or(input);
+        let mut inputs = None;
+        if name == COMPARE {
+            match input["cursor"].is_null() {
+                true => inputs = Some(self.inputs_of_comparison(input)?),
+                false => produced.compared = Some(self.next_of_comparison(input)?),
+            }
+        }
 
         let tool_name = name.to_string();
         self.run_hooks(HookTrigger::PreTool, &tool_name, input, stream_delta_tx)
@@ -126,6 +139,7 @@ impl ConversationManager {
         self.run_http_hooks(HookTrigger::PreTool, &tool_name, input, tool_timeout)
             .await?;
 
+        let turn;
         let tool_result = if name == "run_command" {
             execute_run_command_tool(
                 &self.tool_operator,
@@ -135,6 +149,8 @@ impl ConversationManager {
                 stream_delta_tx,
             )
             .await
+        } else if produced.compared.is_some() {
+            Ok(String::new())
         } else if name == "git_output" {
             self.saved_git_output(input)
         } else if name == "codebase_search" {
@@ -148,29 +164,52 @@ impl ConversationManager {
         } else {
             let task_name = tool_name.clone();
             let task_input = input.clone();
-            let task_executor = self.tool_operator.clone();
             let task_search_config = self.search_config.clone();
             let limits = resolve_history_limits(self.client.is_local_endpoint());
             let most = limits.max_tool_result_history_chars;
             // A read that nobody waits for any more stops at its next piece.
             let stop = self.cancel.child_token();
             let _stop_with_the_call = stop.clone().drop_guard();
+            let task_executor = self.tool_operator.until(move || stop.is_cancelled());
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
-            let running = self.file_tools.read().await;
+            // The worker and the call both hold the turn. So a cancel, and a call that changes
+            // something, wait for a worker that nobody listens to any more, and a cancel also
+            // waits until the result of a worker that ended has arrived here.
+            turn = self.alone_or_with_readers(name, tool_timeout).await?;
+            let running = Arc::clone(&turn);
             let mut task = tokio::task::spawn_blocking(move || {
+                let _running = running;
+                let mut admitted = admitted;
+                let mut kept = |bytes: usize| {
+                    let room = admitted.take().map(|admitted| admitted.room);
+                    room.map(|mut room| {
+                        room.follow(bytes);
+                        room
+                    })
+                };
                 #[cfg(test)]
                 if let Some(result) = mocked_read(task_mock_responses, &task_name, &task_input) {
-                    return Ok((result?, None));
+                    return Ok(Done {
+                        text: result?,
+                        ..Done::default()
+                    });
                 }
                 if let Some((path, start)) = place {
-                    let go_on = || match stop.is_cancelled() {
-                        true => bail!("the read was stopped"),
-                        false => Ok(()),
-                    };
-                    let page = task_executor.read_page(&path, &start, most, &go_on)?;
-                    return Ok((String::new(), Some(Box::new(page))));
+                    let page = task_executor.read_page(&path, &start, most)?;
+                    return Ok(Done {
+                        page: Some(Box::new(page)),
+                        ..Done::default()
+                    });
+                }
+                if let Some(inputs) = &inputs {
+                    let key = task_input["key"].as_str().unwrap_or_default();
+                    let found = compare(&task_executor, inputs, key)?;
+                    return Ok(Done {
+                        compared: Some(Compared::New(Box::new(found))),
+                        ..Done::default()
+                    });
                 }
                 let result = call_tool_routing_with_config(
                     &task_executor,
@@ -178,7 +217,14 @@ impl ConversationManager {
                     &task_input,
                     &task_search_config,
                 );
-                result.map(|text| (text, None))
+                result.map(|text| {
+                    let room = kept(text.capacity());
+                    Done {
+                        text,
+                        room,
+                        ..Done::default()
+                    }
+                })
             });
 
             let waiting = task.abort_handle();
@@ -193,15 +239,18 @@ impl ConversationManager {
                     ended.await
                 }
             };
-            drop(running);
             match ended {
                 Ok(join_result) => match join_result {
-                    Ok(result) => result.map(|(text, page)| {
-                        let shown = page.as_ref().map(|page| page.text());
-                        produced.page = page;
-                        shown.unwrap_or(text)
+                    Ok(result) => result.map(|done| {
+                        produced.room = done.room;
+                        produced.compared = done.compared;
+                        let shown = done.page.as_ref().map(|page| page.text());
+                        produced.page = done.page;
+                        shown.unwrap_or(done.text)
                     }),
                     Err(join_error) if join_error.is_cancelled() => {
+                        // It never ran, and the cancel waits for the turn.
+                        drop(turn);
                         self.unless_cancelled().await;
                         bail!("Tool execution task failed for {tool_name}: {join_error}")
                     }
@@ -228,6 +277,29 @@ impl ConversationManager {
         }
 
         tool_result
+    }
+
+    /// Calls that read may run together. One that changes something runs alone.
+    async fn alone_or_with_readers(&self, name: &str, most: Duration) -> Result<Turn> {
+        let files = Arc::clone(&self.file_tools);
+        let turn = async {
+            let turn: Turn = match is_readonly_tool(name) {
+                true => Arc::new(files.read_owned().await),
+                false => Arc::new(files.write_owned().await),
+            };
+            turn
+        };
+        tokio::select! {
+            biased;
+            turn = tokio::time::timeout(most, turn) => turn.map_err(|_| anyhow::anyhow!(
+                "{name} did not start: for {}s an earlier call had not ended",
+                most.as_secs()
+            )),
+            _ = self.cancel.cancelled() => {
+                self.unless_cancelled().await;
+                bail!("{name} did not start: the pulse was cancelled")
+            }
+        }
     }
 
     async fn run_hooks(
@@ -388,6 +460,44 @@ impl ConversationManager {
 
         Ok(())
     }
+}
+
+/// A place among the calls that read, or the only one. It ends with its last holder.
+type Turn = Arc<dyn Send + Sync>;
+
+/// What a worker gives back.
+#[derive(Default)]
+struct Done {
+    text: String,
+    page: Option<Box<FilePage>>,
+    compared: Option<Compared>,
+    room: Option<Room>,
+}
+
+/// Reads both inputs as they were when the task got them.
+fn compare(files: &ToolOperator, inputs: &[Input; 2], key: &str) -> Result<Comparison> {
+    let read = |input: &Input| match input {
+        Input::File { path, version } => files.text_as_read(path, version),
+        Input::Saved { text, .. } => Ok((text.clone(), files.memory().take(text.len())?)),
+    };
+    let name = |input: &Input| match input {
+        Input::File { path: name, .. } | Input::Saved { name, .. } => name.clone(),
+    };
+    let (left, right) = (read(&inputs[0])?, read(&inputs[1])?);
+    let (old, new) = (name(&inputs[0]), name(&inputs[1]));
+    records::compare(
+        &Side {
+            name: &old,
+            text: &left.0,
+        },
+        &Side {
+            name: &new,
+            text: &right.0,
+        },
+        key,
+        files.memory(),
+        &|| files.go_on(),
+    )
 }
 
 async fn execute_codebase_search_tool(

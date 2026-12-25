@@ -1,6 +1,7 @@
 //! `apply_patch`: a unified diff for one file. A model copies the lines well and counts them badly,
 //! so the text of a hunk finds its place and the numbers in `@@` are not used.
 use anyhow::{Result, bail};
+use std::borrow::Cow;
 
 use super::edit::{named, nearest};
 
@@ -37,7 +38,7 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
     let end = if crlf { "\r\n" } else { "\n" };
     let had_end = old.last().is_none_or(|line| line.ends_with('\n'));
 
-    let mut new: Vec<String> = Vec::new();
+    let mut new: Vec<Cow<'_, str>> = Vec::with_capacity(old.len());
     let mut done = Patched {
         text: String::new(),
         at: Vec::new(),
@@ -84,14 +85,14 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
                 }
             }
         };
-        new.extend(old[next..at].iter().map(|line| line.to_string()));
+        new.extend(old[next..at].iter().map(|line| Cow::from(*line)));
         next = at;
         let mut first = None;
         for (kind, line) in &hunk.lines {
             match kind {
                 // The line of the file, with the end that it has there.
-                Kind::Same => new.push(old[next].to_string()),
-                Kind::In => new.push(format!("{line}{end}")),
+                Kind::Same => new.push(old[next].into()),
+                Kind::In => new.push(format!("{line}{end}").into()),
                 Kind::Out => {}
             }
             if *kind != Kind::Same {
@@ -111,7 +112,9 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
                         .is_some_and(|(kind, _)| *kind == Kind::Same));
         }
     }
-    new.extend(old[next..].iter().map(|line| line.to_string()));
+    new.extend(old[next..].iter().map(|line| Cow::from(*line)));
+    done.text
+        .reserve_exact(new.iter().map(|line| line.len() + 2).sum());
 
     let last = new.len().saturating_sub(1);
     for (index, line) in new.iter().enumerate() {

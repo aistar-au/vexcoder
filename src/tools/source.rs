@@ -1,4 +1,5 @@
 //! Reads files in pieces of a fixed size. A file is never taken into memory because it is long.
+use super::memory::{Memory, Room};
 use anyhow::{Context, Result, bail};
 use std::fs::{File, Metadata};
 use std::io::Read;
@@ -13,16 +14,34 @@ const SMALL: usize = 64 * 1024;
 const ATTEMPTS: usize = 3;
 
 /// What a file had in it. Length and time of a file do not tell that it is the same.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub(crate) enum Version {
-    Bytes(Arc<[u8]>),
+    Bytes(Arc<Kept>),
     Digest { len: u64, digest: u128 },
 }
+
+/// All bytes of a small file. The room is given back with the last copy.
+pub(crate) struct Kept {
+    bytes: Box<[u8]>,
+    _room: Room,
+}
+
+impl PartialEq for Version {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Bytes(one), Self::Bytes(other)) => one.bytes == other.bytes,
+            // One of them was made when there was no room for the bytes.
+            _ => self.digest() == other.digest(),
+        }
+    }
+}
+
+impl Eq for Version {}
 
 impl std::fmt::Debug for Version {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Bytes(bytes) => write!(out, "Bytes({})", bytes.len()),
+            Self::Bytes(kept) => write!(out, "Bytes({})", kept.bytes.len()),
             Self::Digest { len, digest } => write!(out, "Digest({len}, {digest:032x})"),
         }
     }
@@ -30,14 +49,14 @@ impl std::fmt::Debug for Version {
 
 impl Version {
     /// `go_on` is asked before every piece.
-    pub(crate) fn of(path: &Path, go_on: &dyn Fn() -> Result<()>) -> Result<Self> {
+    pub(crate) fn of(path: &Path, memory: &Memory, go_on: &dyn Fn() -> Result<()>) -> Result<Self> {
         stable(path, |file| {
             let mut version = Versioner::default();
             let mut piece = vec![0; PIECE];
             loop {
                 go_on()?;
                 match file.read(&mut piece)? {
-                    0 => return Ok(std::mem::take(&mut version).finish()),
+                    0 => return Ok(std::mem::take(&mut version).finish(memory)),
                     count => version.update(&piece[..count]),
                 }
             }
@@ -45,19 +64,22 @@ impl Version {
     }
 
     /// Of a text that is in memory.
-    pub(crate) fn of_bytes(bytes: &[u8]) -> Self {
+    pub(crate) fn of_bytes(bytes: &[u8], memory: &Memory) -> Self {
         let mut version = Versioner::default();
         version.update(bytes);
-        version.finish()
+        version.finish(memory)
     }
 
     /// A short name for the model. It proves nothing.
     pub(crate) fn name(&self) -> String {
-        let digest = match self {
-            Self::Bytes(bytes) => xxh3_128(bytes),
-            Self::Digest { digest, .. } => *digest,
-        };
-        format!("{:08x}", digest as u32)
+        format!("{:08x}", self.digest().1 as u32)
+    }
+
+    fn digest(&self) -> (u64, u128) {
+        match self {
+            Self::Bytes(kept) => (kept.bytes.len() as u64, xxh3_128(&kept.bytes)),
+            Self::Digest { len, digest } => (*len, *digest),
+        }
     }
 }
 
@@ -85,14 +107,20 @@ impl Versioner {
         }
     }
 
-    pub(crate) fn finish(self) -> Version {
-        match self.long {
-            None => Version::Bytes(self.small.into()),
-            Some(digest) => Version::Digest {
-                len: self.len,
-                digest: digest.digest128(),
+    /// The bytes are kept when there is room for them.
+    pub(crate) fn finish(self, memory: &Memory) -> Version {
+        let len = self.len;
+        let digest = match self.long {
+            Some(digest) => digest.digest128(),
+            None => match memory.take(self.small.len()) {
+                Ok(room) => {
+                    let bytes = self.small.into();
+                    return Version::Bytes(Arc::new(Kept { bytes, _room: room }));
+                }
+                Err(_) => xxh3_128(&self.small),
             },
-        }
+        };
+        Version::Digest { len, digest }
     }
 }
 
@@ -117,6 +145,11 @@ pub(crate) fn head(path: &Path, most: usize) -> Result<Head> {
 /// enough to leave length and time as they were in between.
 pub(crate) fn stable<T>(path: &Path, read: impl Fn(&mut File) -> Result<T>) -> Result<T> {
     for _ in 0..ATTEMPTS {
+        // Opening a pipe would wait for somebody who writes.
+        let named = std::fs::metadata(path).context("Failed to read file")?;
+        if !named.is_file() {
+            bail!("Failed to read file: it is no regular file");
+        }
         let mut file = File::open(path).context("Failed to read file")?;
         let before = file.metadata()?;
         let result = read(&mut file);
@@ -152,7 +185,8 @@ mod tests {
     fn a_version_tells_of_a_change_anywhere_in_a_long_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("long");
-        let version = || Version::of(&path, &|| Ok(())).unwrap();
+        let memory = Memory::default();
+        let version = || Version::of(&path, &memory, &|| Ok(())).unwrap();
         for len in [0, 1, SMALL, SMALL + 1, 3 * PIECE + 7] {
             let mut bytes = vec![b'a'; len];
             std::fs::write(&path, &bytes).unwrap();
@@ -217,7 +251,7 @@ mod tests {
     #[test]
     fn a_long_read_can_be_stopped() {
         let stop = || bail!("stopped");
-        let error = Version::of(Path::new(file!()), &stop).unwrap_err();
+        let error = Version::of(Path::new(file!()), &Memory::default(), &stop).unwrap_err();
         assert_eq!(error.to_string(), "stopped");
     }
 }

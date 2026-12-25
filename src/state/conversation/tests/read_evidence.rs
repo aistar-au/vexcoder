@@ -165,7 +165,8 @@ fn a_shorter_result_takes_nothing_from_an_older_one() {
     reader.answered();
     reader.refuses("same();");
     let file = reader.dir.path().join("a.rs");
-    let version = crate::tools::source::Version::of(&file, &|| Ok(())).unwrap();
+    let version =
+        crate::tools::source::Version::of(&file, &Default::default(), &|| Ok(())).unwrap();
     let files = &reader.manager.tool_operator;
     let file = files.existing_path("a.rs").unwrap().unwrap();
     let end = std::fs::metadata(&file).unwrap().len();

@@ -243,6 +243,7 @@ Commands entered inside the interactive UI start with `/`.
   - Includes loaded MCP tools under a dedicated `[tools:mcp]` section.
   - `/tools desc` adds one-line descriptions from the tool schemas.
   - `/tools add git_diff` offers one more permitted tool when `tools` is `targeted`.
+    `compare_records` has to be added in both sets.
 - `/usage`
 - `/commands`
 - `/help`

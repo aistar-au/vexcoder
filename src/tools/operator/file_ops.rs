@@ -1,12 +1,20 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 
 use super::edit::named;
 use super::patch::patched;
 use super::{PendingPatch, ToolOperator};
+use crate::tools::memory::Room;
 use crate::tools::pages::{self, FilePage, Start};
+use crate::tools::source::Version;
+
+/// The longest file that is changed. A change has all of the old and the new text in memory.
+pub(crate) const MOST_CHANGED: usize = 4 * 1024 * 1024;
+/// So much memory does a change need for each byte and for each line of the file.
+const COPIES: usize = 4;
+const FOR_A_LINE: usize = 128;
 
 impl ToolOperator {
     pub fn read_file(&self, path: &str) -> Result<String> {
@@ -14,7 +22,34 @@ impl ToolOperator {
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
         }
-        fs::read_to_string(resolved).context("Failed to read file")
+        Ok(self.whole_text(path, &resolved)?.0)
+    }
+
+    /// For a change, and for what needs all of a file at once. The room also has the other forms
+    /// of the text that a change makes. A longer file is refused before it is read.
+    pub(super) fn whole_text(&self, path: &str, file: &Path) -> Result<(String, Room)> {
+        let named = fs::metadata(file).context("Failed to read file")?;
+        if !named.is_file() {
+            bail!("Failed to read file: {path} is no regular file");
+        }
+        let source = fs::File::open(file).context("Failed to read file")?;
+        let len = source.metadata().context("Failed to read file")?.len();
+        let most = MOST_CHANGED as u64;
+        if len > most {
+            bail!(
+                "file_too_large: {path} has {len} bytes, and {most} is the most for a change or a comparison. Nothing was changed. read_file and the searches work with it."
+            );
+        }
+        let len = len as usize;
+        let mut room = self.memory.take(len * COPIES)?;
+        let mut text = String::with_capacity(len);
+        let mut start = source.take(most + 1);
+        start
+            .read_to_string(&mut text)
+            .context("Failed to read file")?;
+        let lines = text.bytes().filter(|byte| *byte == b'\n').count();
+        room.resize(text.len() * COPIES + lines * FOR_A_LINE)?;
+        Ok((text, room))
     }
 
     /// The file from line `offset` on, at most `limit` lines and `room` characters.
@@ -29,22 +64,22 @@ impl ToolOperator {
             first: offset.unwrap_or(1).max(1),
             most: limit.unwrap_or(usize::MAX),
         };
-        self.read_page(path, &start, room, &|| Ok(()))
+        self.read_page(path, &start, room)
     }
 
-    pub(crate) fn read_page(
-        &self,
-        path: &str,
-        start: &Start,
-        room: usize,
-        go_on: &dyn Fn() -> Result<()>,
-    ) -> Result<FilePage> {
+    pub(crate) fn read_page(&self, path: &str, start: &Start, room: usize) -> Result<FilePage> {
         let path = path.trim();
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
         }
-        pages::read(path, &resolved, start, room, go_on)
+        pages::read(path, &resolved, start, room, &self.memory, &|| {
+            #[cfg(test)]
+            if let Some(before_piece) = &self.before_piece {
+                before_piece(path);
+            }
+            self.go_on()
+        })
     }
 
     pub fn read_file_if_exists(&self, path: &str) -> Result<Option<String>> {
@@ -52,10 +87,22 @@ impl ToolOperator {
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
         }
-        match fs::read_to_string(resolved) {
-            Ok(content) => Ok(Some(content)),
+        Ok(self.text_if_there(path, &resolved)?.map(|(text, _)| text))
+    }
+
+    /// All of a file, when it is still the one that was read.
+    pub(crate) fn text_as_read(&self, path: &str, version: &Version) -> Result<(String, Room)> {
+        let read = self.whole_text(path, &self.resolve_path(path)?)?;
+        if Version::of_bytes(read.0.as_bytes(), &self.memory) != *version {
+            bail!("file_changed: {path} is not the file that was read any more. Read it again.");
+        }
+        Ok(read)
+    }
+
+    fn text_if_there(&self, path: &str, file: &Path) -> Result<Option<(String, Room)>> {
+        match fs::metadata(file) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error).context("Failed to read file"),
+            _ => self.whole_text(path, file).map(Some),
         }
     }
 
@@ -82,8 +129,15 @@ impl ToolOperator {
 
     /// Puts a unified diff for `path` into the text of the file. Nothing is written.
     pub fn propose_patch(&self, path: &str, patch: &str) -> Result<PendingPatch> {
-        let content = self.read_file_if_exists(path)?;
+        let resolved = self.resolve_path(path)?;
+        if resolved.is_dir() {
+            bail!("apply_patch expected a file path, got a directory: {path}");
+        }
+        let (content, room) = self.text_if_there(path, &resolved)?.unzip();
         let patched = patched(path, content.as_deref(), patch)?;
+        drop(content);
+        let mut room = room.unwrap_or_else(|| self.memory.none());
+        room.resize(patched.text.capacity())?;
         let done = format!(
             "at {}: {} added, {} removed",
             named(patched.at.iter().copied()),
@@ -92,8 +146,9 @@ impl ToolOperator {
         );
         Ok(PendingPatch {
             new_content: patched.text,
-            path: self.resolve_path(path)?,
+            path: resolved,
             done,
+            _room: room,
         })
     }
 

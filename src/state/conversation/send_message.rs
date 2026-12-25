@@ -668,13 +668,8 @@ impl ConversationManager {
                             true
                         };
 
-                        if approved {
-                            self.set_tool_call_status(&id, ToolStatus::Executing, stream_delta_tx);
-                        } else {
-                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
-                        }
-
                         if !approved {
+                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             let denial = render_tool_denied_message(&name);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -693,9 +688,23 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut produced = Produced::default();
-                        let result = self
-                            .execute(&mut produced, &name, &input, tool_timeout, stream_delta_tx)
-                            .await;
+                        let result = match self.admit(&name, tool_timeout).await {
+                            Ok(admitted) => {
+                                let executing = ToolStatus::Executing;
+                                self.set_tool_call_status(&id, executing, stream_delta_tx);
+                                let out = &mut produced;
+                                self.execute(
+                                    out,
+                                    admitted,
+                                    &name,
+                                    &input,
+                                    tool_timeout,
+                                    stream_delta_tx,
+                                )
+                                .await
+                            }
+                            Err(error) => Err(error),
+                        };
 
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot
@@ -712,6 +721,7 @@ impl ConversationManager {
 
             self.api_messages.push(round.message());
             self.round = round;
+            self.count_results();
 
             if self.round_made_progress() {
                 rounds_without_progress = 0;

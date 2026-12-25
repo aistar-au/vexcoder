@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use super::super::memory::Memory;
 use super::super::pulse_ledger::PulseLedger;
 use super::super::workspace_ignore::WorkspaceIgnore;
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
@@ -15,6 +16,33 @@ impl ToolOperator {
             working_dir,
             canonical_working_dir,
             reads: Default::default(),
+            memory: Memory::default(),
+            stopped: None,
+            #[cfg(test)]
+            before_piece: None,
+        }
+    }
+
+    pub(crate) fn memory(&self) -> &Memory {
+        &self.memory
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_memory(&mut self, memory: Memory) {
+        self.memory = memory;
+    }
+
+    /// A copy for one call, whose reads end at the next piece when `stopped` says so.
+    pub(crate) fn until(&self, stopped: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        let mut copy = self.clone();
+        copy.stopped = Some(Arc::new(stopped));
+        copy
+    }
+
+    pub(crate) fn go_on(&self) -> Result<()> {
+        match &self.stopped {
+            Some(stopped) if stopped() => bail!("the call was stopped"),
+            _ => Ok(()),
         }
     }
 
@@ -124,20 +152,30 @@ impl ToolOperator {
         &self.working_dir
     }
 
-    pub(super) fn walk_workspace_files(&self, root: &Path) -> Result<Vec<PathBuf>> {
-        let ignore = WorkspaceIgnore::load(&self.working_dir);
-        self.walk_workspace_files_ignoring(root, &ignore)
-    }
-
     pub(in super::super) fn walk_workspace_files_ignoring(
         &self,
         root: &Path,
         ignore: &WorkspaceIgnore,
     ) -> Result<Vec<PathBuf>> {
         let mut files = Vec::new();
+        self.visit_workspace_files(root, ignore, &mut |path| {
+            files.push(path);
+            Ok(true)
+        })?;
+        Ok(files)
+    }
+
+    /// The files one after the other, without a list of all. `see` tells whether to go on.
+    pub(super) fn visit_workspace_files(
+        &self,
+        root: &Path,
+        ignore: &WorkspaceIgnore,
+        see: &mut dyn FnMut(PathBuf) -> Result<bool>,
+    ) -> Result<()> {
         let mut stack = vec![root.to_path_buf()];
 
         while let Some(path) = stack.pop() {
+            self.go_on()?;
             if self.ensure_path_is_within_workspace(&path).is_err() {
                 continue;
             }
@@ -166,9 +204,11 @@ impl ToolOperator {
                 continue;
             }
 
-            files.push(path);
+            if !see(path)? {
+                break;
+            }
         }
 
-        Ok(files)
+        Ok(())
     }
 }

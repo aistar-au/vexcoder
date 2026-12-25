@@ -156,7 +156,7 @@ mod tests {
     use super::*;
 
     fn version(text: &str) -> Version {
-        Version::of_bytes(text.as_bytes())
+        Version::of_bytes(text.as_bytes(), &Default::default())
     }
 
     fn part(call: &str, path: &str, text: &str, shown: Range<u64>) -> Delivery {

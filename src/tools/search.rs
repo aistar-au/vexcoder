@@ -1,14 +1,8 @@
 use crate::tools::index::IndexChunk;
 use crate::tools::semantic::SemanticChunkScore;
 use bm25::{Document as Bm25Document, Language, SearchEngineBuilder};
-use bstr::ByteSlice;
-use grep_regex::{RegexMatcher, RegexMatcherBuilder};
-use grep_searcher::{Searcher, SearcherBuilder, sinks::UTF8};
-use memmap2::Mmap;
-use rayon::prelude::*;
 use std::collections::HashMap;
-use std::fs::File;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[derive(Debug)]
 pub struct SearchResult {
@@ -571,62 +565,6 @@ pub fn format_search_results(query: &str, results: &[SearchResult]) -> String {
     out
 }
 
-/// Finds the text itself, and nothing in it is read as a pattern. Case counts only when it has a capital.
-/// A line is the most that a match can be, so a text of several lines has none.
-fn plain_text(text: &str) -> Option<RegexMatcher> {
-    RegexMatcherBuilder::new()
-        .fixed_strings(true)
-        .case_insensitive(!text.chars().any(char::is_uppercase))
-        .line_terminator(Some(b'\n'))
-        .build(text)
-        .ok()
-}
-
-fn lines_with(
-    searcher: &mut Searcher,
-    matcher: &RegexMatcher,
-    content: &[u8],
-) -> Vec<(u64, String)> {
-    let mut matches: Vec<(u64, String)> = Vec::new();
-    let sink = UTF8(|line_number, line| {
-        matches.push((line_number, line.trim_end_matches('\n').to_string()));
-        Ok(true)
-    });
-    match searcher.search_slice(matcher, content, sink) {
-        Ok(()) => matches,
-        Err(_) => Vec::new(),
-    }
-}
-
-#[allow(unsafe_code)]
-pub fn mmap_read_file(path: &Path) -> Option<Mmap> {
-    let file = File::open(path).ok()?;
-    unsafe { Mmap::map(&file).ok() }
-}
-
-pub fn is_binary_content(bytes: &[u8]) -> bool {
-    let probe = &bytes[..bytes.len().min(8192)];
-    probe.find_byte(b'\0').is_some()
-}
-
-pub fn parallel_search_files(paths: &[PathBuf], text: &str) -> Vec<(String, u64, String)> {
-    let Some(matcher) = plain_text(text) else {
-        return Vec::new();
-    };
-    let searcher = || SearcherBuilder::new().line_number(true).build();
-    let found = paths.par_iter().map_init(searcher, |searcher, path| {
-        let content = mmap_read_file(path).filter(|content| !is_binary_content(content))?;
-        let name = path.to_string_lossy();
-        let lines = lines_with(searcher, &matcher, &content).into_iter();
-        Some(
-            lines
-                .map(|(at, line)| (name.to_string(), at, line))
-                .collect::<Vec<_>>(),
-        )
-    });
-    found.flatten().flatten().collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -925,30 +863,5 @@ mod tests {
             results[0].score > results.get(1).map_or(0.0, |r| r.score),
             "highest-scoring result must have the largest score"
         );
-    }
-
-    #[test]
-    fn a_search_takes_its_text_as_it_is() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("sample.rs");
-        std::fs::write(&path, "line one\nfn hello() {}\r\nlet a = [invalid;\n").unwrap();
-        let lines = |text| {
-            let hits = parallel_search_files(std::slice::from_ref(&path), text);
-            hits.into_iter()
-                .map(|(_, at, line)| (at, line))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(lines("hello()"), [(2, "fn hello() {}\r".to_string())]);
-        assert_eq!(lines("LINE"), []);
-        assert_eq!(lines("[invalid"), [(3, "let a = [invalid;".to_string())]);
-        assert_eq!(lines("h.llo"), []);
-        assert_eq!(lines("line one\nfn"), []);
-    }
-
-    #[test]
-    fn test_is_binary_content_detects_null_bytes() {
-        assert!(is_binary_content(b"hello\x00world"));
-        assert!(!is_binary_content(b"hello world"));
-        assert!(!is_binary_content(b""));
     }
 }

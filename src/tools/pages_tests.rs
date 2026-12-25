@@ -14,9 +14,10 @@ fn read_text(text: &str, start: &Start, room: usize) -> Result<FilePage> {
     page(
         "a.rs",
         Path::new("a.rs"),
-        &mut text.as_bytes(),
+        (&mut text.as_bytes(), text.len() as u64),
         start,
         room,
+        &Memory::default(),
         &|| Ok(()),
     )
 }
@@ -144,7 +145,15 @@ fn a_changed_file_ends_its_cursors_and_other_bytes_are_refused() {
     let error = read_text(&text.replacen("zz", "az", 1), &after, 400).unwrap_err();
     assert!(error.to_string().starts_with("file_changed: "), "{error}");
     let mut bytes: &[u8] = b"good\n\xff\xfe";
-    let error = super::page("a", Path::new("a"), &mut bytes, &whole(), 9, &|| Ok(()));
+    let error = super::page(
+        "a",
+        Path::new("a"),
+        (&mut bytes, 9),
+        &whole(),
+        9,
+        &Memory::default(),
+        &|| Ok(()),
+    );
     assert!(
         error
             .unwrap_err()
@@ -188,13 +197,33 @@ fn a_line_that_nobody_could_keep_is_passed_in_pieces() {
         pieces.set(pieces.get() + 1);
         Ok(())
     };
-    let found = page("a", Path::new("a"), &mut source, &start, 2_500, &count).unwrap();
+    let found = page(
+        "a",
+        Path::new("a"),
+        (&mut source, u64::MAX),
+        &start,
+        2_500,
+        &Memory::default(),
+        &count,
+    )
+    .unwrap();
     assert_eq!(found.text, "target\n");
     assert_eq!((found.at, found.total), (left + 1, 2));
     assert!(found.text.capacity() < 1_000);
     assert!(pieces.get() >= left / PIECE as u64);
     let stop = || bail!("stopped");
     let mut source = Endless { left, end: b"" };
-    assert!(page("a", Path::new("a"), &mut source, &start, 9, &stop).is_err());
+    assert!(
+        page(
+            "a",
+            Path::new("a"),
+            (&mut source, u64::MAX),
+            &start,
+            9,
+            &Memory::default(),
+            &stop
+        )
+        .is_err()
+    );
     assert_eq!(source.left, left, "nothing is read after the stop");
 }

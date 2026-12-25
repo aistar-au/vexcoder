@@ -1,11 +1,14 @@
 use super::super::stream_block::ToolStatus;
+use super::comparisons::Compared;
 use super::{ConversationManager, PulseToolPolicy, UndoCheckpoint, tools::*};
 use crate::runtime::UiUpdate;
 use crate::tool_evidence::Evidence;
 use crate::tools::FilePage;
+use crate::tools::memory::Room;
 use crate::types::ContentBlock;
 use anyhow::{Result, anyhow};
 use futures::future::join_all;
+use std::collections::VecDeque;
 use tokio::sync::mpsc;
 
 pub(super) struct CompletedToolCall {
@@ -15,6 +18,8 @@ pub(super) struct CompletedToolCall {
     pub(super) result: Result<String>,
     pub(super) evidence: Option<Box<Evidence>>,
     pub(super) page: Option<Box<FilePage>>,
+    pub(super) compared: Option<Compared>,
+    pub(super) _room: Option<Room>,
 }
 
 /// What a call returned beside its text.
@@ -22,6 +27,9 @@ pub(super) struct CompletedToolCall {
 pub(super) struct Produced {
     pub(super) evidence: Option<Box<Evidence>>,
     pub(super) page: Option<Box<FilePage>>,
+    pub(super) compared: Option<Compared>,
+    /// For the text, until it is in the history.
+    pub(super) room: Option<Room>,
 }
 
 impl CompletedToolCall {
@@ -39,6 +47,8 @@ impl CompletedToolCall {
             result,
             evidence: produced.evidence,
             page: produced.page,
+            compared: produced.compared,
+            _room: produced.room,
         }
     }
 
@@ -61,14 +71,6 @@ impl ConversationManager {
         use_structured_blocks: bool,
         stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> Vec<CompletedToolCall> {
-        if use_structured_blocks {
-            for block in blocks {
-                if let ContentBlock::ToolUse { id, .. } = block {
-                    self.set_tool_call_status(id, ToolStatus::Executing, stream_delta_tx);
-                }
-            }
-        }
-
         let mut undo_snapshots: std::collections::HashMap<String, UndoCheckpoint> =
             std::collections::HashMap::new();
         if self.undo_enabled {
@@ -83,35 +85,54 @@ impl ConversationManager {
             }
         }
 
-        let manager = &*self;
-        let executions = blocks
-            .iter()
-            .filter_map(|block| {
-                let ContentBlock::ToolUse {
-                    id, name, input, ..
-                } = block
-                else {
-                    return None;
-                };
-                Some(async move {
+        // In the order of the calls. Two run together when there is a place and room for both.
+        let mut completed = Vec::with_capacity(blocks.len());
+        let mut waiting = VecDeque::with_capacity(blocks.len());
+        for block in blocks {
+            if let ContentBlock::ToolUse {
+                id, name, input, ..
+            } = block
+            {
+                waiting.push_back((id, name, input));
+            }
+        }
+        while let Some(call) = waiting.pop_front() {
+            let mut calls = vec![(call, self.admit(call.1, tool_timeout).await)];
+            while calls[0].1.is_ok()
+                && let Some((_, name, _)) = waiting.front()
+                && let Some(admitted) = self.admit_now(name)
+            {
+                calls.extend(waiting.pop_front().map(|call| (call, Ok(Some(admitted)))));
+            }
+            if use_structured_blocks {
+                for ((id, ..), admitted) in &calls {
+                    if admitted.is_ok() {
+                        self.set_tool_call_status(id, ToolStatus::Executing, stream_delta_tx);
+                    }
+                }
+            }
+            let manager = &*self;
+            let mut running = Vec::with_capacity(calls.len());
+            for ((id, name, input), admitted) in calls {
+                running.push(async move {
                     let mut produced = Produced::default();
                     let missing = missing_read_only_location_prompt(name, input)
                         .or_else(|| missing_mutating_location_prompt(name, input));
-                    let result = match missing {
-                        Some(message) => Err(anyhow!(message)),
-                        None => {
+                    let result = match (missing, admitted) {
+                        (Some(message), _) => Err(anyhow!(message)),
+                        (None, Err(error)) => Err(error),
+                        (None, Ok(admitted)) => {
                             let out = &mut produced;
                             manager
-                                .execute(out, name, input, tool_timeout, stream_delta_tx)
+                                .execute(out, admitted, name, input, tool_timeout, stream_delta_tx)
                                 .await
                         }
                     };
                     CompletedToolCall::new(id, name, input, result, produced)
-                })
-            })
-            .collect::<Vec<_>>();
-
-        let completed = join_all(executions).await;
+                });
+            }
+            completed.extend(join_all(running).await);
+        }
 
         for call in &completed {
             if call.result.is_ok() {

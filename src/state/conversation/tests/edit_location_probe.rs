@@ -24,7 +24,7 @@ fn anchor_fixture() -> String {
 fn reads(reader: &Reader) -> Vec<LocatedRead> {
     let files = &reader.manager.tool_operator;
     let path = files.existing_path(&reader.path).unwrap().unwrap();
-    let now = Version::of(&path, &|| Ok(())).unwrap();
+    let now = Version::of(&path, &Default::default(), &|| Ok(())).unwrap();
     files.reads().reads(&path, &now)
 }
 

@@ -105,36 +105,36 @@ impl TuiMode {
                     Err(error) => format!("[dir: {path} \u{2014} {error}]"),
                 }
             }
-            Ok(Some(_)) => match operator.read_file(path) {
-                Ok(content) => {
-                    let total_bytes = content.len();
-                    let total_lines = content
-                        .lines()
-                        .count()
-                        .max(usize::from(!content.is_empty()));
-                    let embed_limit = assembler.max_file_bytes.min(INLINE_FILE_EMBED_MAX_BYTES);
-
-                    if total_bytes > embed_limit {
-                        format_inline_reference(
-                            "file",
-                            path,
-                            &format!(
-                                "[inline file content omitted — file is {total_bytes} bytes across {total_lines} lines; use read_file or search_files with this explicit path for targeted inspection]"
-                            ),
-                        )
-                    } else {
-                        let (content, content_limited) = truncate_head_bytes(&content, embed_limit);
-                        format_inline_block(
-                            "file",
-                            path,
-                            &content,
-                            content_limited,
-                            Some(embed_limit),
-                        )
-                    }
+            Ok(Some(resolved)) => {
+                let embed_limit = assembler.max_file_bytes.min(INLINE_FILE_EMBED_MAX_BYTES);
+                let size = crate::tools::scan::size(&resolved);
+                let size =
+                    size.map(|size| Some(size).filter(|(bytes, _)| *bytes > embed_limit as u64));
+                match size {
+                    Ok(Some((total_bytes, total_lines))) => format_inline_reference(
+                        "file",
+                        path,
+                        &format!(
+                            "[inline file content omitted — file is {total_bytes} bytes across {total_lines} lines; use read_file or search_files with this explicit path for targeted inspection]"
+                        ),
+                    ),
+                    Ok(None) => match operator.read_file(path) {
+                        Ok(content) => {
+                            let (content, content_limited) =
+                                truncate_head_bytes(&content, embed_limit);
+                            format_inline_block(
+                                "file",
+                                path,
+                                &content,
+                                content_limited,
+                                Some(embed_limit),
+                            )
+                        }
+                        Err(error) => format!("[file: {path} \u{2014} {error}]"),
+                    },
+                    Err(error) => format!("[file: {path} \u{2014} {error}]"),
                 }
-                Err(error) => format!("[file: {path} \u{2014} {error}]"),
-            },
+            }
             Ok(None) => format!("[file: {path} \u{2014} not found]"),
             Err(error) => format!("[file: {path} \u{2014} {error}]"),
         }

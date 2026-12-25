@@ -1,11 +1,13 @@
-use aho_corasick::{AhoCorasick, AhoCorasickBuilder};
 use anyhow::{Context, Result};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{SearchMatch, ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
-use crate::tools::search::parallel_search_files;
+use crate::tools::scan::{Hit, Literal, MOST_SHOWN};
 use crate::tools::workspace_explore::compile_workspace_glob;
+use crate::tools::workspace_ignore::WorkspaceIgnore;
+
+/// Bytes of the matches that `search_content` collects.
+const MOST_FOUND: usize = 1024 * 1024;
 
 impl ToolOperator {
     pub fn search_files(
@@ -27,31 +29,18 @@ impl ToolOperator {
         root: &Path,
         max_results: usize,
     ) -> Result<String> {
+        let literal = Literal::new(query)?;
         let mut results = Vec::new();
-        let (matcher, unicode_case_folded_query) = build_line_matcher(query)?;
-        let files = self.walk_workspace_files(root)?;
-        for path in &files {
-            let Ok(content) = fs::read_to_string(path) else {
-                continue;
-            };
-
-            for (index, line) in content.lines().enumerate() {
-                if line_matches_literal_query(line, &matcher, &unicode_case_folded_query) {
-                    results.push(format!(
-                        "{}:{}:{}",
-                        self.to_workspace_relative_display(path),
-                        index + 1,
-                        line
-                    ));
-                    if results.len() > max_results {
-                        break;
-                    }
-                }
+        self.visit(root, None, &mut |path| {
+            let left = max_results + 1 - results.len();
+            let hits = self.hits(&literal, &path, left)?;
+            if !hits.is_empty() {
+                let name = self.to_workspace_relative_display(&path);
+                let shown = |hit: Hit| format!("{name}:{}:{}", hit.line, hit.text);
+                results.extend(hits.into_iter().map(shown));
             }
-            if results.len() > max_results {
-                break;
-            }
-        }
+            Ok(results.len() <= max_results)
+        })?;
         if results.len() > max_results {
             results[max_results] = format!(
                 "(only the first {max_results} matches, there are more: narrow query or path, or raise max_results)"
@@ -59,70 +48,115 @@ impl ToolOperator {
         }
 
         if results.is_empty() {
-            self.nothing_found(query, &files)
+            self.nothing_found(query, root, None)
         } else {
             Ok(results.join("\n"))
         }
     }
 
-    fn nothing_found(&self, query: &str, files: &[PathBuf]) -> Result<String> {
-        let words = self.words_instead(query, files)?;
+    /// None of a file that cannot be read or is no text. A call that was stopped is an error.
+    fn hits(&self, literal: &Literal, path: &Path, most: usize) -> Result<Vec<Hit>> {
+        let hits = literal.hits(path, most, &|| self.go_on());
+        self.go_on()?;
+        Ok(hits.unwrap_or_default())
+    }
+
+    fn nothing_found(&self, query: &str, root: &Path, glob: Option<&str>) -> Result<String> {
+        let words = self.words_instead(query, root, glob)?;
         Ok(words.unwrap_or_else(|| "No matches found.".to_string()))
     }
 
-    /// What `search_content` answers when it finds nothing.
-    pub fn no_content(&self, query: &str, path_glob: Option<&str>) -> Result<String> {
-        self.nothing_found(query.trim(), &self.files_for(path_glob)?)
-    }
-
-    fn files_for(&self, path_glob: Option<&str>) -> Result<Vec<PathBuf>> {
-        let glob_pattern = path_glob.and_then(non_empty_trimmed);
-        let glob_matcher = match glob_pattern {
+    /// Visits the files below `root` whose path has the pattern.
+    pub(super) fn visit(
+        &self,
+        root: &Path,
+        path_glob: Option<&str>,
+        see: &mut dyn FnMut(PathBuf) -> Result<bool>,
+    ) -> Result<()> {
+        let glob_matcher = match path_glob.and_then(non_empty_trimmed) {
             Some(pattern) => match compile_workspace_glob(pattern) {
                 Some(matcher) => Some(matcher),
                 None => return Err(anyhow::anyhow!("invalid path_glob pattern: {pattern:?}")),
             },
             None => None,
         };
-
-        let mut candidates: Vec<PathBuf> = Vec::new();
-        for path in self.walk_workspace_files(&self.working_dir)? {
+        let ignore = WorkspaceIgnore::load(&self.working_dir);
+        self.visit_workspace_files(root, &ignore, &mut |path| {
             if let Some(matcher) = glob_matcher.as_ref() {
                 let relative = path
                     .strip_prefix(&self.working_dir)
                     .unwrap_or_else(|_| Path::new(""));
-                let candidate = path_to_repo_relative_string(relative);
-                if !matcher.matches(&candidate) {
-                    continue;
+                if !matcher.matches(&path_to_repo_relative_string(relative)) {
+                    return Ok(true);
                 }
             }
-            candidates.push(path);
-        }
-        Ok(candidates)
+            see(path)
+        })
     }
 
     pub fn search_content(&self, query: &str, path_glob: Option<&str>) -> Result<Vec<SearchMatch>> {
+        Ok(self.content_matches(query, path_glob)?.0)
+    }
+
+    /// The matches in the order of the files, and whether there are more than these.
+    fn content_matches(
+        &self,
+        query: &str,
+        path_glob: Option<&str>,
+    ) -> Result<(Vec<SearchMatch>, bool)> {
         let query = non_empty_trimmed(query)
             .context("search_content requires a non-empty 'query' field")?;
-        let candidates = self.files_for(path_glob)?;
-        let raw = parallel_search_files(&candidates, query);
-
-        let mut matches: Vec<SearchMatch> = raw
-            .into_iter()
-            .map(|(file_str, line_number, line_text)| SearchMatch {
-                file: PathBuf::from(file_str),
-                line_number: line_number as usize,
-                line_text,
-            })
-            .collect();
+        let literal = Literal::new(query)?;
+        let (mut matches, mut bytes) = (Vec::new(), 0);
+        self.visit(&self.working_dir, path_glob, &mut |path| {
+            let left = MOST_FOUND.saturating_sub(bytes) / MOST_SHOWN + 1;
+            for Hit { line, text } in self.hits(&literal, &path, left)? {
+                bytes += path.as_os_str().len() + text.len();
+                matches.push(SearchMatch {
+                    file: path.clone(),
+                    line_number: line,
+                    line_text: text,
+                });
+            }
+            Ok(bytes < MOST_FOUND)
+        })?;
 
         matches.sort_by(|left, right| {
             left.file
                 .cmp(&right.file)
                 .then_with(|| left.line_number.cmp(&right.line_number))
         });
+        Ok((matches, bytes >= MOST_FOUND))
+    }
 
-        Ok(matches)
+    /// What `search_content` answers.
+    pub(crate) fn search_content_text(
+        &self,
+        query: &str,
+        path_glob: Option<&str>,
+    ) -> Result<String> {
+        let (matches, more) = self.content_matches(query, path_glob)?;
+        if matches.is_empty() {
+            return self.nothing_found(query.trim(), &self.working_dir, path_glob);
+        }
+        let mut told = String::new();
+        for SearchMatch {
+            file,
+            line_number,
+            line_text,
+        } in &matches
+        {
+            if !told.is_empty() {
+                told.push('\n');
+            }
+            let name = self.to_workspace_relative_display(file);
+            told += &format!("{name}:{line_number}: {line_text}");
+        }
+        if more {
+            let shown = matches.len();
+            told += &format!("\n(only {shown} matches, there are more: narrow query or path_glob)");
+        }
+        Ok(told)
     }
 
     pub fn find_files(&self, name_glob: &str) -> Result<Vec<std::path::PathBuf>> {
@@ -133,43 +167,18 @@ impl ToolOperator {
         };
 
         let mut results = Vec::new();
-        for path in self.walk_workspace_files(&self.working_dir)? {
+        let ignore = WorkspaceIgnore::load(&self.working_dir);
+        self.visit_workspace_files(&self.working_dir, &ignore, &mut |path| {
             let relative = path
                 .strip_prefix(&self.working_dir)
                 .unwrap_or_else(|_| Path::new(""));
-            let candidate = path_to_repo_relative_string(relative);
-            if matcher.matches(&candidate) {
+            if matcher.matches(&path_to_repo_relative_string(relative)) {
                 results.push(path);
             }
-        }
+            Ok(true)
+        })?;
 
         results.sort();
         Ok(results)
-    }
-}
-
-fn build_line_matcher(query: &str) -> Result<(AhoCorasick, Option<String>)> {
-    let case_sensitive = query.chars().any(char::is_uppercase);
-    let matcher = AhoCorasickBuilder::new()
-        .ascii_case_insensitive(!case_sensitive)
-        .build([query])
-        .context("Failed to build literal search matcher")?;
-    let unicode_case_folded_query = if !case_sensitive && !query.is_ascii() {
-        Some(query.to_lowercase())
-    } else {
-        None
-    };
-    Ok((matcher, unicode_case_folded_query))
-}
-
-fn line_matches_literal_query(
-    line: &str,
-    matcher: &AhoCorasick,
-    unicode_case_folded_query: &Option<String>,
-) -> bool {
-    if let Some(case_folded_query) = unicode_case_folded_query {
-        line.to_lowercase().contains(case_folded_query)
-    } else {
-        matcher.is_match(line)
     }
 }

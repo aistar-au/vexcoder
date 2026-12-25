@@ -2,6 +2,7 @@
 //! no room, and what the conversation keeps of the files that were read. A shorter form is always
 //! made from what the call returned, never from a text that was shortened before.
 use super::ConversationManager;
+use super::comparisons::{COMPARE, Comparisons};
 use super::core::CompletedToolCall;
 use super::excerpt::Excerpt;
 use super::git_output;
@@ -13,6 +14,7 @@ use crate::tools::FilePage;
 use crate::tools::cursor::{self, Cursor};
 use crate::tools::pages::{Next, Shown, Start};
 use crate::tools::pulse_ledger::Delivery;
+use crate::tools::source::Version;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value;
@@ -58,6 +60,28 @@ pub(super) struct HeldPages {
 }
 
 impl HeldPages {
+    /// The last read of a file that a call names as it did then, or by the name in a cursor.
+    pub(super) fn file_named(
+        &self,
+        path: &str,
+        id: &str,
+        task: Option<&String>,
+    ) -> Option<(String, Version)> {
+        let mut read = self.order.iter().rev();
+        read.find_map(|call| {
+            let held = self.pages.get(call)?;
+            let named = held.page.path == path || call == id;
+            (named && held.task.as_ref() == task)
+                .then(|| (held.page.path.clone(), held.page.version.clone()))
+        })
+    }
+
+    /// Lets the parts go that are not in the prompt. Their cursors have expired then.
+    pub(super) fn drop_unused(&mut self) {
+        self.pages.retain(|_, held| held.in_prompt);
+        self.order.retain(|id| self.pages.contains_key(id));
+    }
+
     /// Gives the name of a page that had to go.
     fn insert(&mut self, id: String, page: HeldPage) -> Option<String> {
         if self.pages.insert(id.clone(), page).is_none() {
@@ -78,6 +102,7 @@ enum Body {
     /// Read on with `git_output`, whose pages are made from the saved result.
     Git(String),
     File,
+    Comparison,
 }
 
 #[derive(Debug)]
@@ -129,6 +154,19 @@ impl RoundResults {
         });
     }
 
+    /// Bytes in memory.
+    pub(super) fn held(&self) -> usize {
+        let of = |item: &RoundResult| {
+            let body = match &item.body {
+                Body::Text(excerpt) => excerpt.held(),
+                Body::Git(page) => page.capacity(),
+                Body::File | Body::Comparison => 0,
+            };
+            item.text.capacity() + body
+        };
+        self.items.iter().map(of).sum()
+    }
+
     fn joined(&self) -> String {
         let texts: Vec<&str> = self.items.iter().map(|item| item.text.as_str()).collect();
         texts.join("\n\n")
@@ -166,6 +204,8 @@ impl ConversationManager {
             mut result,
             evidence,
             page,
+            compared,
+            _room,
         } = call;
         let status = match result.is_err() {
             true => ToolStatus::Error,
@@ -175,6 +215,10 @@ impl ConversationManager {
         if let (Some(page), Ok(text)) = (&page, &mut result) {
             let shown = page.shown(&cursor::id_of(&id), round.limit, false);
             *text = shown.map_or_else(|| page.text(), |shown| shown.text);
+        }
+        if let (Some(compared), Ok(text)) = (compared, &mut result) {
+            self.keep_comparison(&id, compared);
+            *text = self.show_comparison(&id, round.limit).unwrap_or_default();
         }
         let output = result
             .as_ref()
@@ -204,6 +248,10 @@ impl ConversationManager {
         let room = round.limit.saturating_sub(prefix.chars().count());
         let (body, text) = match (result, page) {
             (Ok(_), Some(page)) => self.page_of_read(&id, input, *page, room),
+            (Ok(_), None) if name == COMPARE => {
+                let text = self.show_comparison(&id, room).unwrap_or_default();
+                (Body::Comparison, text)
+            }
             (Ok(output), None) if git_output::is_page(name) => {
                 (Body::Git(output.clone()), output.clone())
             }
@@ -276,7 +324,7 @@ impl ConversationManager {
             in_prompt: true,
             reading: Reading::Closed,
             from: from.map(|cursor| cursor.id),
-            task: self.task_doc.as_ref().map(|doc| doc.info.id.clone()),
+            task: self.task_id().cloned(),
         };
         if let Some(gone) = self.read_pages.insert(id.clone(), held) {
             self.tool_operator.reads().revoke(&gone);
@@ -336,6 +384,7 @@ impl ConversationManager {
                 let text = match &item.body {
                     Body::Text(excerpt) => excerpt.shown(room),
                     Body::Git(page) => git_output::shrink(page, room),
+                    Body::Comparison => self.show_comparison(&item.id, room).unwrap_or_default(),
                     Body::File => self
                         .show_page(&cursor::id_of(&item.id), room)
                         .unwrap_or_default(),
@@ -436,8 +485,10 @@ impl ConversationManager {
 
     pub(super) fn forget_pages(&mut self) {
         self.read_pages = HeldPages::default();
+        self.comparisons = Comparisons::default();
         self.round = RoundResults::default();
         self.tool_operator.forget_reads();
+        self.count_results();
     }
 
     /// The file and the place that a call of `read_file` means. Only memory is looked at.
@@ -453,7 +504,7 @@ impl ConversationManager {
             return Ok((path.into(), Start::Line { first, most }));
         };
         let cursor = Cursor::parse(text).ok_or_else(|| anyhow!("cursor_malformed: {text}"))?;
-        let task = self.task_doc.as_ref().map(|doc| &doc.info.id);
+        let task = self.task_id();
         let again = "Read the file with its path and an offset.";
         let Some(held) = self.read_pages.pages.get(&cursor.id) else {
             match self.tool_of(&cursor.id) {
@@ -478,6 +529,18 @@ impl ConversationManager {
             ),
             _ => bail!("cursor_not_issued: no result ended at {cursor}. {again}"),
         }
+    }
+
+    /// Bytes of the results in the record of the task.
+    pub(super) fn recorded_results(&self) -> usize {
+        let Some(doc) = &self.task_doc else { return 0 };
+        let pulses = doc.active_pulse.iter().map(|pulse| &pulse.entries);
+        let pulses = pulses.chain(doc.completed_turns.iter().map(|pulse| &pulse.entries));
+        let size = |entry: &PulseEntry| match entry {
+            PulseEntry::ToolResult { output, .. } => output.capacity(),
+            _ => 0,
+        };
+        pulses.flatten().map(size).sum()
     }
 
     /// The kind of the tool whose successful result has this name.

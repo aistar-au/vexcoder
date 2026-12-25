@@ -1,12 +1,14 @@
 mod core;
 mod edit;
 mod file_ops;
+pub(crate) use file_ops::MOST_CHANGED;
 mod git_ops;
 mod patch;
 pub(crate) mod policy;
 mod search;
 mod search_words;
 
+use super::memory::{Memory, Room};
 use super::pulse_ledger::PulseLedger;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -14,12 +16,21 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use crate::tools::workspace_explore::glob_matches;
 
+#[cfg(test)]
+pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
+
 #[derive(Clone)]
 pub struct ToolOperator {
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
     /// Shared with the copies that run a call. Another conversation has its own.
     reads: Arc<Mutex<PulseLedger>>,
+    memory: Memory,
+    /// Whether nobody waits for the call any more.
+    stopped: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
+    /// Called with the path before each piece of a read.
+    #[cfg(test)]
+    pub(crate) before_piece: Option<BeforePiece>,
 }
 
 pub struct PendingPatch {
@@ -27,6 +38,8 @@ pub struct PendingPatch {
     pub path: PathBuf,
     /// What it does, for the model: the lines where it changes the file, and how many.
     pub done: String,
+    /// For the new text.
+    _room: Room,
 }
 
 pub struct SearchMatch {

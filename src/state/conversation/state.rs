@@ -16,6 +16,10 @@ use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::token_budget::TokenRatio;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
 use crate::tools::ToolOperator;
+#[cfg(test)]
+use crate::tools::memory::Memory;
+use crate::tools::memory::Room;
+use crate::tools::operator::MOST_CHANGED;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
 use std::collections::HashMap;
@@ -26,6 +30,9 @@ use std::sync::Mutex;
 use tokio::sync::{RwLock, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
+/// Bytes of old files that `/undo` keeps. The last one is always kept.
+const MOST_FOR_UNDO: usize = 16 * 1024 * 1024;
+
 #[derive(Debug, Clone)]
 pub struct UndoCheckpoint {
     pub tool_name: String,
@@ -34,6 +41,7 @@ pub struct UndoCheckpoint {
     pub previous_content: Option<Vec<u8>>,
 }
 
+use super::comparisons::{COMPARE, Comparisons};
 use super::results::{HeldPages, RoundResults, without_cursor};
 use super::streaming::emit_stream_update;
 
@@ -71,8 +79,11 @@ pub struct ConversationManager {
     pub(super) own_texts: usize,
     /// What the reads of this task returned, by call.
     pub(super) read_pages: HeldPages,
+    pub(super) comparisons: Comparisons,
     /// The results of the last round, as they were before any cut.
     pub(super) round: RoundResults,
+    /// The memory for the results that are kept.
+    pub(super) kept: Room,
     pub(super) undo_stack: Vec<UndoCheckpoint>,
     pub(super) max_undo_checkpoints: usize,
     pub(super) undo_enabled: bool,
@@ -113,6 +124,7 @@ impl ConversationManager {
     ) -> Self {
         Self {
             client: Arc::new(client),
+            kept: operator.memory().none(),
             tool_operator: operator,
             mcp_registry: None,
             sandbox: ConfiguredSandbox::default(),
@@ -129,6 +141,7 @@ impl ConversationManager {
             last_turn_tokens: PulseTokens::default(),
             own_texts: 0,
             read_pages: HeldPages::default(),
+            comparisons: Comparisons::default(),
             round: RoundResults::default(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
@@ -208,6 +221,7 @@ impl ConversationManager {
     pub fn new_mock(client: ApiClient, tool_operator_responses: HashMap<String, String>) -> Self {
         Self {
             client: Arc::new(client),
+            kept: Memory::default().none(),
             tool_operator: ToolOperator::new(std::env::temp_dir()),
             mcp_registry: None,
             sandbox: ConfiguredSandbox::default(),
@@ -224,6 +238,7 @@ impl ConversationManager {
             last_turn_tokens: PulseTokens::default(),
             own_texts: 0,
             read_pages: HeldPages::default(),
+            comparisons: Comparisons::default(),
             round: RoundResults::default(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
@@ -634,6 +649,12 @@ impl ConversationManager {
             self.undo_stack.remove(0);
         }
         self.undo_stack.push(checkpoint);
+        let size = |point: &UndoCheckpoint| point.previous_content.as_ref().map_or(0, Vec::len);
+        while self.undo_stack.len() > 1
+            && self.undo_stack.iter().map(size).sum::<usize>() > MOST_FOR_UNDO
+        {
+            self.undo_stack.remove(0);
+        }
     }
 
     pub fn pop_undo_checkpoint(&mut self) -> Option<UndoCheckpoint> {
@@ -729,6 +750,10 @@ impl ConversationManager {
         let abs = self.tool_operator.working_dir().join(path_str);
         let cleanup_path =
             cleanup_path_str.map(|value| self.tool_operator.working_dir().join(value));
+        // Without its text such a file cannot be brought back, and no text means that it was not there.
+        if std::fs::metadata(&abs).is_ok_and(|data| data.len() > MOST_CHANGED as u64) {
+            return None;
+        }
         let previous = std::fs::read(&abs).ok();
         Some(UndoCheckpoint {
             tool_name: tool_name.to_string(),
@@ -744,7 +769,7 @@ type ToolOutput<'a> = Option<(&'a String, &'a bool)>;
 /// The next cursor of a read has the name of its own call.
 fn same_result(tool: &str, old: ToolOutput<'_>, new: ToolOutput<'_>) -> bool {
     match (old, new) {
-        (Some((old, false)), Some((new, false))) if tool == "read_file" => {
+        (Some((old, false)), Some((new, false))) if matches!(tool, "read_file" | COMPARE) => {
             without_cursor(old) == without_cursor(new)
         }
         _ => old == new,

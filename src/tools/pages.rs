@@ -2,6 +2,7 @@
 //! is read once, in pieces of a fixed size. What does not fit is never cut out of the middle: the
 //! part ends earlier, and its first line says where to read on.
 use super::cursor::{self, Cursor};
+use super::memory::{Memory, Room};
 use super::source::{PIECE, Version, Versioner, stable};
 use anyhow::{Result, bail};
 use std::io::Read;
@@ -22,7 +23,7 @@ pub(crate) enum Start {
 }
 
 /// What a read returned. The text is part of the file, unchanged.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct FilePage {
     pub(crate) path: String,
     pub(crate) file: PathBuf,
@@ -38,6 +39,8 @@ pub struct FilePage {
     text: String,
     /// The text goes to the end of what was asked for.
     whole: bool,
+    /// For the text.
+    memory: Room,
 }
 
 /// How much of a page is shown, and where it goes on.
@@ -135,28 +138,37 @@ pub(crate) fn read(
     file: &Path,
     start: &Start,
     room: usize,
+    memory: &Memory,
     go_on: &dyn Fn() -> Result<()>,
 ) -> Result<FilePage> {
-    stable(file, |source| page(path, file, source, start, room, go_on))
+    stable(file, |source| {
+        let len = source.metadata()?.len();
+        page(path, file, (source, len), start, room, memory, go_on)
+    })
 }
 
 fn page(
     path: &str,
     file: &Path,
-    source: &mut impl Read,
+    (source, len): (&mut impl Read, u64),
     start: &Start,
     room: usize,
+    memory: &Memory,
     go_on: &dyn Fn() -> Result<()>,
 ) -> Result<FilePage> {
+    // The room is taken before the text is. A letter has at most 4 bytes, and two more letters tell
+    // whether the last line ends right there.
+    let most = room.saturating_add(2).saturating_mul(4);
+    let most = usize::try_from(len).unwrap_or(usize::MAX).min(most);
+    let mut room_for_text = memory.take(most)?;
     let mut version = Versioner::default();
     let mut taker = Taker {
         start,
-        // Two more tell whether the last line ends right there.
         room: room.saturating_add(2),
         seen: 0,
         line: 1,
         began: None,
-        text: String::new(),
+        text: String::with_capacity(most),
         chars: 0,
         whole: false,
     };
@@ -191,7 +203,7 @@ fn page(
         piece.copy_within(good..filled, 0);
         kept = filled - good;
     }
-    let version = version.finish();
+    let version = version.finish(memory);
     if let Start::Byte { version: old, .. } = start
         && *old != version
     {
@@ -201,6 +213,8 @@ fn page(
     }
     let total = taker.line - usize::from(last == b'\n' || taker.seen == 0);
     let (at, first) = taker.began.unzip();
+    taker.text.shrink_to_fit();
+    room_for_text.follow(taker.text.capacity());
     let at = at.unwrap_or(taker.seen);
     Ok(FilePage {
         path: path.into(),
@@ -208,6 +222,7 @@ fn page(
         version,
         total,
         len: taker.seen,
+        memory: room_for_text,
         whole: taker.whole || at + taker.text.len() as u64 == taker.seen,
         at,
         first,
@@ -247,6 +262,7 @@ impl FilePage {
 
     pub(crate) fn let_text_go(&mut self) {
         self.text = String::new();
+        self.memory.follow(0);
     }
 
     fn next(&self, first: usize, end: usize) -> Next {

@@ -487,7 +487,7 @@ pub(super) fn slash_command_mode_summary(id: SlashCommandId) -> &'static str {
 pub(super) fn builtin_tool_menu_group(name: &str) -> &'static str {
     use ToolKind::*;
     match tool_kind(name) {
-        Some(Read | List | Find | Search) => "retrieve",
+        Some(Read | Compare | List | Find | Search) => "retrieve",
         Some(Write | Patch) => "mutate",
         Some(GitRead | GitWrite) => "git",
         Some(Command) | None => "other",
@@ -498,6 +498,7 @@ pub(super) fn builtin_tool_usage_hint(name: &str) -> &'static str {
     use ToolKind::*;
     match tool_kind(name) {
         Some(Read) => "read exact paths once discovery yields a selected target",
+        Some(Compare) => "compare two record lists that were read before",
         Some(List) => "start broad at the workspace or directory level",
         Some(Find) => "build a selected file list before reading content",
         Some(Search) => "locate text, code or symbols before opening files",

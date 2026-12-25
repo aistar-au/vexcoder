@@ -283,6 +283,19 @@ pub(super) fn tool_definitions() -> &'static Value {
                     }
                 },
                 {
+                    "name": "compare_records",
+                    "description": "Compare two lists of JSON records by a key. left and right are files that read_file has read in this task, the old one first; reading the first lines is enough. The result has the totals and then every difference with its line. When it ends with a next cursor, send that cursor alone to read on.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "left": { "type": "string", "description": "Path of the old list" },
+                            "right": { "type": "string", "description": "Path of the new list" },
+                            "key": { "type": "string", "description": "Field that names a record, for example id" },
+                            "cursor": { "type": "string", "description": "The next cursor of a result, without other fields" }
+                        }
+                    }
+                },
+                {
                     "name": "run_command",
                     "description": "Run a program in the workspace. The user must approve every call. Example: command \"cargo\", args [\"test\", \"--locked\"]. For pipes, redirection or variables set shell to true and put the whole line in command. Use the file and search tools when they are enough.",
                     "input_schema": {
@@ -304,6 +317,7 @@ pub(super) fn tool_definitions() -> &'static Value {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ToolKind {
     Read,
+    Compare,
     List,
     Find,
     Search,
@@ -325,6 +339,7 @@ pub(crate) fn canonical_tool_name(name: &str) -> &str {
 pub(crate) fn tool_kind(name: &str) -> Option<ToolKind> {
     Some(match canonical_tool_name(name) {
         "read_file" => ToolKind::Read,
+        "compare_records" => ToolKind::Compare,
         "list_files" | "list_directory" | "list_dir" => ToolKind::List,
         "glob_files" | "find_files" => ToolKind::Find,
         "search" | "search_files" | "search_content" | "codebase_search" => ToolKind::Search,
@@ -340,7 +355,7 @@ pub(crate) fn tool_kind(name: &str) -> Option<ToolKind> {
 pub(crate) fn tool_capability(name: &str) -> Option<Capability> {
     use ToolKind::*;
     Some(match tool_kind(name) {
-        Some(Read | List | Find | Search | GitRead) => Capability::ReadFile,
+        Some(Read | Compare | List | Find | Search | GitRead) => Capability::ReadFile,
         Some(Write) => Capability::WriteFile,
         Some(Patch | GitWrite) => Capability::ApplyPatch,
         Some(Command) => Capability::RunCommand,
@@ -411,6 +426,7 @@ mod tests {
             names["read-file"],
             [
                 "codebase_search",
+                "compare_records",
                 "find_files",
                 "git_diff",
                 "git_log",

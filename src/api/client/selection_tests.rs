@@ -120,3 +120,21 @@ fn the_targeted_start_is_small() {
     assert!(small <= 1_400, "{small}");
     assert!(small * 2 < full, "{small} {full}");
 }
+
+#[test]
+fn the_comparison_is_offered_only_when_it_is_named() {
+    let has = |client: &ApiClient| names(client).iter().any(|name| name == "compare_records");
+    for set in [ToolSet::Full, targeted(&[])] {
+        let one = client(ToolPolicy::Plan, set);
+        let before = names(&one).len();
+        assert!(!has(&one) && one.refused_tool("compare_records").is_some());
+        one.admit_tool("compare_records").unwrap();
+        assert!(has(&one) && one.refused_tool("compare_records").is_none());
+        assert_eq!(names(&one).len(), before + 1);
+        assert!(one.admit_tool("compare_records").is_err());
+    }
+    assert!(!has(&client(
+        ToolPolicy::Chat,
+        targeted(&["compare_records"])
+    )));
+}

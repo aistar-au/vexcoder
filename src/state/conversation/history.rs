@@ -324,7 +324,7 @@ fn tool_error_hint(name: &str) -> Option<&'static str> {
         GitRead => {
             Some("Retry with a focused git target if the repository state is larger than expected.")
         }
-        GitWrite | Command => None,
+        Compare | GitWrite | Command => None,
     }
 }
 

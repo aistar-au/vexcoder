@@ -166,8 +166,10 @@ fn write_whole_numbers(input: &mut Value) {
 /// Values of the right type that no tool can use. The schema does not name these rules: each
 /// would be in every prompt, and a model server may not know the pattern.
 fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String> {
-    if tool == "read_file" {
-        one_place(input)?;
+    match tool {
+        "read_file" => one_place(input)?,
+        "compare_records" => two_inputs(input)?,
+        _ => {}
     }
     let required = |name: &str| {
         let mut names = schema["required"].as_array().into_iter().flatten();
@@ -225,6 +227,29 @@ fn one_place(input: &Value) -> Result<(), String> {
     match mixed.contains(&true) {
         true => Err("cursor_mixed: \"cursor\" goes alone, without path, offset and limit".into()),
         false => Ok(()),
+    }
+}
+
+/// Two results and the key, or a cursor alone.
+fn two_inputs(input: &Value) -> Result<(), String> {
+    let fields = ["left", "right", "key"];
+    let given = |name: &&str| {
+        input[*name]
+            .as_str()
+            .is_some_and(|text| !text.trim().is_empty())
+    };
+    match input["cursor"].as_str() {
+        None => match fields.iter().find(|name| !given(name)) {
+            Some(name) => Err(format!("it needs \"{name}\", or \"cursor\" to read on")),
+            None => Ok(()),
+        },
+        Some(cursor) if Cursor::parse(cursor).is_none() => {
+            Err("cursor_malformed: \"cursor\" is not one that a result ended with".into())
+        }
+        Some(_) if fields.iter().any(|name| !input[*name].is_null()) => {
+            Err("cursor_mixed: \"cursor\" goes alone, without left, right and key".into())
+        }
+        Some(_) => Ok(()),
     }
 }
 

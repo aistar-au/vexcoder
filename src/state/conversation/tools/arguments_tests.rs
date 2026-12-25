@@ -160,3 +160,29 @@ fn a_line_number_that_no_file_has_is_refused_and_not_dropped() {
         }
     }
 }
+
+#[test]
+fn a_comparison_names_two_results_or_goes_on_alone() {
+    let cursor = format!("tx_{}:4", "a".repeat(32));
+    let check = |mut input: Value| check_arguments("compare_records", &mut input, false, &[]);
+    assert!(check(json!({"left": "a", "right": "b", "key": "id"})).is_ok());
+    assert!(check(json!({ "cursor": cursor })).is_ok());
+    for (input, reason) in [
+        (json!({"left": "a", "key": "id"}), "it needs \"right\""),
+        (
+            json!({"left": "a", "right": " ", "key": "id"}),
+            "it needs \"right\"",
+        ),
+        (json!({}), "it needs \"left\""),
+        (json!({"cursor": "4"}), "cursor_malformed"),
+        (json!({"cursor": cursor, "key": "id"}), "cursor_mixed"),
+        (
+            json!({"left": "a", "right": "b", "key": "id", "where": "x"}),
+            "where",
+        ),
+        (json!({"left": 1, "right": "b", "key": "id"}), "left"),
+    ] {
+        let told = check(input.clone()).unwrap_err();
+        assert!(told.contains(reason), "{input}: {told}");
+    }
+}

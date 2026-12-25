@@ -38,6 +38,10 @@ impl Excerpt {
         }
     }
 
+    pub(super) fn held(&self) -> usize {
+        self.start.capacity() + self.end.capacity()
+    }
+
     /// At most `room` letters.
     pub(super) fn shown(&self, room: usize) -> String {
         let (start, end) = (self.start.chars().count(), self.end.chars().count());

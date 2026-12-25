@@ -476,6 +476,8 @@ Which of the permitted tools each request offers. `full` offers all of them.
 and in read-only mode only the first two. That start is much shorter, which
 helps with a window of 4,096 tokens. Names after it add tools:
 `targeted,git_diff` also adds `git_output`, which reads on in a long result.
+`compare_records`, which compares two lists of JSON records, is only offered
+when it is named: `full,compare_records` or `targeted,compare_records`.
 A tool that is not offered is refused when the model names it anyway.
 `/tools add <name>` offers one more from the next request on.
 

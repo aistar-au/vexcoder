@@ -51,7 +51,7 @@ impl Reader {
         let manager = &mut self.manager;
         let (path, start) = manager.start_of_read(&input, 2_000)?;
         let files = &manager.tool_operator;
-        let page = files.read_page(&path, &start, most, &|| Ok(()))?;
+        let page = files.read_page(&path, &start, most)?;
         let mut round = RoundResults::new(native, most);
         let page = Some(Box::new(page));
         manager.add_result(

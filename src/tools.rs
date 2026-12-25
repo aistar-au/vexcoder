@@ -1,9 +1,12 @@
 pub(crate) mod cursor;
 pub mod embed;
 pub mod index;
+pub(crate) mod memory;
 pub(crate) mod operator;
 pub(crate) mod pages;
 pub(crate) mod pulse_ledger;
+pub(crate) mod records;
+pub(crate) mod scan;
 pub mod search;
 pub mod semantic;
 pub(crate) mod source;

@@ -28,18 +28,21 @@ pub(crate) fn parse_tool_call_mode(value: String) -> Option<ToolCallMode> {
     }
 }
 
-/// `full`, or `targeted` with the names of more built-in tools: `targeted,git_diff`.
+/// `full` or `targeted`, with the names of more built-in tools: `targeted,git_diff`.
 pub(crate) fn parse_tool_set(value: &str) -> anyhow::Result<ToolSet> {
     let mut words = value.split(',').map(str::trim);
     let (first, more) = (words.next(), words.collect::<Vec<_>>());
     let unknown = |name: &&&str| tool_capability(name).is_none();
     match (first, more.iter().find(unknown)) {
         (Some("full"), None) if more.is_empty() => Ok(ToolSet::Full),
+        (Some("full"), None) => Ok(ToolSet::FullWith(
+            more.iter().map(ToString::to_string).collect(),
+        )),
         (Some("targeted"), None) => Ok(ToolSet::Targeted(
             more.iter().map(ToString::to_string).collect(),
         )),
         _ => anyhow::bail!(
-            "Invalid tools (VEX_TOOLS) '{value}': expected full, or targeted with names of tools, as in targeted,git_diff"
+            "Invalid tools (VEX_TOOLS) '{value}': expected full or targeted, with names of tools, as in targeted,git_diff"
         ),
     }
 }
@@ -103,13 +106,9 @@ mod tests {
         assert_eq!(parse_tool_set("targeted").unwrap(), targeted(&[]));
         let more = parse_tool_set("targeted, git_diff,codebase_search").unwrap();
         assert_eq!(more, targeted(&["git_diff", "codebase_search"]));
-        for wrong in [
-            "",
-            "small",
-            "full,git_diff",
-            "targeted,git_dif",
-            "targeted,",
-        ] {
+        let with = ToolSet::FullWith(vec!["compare_records".into()]);
+        assert_eq!(parse_tool_set("full,compare_records").unwrap(), with);
+        for wrong in ["", "small", "full,git_dif", "targeted,git_dif", "targeted,"] {
             assert!(parse_tool_set(wrong).is_err(), "{wrong}");
         }
     }

@@ -19,7 +19,7 @@ impl ToolOperator {
         if resolved.is_dir() {
             bail!("edit_file expected a file path, got a directory: {path}");
         }
-        let content = fs::read_to_string(&resolved).context("Failed to read file for edit")?;
+        let (content, mut room) = self.whole_text(path, &resolved)?;
 
         if old_str.trim().is_empty() {
             bail!("edit_file requires a non-empty old_str");
@@ -48,8 +48,9 @@ impl ToolOperator {
             );
         }
 
-        let version = Version::of_bytes(content.as_bytes());
-        let places = places(&content, &old);
+        let version = Version::of_bytes(content.as_bytes(), &self.memory);
+        room.grow(places(&content, &old).count() * size_of::<usize>())?;
+        let places: Vec<usize> = places(&content, &old).collect();
         let at = match places[..] {
             [] => bail!(
                 "String '{old_str}' not found in file.{}",
@@ -71,7 +72,7 @@ impl ToolOperator {
             },
         };
         let edited = [&content[..at], &new, &content[at + old.len()..]].concat();
-        if Version::of(&resolved, &|| Ok(()))? != version {
+        if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");
         }
         fs::write(resolved, edited).context("Failed to edit file")?;
@@ -91,14 +92,14 @@ fn with_line_ends_of(content: &str, old: &str, new: &str) -> (String, String) {
 }
 
 /// Every place, also when two of them overlap.
-fn places(content: &str, text: &str) -> Vec<usize> {
+fn places<'a>(content: &'a str, text: &'a str) -> impl Iterator<Item = usize> + 'a {
     let step = text.chars().next().map_or(1, char::len_utf8);
-    let (mut found, mut from) = (Vec::new(), 0);
-    while let Some(at) = content[from..].find(text) {
-        found.push(from + at);
-        from += at + step;
-    }
-    found
+    let mut from = 0;
+    std::iter::from_fn(move || {
+        let at = from + content[from..].find(text)?;
+        from = at + step;
+        Some(at)
+    })
 }
 
 fn line_of(content: &str, at: usize) -> usize {
