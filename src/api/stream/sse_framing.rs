@@ -28,20 +28,28 @@ impl StreamParser {
             return Ok(vec![self.sse_overflow_frame()]);
         }
 
-        if self.buffer.len().saturating_add(chunk.len()) > MAX_SSE_BUFFER_BYTES {
-            self.overflowed = true;
-            return Ok(vec![self.sse_overflow_frame()]);
-        }
         self.buffer.extend_from_slice(chunk);
         self.strip_utf8_bom_once();
 
         let mut frames = Vec::new();
 
         while let Some((pos, delim_len)) = self.find_sse_frame_delimiter() {
+            if pos > MAX_SSE_BUFFER_BYTES {
+                break;
+            }
             let end = pos + delim_len;
             let frame_bytes = self.buffer[..pos].to_vec();
             self.buffer.drain(..end);
             frames.extend(self.parse_sse_frame_bytes(frame_bytes)?);
+        }
+
+        // The limit is for one frame. A piece may end one frame and begin the next, so only what is
+        // left counts, without the line ends that may belong to a delimiter.
+        let line_ends = self.buffer.iter().rev();
+        let line_ends = line_ends.take_while(|byte| matches!(byte, b'\r' | b'\n'));
+        if self.buffer.len() - line_ends.count() > MAX_SSE_BUFFER_BYTES {
+            self.overflowed = true;
+            frames.push(self.sse_overflow_frame());
         }
 
         Ok(frames)
