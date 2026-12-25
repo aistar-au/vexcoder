@@ -53,7 +53,7 @@ This run / the published one. Tokens are of this run: read / written.
 
 The model read 231,063 tokens and wrote 29,021 in 451 s. All runs took 474 s here and 16,509 s in the published records, on 4 processor cores without a card.
 
-- **`correct` 1 on messages-v1 fails, and the cause is inference.** The model corrected both mistakes and all tests pass. It also wrote a third file, `shop/__init__.py`, that the task does not need, and the scene allows only the two changes. The program ran exactly the calls that the model sent.
+- **`correct` 1 on messages-v1 fails, and the cause is inference.** The model corrected both mistakes and all tests pass. It also wrote a third file, `shop/__init__.py`, that the task does not need, and the scene allows only the two changes. The program ran exactly the calls that the model sent. Later runs showed that the words of the program have a part in it: the model had read that file, which is empty, and was told `file has 0 lines, offset 1 is past end`. See `ee695a9-l4-seeds`.
 - `cut` 1 on messages-v1 and `cut` 2 on chat-compat fail in the published runs, because the last answer repeats the file and ends at the limit of 800 tokens. Here the last answers are short, and both pass.
 - The same seed gives other words on other hardware. So verdicts can be compared, texts and numbers of requests cannot.
 - Each case ran once. 31 of 32 is no rate for other work.

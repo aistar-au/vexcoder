@@ -1,0 +1,8 @@
+commit: ee695a9a127adcf5e477648cba642b60e9599071
+changed files: 0
+program: d6138c76508f3c9e80553d2faf9174de1569f660c68f9b254a1a439428a55135
+model: model.gguf 13292481120 bytes 8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0
+server: version: 1.2.0-dev (build 1, commit b73db58) d5b5a980312a66d7e17c9c1ba1c04402cb56b4a2f9f757b16b33b09c6dbda9b9
+server options: -ngl 999 --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja -lv 4 --seed SEED
+system: Linux 6.6.159+ x86_64
+machine: model name	: Intel(R) Xeon(R) CPU @ 2.20GHz 

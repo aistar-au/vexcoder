@@ -93,6 +93,7 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
 | `99e0caf` | The same program with the default of 24 rounds, no variable set: `fix`, `survey` and `correct` with seed 3, `survey` with seed 5, `broken` and `edit` with seed 1. All 12 pass. The five runs that `3d71415` failed with 12 rounds are among them: `fix` 3 on messages-v1, `survey` 3 and 5 on both. None of the 12 used more than 12 rounds |
 | `88105d6` | The same source on another machine, 24 rounds: `fix` 1 and 2, `survey` 1 and `cut` 2, both protocols. 7 of 8 pass, `cut` 2 fails on chat-compat |
 | `ee695a9-l4` | The 32 runs of `99e0caf` and `88105d6` again, with the whole model on a graphics card of 24 GB. 31 of 32 pass, `correct` 1 fails on messages-v1. [Receipt](results/ee695a9-l4/RECEIPT.md) |
+| `ee695a9-l4-seeds` | The same program, card and model with seeds that no run had before: all eight scenes, both protocols, 17 whole rounds and two runs. 266 of 274 pass. All records are in one archive. [Receipt](results/ee695a9-l4-seeds/RECEIPT.md) |
 | `3d71415/pairs-12`, `3d71415/pairs-24` | `survey`, seeds 4 and 5, both protocols, with 12 and with 24 rounds in the same folder path. Messages of requests 1 to 12 are equal. With 12, seed 5 fails on both. With 24, all pass |
 
 The other runs of `3d71415`, 56 with the default limit, are in commit `40d5d90`, folder `results/3d71415-machine-3`, with the three failures.
