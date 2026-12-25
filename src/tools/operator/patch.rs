@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 use std::borrow::Cow;
 
-use super::edit::{named, nearest};
+use super::edit::{differing_line, named, nearest};
 
 /// The lines of one `@@` part, without their first character.
 #[derive(Default)]
@@ -73,10 +73,16 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
                     [_] => bail!(
                         "Hunk {number} comes before the end of hunk {index} in {path}. Send the hunks in the order of the file. Nothing was changed."
                     ),
-                    [] => bail!(
-                        "Hunk {number} does not fit {path}: its old lines are not there one after the other.{} Nothing was changed.",
-                        nearest(content.unwrap_or(""), &wanted.join("\n"))
-                    ),
+                    [] => {
+                        let (content, wanted) = (content.unwrap_or(""), wanted.join("\n"));
+                        let told = match differing_line(content, &wanted) {
+                            Some(line) => format!(" {}", line.told("the hunk")),
+                            None => nearest(content, &wanted),
+                        };
+                        bail!(
+                            "Hunk {number} does not fit {path}: its old lines are not there one after the other.{told} Nothing was changed."
+                        )
+                    }
                     _ => bail!(
                         "The old lines of hunk {number} are in {path} {} times, at {}. Add more of the lines around the change. Nothing was changed.",
                         places.len(),

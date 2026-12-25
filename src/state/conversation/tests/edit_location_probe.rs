@@ -110,3 +110,80 @@ fn unchanged_size_and_mtime_do_not_prove_version() {
     set_file_mtime(&path, time).unwrap();
     reader.refuses("same");
 }
+
+const MISCOPIED: &str =
+    "fn patched() {\n    let end = \"\\n\";\n    let had_end = true;\n\n    let new = 1;\n}\n";
+
+/// Without the line itself a small model sent the same text up to seven times.
+#[test]
+fn edit_mismatch_names_the_line_that_differs() {
+    let reader = Reader::new("a.rs", MISCOPIED);
+    let told = |old: &str| {
+        let error = reader.edit(old).unwrap_err().to_string();
+        assert_eq!(reader.text(), MISCOPIED);
+        error
+    };
+    assert_eq!(
+        told("    let had_end = true;\n    let end = \"\\n\";"),
+        "old_str was not found in a.rs. Its first line is at line 3. Line 4 is empty, but old_str has `let end = \"\\n\";` there. Send only the lines that change, in the order of the file."
+    );
+    for (old, part) in [
+        (
+            "let end = \"\\n\";\n\nlet had_end = true;",
+            "Line 3 is `let had_end = true;`, but old_str has an empty line there.",
+        ),
+        (
+            "let new = 1;\n}\nfn more() {}",
+            "Line 7 is after the end of the file, but old_str has `fn more() {}` there.",
+        ),
+        ("let missing = 1;", "Find the place with search_files"),
+    ] {
+        assert!(told(old).contains(part), "{}", told(old));
+    }
+    let patch = "--- a/a.rs\n+++ b/a.rs\n@@ -3,2 +3,2 @@\n     let had_end = true;\n-    let new = 1;\n+    let new = 2;\n";
+    let files = &reader.manager.tool_operator;
+    let error = files
+        .propose_patch("a.rs", patch)
+        .err()
+        .unwrap()
+        .to_string();
+    let part = "Line 4 is empty, but the hunk has `let new = 1;` there.";
+    assert!(error.contains(part), "{error}");
+    assert_eq!(reader.text(), MISCOPIED);
+}
+
+/// Of several places the one that agrees longest is named, and a long line is shortened.
+#[test]
+fn edit_mismatch_names_the_nearest_place_in_few_characters() {
+    let long = "x".repeat(1_500);
+    let text = format!("start();\na();\n{long}\nstart();\nb();\nc();\n");
+    let reader = Reader::new("a.rs", &text);
+    let told = reader.edit("start();\nb();\nd();").unwrap_err().to_string();
+    assert!(
+        told.contains("Its first line is at line 4. Line 6 is `c();`"),
+        "{told}"
+    );
+    let told = reader.edit(&format!("a();\n{}", "y".repeat(1_500)));
+    let told = told.unwrap_err().to_string();
+    assert!(
+        told.contains("Line 3 is `xxx") && told.len() < 500,
+        "{}",
+        told.len()
+    );
+    // Characters, not bytes: a cut inside of a letter would stop the program.
+    let wide = "é".repeat(20_000);
+    let reader = Reader::new("a.rs", &format!("a();\n{wide}\n"));
+    let told = reader.edit("a();\nb();").unwrap_err().to_string();
+    assert!(told.contains("Line 2 is `ééé"), "{told}");
+    assert!(told.chars().count() < 400, "{}", told.chars().count());
+}
+
+#[test]
+fn edit_mismatch_gives_no_right_to_edit() {
+    let twins = "same();\na();\nb();\nsame();\nc();\n";
+    let reader = Reader::new("a.rs", twins);
+    let told = reader.edit("same();\nc();\nd();").unwrap_err().to_string();
+    assert!(told.contains("Its first line is at line 4."), "{told}");
+    assert!(reads(&reader).is_empty());
+    reader.refuses("same();");
+}

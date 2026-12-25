@@ -73,6 +73,7 @@ Each JSONL pulse record includes a `tokens` object with `input`, `output`, and
 When old messages were removed from what the model is told, JSONL output has a
 line with that event before the pulse record. It is the same event that the
 local API sends: `{"type":"history_removed","messages_before":13,"messages_after":7,"reason":"window"}`.
+Both numbers are equal when only the results of old reads were cleared.
 The reason is `window` when a request would not fit, and `compaction` when the
 share of the window that you set was reached. A record has no `type`.
 
@@ -368,8 +369,9 @@ at `.vex/index/`.
 
 ### Context-overflow recovery
 
-VexCoder counts every request before it is sent and removes the oldest exchanges
-when it would not fit. If the server still refuses the prompt, VexCoder sends a
+VexCoder counts every request before it is sent. When it would not fit, the results
+of old reads are cleared first, and the oldest exchanges are removed when that is
+not enough. If the server still refuses the prompt, VexCoder sends a
 shorter one. It never sends the refused prompt again. When nothing more can be
 removed the pulse ends with `context_too_small` and the numbers:
 

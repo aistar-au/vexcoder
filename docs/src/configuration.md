@@ -509,8 +509,9 @@ names its window, that number is used from then on.
 | 131,072 | 4,096 | 118,784 |
 
 The table is calculated for a profile that asks for 4,096 tokens. The rest is a
-margin of one sixteenth. History is removed only when the prompt would be longer,
-oldest exchanges first. The current question, the newest exchange and a list of
+margin of one sixteenth. History is removed only when the prompt would be longer:
+first the results of old reads, then those reads, then whole exchanges, the oldest
+first. In the text protocol whole exchanges go at once. The current question, the newest exchange and a list of
 the changes already made stay. If those do not fit, nothing is sent and the pulse
 fails with `context_too_small`.
 

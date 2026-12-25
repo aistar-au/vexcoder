@@ -96,7 +96,7 @@ EOF
 
 ## 6. Measure
 
-`vex` reads the window from the server and needs no setting for it. Start with a small file as below. When the conversation fills the window, `vex` removes the oldest exchanges and keeps your question. If one question alone does not fit, it ends with `context_too_small`.
+`vex` reads the window from the server and needs no setting for it. Start with a small file as below. When the conversation fills the window, `vex` clears the results of old reads, then removes the oldest exchanges, and keeps your question. If one question alone does not fit, it ends with `context_too_small`.
 
 The `-t` flag allows only tools that read. The first answer can take several minutes, because the CPU must read the whole system prompt.
 

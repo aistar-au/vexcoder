@@ -11,6 +11,8 @@ const MAX_EDIT_SNIPPET_LINES: usize = 80;
 /// So near to a part that was read, a place still counts against the others.
 const NEAR_LINES: usize = 3;
 const MOST_LINES_NAMED: usize = 5;
+/// Of a line that an error quotes.
+const LINE_CHARS: usize = 120;
 
 impl ToolOperator {
     /// Returns the line where the change begins.
@@ -52,10 +54,16 @@ impl ToolOperator {
         room.grow(places(&content, &old).count() * size_of::<usize>())?;
         let places: Vec<usize> = places(&content, &old).collect();
         let at = match places[..] {
-            [] => bail!(
-                "String '{old_str}' not found in file.{}",
-                nearest(&content, old_str)
-            ),
+            [] => match differing_line(&content, old_str) {
+                Some(line) => bail!(
+                    "old_str was not found in {path}. {} Send only the lines that change, in the order of the file.",
+                    line.told("old_str")
+                ),
+                None => bail!(
+                    "String '{old_str}' not found in file.{}",
+                    nearest(&content, old_str)
+                ),
+            },
             [at] => at,
             _ => match shown_once(
                 &self.reads().reads(&resolved, &version),
@@ -147,6 +155,61 @@ pub(super) fn named(lines: impl Iterator<Item = usize>) -> String {
     }
 }
 
+/// Where a text leaves the file, although its first line is there. Both numbers count from 1.
+pub(super) struct DifferingLine<'a> {
+    first: usize,
+    at: usize,
+    in_file: Option<&'a str>,
+    sent: &'a str,
+}
+
+impl DifferingLine<'_> {
+    /// Names the line of the file and the one that `name` has in its place. A model that is only
+    /// told where to look copies the same text again.
+    pub(super) fn told(&self, name: &str) -> String {
+        let short = |line: &str| line.trim().chars().take(LINE_CHARS).collect::<String>();
+        let there = match self.in_file.map(short) {
+            None => "after the end of the file".into(),
+            Some(line) if line.is_empty() => "empty".into(),
+            Some(line) => format!("`{line}`"),
+        };
+        let sent = match short(self.sent) {
+            line if line.is_empty() => "an empty line".into(),
+            line => format!("`{line}`"),
+        };
+        format!(
+            "Its first line is at line {}. Line {} is {there}, but {name} has {sent} there.",
+            self.first, self.at
+        )
+    }
+}
+
+fn same_words(a: &str, b: &str) -> bool {
+    a.split_whitespace().eq(b.split_whitespace())
+}
+
+/// Of several places the one that agrees longest. `None` when the first line is not in the file, or
+/// when only spaces differ.
+pub(super) fn differing_line<'a>(content: &'a str, old: &'a str) -> Option<DifferingLine<'a>> {
+    let sent: Vec<&str> = old.trim_matches(['\r', '\n']).lines().collect();
+    let first = sent.first().filter(|line| !line.trim().is_empty())?;
+    let lines: Vec<&str> = content.lines().collect();
+    let places = (0..lines.len()).filter(|at| same_words(lines[*at], first));
+    let agreed = |at: usize| {
+        let both = sent.iter().zip(&lines[at..]);
+        both.take_while(|(a, b)| same_words(a, b)).count()
+    };
+    let (count, at) = places
+        .map(|at| (agreed(at), at))
+        .max_by_key(|(count, at)| (*count, std::cmp::Reverse(*at)))?;
+    Some(DifferingLine {
+        first: at + 1,
+        at: at + count + 1,
+        in_file: lines.get(at + count).copied(),
+        sent: sent.get(count)?,
+    })
+}
+
 /// What to do about a text that is not in the file.
 pub(super) fn nearest(content: &str, old: &str) -> String {
     let numbered = |line: &str| {
@@ -170,12 +233,6 @@ pub(super) fn nearest(content: &str, old: &str) -> String {
         return format!(
             " Only the spaces differ from the text at {at}. Read it there and copy it."
         );
-    }
-    let same = |(n, line): (usize, &String)| (*line == old[0]).then_some(n + 1);
-    let mut first = lines.iter().enumerate().filter_map(same).peekable();
-    if first.peek().is_some() {
-        let at = named(first);
-        return format!(" Its first line is at {at}, and the text goes on differently there.");
     }
     " Find the place with search_files and read it before the edit.".into()
 }
