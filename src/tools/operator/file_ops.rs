@@ -1,15 +1,11 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 use crate::edit_diff::format_edit_hunks;
 
-use super::super::pulse_ledger::find_pulse_read;
 use super::{FilePart, PendingPatch, ToolOperator};
-
-const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
-const MAX_EDIT_SNIPPET_LINES: usize = 80;
-const EDIT_ANCHOR_LINE_PAD: usize = 3;
 
 impl ToolOperator {
     pub fn read_file(&self, path: &str) -> Result<String> {
@@ -130,62 +126,20 @@ impl ToolOperator {
     pub fn apply_patch(&self, pending: PendingPatch) -> Result<()> {
         self.ensure_path_is_within_workspace(&pending.path)?;
 
-        let temp_path = pending.path.with_extension("tmp");
-        fs::write(&temp_path, &pending.new_content)
-            .with_context(|| format!("Failed to write temp file: {}", temp_path.display()))?;
-
-        fs::rename(&temp_path, &pending.path)
-            .with_context(|| format!("Failed to apply patch to: {}", pending.path.display()))?;
+        let failed = || format!("Failed to apply patch to: {}", pending.path.display());
+        let Ok(before) = fs::metadata(&pending.path) else {
+            return fs::write(&pending.path, &pending.new_content).with_context(failed);
+        };
+        // The new text takes the place of the old one in one step. Its own name is free, and it is
+        // gone again when a step fails.
+        let folder = pending.path.parent().unwrap_or(Path::new("."));
+        let mut temp = tempfile::NamedTempFile::new_in(folder).with_context(failed)?;
+        temp.write_all(pending.new_content.as_bytes())
+            .with_context(failed)?;
+        fs::set_permissions(temp.path(), before.permissions()).with_context(failed)?;
+        temp.persist(&pending.path).with_context(failed)?;
 
         Ok(())
-    }
-
-    pub fn edit_file(&self, path: &str, old_str: &str, new_str: &str) -> Result<()> {
-        let resolved = self.resolve_path(path)?;
-        if resolved.is_dir() {
-            bail!("edit_file expected a file path, got a directory: {path}");
-        }
-        let content = fs::read_to_string(&resolved).context("Failed to read file for edit")?;
-
-        if old_str.trim().is_empty() {
-            bail!("edit_file requires a non-empty old_str");
-        }
-        if old_str.chars().count() > MAX_EDIT_SNIPPET_CHARS
-            || new_str.chars().count() > MAX_EDIT_SNIPPET_CHARS
-            || old_str.lines().count() > MAX_EDIT_SNIPPET_LINES
-            || new_str.lines().count() > MAX_EDIT_SNIPPET_LINES
-        {
-            bail!(
-                "edit_file requires focused snippets; old_str/new_str are too large (max {} chars or {} lines each)",
-                MAX_EDIT_SNIPPET_CHARS,
-                MAX_EDIT_SNIPPET_LINES
-            );
-        }
-        if old_str == content {
-            bail!(
-                "edit_file refuses full-file replacement; provide a focused old_str snippet instead"
-            );
-        }
-
-        let occurrences = content.matches(old_str).count();
-        if occurrences == 0 {
-            bail!("String '{}' not found in file", old_str);
-        }
-        if occurrences == 1 {
-            let new_content = content.replacen(old_str, new_str, 1);
-            return fs::write(resolved, new_content).context("Failed to edit file");
-        }
-
-        if let Some(anchored) = anchored_unique_replacement(&resolved, &content, old_str, new_str)?
-        {
-            return fs::write(resolved, anchored).context("Failed to edit file");
-        }
-
-        bail!(
-            "String '{}' appears {} times; must be unique",
-            old_str,
-            occurrences
-        );
     }
 
     pub fn rename_file(&self, old_path: &str, new_path: &str) -> Result<String> {
@@ -252,48 +206,6 @@ impl ToolOperator {
             Ok(entries.join("\n"))
         }
     }
-}
-
-fn anchored_unique_replacement(
-    resolved: &Path,
-    content: &str,
-    old_str: &str,
-    new_str: &str,
-) -> Result<Option<String>> {
-    let Some(anchor) = find_pulse_read(resolved) else {
-        return Ok(None);
-    };
-
-    let window_start = anchor.start_line.saturating_sub(EDIT_ANCHOR_LINE_PAD);
-    let window_end = anchor.end_line.saturating_add(EDIT_ANCHOR_LINE_PAD);
-
-    let bytes = content.as_bytes();
-    let mut scanned_to = 0usize;
-    let mut current_line = 1usize;
-    let mut candidate_offsets = Vec::new();
-    for (byte_offset, _) in content.match_indices(old_str) {
-        current_line += bytes[scanned_to..byte_offset]
-            .iter()
-            .filter(|byte| **byte == b'\n')
-            .count();
-        scanned_to = byte_offset;
-        if current_line >= window_start && current_line <= window_end {
-            candidate_offsets.push(byte_offset);
-            if candidate_offsets.len() > 1 {
-                return Ok(None);
-            }
-        }
-    }
-
-    let Some(offset) = candidate_offsets.first().copied() else {
-        return Ok(None);
-    };
-
-    let mut new_content = String::with_capacity(content.len() + new_str.len());
-    new_content.push_str(&content[..offset]);
-    new_content.push_str(new_str);
-    new_content.push_str(&content[offset + old_str.len()..]);
-    Ok(Some(new_content))
 }
 
 fn should_skip_list_entry(root: &Path, working_dir: &Path, name: &str) -> bool {

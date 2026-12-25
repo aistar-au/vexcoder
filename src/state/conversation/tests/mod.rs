@@ -24,6 +24,7 @@ mod cut_answers;
 mod edit_location_probe;
 mod history;
 mod hooks;
+mod large_files;
 mod model_switch;
 mod read_file_guard;
 mod refused_tools;

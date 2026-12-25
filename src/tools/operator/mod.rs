@@ -1,4 +1,5 @@
 mod core;
+mod edit;
 mod file_ops;
 mod git_ops;
 pub(crate) mod policy;

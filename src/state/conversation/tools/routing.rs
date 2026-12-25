@@ -154,22 +154,16 @@ pub(crate) fn call_tool_routing_with_config(
             let new_str = required_text(input, name, "new_str")?;
             let (old_chars, old_lines) = text_stats(old_str);
             let (new_chars, new_lines) = text_stats(new_str);
-            let summary = if old_lines > 0 && new_lines == 0 {
-                format!(
-                    "Deleted snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            } else if old_lines == 0 && new_lines > 0 {
-                format!(
-                    "Inserted snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            } else {
-                format!(
-                    "Updated snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            };
-            tool_operator.edit_file(path, old_str, new_str)?;
+            let line = tool_operator.edit_file(path, old_str, new_str)?;
             refresh_codebase_index(path, tool_operator.working_dir(), search_config);
-            Ok(summary)
+            let done = match (old_lines, new_lines) {
+                (1.., 0) => "Deleted",
+                (0, 1..) => "Inserted",
+                _ => "Updated",
+            };
+            Ok(format!(
+                "{done} snippet in {path} at line {line} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
+            ))
         }
         "rename_file" => {
             let old_path = required_tool_string(input, name, "old_path")?;
@@ -211,6 +205,9 @@ pub(crate) fn call_tool_routing_with_config(
             let query = required_tool_string(input, name, "query")?;
             let path_glob = input.get("path_glob").and_then(|v| v.as_str());
             let matches = tool_operator.search_content(query, path_glob)?;
+            if matches.is_empty() {
+                return Ok("No matches found.".to_string());
+            }
             Ok(matches
                 .iter()
                 .map(|m| {
@@ -227,6 +224,9 @@ pub(crate) fn call_tool_routing_with_config(
         "find_files" => {
             let name_glob = required_tool_string(input, name, "name_glob")?;
             let files = tool_operator.find_files(name_glob)?;
+            if files.is_empty() {
+                return Ok("(no files found)".to_string());
+            }
             Ok(files
                 .iter()
                 .map(|p| tool_operator.to_workspace_relative_display(p))

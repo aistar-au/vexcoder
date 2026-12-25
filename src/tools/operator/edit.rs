@@ -1,0 +1,155 @@
+//! `edit_file`: finds the one place that a model means, in a file of which it saw only parts.
+use anyhow::{Context, Result, bail};
+use std::fs;
+use std::path::Path;
+
+use super::super::pulse_ledger::find_pulse_reads;
+use super::ToolOperator;
+
+const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
+const MAX_EDIT_SNIPPET_LINES: usize = 80;
+const EDIT_ANCHOR_LINE_PAD: usize = 3;
+const MOST_LINES_NAMED: usize = 5;
+
+impl ToolOperator {
+    /// Returns the line where the change begins.
+    pub fn edit_file(&self, path: &str, old_str: &str, new_str: &str) -> Result<usize> {
+        let resolved = self.resolve_path(path)?;
+        if resolved.is_dir() {
+            bail!("edit_file expected a file path, got a directory: {path}");
+        }
+        let content = fs::read_to_string(&resolved).context("Failed to read file for edit")?;
+
+        if old_str.trim().is_empty() {
+            bail!("edit_file requires a non-empty old_str");
+        }
+        if old_str.chars().count() > MAX_EDIT_SNIPPET_CHARS
+            || new_str.chars().count() > MAX_EDIT_SNIPPET_CHARS
+            || old_str.lines().count() > MAX_EDIT_SNIPPET_LINES
+            || new_str.lines().count() > MAX_EDIT_SNIPPET_LINES
+        {
+            bail!(
+                "edit_file requires focused snippets; old_str/new_str are too large (max {} chars or {} lines each)",
+                MAX_EDIT_SNIPPET_CHARS,
+                MAX_EDIT_SNIPPET_LINES
+            );
+        }
+
+        let (old, new) = with_line_ends_of(&content, old_str, new_str);
+        if old == content {
+            bail!(
+                "edit_file refuses full-file replacement; provide a focused old_str snippet instead"
+            );
+        }
+
+        let places = places(&content, &old);
+        let at = match places[..] {
+            [] => bail!(
+                "String '{old_str}' not found in file.{}",
+                nearest(&content, old_str)
+            ),
+            [at] => at,
+            _ => match shown_once(&resolved, &content, &places) {
+                Some(at) => at,
+                None => bail!(
+                    "String '{old_str}' appears {} times; must be unique. It is at {}. Add the lines around the one you mean.",
+                    places.len(),
+                    named(places.iter().map(|at| line_of(&content, *at)))
+                ),
+            },
+        };
+        let edited = [&content[..at], &new, &content[at + old.len()..]].concat();
+        fs::write(resolved, edited).context("Failed to edit file")?;
+        Ok(line_of(&content, at))
+    }
+}
+
+/// Lines are shown without `\r`, so the model cannot know that a file has them.
+fn with_line_ends_of(content: &str, old: &str, new: &str) -> (String, String) {
+    let ends = content.matches("\r\n").count();
+    let all = ends == content.matches('\n').count();
+    if ends == 0 || old.contains('\r') || (!all && content.contains(old)) {
+        return (old.into(), new.into());
+    }
+    let new = new.replace("\r\n", "\n");
+    (old.replace('\n', "\r\n"), new.replace('\n', "\r\n"))
+}
+
+/// Every place, also when two of them overlap.
+fn places(content: &str, text: &str) -> Vec<usize> {
+    let step = text.chars().next().map_or(1, char::len_utf8);
+    let (mut found, mut from) = (Vec::new(), 0);
+    while let Some(at) = content[from..].find(text) {
+        found.push(from + at);
+        from += at + step;
+    }
+    found
+}
+
+fn line_of(content: &str, at: usize) -> usize {
+    content[..at].matches('\n').count() + 1
+}
+
+/// The one place in the parts of the file that were read since its last change.
+fn shown_once(file: &Path, content: &str, places: &[usize]) -> Option<usize> {
+    let reads = find_pulse_reads(file);
+    let shown = |line: usize| {
+        reads.iter().any(|read| {
+            read.start_line.saturating_sub(EDIT_ANCHOR_LINE_PAD) <= line
+                && line <= read.end_line.saturating_add(EDIT_ANCHOR_LINE_PAD)
+        })
+    };
+    let (mut line, mut from, mut found) = (1, 0, None);
+    for &at in places {
+        line += content[from..at].matches('\n').count();
+        from = at;
+        if shown(line) && found.replace(at).is_some() {
+            return None;
+        }
+    }
+    found
+}
+
+fn named(lines: impl Iterator<Item = usize>) -> String {
+    let lines: Vec<usize> = lines.take(MOST_LINES_NAMED + 1).collect();
+    let first = lines.iter().take(MOST_LINES_NAMED).map(usize::to_string);
+    let first = first.collect::<Vec<_>>().join(", ");
+    match lines.len() {
+        1 => format!("line {first}"),
+        n if n > MOST_LINES_NAMED => format!("lines {first} and more"),
+        _ => format!("lines {first}"),
+    }
+}
+
+/// What to do about a text that is not in the file.
+fn nearest(content: &str, old: &str) -> String {
+    let numbered = |line: &str| {
+        let number = line.split_once('\t').map(|(number, _)| number.trim());
+        number.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    if old.lines().all(numbered) {
+        return " Leave out the line numbers that read_file puts in front.".into();
+    }
+    let words = |line: &str| line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let old: Vec<String> = old.trim().lines().map(words).collect();
+    let lines: Vec<String> = content.lines().map(words).collect();
+    let same = |(n, part): (usize, &[String])| (part == old).then_some(n + 1);
+    let mut whole = lines
+        .windows(old.len())
+        .enumerate()
+        .filter_map(same)
+        .peekable();
+    if whole.peek().is_some() {
+        let at = named(whole);
+        return format!(
+            " Only the spaces differ from the text at {at}. Read it there and copy it."
+        );
+    }
+    let same = |(n, line): (usize, &String)| (*line == old[0]).then_some(n + 1);
+    let mut first = lines.iter().enumerate().filter_map(same).peekable();
+    if first.peek().is_some() {
+        let at = named(first);
+        return format!(" Its first line is at {at}, and the text goes on differently there.");
+    }
+    " Find the place with search_files and read it before the edit.".into()
+}

@@ -54,29 +54,38 @@ pub(crate) fn record_pulse_read(
     let mut ledger = global_pulse_ledger()
         .lock()
         .expect("pulse ledger mutex poisoned");
-    ledger.entries.retain(|entry| entry.path != path);
-    ledger.entries.push(LocatedRead {
+    let read = LocatedRead {
         path,
         start_line,
         end_line,
         fingerprint,
+    };
+    // Other parts of the same text stay. What was read before a change says nothing any more.
+    ledger.entries.retain(|entry| {
+        entry.path != read.path || (entry.fingerprint == fingerprint && *entry != read)
     });
+    ledger.entries.push(read);
     while ledger.entries.len() > MAX_PULSE_LEDGER_ENTRIES {
         ledger.entries.remove(0);
     }
 }
 
-pub(crate) fn find_pulse_read(path: &Path) -> Option<LocatedRead> {
-    let current = file_fingerprint(path).ok()?;
+/// Every part of the file that was read since its last change, the newest last.
+pub(crate) fn find_pulse_reads(path: &Path) -> Vec<LocatedRead> {
+    let Ok(current) = file_fingerprint(path) else {
+        return Vec::new();
+    };
     let ledger = global_pulse_ledger()
         .lock()
         .expect("pulse ledger mutex poisoned");
-    ledger
-        .entries
-        .iter()
-        .rev()
-        .find(|entry| entry.path == path && entry.fingerprint == current)
-        .cloned()
+    let reads = ledger.entries.iter();
+    let reads = reads.filter(|entry| entry.path == path && entry.fingerprint == current);
+    reads.cloned().collect()
+}
+
+#[cfg(test)]
+pub(crate) fn find_pulse_read(path: &Path) -> Option<LocatedRead> {
+    find_pulse_reads(path).pop()
 }
 
 pub(crate) fn clear_pulse_ledger() {

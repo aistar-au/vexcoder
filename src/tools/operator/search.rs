@@ -42,14 +42,19 @@ impl ToolOperator {
                         index + 1,
                         line
                     ));
-                    if results.len() >= max_results {
+                    if results.len() > max_results {
                         break;
                     }
                 }
             }
-            if results.len() >= max_results {
+            if results.len() > max_results {
                 break;
             }
+        }
+        if results.len() > max_results {
+            results[max_results] = format!(
+                "(only the first {max_results} matches, there are more: narrow query or path, or raise max_results)"
+            );
         }
 
         if results.is_empty() {
