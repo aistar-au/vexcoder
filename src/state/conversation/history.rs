@@ -345,6 +345,11 @@ fn format_generic_tool_result_for_model_context(
         rendered.push_str(&indent_block(&request, "  "));
     }
     rendered.push_str(&format!("\nResult: {chars} chars, {lines} lines."));
+    if name == "git_status" && input["short"] != false && output != "No changes." {
+        rendered.push_str(
+            " \"M \" is staged, \" M\" is changed but not staged, \"??\" is new and not staged.",
+        );
+    }
 
     if !output.trim().is_empty() {
         rendered.push_str("\nOutput:\n");

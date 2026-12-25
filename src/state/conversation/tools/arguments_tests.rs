@@ -117,3 +117,25 @@ fn schema_domain_regression() {
         "{text}"
     );
 }
+
+/// 2.0 is an integer for the schema, and every reader of a number has to see the same one.
+#[test]
+fn a_whole_number_with_a_fraction_of_zero_is_that_number() {
+    for (tool, field) in [
+        ("codebase_search", "max_results"),
+        ("read_file", "offset"),
+        ("git_log", "max_count"),
+    ] {
+        let mut input = json!({ "path": "a", "query": "b", (field): 2.0 });
+        let used: &[&str] = match tool {
+            "codebase_search" => &["query", field],
+            "read_file" => &["path", field],
+            _ => &[field],
+        };
+        let fields = input.as_object_mut().unwrap();
+        fields.retain(|name, _| used.contains(&name.as_str()));
+        let read = native(tool, input).unwrap();
+        assert_eq!(read[field].as_u64(), Some(2), "{tool}");
+    }
+    assert!(native("git_log", json!({ "max_count": 2.5 })).is_err());
+}

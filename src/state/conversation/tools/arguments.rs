@@ -75,6 +75,7 @@ pub(crate) fn check_arguments(
             return refuse(reason);
         }
         first_errors(&known.validator, input).or_else(refuse)?;
+        write_whole_numbers(input);
         if let Err(reason) = usable_values(tool, input, &known.schema) {
             return refuse(reason);
         }
@@ -147,6 +148,18 @@ fn give_types(fields: &mut Map<String, Value>, schema: &Value) -> Result<(), Str
         }
     }
     Ok(())
+}
+
+/// The schema takes 2.0 for an integer. A reader that asks for an integer would find nothing.
+fn write_whole_numbers(input: &mut Value) {
+    for value in input.as_object_mut().into_iter().flat_map(Map::values_mut) {
+        let whole = value
+            .as_f64()
+            .filter(|n| value.is_f64() && n.fract() == 0.0 && (0.0..=2147483647.0).contains(n));
+        if let Some(whole) = whole {
+            *value = (whole as u64).into();
+        }
+    }
 }
 
 /// Values of the right type that no tool can use. The schema does not name these rules: each

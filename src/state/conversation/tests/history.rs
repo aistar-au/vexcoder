@@ -244,3 +244,20 @@ fn truncate_for_history_preserves_head_and_suffix_context() {
     let short = "abcdefghij";
     assert_eq!(truncate_for_history(short, 40), short);
 }
+
+/// " M part1.txt" was taken for a file that is ready for the commit. The line is not part of the
+/// output, and the long form says it in its own words.
+#[test]
+fn a_short_git_status_says_which_letters_are_staged() {
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+    let mut manager = ConversationManager::new_mock(client, HashMap::new());
+    let mut told = |input: serde_json::Value, output: &str| {
+        manager.format_tool_result_for_history("git_status", &input, &Ok(output.into()), true)
+    };
+    let line = "\"M \" is staged, \" M\" is changed but not staged";
+    let short = told(serde_json::json!({}), " M a\nM  b");
+    assert!(short.contains(line), "{short}");
+    assert!(short.ends_with("\nOutput:\n M a\nM  b"), "{short}");
+    assert!(!told(serde_json::json!({ "short": false }), "On branch main\n").contains(line));
+    assert!(!told(serde_json::json!({}), "No changes.").contains(line));
+}
