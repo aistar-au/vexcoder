@@ -1,0 +1,8 @@
+commit: ee695a9a127adcf5e477648cba642b60e9599071
+changed files: 0
+program: 4dc37883d641a1ccb6891b56af59cd3d00260f808d265c61052d39dcf0097dd0
+model: coder30-q3ks.gguf 13292481120 bytes 8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0
+server: version: 1.2.0-dev (build 1, commit b73db58) ce63fc3492735b3230b15a8c3a439e7fa93fc7bc4c3f131408ef487c28b00850
+server options: -ngl 999 --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja -lv 4 --seed SEED
+system: Linux 6.6.159+ x86_64
+machine: model name	: Intel(R) Xeon(R) CPU @ 2.00GHz 

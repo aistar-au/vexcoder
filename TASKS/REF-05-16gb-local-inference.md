@@ -1147,7 +1147,18 @@ Commit `c206394` on the branch of the canonical runtime. `src`, `models` and the
 
 The answers differ between setups with the same seed, so the seconds also hold different numbers of requests. Two layers put 256 MiB of the model on the graphics processor and bring no clear gain. Each case ran once.
 
-**Not shown:** larger memory, the whole model on a graphics processor, Vexcoder with a window above 8,192, other models, and how often a task succeeds beyond one to three seeds. The runs are few and the scenes small, so 30 of 32 is no rate for other work.
+**Records of two graphics cards.** The whole model, its cache and the work buffers are on the card: 13,399 MiB, so a card with 16 GB is enough and one with 12 GB is not. The program is the source of `ee695a9`; model file, server commit, window, seeds and the 32 cases are the same everywhere. The records of the T4 are in `results/ee695a9-t4`, those of the L4 in [2098528c](https://github.com/aistar-au/vexcoder/tree/2098528c/tests/fixtures/runtime_contract/inference/live/results/ee695a9-l4).
+
+| 32 cases together | Linux x86, CPU, 16 GB | T4, 16 GB, free Colab session | L4, 24 GB |
+| --- | ---: | ---: | ---: |
+| Passed, both judges | 30 | 30 | 31 |
+| Seconds | 16,510 | 962 | 476 |
+| Tokens read, each second | 27 | 752 | 2,118 |
+| Tokens written, each second | 3.4 | 53.3 | 84.8 |
+
+Both failures on the T4 are `survey` with seed 1, once on each protocol. The answer is right, but the model also wrote a file with the answer, which nobody asked for, so the case fails. The judges name context management as the cause, because one of the four facts had left the last request. The unasked file is the only thing that fails, so it is a choice of the model. The first request is the same as on the L4, where the model chose other tools. The same seed does not give the same answer on another card.
+
+**Not shown:** Vexcoder with a window above 8,192, other models, a part of the model on an NVIDIA card, and how often a task succeeds beyond one to three seeds. The runs are few and the scenes small, so 30 of 32 is no rate for other work.
 
 **Not joined:** the final answer request without tool definitions (`9d755f9`, 4 of 4 runs). It changes the program, so it needs its own live runs with the integrated one.
 
