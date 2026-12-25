@@ -100,6 +100,7 @@ unicode-width = "0.2"
 uuid = { version = "1", features = ["v4"] }
 portable-pty = "0.9"
 tempfile = "3"
+vt100 = "0.15"
 textwrap = "0.16"
 tree-sitter = "0.26"
 tree-sitter-rust = "0.24"
@@ -399,6 +400,7 @@ tree-sitter-typescript.workspace = true
 tree-sitter-javascript.workspace = true
 
 [dev-dependencies]
+vt100.workspace = true
 filetime.workspace = true
 insta.workspace = true
 rstest.workspace = true

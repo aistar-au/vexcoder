@@ -1,6 +1,8 @@
 //! A model server that plays one script. Each step is written once and sent in either protocol.
 
 use super::egress::{cached, prompt_tokens};
+use super::provider_results::ran;
+use super::provider_slow::slowly;
 use axum::{
     Json, Router,
     body::{Body, Bytes},
@@ -51,6 +53,8 @@ pub enum Step {
     Ran(&'static str, &'static str),
     /// The last answer, when it is not "finished".
     Text(&'static str),
+    /// The same, with a pause before each line, as a model writes.
+    Slow(&'static str),
     /// Headers and then nothing, until the client goes away.
     Silent,
 }
@@ -167,6 +171,9 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
             Protocol::MessagesV1 => messages_calls(prompt, &calls, end),
         },
         Some(Step::Text(text)) => last(script.protocol, prompt, text),
+        Some(Step::Slow(text)) => {
+            return (StatusCode::OK, head, slowly(script.protocol, prompt, text)).into_response();
+        }
         None => last(script.protocol, prompt, "finished"),
     };
     (StatusCode::OK, head, text).into_response()
@@ -187,13 +194,13 @@ fn last(protocol: Protocol, prompt: usize, text: &str) -> String {
     }
 }
 
-fn chat(delta: Value, finish: Option<&str>) -> String {
+pub fn chat(delta: Value, finish: Option<&str>) -> String {
     let choice = json!({"index": 0, "delta": delta, "finish_reason": finish});
     let chunk = json!({"id": "m", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [choice]});
     format!("data: {chunk}\n\n")
 }
 
-fn chat_end(prompt: usize, reason: &str) -> String {
+pub fn chat_end(prompt: usize, reason: &str) -> String {
     let usage = json!({
         "prompt_tokens": prompt, "completion_tokens": 9, "total_tokens": prompt + 9,
         "prompt_tokens_details": {"cached_tokens": cached(prompt)}
@@ -219,7 +226,7 @@ fn chat_calls(prompt: usize, calls: &[(&str, &str, String)], end: End) -> String
     }
 }
 
-fn event(body: Value) -> String {
+pub fn event(body: Value) -> String {
     format!(
         "event: {}\ndata: {body}\n\n",
         body["type"].as_str().unwrap()
@@ -235,7 +242,7 @@ fn message_usage(prompt: usize, output: usize) -> Value {
     })
 }
 
-fn message_start(prompt: usize) -> String {
+pub fn message_start(prompt: usize) -> String {
     event(json!({"type": "message_start", "message": {
         "id": "m", "type": "message", "role": "assistant", "content": [], "model": "m",
         "stop_reason": null, "stop_sequence": null,
@@ -250,7 +257,7 @@ fn message_block(index: usize, block: Value, delta: Value) -> String {
 }
 
 /// The counts come once more at the end. They are the same counts and no new ones.
-fn message_end(prompt: usize, reason: &str) -> String {
+pub fn message_end(prompt: usize, reason: &str) -> String {
     event(json!({
         "type": "message_delta", "usage": message_usage(prompt, 9),
         "delta": {"stop_reason": reason, "stop_sequence": null}
@@ -276,20 +283,4 @@ fn messages_calls(prompt: usize, calls: &[(&str, &str, String)], end: End) -> St
         End::Limit => out + &message_end(prompt, "max_tokens"),
         End::Lost => out,
     }
-}
-
-fn ran(prompt: usize, call: &str, result_for: &str) -> String {
-    let (tool, start) = ("tool_use", "content_block_start");
-    let input = json!({"path": "in.txt"});
-    let blocks = [
-        json!({"type": tool, "id": call, "name": "read_file", "input": input}),
-        json!({"type": "tool_result", "tool_use_id": result_for, "content": "alpha", "is_error": false}),
-        json!({"type": "text", "text": "finished"}),
-    ];
-    let block = |(index, block)| {
-        event(json!({"type": start, "index": index, "content_block": block}))
-            + &event(json!({"type": "content_block_stop", "index": index}))
-    };
-    let blocks: String = blocks.into_iter().enumerate().map(block).collect();
-    blocks + &message_end(prompt, "end_turn")
 }

@@ -48,10 +48,16 @@ mod policy;
 mod provider;
 #[path = "runtime_integration/provider_results.rs"]
 mod provider_results;
+#[path = "runtime_integration/provider_slow.rs"]
+mod provider_slow;
 #[path = "runtime_integration/readbacks.rs"]
 mod readbacks;
 #[path = "runtime_integration/removed.rs"]
 mod removed;
+#[path = "runtime_integration/screen.rs"]
+mod screen;
+#[path = "runtime_integration/screen_tests.rs"]
+mod screen_tests;
 #[path = "runtime_integration/surfaces.rs"]
 mod surfaces;
 #[path = "runtime_integration/tui.rs"]

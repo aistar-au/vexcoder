@@ -3,13 +3,30 @@
 use super::api::local_api;
 use super::compare::Runs;
 use super::envelopes::{check, document, named};
-use super::provider::{Protocol, Step};
+use super::provider::{Protocol, Step, event, message_end};
 use super::surfaces::Run;
 use super::tui::tui;
 use super::{ends, script};
 use serde_json::json;
 use vexcoder::runtime::PulseEntry;
 use vexcoder::state::ToolStatus::Complete;
+
+/// An answer with a call that the provider ran and its result, without its start.
+pub fn ran(prompt: usize, call: &str, result_for: &str) -> String {
+    let (tool, start) = ("tool_use", "content_block_start");
+    let input = json!({"path": "in.txt"});
+    let blocks = [
+        json!({"type": tool, "id": call, "name": "read_file", "input": input}),
+        json!({"type": "tool_result", "tool_use_id": result_for, "content": "alpha", "is_error": false}),
+        json!({"type": "text", "text": "finished"}),
+    ];
+    let block = |(index, block)| {
+        event(json!({"type": start, "index": index, "content_block": block}))
+            + &event(json!({"type": "content_block_stop", "index": index}))
+    };
+    let blocks: String = blocks.into_iter().enumerate().map(block).collect();
+    blocks + &message_end(prompt, "end_turn")
+}
 
 /// The call and the results in the document of a run: names, tools and texts.
 fn call_and_results(run: &Run) -> (String, Vec<(String, Option<String>, String)>) {
