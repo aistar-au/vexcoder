@@ -2,6 +2,7 @@
 
 use super::live_judge::{CHANGES, Cause, Judge, Scene};
 use super::live_record::{Call, Exchange};
+use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 impl Judge<'_> {
@@ -22,6 +23,20 @@ impl Judge<'_> {
         let searches = before.filter(|c| c.name.contains("search") && c.runs > 0 && !c.failed);
         if searches.count() < scene.searches {
             self.found(Cause::NotExercised, "changed without a search");
+        }
+        let place = scene.change.as_ref().map(|change| &change.path);
+        let done = place.is_some_and(|path| self.record.changed.contains_key(path));
+        if let Some(by) = scene.by.as_ref().filter(|_| done) {
+            let says = |call: &Call| {
+                let word = |value: &Value| value.as_str().map(|word| format!(" {word}"));
+                let words = call.input["args"].as_array().into_iter().flatten();
+                let words = std::iter::once(&call.input["command"]).chain(words);
+                let line = call.name.clone() + &words.filter_map(word).collect::<String>();
+                line.contains(by) && call.runs > 0 && !call.failed
+            };
+            if !self.calls.iter().any(says) {
+                self.found(Cause::NotExercised, format!("no change by {by}"));
+            }
         }
         let Some(path) = &scene.again else { return };
         let mut reads = self.calls.iter();

@@ -31,6 +31,8 @@ pub struct Scene {
     pub same_results: usize,
     /// The one place that has to be changed, in a source that is too long to be read whole.
     pub change: Option<Change>,
+    /// What the call that makes the change has to say: its tool, or the words of its command.
+    pub by: Option<String>,
     /// So many searches have to come before the first change.
     #[serde(default)]
     pub searches: usize,
@@ -52,6 +54,8 @@ pub struct Change {
     pub path: String,
     pub from: String,
     pub to: String,
+    /// A file that the task has the model write beside it.
+    pub beside: Option<String>,
 }
 
 /// The files that the task starts with.

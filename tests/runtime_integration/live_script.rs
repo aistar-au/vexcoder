@@ -35,6 +35,20 @@ fn search(query: &str) -> Step {
     one("search_files", json!({"query": query}))
 }
 
+const PATCH: &str = "\
+--- a/src/runtime/approval.rs
++++ b/src/runtime/approval.rs
+@@ -103,7 +103,7 @@
+         );
+         rules.insert(
+             Capability::Network,
+-            PolicyAction::Prompt(ApprovalScope::Once),
++            PolicyAction::Prompt(ApprovalScope::Session),
+         );
+         rules.insert(
+             Capability::Browser,
+";
+
 fn good(scene: &str) -> Vec<Step> {
     let settings = || read("settings.toml");
     let five = || edit("settings.toml", "retry_limit = 3", "retry_limit = 5");
@@ -108,6 +122,27 @@ fn good(scene: &str) -> Vec<Step> {
             ),
             change("twins"),
             Step::Text("The tool search now allows at most 50 results."),
+        ],
+        "rust" => vec![
+            search("Capability::Network"),
+            read("src/runtime/approval.rs"),
+            change("rust"),
+            Step::Text("Network access now asks once for each session."),
+        ],
+        "patch" => vec![
+            one(
+                "read_file",
+                json!({"path": "src/runtime/approval.rs", "offset": 100, "limit": 12}),
+            ),
+            one(
+                "write_file",
+                json!({"path": "change.patch", "content": PATCH}),
+            ),
+            one(
+                "run_command",
+                json!({"command": "git", "args": ["apply", "change.patch"]}),
+            ),
+            Step::Text("Network access now asks once for each session."),
         ],
         "crlf" => vec![
             python(&["test_orders.py"]),
@@ -218,6 +253,20 @@ async fn a_line_that_is_there_three_times() {
             [""; 0],
             "{protocol:?}"
         );
+    }
+}
+
+/// A Rust file of 288 lines, where the line to change is there six times.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_place_in_a_rust_file_by_edit_and_by_patch() {
+    accepted_only_when_whole("rust", 2, "Inference").await;
+    accepted_only_when_whole("patch", 2, "Inference").await;
+    for protocol in Protocol::BOTH {
+        // The right change in another way than the task asks for.
+        let mut steps = good("patch");
+        steps.splice(1..3, [change("patch")]);
+        let found = play("patch", protocol, steps).await;
+        assert_eq!(found, ["NotExercised"], "{protocol:?}");
     }
 }
 

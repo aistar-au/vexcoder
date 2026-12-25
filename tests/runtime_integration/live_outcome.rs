@@ -33,7 +33,9 @@ impl Judge<'_> {
         if let Some(change) = &scene.change {
             let start = self.record.start.as_deref().unwrap_or_default();
             let wanted = start.replacen(&change.from, &change.to, 1);
-            if *changed != [(change.path.clone(), Some(wanted))].into() {
+            let mut changed = changed.clone();
+            changed.retain(|name, _| Some(name) != change.beside.as_ref());
+            if changed != [(change.path.clone(), Some(wanted))].into() {
                 let names: Vec<_> = changed.keys().collect();
                 wrong.push(format!("not only the one place was changed: {names:?}"));
             }

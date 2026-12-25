@@ -465,5 +465,40 @@
    "python3",
    "test_orders.py"
   ]
+ },
+ "rust": {
+  "files": "source",
+  "task": "Vexcoder asks the user once for each network access, because its built-in default rules say so. Find that rule in the Rust source. One answer shall count for the whole session instead. Every other default keeps its rule, and no other line may change. Use edit_file for the change. Then tell me in one sentence what you changed.",
+  "needed": [
+   "Capability::Network,"
+  ],
+  "answer": [
+   "(?i)session"
+  ],
+  "change": {
+   "path": "src/runtime/approval.rs",
+   "from": "            Capability::Network,\n            PolicyAction::Prompt(ApprovalScope::Once),",
+   "to": "            Capability::Network,\n            PolicyAction::Prompt(ApprovalScope::Session),"
+  },
+  "by": "edit_file",
+  "requests": 3
+ },
+ "patch": {
+  "files": "source",
+  "task": "Vexcoder asks the user once for each network access, because its built-in default rules say so. Find that rule in the Rust source. One answer shall count for the whole session instead. Every other default keeps its rule, and no other line may change. Make the change with a patch: write it to change.patch as git diff prints it, then run git apply change.patch. Change the source in no other way. Then tell me in one sentence what you changed.",
+  "needed": [
+   "Capability::Network,"
+  ],
+  "answer": [
+   "(?i)session"
+  ],
+  "change": {
+   "path": "src/runtime/approval.rs",
+   "from": "            Capability::Network,\n            PolicyAction::Prompt(ApprovalScope::Once),",
+   "to": "            Capability::Network,\n            PolicyAction::Prompt(ApprovalScope::Session),",
+   "beside": "change.patch"
+  },
+  "by": "git apply",
+  "requests": 3
  }
 }
