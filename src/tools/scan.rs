@@ -180,10 +180,22 @@ impl Literal {
         found
     }
 
-    /// The first `most` lines with the text. No lines of a file that is no text.
+    /// The first `most` lines with the text.
+    #[cfg(test)]
     pub(crate) fn hits(&self, path: &Path, most: usize, go_on: GoOn<'_>) -> Result<Vec<Hit>> {
+        Ok(self.hits_within(path, (most, usize::MAX), go_on)?.0)
+    }
+
+    /// The first lines with the text, at most so many of them and about so many bytes, and whether
+    /// there can be more. No lines of a file that is no text.
+    pub(crate) fn hits_within(
+        &self,
+        path: &Path,
+        (most, most_bytes): (usize, usize),
+        go_on: GoOn<'_>,
+    ) -> Result<(Vec<Hit>, bool)> {
         if self.several_lines {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), false));
         }
         stable(path, |file| {
             let mut places: Vec<Place> = Vec::new();
@@ -208,13 +220,19 @@ impl Literal {
                 lines.at(&window, window.text.len());
                 Ok(true)
             })?;
-            let mut hits = Vec::with_capacity(places.len());
+            let mut more = places.len() == most;
+            let (mut hits, mut bytes) = (Vec::new(), 0);
             for Place { line, began, found } in places {
+                if bytes >= most_bytes {
+                    more = true;
+                    break;
+                }
                 go_on()?;
                 let text = shown(file, began, found)?;
+                bytes += text.len();
                 hits.push(Hit { line, text });
             }
-            Ok(hits)
+            Ok((hits, more))
         })
     }
 }
@@ -243,9 +261,12 @@ fn shown(file: &mut File, began: u64, found: u64) -> Result<String> {
     while !letter(end) {
         end -= 1;
     }
+    if ends && bytes[first..end].ends_with(b"\r") {
+        end -= 1;
+    }
     let text = std::str::from_utf8(&bytes[first..end])?;
     if from == began && ends {
-        return Ok(text.strip_suffix('\r').unwrap_or(text).into());
+        return Ok(text.into());
     }
     let (first, end) = (from - began + first as u64, from - began + end as u64);
     Ok(format!("{text} [bytes {first}-{end} of a long line]"))

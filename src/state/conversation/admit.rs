@@ -2,6 +2,7 @@
 //! only one when there is little room. The worker itself holds its place and its room until it
 //! ends, also when nobody waits for its result any more.
 use super::ConversationManager;
+use super::admission::is_result_text;
 use crate::api::client::is_readonly_tool;
 use crate::tools::memory::{Memory, Room, WORK};
 use crate::types::ApiMessage;
@@ -75,6 +76,7 @@ impl ConversationManager {
     /// of the last round, and the files for `/undo`.
     pub(super) fn count_results(&mut self) {
         let of_message = |message: &ApiMessage| match &message.content {
+            Content::Text(text) if is_result_text(text) => text.capacity(),
             Content::Text(_) => 0,
             Content::Blocks(blocks) => {
                 let sizes = blocks.iter().map(|block| match block {

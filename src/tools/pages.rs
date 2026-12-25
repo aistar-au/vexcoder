@@ -4,7 +4,7 @@
 use super::cursor::{self, Cursor};
 use super::memory::{Memory, Room};
 use super::source::{PIECE, Version, Versioner, stable};
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow, bail};
 use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -80,7 +80,8 @@ impl Taker<'_> {
         }
     }
 
-    fn take(&mut self, mut part: &str) {
+    /// False when the place of the cursor is inside a letter, so the file is another one.
+    fn take(&mut self, mut part: &str) -> bool {
         if self.began.is_none() {
             let skipped = match *self.start {
                 Start::Line { first, .. } => {
@@ -96,8 +97,11 @@ impl Taker<'_> {
             };
             let Some(skipped) = skipped.filter(|skipped| *skipped < part.len()) else {
                 self.pass(part);
-                return;
+                return true;
             };
+            if !part.is_char_boundary(skipped) {
+                return false;
+            }
             self.pass(&part[..skipped]);
             self.began = Some((self.seen, self.line));
             part = &part[skipped..];
@@ -124,6 +128,7 @@ impl Taker<'_> {
             rest = &rest[line.len()..];
         }
         self.pass(rest);
+        true
     }
 
     fn pass(&mut self, part: &str) {
@@ -162,6 +167,11 @@ fn page(
     let most = usize::try_from(len).unwrap_or(usize::MAX).min(most);
     let mut room_for_text = memory.take(most)?;
     let mut version = Versioner::default();
+    let changed = || {
+        anyhow!(
+            "file_changed: {path} is not the file that this cursor belongs to any more. Read it again with its path and an offset."
+        )
+    };
     let mut taker = Taker {
         start,
         room: room.saturating_add(2),
@@ -188,6 +198,8 @@ fn page(
         let good = match std::str::from_utf8(&piece[..filled]) {
             Ok(_) => filled,
             Err(error) if error.error_len().is_none() && count > 0 => error.valid_up_to(),
+            // A cursor is only given for a file that is text from its first to its last byte.
+            Err(_) if matches!(start, Start::Byte { .. }) => return Err(changed()),
             Err(error) => bail!(
                 "{path} is not a text file: the byte at {} is not UTF-8",
                 taker.seen + error.valid_up_to() as u64
@@ -199,7 +211,9 @@ fn page(
         if good > 0 {
             last = piece[good - 1];
         }
-        taker.take(std::str::from_utf8(&piece[..good])?);
+        if !taker.take(std::str::from_utf8(&piece[..good])?) {
+            return Err(changed());
+        }
         piece.copy_within(good..filled, 0);
         kept = filled - good;
     }
@@ -207,9 +221,7 @@ fn page(
     if let Start::Byte { version: old, .. } = start
         && *old != version
     {
-        bail!(
-            "file_changed: {path} is not the file that this cursor belongs to any more. Read it again with its path and an offset."
-        );
+        return Err(changed());
     }
     let total = taker.line - usize::from(last == b'\n' || taker.seen == 0);
     let (at, first) = taker.began.unzip();
@@ -235,8 +247,13 @@ fn page(
 impl FilePage {
     /// The lines that the call returned.
     pub(crate) fn lines(&self) -> Option<(usize, usize)> {
+        self.lines_until(self.text.len())
+    }
+
+    /// The lines that the first `end` bytes of this page are.
+    pub(crate) fn lines_until(&self, end: usize) -> Option<(usize, usize)> {
         let first = self.first?;
-        Some((first, self.last_line(first, self.text.len())))
+        Some((first, self.last_line(first, end)))
     }
 
     fn last_line(&self, first: usize, end: usize) -> usize {
@@ -277,7 +294,20 @@ impl FilePage {
     }
 
     fn head(&self, id: &str, first: usize, end: usize, named: bool, changed: bool) -> String {
-        let (last, next) = (self.last_line(first, end), self.next(first, end));
+        self.head_with(id, first, (end, end), self.next(first, end), named, changed)
+    }
+
+    /// `at`: the place in a cursor. It is `end`, or the most that it can be.
+    fn head_with(
+        &self,
+        id: &str,
+        first: usize,
+        (end, at): (usize, usize),
+        next: Next,
+        named: bool,
+        changed: bool,
+    ) -> String {
+        let last = self.last_line(first, end);
         let inside = self.from_inside || matches!(next, Next::Inside);
         let lines = match (first == last, inside) {
             (true, false) => format!("line {first}"),
@@ -299,10 +329,7 @@ impl FilePage {
             Next::End => "end of the file".into(),
             Next::Line(line) => format!("next offset {line}"),
             Next::Inside => {
-                let cursor = Cursor {
-                    id: id.into(),
-                    at: end,
-                };
+                let cursor = Cursor { id: id.into(), at };
                 format!("next cursor {cursor}")
             }
         };
@@ -350,13 +377,12 @@ impl FilePage {
         let lines = self.text.rfind('\n').map_or(0, |at| at + 1);
         let widest = |whole_lines: bool, named: bool| {
             let end = if whole_lines { lines } else { self.text.len() };
-            let head = self.head(id, first, end, named, changed);
-            let more = match whole_lines {
-                true => format!("next offset {}", self.total),
-                false => format!("next cursor {id}:{}, the first in part,", cursor::MOST),
+            let next = match whole_lines {
+                true => Next::Line(self.total),
+                false => Next::Inside,
             };
-            // In place of the words for the end of the file.
-            head.chars().count() + more.len() - "end of the file".len().min(more.len())
+            let head = self.head_with(id, first, (end, cursor::MOST), next, named, changed);
+            head.chars().count()
         };
         for whole_lines in [true, false] {
             for named in [true, false] {

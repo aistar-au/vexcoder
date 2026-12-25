@@ -42,7 +42,7 @@ pub struct UndoCheckpoint {
 }
 
 use super::comparisons::{COMPARE, Comparisons};
-use super::results::{HeldPages, RoundResults, without_cursor};
+use super::results::{HeldPages, NO_CHANGES, RoundResults, without_cursor};
 use super::streaming::emit_stream_update;
 
 pub struct ToolApprovalRequest {
@@ -602,6 +602,7 @@ impl ConversationManager {
                 });
             }
         }
+        self.follow_history();
         if matches!(outcome, PulseOutcome::Cancelled) {
             for id in open_calls {
                 self.set_tool_call_status(&id, ToolStatus::Cancelled, updates);
@@ -766,9 +767,15 @@ impl ConversationManager {
 
 type ToolOutput<'a> = Option<(&'a String, &'a bool)>;
 
-/// The next cursor of a read has the name of its own call.
+/// The next cursor of a read has the name of its own call. A read whose text is in the prompt
+/// already brings nothing, however that is said.
 fn same_result(tool: &str, old: ToolOutput<'_>, new: ToolOutput<'_>) -> bool {
     match (old, new) {
+        (Some((_, false)), Some((new, false)))
+            if tool == "read_file" && new.starts_with(NO_CHANGES) =>
+        {
+            true
+        }
         (Some((old, false)), Some((new, false))) if matches!(tool, "read_file" | COMPARE) => {
             without_cursor(old) == without_cursor(new)
         }

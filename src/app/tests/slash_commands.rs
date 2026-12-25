@@ -98,3 +98,28 @@ async fn context_command_renders_session_instruction_manifest() {
         "session-start skipped file must appear; lines: {lines:?}"
     );
 }
+
+/// The list names what a request has, and what can be added is named apart.
+#[tokio::test]
+async fn tools_command_lists_the_tools_of_the_next_request() {
+    let mut mode = TuiMode::new();
+    let mut ctx = setup_ctx();
+    let listed = |mode: &TuiMode| {
+        let lines = mode.history_lines();
+        let at = lines.iter().rposition(|line| line == "[tools]").unwrap();
+        lines[at..].join("\n")
+    };
+    mode.on_user_input("/tools".to_string(), &mut ctx);
+    let before = listed(&mode);
+    assert!(before.contains("  read_file "), "{before}");
+    assert!(!before.contains("  compare_records "), "{before}");
+    assert!(
+        before.contains("[tools] add with /tools add: compare_records"),
+        "{before}"
+    );
+    mode.on_user_input("/tools add compare_records".to_string(), &mut ctx);
+    mode.on_user_input("/tools".to_string(), &mut ctx);
+    let after = listed(&mode);
+    assert!(after.contains("  compare_records "), "{after}");
+    assert!(!after.contains("/tools add:"), "{after}");
+}

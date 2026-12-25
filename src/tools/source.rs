@@ -134,7 +134,8 @@ pub(crate) struct Head {
 pub(crate) fn head(path: &Path, most: usize) -> Result<Head> {
     stable(path, |file| {
         let mut bytes = Vec::new();
-        file.take(most as u64 + 1).read_to_end(&mut bytes)?;
+        file.take((most as u64).saturating_add(1))
+            .read_to_end(&mut bytes)?;
         let whole = bytes.len() <= most;
         bytes.truncate(most);
         Ok(Head { bytes, whole })

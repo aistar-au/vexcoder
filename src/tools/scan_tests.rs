@@ -116,3 +116,19 @@ fn lines_and_sizes_are_counted_without_the_text() {
         "{third}"
     );
 }
+
+/// The end of a long line that ends in CRLF.
+#[test]
+fn a_part_at_the_end_of_a_line_has_no_carriage_return() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.txt");
+    std::fs::write(&path, format!("{}needle\r\nnext\n", "x".repeat(9_000))).unwrap();
+    let hits = Literal::new("needle").unwrap();
+    let hits = hits.hits(&path, 9, &|| Ok(())).unwrap();
+    assert!(!hits[0].text.contains('\r'), "{:?}", hits[0].text);
+    assert!(
+        hits[0].text.contains("needle [bytes "),
+        "{:?}",
+        hits[0].text
+    );
+}

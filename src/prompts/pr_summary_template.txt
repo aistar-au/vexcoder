@@ -1,5 +1,5 @@
-{{diff_context}}
 {{context}}
+{{diff_context}}
 
 Summarize the branch changes below as a pull request draft.
 Use only the provided context and diff. Do not invent files, behavior, tests,

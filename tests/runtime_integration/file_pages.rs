@@ -56,3 +56,34 @@ async fn a_long_line_arrives_without_a_gap() {
         }
     }
 }
+
+/// The second result of the same read is shorter. The screen and the API have what the model has.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repeated_read_is_the_same_everywhere() {
+    for protocol in Protocol::BOTH {
+        let input = |n: usize| json!({ "path": "a.rs", "offset": 1, "limit": n }).to_string();
+        let steps = vec![
+            calls(vec![("first", "read_file", input(3))]),
+            calls(vec![("second", "read_file", input(2))]),
+        ];
+        let space = surfaces::Workspace::new(protocol, &script(steps)).await;
+        fs::write(space.dir.path().join("a.rs"), "one\ntwo\nthree\n").unwrap();
+        let api = api::Api::start(space.program()).await;
+        let events = api.pulse("Read a.rs", surfaces::LIMIT, async |_| {}).await;
+        let run = space.finish(events);
+        let (id, text) = told(&run.requests[2]).pop().unwrap();
+        assert!(text.starts_with("No changes since"), "{text}");
+        let shown = run
+            .envelopes
+            .iter()
+            .find_map(|envelope| match &envelope.signal {
+                RuntimeSignal::ToolCallCompleted {
+                    tool_call_id,
+                    output,
+                    ..
+                } if *tool_call_id == id => Some(output.clone()),
+                _ => None,
+            });
+        assert_eq!(shown.as_ref(), Some(&text), "{protocol:?}");
+    }
+}

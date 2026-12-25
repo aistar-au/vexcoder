@@ -320,7 +320,13 @@ async fn read_unobserved_item(state: &mut SignalStreamState) -> Result<Option<Ru
                 if chunk.is_empty() {
                     continue;
                 }
-                let parsed = state.parser.process(&chunk)?;
+                let parsed = match state.parser.process(&chunk) {
+                    Ok(parsed) => parsed,
+                    Err(error) => {
+                        emit_stream_summary(state, "malformed");
+                        return Err(error);
+                    }
+                };
                 state.attempts.update(state.parser.counters());
                 state.pending.extend(parsed);
                 if state.parser.protocol_stream_terminated() {

@@ -1,5 +1,5 @@
-{{diff_context}}
 {{context}}
+{{diff_context}}
 
 Review the implementation described below.
 Focus on correctness, risk, and missing cases.

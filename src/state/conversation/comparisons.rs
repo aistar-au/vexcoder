@@ -4,11 +4,13 @@ use super::ConversationManager;
 use super::git_output;
 use crate::runtime::task_document::PulseEntry;
 use crate::tools::cursor::{self, Cursor};
+use crate::tools::memory::Room;
 use crate::tools::records::Comparison;
 use crate::tools::source::Version;
+use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::{Result, bail};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 
 pub(super) const COMPARE: &str = "compare_records";
 /// Comparisons that can still be read on.
@@ -20,7 +22,11 @@ pub(super) enum Input {
     /// A file that was read in this task, as it was then.
     File { path: String, version: Version },
     /// The whole result of a Git tool.
-    Saved { name: String, text: String },
+    Saved {
+        name: String,
+        text: String,
+        _room: Room,
+    },
 }
 
 /// What a call of the tool gave: something new, or where another page begins.
@@ -35,8 +41,10 @@ struct Kept {
     id: String,
     found: Box<Comparison>,
     task: Option<String>,
-    /// Where a page began, and where the next one does.
-    issued: BTreeMap<usize, usize>,
+    /// Where the next page of each call begins. The model learns it with the next request.
+    offered: HashMap<String, usize>,
+    /// Those that the model has got.
+    issued: BTreeSet<usize>,
 }
 
 #[derive(Debug, Default)]
@@ -44,6 +52,35 @@ pub(super) struct Comparisons {
     kept: VecDeque<Kept>,
     /// The page that a call returned.
     pages: HashMap<String, (String, usize)>,
+}
+
+impl Comparisons {
+    pub(super) fn has(&self, call: &str) -> bool {
+        self.pages.contains_key(&cursor::id_of(call))
+    }
+
+    /// A page that is not in the prompt never gets to the model, nor does its cursor.
+    pub(super) fn follow(&mut self, messages: &[ApiMessage]) {
+        for Kept { id, offered, .. } in &mut self.kept {
+            offered.retain(|_, at| {
+                let cursor = format!("next cursor {id}:{at})");
+                messages.iter().any(|message| match &message.content {
+                    Content::Text(text) => message.role == "user" && text.contains(&cursor),
+                    Content::Blocks(blocks) => blocks.iter().any(|block| match block {
+                        ContentBlock::ToolResult { content, .. } => content.contains(&cursor),
+                        _ => false,
+                    }),
+                })
+            });
+        }
+    }
+
+    /// The model answered a request that had every page.
+    pub(super) fn accept(&mut self) {
+        for kept in &mut self.kept {
+            kept.issued.extend(kept.offered.drain().map(|(_, at)| at));
+        }
+    }
 }
 
 impl ConversationManager {
@@ -70,14 +107,18 @@ impl ConversationManager {
                 output,
                 is_error: false,
                 ..
-            } if *tool_call_id == id && git_output::original(tool) => Some(output.clone()),
+            } if *tool_call_id == id && git_output::original(tool) => Some(output),
             _ => None,
         });
         match text {
-            Some(text) => Ok(Input::Saved {
-                name: name.into(),
-                text,
-            }),
+            Some(text) => {
+                let room = self.tool_operator.memory().take(text.len())?;
+                Ok(Input::Saved {
+                    name: name.into(),
+                    text: text.clone(),
+                    _room: room,
+                })
+            }
             None => bail!(
                 "reference_unknown: {name}. Name a file that read_file has read in this task, or the cursor of a long Git result."
             ),
@@ -97,7 +138,7 @@ impl ConversationManager {
                 "cursor_unknown: {cursor}. It is no comparison that is still kept. Compare again."
             );
         };
-        if !kept.issued.values().any(|next| *next == cursor.at) {
+        if !kept.issued.contains(&cursor.at) {
             bail!("cursor_not_issued: no result ended at {cursor}. Compare again.");
         }
         Ok(Compared::More(cursor.id, cursor.at))
@@ -112,7 +153,8 @@ impl ConversationManager {
                     id: call.clone(),
                     found,
                     task: self.task_id().cloned(),
-                    issued: BTreeMap::new(),
+                    offered: HashMap::new(),
+                    issued: BTreeSet::new(),
                 };
                 let all = &mut self.comparisons;
                 all.kept.retain(|kept| kept.id != call);
@@ -130,17 +172,18 @@ impl ConversationManager {
 
     /// The page of this call, with at most `room` letters.
     pub(super) fn show_comparison(&mut self, call: &str, room: usize) -> Option<String> {
-        let (id, from) = self.comparisons.pages.get(&cursor::id_of(call))?.clone();
+        let call = cursor::id_of(call);
+        let (id, from) = self.comparisons.pages.get(&call)?.clone();
         let mut kept = self.comparisons.kept.iter_mut();
         let kept = kept.find(|kept| kept.id == id)?;
         let Some((text, next)) = page(&kept.found, &id, from, room) else {
-            kept.issued.remove(&from);
+            kept.offered.remove(&call);
             let text = "page_too_small: there was no room for a difference. Compare them alone.";
             return Some(text.chars().take(room).collect());
         };
         match next {
-            Some(next) => kept.issued.insert(from, next),
-            None => kept.issued.remove(&from),
+            Some(next) => kept.offered.insert(call, next),
+            None => kept.offered.remove(&call),
         };
         Some(text)
     }

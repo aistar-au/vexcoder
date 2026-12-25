@@ -146,7 +146,12 @@ impl TuiMode {
         );
 
         let groups = ["retrieve", "mutate", "git", "other"];
-        let tools = builtin_tool_summaries();
+        // Only during a pulse nobody can say, and then all of them are listed.
+        let next = ctx.tools_of_next_request();
+        let has = |name: &String| next.as_ref().is_none_or(|next| next.contains(name));
+        let (tools, more): (Vec<_>, Vec<_>) = builtin_tool_summaries()
+            .into_iter()
+            .partition(|tool| has(&tool.name));
         if let Some(snapshot) = self
             .mcp_rollup
             .clone()
@@ -190,6 +195,11 @@ impl TuiMode {
                     ));
                 }
             }
+        }
+        if !more.is_empty() {
+            let names: Vec<_> = more.iter().map(|tool| tool.name.as_str()).collect();
+            let names = names.join(", ");
+            self.push_history_line(format!("[tools] add with /tools add: {names}"));
         }
     }
     pub(crate) fn handle_usage_command(&mut self, ctx: &RuntimeContext) {

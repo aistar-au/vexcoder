@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
+use xxhash_rust::xxh3::xxh3_128;
 
 use crate::tools::operator::ToolOperator;
+use crate::tools::source::head;
 use crate::tools::workspace_ignore::WorkspaceIgnore;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,49 +83,56 @@ pub fn build_index_filtered(
     max_file_size: usize,
 ) -> Vec<IndexChunk> {
     let mut chunks = Vec::new();
-    for path in indexed_files(workspace_root, exclude, max_file_size).keys() {
-        add_file(&mut chunks, path, workspace_root);
-    }
+    let none = BTreeMap::new();
+    scan_files(workspace_root, exclude, max_file_size, &none, &mut chunks);
     chunks
 }
 
-/// Length and time of a file. A difference tells of a change, but none does not rule one out.
-pub(crate) type Stamp = (u64, Option<std::time::SystemTime>);
+/// Length and digest of the bytes that a file has. Its length and time do not tell of every change.
+pub(crate) type Stamp = (u64, u128);
 
-/// The files that belong in the index, by their path in the workspace.
-pub(crate) fn indexed_files(
+/// Reads every file that belongs in the index, one after the other, and gives them by their path in
+/// the workspace. Those that `known` does not have as they are now are parsed into `chunks`.
+pub(crate) fn scan_files(
     workspace_root: &Path,
     exclude: &[String],
     max_file_size: usize,
+    known: &BTreeMap<String, Stamp>,
+    chunks: &mut Vec<IndexChunk>,
 ) -> BTreeMap<String, Stamp> {
     let operator = ToolOperator::new(workspace_root.to_path_buf());
     let ignore = WorkspaceIgnore::load(workspace_root);
     let paths = operator.walk_workspace_files_ignoring(workspace_root, &ignore);
     let mut files = BTreeMap::new();
-    for path in paths.unwrap_or_default() {
-        let rel = workspace_relative(&path, workspace_root);
-        if exclude.iter().any(|ex| rel.starts_with(ex.as_str()))
-            || detect_source_language(&path).is_none()
-        {
+    let mut paths: Vec<_> = paths
+        .unwrap_or_default()
+        .into_iter()
+        .map(|path| (workspace_relative(&path, workspace_root), path))
+        .collect();
+    paths.sort();
+    for (rel, path) in paths {
+        let excluded = exclude.iter().any(|ex| rel.starts_with(ex.as_str()));
+        let Some(language) = detect_source_language(&path).filter(|_| !excluded) else {
             continue;
+        };
+        let Some(bytes) = file_bytes(&path, max_file_size) else {
+            continue;
+        };
+        let stamp = (bytes.len() as u64, xxh3_128(&bytes));
+        if known.get(&rel) != Some(&stamp)
+            && let Ok(source) = std::str::from_utf8(&bytes)
+        {
+            parse_source_file(&rel, source, language, chunks);
         }
-        let stamp = path
-            .metadata()
-            .map_or((0, None), |data| (data.len(), data.modified().ok()));
-        if stamp.0 as usize <= max_file_size {
-            files.insert(rel, stamp);
-        }
+        files.insert(rel, stamp);
     }
     files
 }
 
-fn add_file(chunks: &mut Vec<IndexChunk>, rel: &str, workspace_root: &Path) {
-    let path = workspace_root.join(rel);
-    if let Some(language) = detect_source_language(&path)
-        && let Ok(source) = fs::read_to_string(&path)
-    {
-        parse_source_file(rel, &source, language, chunks);
-    }
+/// Never more than the limit, also when the file grows meanwhile.
+fn file_bytes(path: &Path, most: usize) -> Option<Vec<u8>> {
+    let head = head(path, most).ok()?;
+    head.whole.then_some(head.bytes)
 }
 
 pub fn update_index(index: &mut Vec<IndexChunk>, changed_path: &Path, workspace_root: &Path) {
@@ -153,15 +161,8 @@ pub fn update_index_filtered(
         return;
     };
 
-    let size = changed_path
-        .metadata()
-        .map(|m| m.len() as usize)
-        .unwrap_or(0);
-    if size > max_file_size {
-        return;
-    }
-
-    if let Ok(source) = fs::read_to_string(changed_path) {
+    let bytes = file_bytes(changed_path, max_file_size);
+    if let Some(source) = bytes.and_then(|bytes| String::from_utf8(bytes).ok()) {
         parse_source_file(&rel, &source, language, index);
     }
 }
@@ -453,6 +454,7 @@ fn extract_name(node: tree_sitter::Node, source: &[u8], kind: &ItemKind) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::io::Write;
 
     #[test]

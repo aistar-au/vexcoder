@@ -24,6 +24,12 @@ use tokio::sync::mpsc;
 /// As many as the list of reads has.
 const MOST_PAGES: usize = 64;
 
+/// The start of the result of a read whose text is in the prompt already.
+pub(super) const NO_CHANGES: &str = "No changes since last read of ";
+
+/// Before the result of a read that was asked for in the text.
+const READ_IN_TEXT: &str = "tool_result read_file:\n";
+
 #[derive(Debug)]
 enum Reading {
     Closed,
@@ -212,28 +218,31 @@ impl ConversationManager {
             false => ToolStatus::Complete,
         };
         self.set_tool_call_status(&id, status, updates);
-        if let (Some(page), Ok(text)) = (&page, &mut result) {
-            let shown = page.shown(&cursor::id_of(&id), round.limit, false);
-            *text = shown.map_or_else(|| page.text(), |shown| shown.text);
-        }
-        if let (Some(compared), Ok(text)) = (compared, &mut result) {
+        // A part of a file or of a comparison is the same text for everybody. Everything else is
+        // shown whole, and only the prompt has a short form of it.
+        let is_part = result.is_ok() && (page.is_some() || compared.is_some());
+        if let (Some(compared), Ok(_)) = (compared, &result) {
             self.keep_comparison(&id, compared);
-            *text = self.show_comparison(&id, round.limit).unwrap_or_default();
         }
-        let output = result
-            .as_ref()
-            .map_or_else(ToString::to_string, Clone::clone);
-        let is_error = result.is_err();
+        if is_part {
+            let text = self.add_result(id.clone(), &name, &input, &result, page, round);
+            result = Ok(text);
+        }
         let block = StreamBlock::ToolResult {
             evidence,
             tool_call_id: id.clone(),
-            output,
-            is_error,
+            output: result
+                .as_ref()
+                .map_or_else(ToString::to_string, Clone::clone),
+            is_error: result.is_err(),
         };
         self.push_tool_result_block(block, updates);
-        self.add_result(id, &name, &input, &result, page, round);
+        if !is_part {
+            self.add_result(id, &name, &input, &result, None, round);
+        }
     }
 
+    /// Gives the text without the words before it that the text protocol has.
     pub(super) fn add_result(
         &mut self,
         id: String,
@@ -242,7 +251,7 @@ impl ConversationManager {
         result: &Result<String>,
         page: Option<Box<FilePage>>,
         round: &mut RoundResults,
-    ) {
+    ) -> String {
         let is_error = result.is_err();
         let prefix = round.prefix(name, is_error);
         let room = round.limit.saturating_sub(prefix.chars().count());
@@ -270,6 +279,7 @@ impl ConversationManager {
             body,
             text: prefix + &text,
         });
+        text
     }
 
     fn excerpt(
@@ -305,12 +315,15 @@ impl ConversationManager {
             let Some(shown) = page.shown(&id, room, changed) else {
                 return note(no_room(&page.path));
             };
-            let Some((first, last)) = page.lines() else {
+            let Some((first, last)) = page.lines_until(shown.end) else {
                 return note(shown.text);
             };
-            if reads.has(&page.file, &page.version, &page.span(shown.end)) {
+            // Inside a line only the cursor of this result leads on.
+            if shown.next != Next::Inside
+                && reads.has(&page.file, &page.version, &page.span(shown.end))
+            {
                 return note(format!(
-                    "No changes since last read of {} lines {first}-{last}. The text is in an earlier result.",
+                    "{NO_CHANGES}{} lines {first}-{last}. The text is in an earlier result.",
                     page.path
                 ));
             }
@@ -413,6 +426,9 @@ impl ConversationManager {
                     } else if content.chars().count() <= chars {
                     } else if held {
                         *content = self.show_page(&id, chars).unwrap_or_default();
+                    } else if self.comparisons.has(tool_use_id) {
+                        let page = self.show_comparison(tool_use_id, chars);
+                        *content = page.unwrap_or_default();
                     } else {
                         *content = Excerpt::of(content, chars).shown(chars);
                     }
@@ -426,6 +442,7 @@ impl ConversationManager {
     /// reason for an edit any more, and its text is let go.
     pub(super) fn follow_history(&mut self) {
         let messages = &self.api_messages;
+        self.comparisons.follow(messages);
         for (id, held) in &mut self.read_pages.pages {
             if !held.in_prompt {
                 continue;
@@ -433,7 +450,9 @@ impl ConversationManager {
             let text = held.shown(id).map(|shown| shown.text);
             let has = |message: &ApiMessage| match (&message.content, &text) {
                 (_, None) => false,
-                (Content::Text(all), Some(text)) => all.contains(text.as_str()),
+                (Content::Text(all), Some(text)) => {
+                    message.role == "user" && all.contains(&format!("{READ_IN_TEXT}{text}"))
+                }
                 (Content::Blocks(blocks), Some(text)) => blocks.iter().any(|block| match block {
                     ContentBlock::ToolResult {
                         tool_use_id,
@@ -463,6 +482,7 @@ impl ConversationManager {
             return;
         }
         self.tool_operator.reads().accept();
+        self.comparisons.accept();
         let mut used = Vec::new();
         for held in self.read_pages.pages.values_mut() {
             held.reading = match std::mem::replace(&mut held.reading, Reading::Closed) {

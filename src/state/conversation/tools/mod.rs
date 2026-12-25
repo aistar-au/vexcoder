@@ -32,7 +32,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
 use self::config::{append_capped, max_command_output_bytes, read_file_max_lines};
-use self::index::{refresh_codebase_index, search_index, stale};
+use self::index::{note_changed_file, search_index, stale};
 use self::program_call::ProgramCall;
 
 #[cfg(all(test, not(windows)))]
@@ -474,11 +474,19 @@ struct Done {
     room: Option<Room>,
 }
 
+/// A saved result is in memory already, and a file was just read.
+fn text_of<'a>(input: &'a Input, file: &'a Option<(String, Room)>) -> &'a str {
+    match (input, file) {
+        (Input::Saved { text, .. }, _) | (_, Some((text, _))) => text,
+        (Input::File { .. }, None) => "",
+    }
+}
+
 /// Reads both inputs as they were when the task got them.
 fn compare(files: &ToolOperator, inputs: &[Input; 2], key: &str) -> Result<Comparison> {
     let read = |input: &Input| match input {
-        Input::File { path, version } => files.text_as_read(path, version),
-        Input::Saved { text, .. } => Ok((text.clone(), files.memory().take(text.len())?)),
+        Input::File { path, version } => files.text_as_read(path, version).map(Some),
+        Input::Saved { .. } => Ok(None),
     };
     let name = |input: &Input| match input {
         Input::File { path: name, .. } | Input::Saved { name, .. } => name.clone(),
@@ -488,11 +496,11 @@ fn compare(files: &ToolOperator, inputs: &[Input; 2], key: &str) -> Result<Compa
     records::compare(
         &Side {
             name: &old,
-            text: &left.0,
+            text: text_of(&inputs[0], &left),
         },
         &Side {
             name: &new,
-            text: &right.0,
+            text: text_of(&inputs[1], &right),
         },
         key,
         files.memory(),

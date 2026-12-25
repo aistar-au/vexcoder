@@ -140,7 +140,7 @@ impl ConversationManager {
                     "round": rounds,
                     "context_tokens": self.client.budget().window,
                 }),
-                self.last_prompt.take(),
+                self.last_prompt.clone(),
             );
             let retry = cut_call.as_ref().filter(|cut| cut.round + 1 == rounds);
             let wanted_output = cut_call.as_ref().map_or(0, CutCall::wanted_output);
@@ -172,7 +172,7 @@ impl ConversationManager {
                     admitted.counted = counted;
                 }
                 let rewrites = self.rewrites_before_sending();
-                attempts.note("rewrites", json!(rewrites));
+                attempts.rewrites(json!(rewrites));
                 let request =
                     self.client
                         .create_stream_limited(&self.api_messages, reply_limit, &attempts);

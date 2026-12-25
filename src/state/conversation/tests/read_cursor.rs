@@ -109,3 +109,33 @@ fn a_cursor_goes_alone() {
         assert!(error.contains(name), "{wrong}: {error}");
     }
 }
+
+/// The other way round, too: a cursor of a file is no place in a Git result.
+#[test]
+fn git_output_takes_no_cursor_of_a_file() {
+    let mut reader = wide();
+    let id = reader.read(1, 1);
+    let cursor = next_cursor(&reader.seen(&id)).unwrap();
+    reader.answered();
+    let input = json!({ "cursor": cursor });
+    let error = reader.manager.saved_git_output(&input).unwrap_err();
+    assert!(error.to_string().contains("No saved"), "{error}");
+}
+
+/// The pulse ended before a request had the result, and the result is nowhere in the prompt.
+#[test]
+fn a_cursor_of_an_abandoned_pulse_leads_nowhere() {
+    let mut reader = Reader::new("wide.rs", &"é".repeat(20_000));
+    let id = reader.read(1, 1);
+    let cursor = next_cursor(&reader.seen(&id)).unwrap();
+    reader.manager.ensure_task_doc();
+    let policy = PulseToolPolicy::Default;
+    reader.manager.begin_turn_doc("question".into(), policy);
+    reader.manager.api_messages.clear();
+    reader
+        .manager
+        .abandon_pulse(crate::runtime::PulseOutcome::Cancelled);
+    assert_eq!(reader.manager.text_of_read(&id), None);
+    reader.answered();
+    assert!(reader.call(json!({ "cursor": cursor })).is_err());
+}

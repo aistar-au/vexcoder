@@ -1,7 +1,6 @@
 //! A call that the output limit cut never starts, so it has no result. The model is asked for it
 //! once more, with more room where the window has it.
 use super::ConversationManager;
-use super::prompt_log::RewriteCause;
 use crate::api::client::canonical_tool_name;
 use crate::runtime::RuntimeSignal;
 use crate::runtime::UiUpdate;
@@ -128,12 +127,9 @@ impl ConversationManager {
     }
 
     fn set_correction(&mut self, text: String) {
-        let last = self.api_messages.len().saturating_sub(1);
-        let all = last..self.api_messages.len();
-        self.rewrite_history(RewriteCause::BudgetPrune, all, |this| {
-            if let Some(message) = this.api_messages.last_mut() {
-                message.content = Content::Text(text);
-            }
-        });
+        if let Some(message) = self.api_messages.last_mut() {
+            message.content = Content::Text(text);
+            self.last_message_is_new();
+        }
     }
 }

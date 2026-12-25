@@ -83,7 +83,7 @@ pub(crate) fn call_tool_routing_with_config(
                 String::new()
             };
 
-            refresh_codebase_index(path, tool_operator.working_dir(), search_config);
+            note_changed_file(search_config);
             Ok(format!("{result}{warning}"))
         }
         "apply_patch" => {
@@ -92,7 +92,7 @@ pub(crate) fn call_tool_routing_with_config(
             let pending = tool_operator.propose_patch(path, patch)?;
             let done = format!("Applied patch to {path} {}.", pending.done);
             tool_operator.apply_patch(pending)?;
-            refresh_codebase_index(path, tool_operator.working_dir(), search_config);
+            note_changed_file(search_config);
             Ok(done)
         }
         "edit_file" => {
@@ -102,7 +102,7 @@ pub(crate) fn call_tool_routing_with_config(
             let (old_chars, old_lines) = text_stats(old_str);
             let (new_chars, new_lines) = text_stats(new_str);
             let line = tool_operator.edit_file(path, old_str, new_str)?;
-            refresh_codebase_index(path, tool_operator.working_dir(), search_config);
+            note_changed_file(search_config);
             let done = match (old_lines, new_lines) {
                 (1.., 0) => "Deleted",
                 (0, 1..) => "Inserted",
@@ -116,8 +116,7 @@ pub(crate) fn call_tool_routing_with_config(
             let old_path = required_tool_string(input, name, "old_path")?;
             let new_path = required_tool_string(input, name, "new_path")?;
             let result = tool_operator.rename_file(old_path, new_path)?;
-            refresh_codebase_index(old_path, tool_operator.working_dir(), search_config);
-            refresh_codebase_index(new_path, tool_operator.working_dir(), search_config);
+            note_changed_file(search_config);
             Ok(result)
         }
         "list_files" | "list_directory" => {

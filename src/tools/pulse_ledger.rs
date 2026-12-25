@@ -133,10 +133,11 @@ impl PulseLedger {
         reads.map(located).collect()
     }
 
-    /// These bytes are in the prompt already, in one piece.
+    /// This pulse was given these bytes already, in one piece, and they are in the prompt. What an
+    /// earlier one was given gives no right to an edit, so it is given again.
     pub(crate) fn has(&self, path: &Path, version: &Version, bytes: &Range<u64>) -> bool {
         self.entries.iter().any(|Entry { delivery, state }| {
-            matches!(state, State::Accepted(_))
+            *state == State::Accepted(self.pulse)
                 && delivery.path == path
                 && delivery.shown.start <= bytes.start
                 && bytes.end <= delivery.shown.end
@@ -199,7 +200,7 @@ mod tests {
         assert_eq!(shown(&ledger), Some(None));
         ledger.accept();
         assert_eq!(shown(&ledger.next_pulse()), Some(None), "another pulse");
-        assert!(ledger.next_pulse().has(path, &version("alpha"), &(0..2)));
+        assert!(!ledger.next_pulse().has(path, &version("alpha"), &(0..2)));
         ledger.revoke("one");
         ledger.accept();
         assert_eq!(shown(&ledger), Some(None), "nothing brings it back");

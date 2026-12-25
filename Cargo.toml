@@ -153,7 +153,6 @@ keyring = { version = "3", features = [
   "linux-native",
 ] }
 launchdarkly-sdk-transport = { version = "0.1", default-features = false }
-grep-matcher = "0.1"
 tree-sitter-python = "0.25"
 tree-sitter-typescript = "0.23.2"
 tree-sitter-javascript = "0.25"
@@ -382,7 +381,6 @@ xxhash-rust.workspace = true
 keyring.workspace = true
 launchdarkly-sdk-transport.workspace = true
 
-grep-matcher.workspace = true
 
 tree-sitter-python.workspace = true
 tree-sitter-typescript.workspace = true

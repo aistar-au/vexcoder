@@ -8,13 +8,26 @@ use super::patch::patched;
 use super::{PendingPatch, ToolOperator};
 use crate::tools::memory::Room;
 use crate::tools::pages::{self, FilePage, Start};
-use crate::tools::source::Version;
+use crate::tools::source::{Version, stable};
 
 /// The longest file that is changed. A change has all of the old and the new text in memory.
 pub(crate) const MOST_CHANGED: usize = 4 * 1024 * 1024;
 /// So much memory does a change need for each byte and for each line of the file.
 const COPIES: usize = 4;
 const FOR_A_LINE: usize = 128;
+
+/// All of a file that has so many bytes. One that is longer or shorter by now is no part of itself.
+fn exactly(source: &mut impl Read, len: usize) -> Result<String> {
+    let mut bytes = Vec::with_capacity(len + 1);
+    let mut source = source.take(len as u64 + 1);
+    source
+        .read_to_end(&mut bytes)
+        .context("Failed to read file")?;
+    if bytes.len() != len {
+        bail!("file_changed: the file changed while it was read. Nothing was changed.");
+    }
+    String::from_utf8(bytes).context("Failed to read file: it is not UTF-8 text")
+}
 
 impl ToolOperator {
     pub fn read_file(&self, path: &str) -> Result<String> {
@@ -28,28 +41,19 @@ impl ToolOperator {
     /// For a change, and for what needs all of a file at once. The room also has the other forms
     /// of the text that a change makes. A longer file is refused before it is read.
     pub(super) fn whole_text(&self, path: &str, file: &Path) -> Result<(String, Room)> {
-        let named = fs::metadata(file).context("Failed to read file")?;
-        if !named.is_file() {
-            bail!("Failed to read file: {path} is no regular file");
-        }
-        let source = fs::File::open(file).context("Failed to read file")?;
-        let len = source.metadata().context("Failed to read file")?.len();
-        let most = MOST_CHANGED as u64;
-        if len > most {
-            bail!(
-                "file_too_large: {path} has {len} bytes, and {most} is the most for a change or a comparison. Nothing was changed. read_file and the searches work with it."
-            );
-        }
-        let len = len as usize;
-        let mut room = self.memory.take(len * COPIES)?;
-        let mut text = String::with_capacity(len);
-        let mut start = source.take(most + 1);
-        start
-            .read_to_string(&mut text)
-            .context("Failed to read file")?;
-        let lines = text.bytes().filter(|byte| *byte == b'\n').count();
-        room.resize(text.len() * COPIES + lines * FOR_A_LINE)?;
-        Ok((text, room))
+        stable(file, |source| {
+            let len = source.metadata().context("Failed to read file")?.len();
+            if len > MOST_CHANGED as u64 {
+                bail!(
+                    "file_too_large: {path} has {len} bytes, and {MOST_CHANGED} is the most for a change or a comparison. Nothing was changed. read_file and the searches work with it."
+                );
+            }
+            let mut room = self.memory.take(len as usize * COPIES)?;
+            let text = exactly(source, len as usize)?;
+            let lines = text.bytes().filter(|byte| *byte == b'\n').count();
+            room.resize(text.len() * COPIES + lines * FOR_A_LINE)?;
+            Ok((text, room))
+        })
     }
 
     /// The file from line `offset` on, at most `limit` lines and `room` characters.
@@ -253,4 +257,18 @@ fn should_skip_list_entry(root: &Path, working_dir: &Path, name: &str) -> bool {
         name,
         "target" | "node_modules" | "__pycache__" | ".venv" | "venv" | "build" | "dist"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::exactly;
+
+    #[test]
+    fn a_file_that_grows_or_shrinks_while_it_is_read_is_not_cut() {
+        assert_eq!(exactly(&mut "four".as_bytes(), 4).unwrap(), "four");
+        for text in ["four and more", "fou"] {
+            let error = exactly(&mut text.as_bytes(), 4).unwrap_err().to_string();
+            assert!(error.starts_with("file_changed:"), "{error}");
+        }
+    }
 }

@@ -150,3 +150,20 @@ fn a_change_that_no_tool_made_is_found() {
     fs::remove_file(dir.path().join("moved.rs")).unwrap();
     assert!(!search(dir.path()).contains("moved.rs"));
 }
+
+/// Length and time are the old ones, and no hit leads to the file.
+#[test]
+fn a_name_that_is_new_in_a_file_is_found() {
+    let _env = crate::test_support::ENV_LOCK.blocking_lock();
+    let dir = workspace("first.rs", 41);
+    let path = dir.path().join("first.rs");
+    let time = filetime::FileTime::from_unix_time(1, 0);
+    filetime::set_file_mtime(&path, time).unwrap();
+    assert!(search(dir.path()).contains("41"));
+    fs::write(&path, "pub fn brand_new_name() -> usize { 41999 }\n").unwrap();
+    assert_eq!(fs::metadata(&path).unwrap().len(), probe(41).len() as u64);
+    filetime::set_file_mtime(&path, time).unwrap();
+    let query = json!({"query": "brand_new_name"});
+    let found = tool(dir.path(), "codebase_search", query);
+    assert!(found.contains("41999"), "{found}");
+}

@@ -80,7 +80,7 @@ fn shortened_parts_lead_to_every_byte_through_the_admission() {
     for source in [lines, long] {
         for native in [true, false] {
             // Room for the whole part, then only for 1,200, 600 and 300 characters of it.
-            let calls = [100, 3_700, 3_950].map(|words| follow(&source, words, native));
+            let calls = [100, 3_700, 3_900].map(|words| follow(&source, words, native));
             assert!(calls[0] < calls[2], "{calls:?}");
         }
     }

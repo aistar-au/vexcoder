@@ -409,8 +409,8 @@ mod tests {
                 render_explain_prompt("do it", &context),
                 render_plan_prompt("do it", &context, "here"),
                 render_generate_tests_prompt("do it", &context, "cargo-test"),
-                render_review_prompt("do it", "", &context),
-                render_pr_summary_prompt("do it", "", &context),
+                render_review_prompt("do it", &context, "diff --git a/x b/x"),
+                render_pr_summary_prompt("do it", &context, "diff --git a/x b/x"),
             ] {
                 assert!(prompt.starts_with(&rendered), "{prompt}");
                 assert_eq!(prompt.matches("pub fn run()").count(), 1);

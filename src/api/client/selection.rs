@@ -100,6 +100,7 @@ impl ApiClient {
     /// Adds one tool to the set. Only the user does this, and it cannot go around the
     /// policy. The next request has other tools, so its budget is counted anew.
     pub(crate) fn admit_tool(&self, name: &str) -> Result<(), String> {
+        let name = canonical_tool_name(name);
         if !self.registered(name) {
             return Err(format!("no tool is named '{name}'"));
         }

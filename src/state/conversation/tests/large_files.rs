@@ -230,3 +230,19 @@ fn an_empty_search_leads_to_the_words_of_its_text() {
     assert_eq!(told.lines().count(), 12, "{told}");
     assert!(told.ends_with("there are more)"), "{told}");
 }
+
+/// Many short matches in one file: all of them, or a word that there are more.
+#[test]
+fn a_file_with_many_matches_is_not_cut_in_silence() {
+    for (count, all) in [(600, true), (80_000, false)] {
+        let space = Space::with("many.txt", &"needle\n".repeat(count));
+        let told = space.call("search_content", json!({ "query": "needle" }));
+        let told = told.unwrap();
+        let shown = told
+            .lines()
+            .filter(|line| line.ends_with(": needle"))
+            .count();
+        assert_eq!(shown == count, all, "{shown} of {count}");
+        assert_eq!(told.contains("there are more"), !all, "{shown} of {count}");
+    }
+}

@@ -201,7 +201,7 @@ fn counted_message(message: &ApiMessage) -> usize {
         }
 }
 
-fn is_result_text(text: &str) -> bool {
+pub(super) fn is_result_text(text: &str) -> bool {
     text.starts_with("tool_result ") || text.starts_with("tool_error ")
 }
 

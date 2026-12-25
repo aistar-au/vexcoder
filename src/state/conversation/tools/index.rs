@@ -60,8 +60,9 @@ impl Build {
             cache.generation
         };
         let key = Key::new(root, settings);
-        let files = index::indexed_files(root, &key.exclude, key.max_file_size);
-        let chunks = index::build_index_filtered(root, &key.exclude, key.max_file_size);
+        let mut chunks = Vec::new();
+        let (exclude, most) = (&key.exclude, key.max_file_size);
+        let files = index::scan_files(root, exclude, most, &BTreeMap::new(), &mut chunks);
         let index = Index {
             key,
             files,
@@ -81,58 +82,41 @@ impl Build {
     }
 }
 
-/// The index of this workspace, with every change that shows in the length or time of a file.
+/// The index of this workspace as its files are now. Every file is read, since length and time do
+/// not tell of every change, and only the changed ones are parsed. No lock is held meanwhile.
 fn current(root: &Path, settings: &SearchConfig) -> Arc<Vec<IndexChunk>> {
     let key = Key::new(root, settings);
     let known = {
         let cache = cache();
         let known = cache.index.as_ref().filter(|index| index.key == key);
-        known.map(|index| index.files.clone())
+        known.map(|index| (index.files.clone(), index.chunks.clone(), cache.generation))
     };
-    if let Some(known) = known {
-        let files = index::indexed_files(root, &key.exclude, key.max_file_size);
-        let changed = known.keys().chain(files.keys());
-        let changed = changed.filter(|path| known.get(*path) != files.get(*path));
-        let changed: BTreeSet<_> = changed.map(String::as_str).collect();
-        let changed: Vec<_> = changed.into_iter().collect();
-        if let Some(chunks) = renew(&key, root, settings, &changed) {
-            return chunks;
-        }
+    let Some((known, mut chunks, generation)) = known else {
+        let build = Build::start(root, settings);
+        let chunks = build.index.chunks.clone();
+        build.publish();
+        return chunks;
+    };
+    let mut renewed = Vec::new();
+    let (exclude, most) = (&key.exclude, key.max_file_size);
+    let files = index::scan_files(root, exclude, most, &known, &mut renewed);
+    if files == known {
+        return chunks;
     }
-    let build = Build::start(root, settings);
-    let chunks = build.index.chunks.clone();
-    build.publish();
-    chunks
-}
-
-/// Reads these files again. Nothing when the index is that of another workspace by now.
-fn renew(
-    key: &Key,
-    root: &Path,
-    settings: &SearchConfig,
-    paths: &[&str],
-) -> Option<Arc<Vec<IndexChunk>>> {
+    let same = |chunk: &IndexChunk| known.get(&chunk.path) == files.get(&chunk.path);
+    let mut all: Vec<_> = chunks.iter().filter(|chunk| same(chunk)).cloned().collect();
+    all.extend(renewed);
+    // As after a build: by path, and in a file from its start.
+    all.sort_by(|one, other| one.path.cmp(&other.path));
+    chunks = Arc::new(all);
     let mut cache = cache();
-    if !paths.is_empty() {
+    // Somebody else was faster. What was found here is right for this search all the same.
+    if cache.generation == generation {
         cache.generation += 1;
+        let chunks = chunks.clone();
+        cache.index = Some(Index { key, files, chunks });
     }
-    let index = cache.index.as_mut().filter(|index| index.key == *key)?;
-    for path in paths {
-        let full = root.join(path);
-        let chunks = Arc::make_mut(&mut index.chunks);
-        let (exclude, most) = (&settings.exclude, settings.max_file_size);
-        index::update_index_filtered(chunks, &full, root, exclude, most);
-        match std::fs::metadata(&full) {
-            Ok(data) => {
-                let stamp = (data.len(), data.modified().ok());
-                index.files.insert((*path).into(), stamp);
-            }
-            Err(_) => {
-                index.files.remove(*path);
-            }
-        }
-    }
-    Some(index.chunks.clone())
+    chunks
 }
 
 /// The hits of a search with the index that they are from. The source of every hit is compared
@@ -146,15 +130,13 @@ pub(super) fn search_index(
     let root = files.working_dir();
     let mut chunks = current(root, settings);
     let mut found = search::codebase_search(query, &chunks, most);
-    // Every round reads at least one more file again. A file that keeps changing is left out.
+    // A file can change right after it was read. One that keeps changing is left out.
     for _ in 0..3 {
         let stale = stale(root, settings, &chunks, &found);
         if stale.is_empty() {
             return (chunks, found);
         }
-        let stale: Vec<_> = stale.iter().map(String::as_str).collect();
-        let key = Key::new(root, settings);
-        chunks = renew(&key, root, settings, &stale).unwrap_or_else(|| current(root, settings));
+        chunks = current(root, settings);
         found = search::codebase_search(query, &chunks, most);
     }
     let stale = stale(root, settings, &chunks, &found);
@@ -180,14 +162,11 @@ pub(super) fn stale(
     changed.map(String::from).collect()
 }
 
-pub(super) fn refresh_codebase_index(
-    rel_path: &str,
-    workspace_root: &Path,
-    search_config: &SearchConfig,
-) {
+/// A tool changed a file. The next search finds that by itself. An index that is being built now may
+/// have the old text, so it is not kept.
+pub(super) fn note_changed_file(search_config: &SearchConfig) {
     if search_config.enabled {
-        let key = Key::new(workspace_root, search_config);
-        renew(&key, workspace_root, search_config, &[rel_path.trim()]);
+        cache().generation += 1;
     }
 }
 

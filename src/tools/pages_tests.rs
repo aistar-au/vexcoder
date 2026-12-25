@@ -227,3 +227,38 @@ fn a_line_that_nobody_could_keep_is_passed_in_pieces() {
     );
     assert_eq!(source.left, left, "nothing is read after the stop");
 }
+
+/// The place of the cursor can be inside a letter of the new file, or the file is no text now.
+#[test]
+fn a_cursor_of_a_file_that_was_replaced_says_so() {
+    let text = "z".repeat(2_000);
+    let after = read_text(&text, &whole(), 400).unwrap().after(100).unwrap();
+    let mut other = "z".repeat(99).into_bytes();
+    other.extend("é".repeat(PIECE).bytes());
+    let mut binary = text.clone().into_bytes();
+    binary[1_500] = 0xff;
+    for bytes in [other, binary, b"short".to_vec()] {
+        let page = super::page(
+            "a.rs",
+            Path::new("a.rs"),
+            (&mut bytes.as_slice(), bytes.len() as u64),
+            &after,
+            400,
+            &Memory::default(),
+            &|| Ok(()),
+        );
+        let error = page.unwrap_err().to_string();
+        assert!(error.starts_with("file_changed: "), "{error}");
+    }
+}
+
+#[test]
+fn a_part_of_a_long_line_uses_all_its_room() {
+    let text = "z".repeat(20_000);
+    for room in [300, 600, 1_200, 2_500] {
+        let shown = read_text(&text, &whole(), room).unwrap();
+        let shown = shown.shown(ID, room, false).unwrap().text.chars().count();
+        // The numbers in the first line can have fewer digits than the most that they can have.
+        assert!(room - shown <= 12, "{shown} of {room}");
+    }
+}

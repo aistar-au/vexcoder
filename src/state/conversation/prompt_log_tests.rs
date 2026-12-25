@@ -83,3 +83,42 @@ fn what_comes_before_the_history_has_causes_too() {
     manager.workspace_block(Some("b"));
     assert_eq!(causes(&mut manager), [WorkspaceChange]);
 }
+
+/// The request for a cut call gets its last text only when the limit is known. It was never sent.
+#[test]
+fn another_text_of_a_message_that_was_not_sent_is_no_rewrite() {
+    use super::super::cut_call::CutCall;
+    let mut manager = manager();
+    let cut = CutCall {
+        tool: "write_file".into(),
+        round: 1,
+        limit: 1_024,
+        open: true,
+    };
+    manager.retry_cut_call(&cut, "I write");
+    // The server refuses the first request, so the text changes once more.
+    for limit in [2_048, 1_024] {
+        manager.make_room_for_correction(&cut);
+        manager.ask_for_cut_call_again(&cut, limit);
+        assert!(causes(&mut manager).is_empty());
+    }
+    // What the server has is still under guard.
+    manager.rewrite_history(BudgetPrune, 0..1, |this| set(this, 0));
+    assert_eq!(causes(&mut manager), [BudgetPrune]);
+}
+
+/// A request that failed is not the one that the next prompt is compared with.
+#[tokio::test]
+async fn the_last_prompt_that_was_answered_is_kept() {
+    let mut manager = manager();
+    let payload = serde_json::json!({ "messages": [] });
+    let answered = Arc::new(crate::api::client::projection::Projection::of(
+        "messages", &payload,
+    ));
+    manager.last_prompt = Some(answered.clone());
+    assert!(manager.send_message("again".into(), None).await.is_err());
+    assert!(Arc::ptr_eq(
+        &answered,
+        manager.last_prompt.as_ref().unwrap()
+    ));
+}

@@ -270,3 +270,29 @@ fn plan_05_question_stays_when_history_is_shortened() {
     }
     assert!(manager.api_messages.len() < 43, "something was removed");
 }
+
+/// A read that says that its text is there already is the same answer once more.
+#[test]
+fn a_read_with_nothing_new_is_no_progress() {
+    let mut manager = manager_in_pulse();
+    let known = "No changes since last read of a.rs lines 1-2. The text is in an earlier result.";
+    round(
+        &mut manager,
+        "1",
+        "read_file",
+        "a",
+        "(a.rs: lines 1-2 of 2)\nx\ny",
+    );
+    round(&mut manager, "2", "read_file", "a", known);
+    assert!(!manager.round_made_progress());
+    // After the text left the prompt it is given again.
+    manager.results_left_the_prompt();
+    round(
+        &mut manager,
+        "3",
+        "read_file",
+        "a",
+        "(a.rs: lines 1-2 of 2)\nx\ny",
+    );
+    assert!(manager.round_made_progress());
+}

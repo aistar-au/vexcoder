@@ -58,6 +58,9 @@ fn only_a_permitted_tool_can_be_admitted_and_the_count_follows() {
     assert!(open.refused_tool("codebase_search").is_none());
     assert!(open.admit_tool("codebase_search").is_err());
     assert!(open.admit_tool("nothing").is_err());
+    // The other names of a tool that a call may have.
+    open.admit_tool("bash").unwrap();
+    assert!(names(&open).contains(&"run_command".to_string()));
     let closed = client(ToolPolicy::Plan, targeted(&[]));
     assert!(
         closed

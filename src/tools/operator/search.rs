@@ -2,12 +2,14 @@ use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
 use super::{SearchMatch, ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
-use crate::tools::scan::{Hit, Literal, MOST_SHOWN};
+use crate::tools::scan::{Hit, Literal};
 use crate::tools::workspace_explore::compile_workspace_glob;
 use crate::tools::workspace_ignore::WorkspaceIgnore;
 
 /// Bytes of the matches that `search_content` collects.
 const MOST_FOUND: usize = 1024 * 1024;
+/// Lines of one file that it looks at. A file can have as many matches as it has letters.
+const MOST_LINES: usize = 16 * 1024;
 
 impl ToolOperator {
     pub fn search_files(
@@ -32,8 +34,8 @@ impl ToolOperator {
         let literal = Literal::new(query)?;
         let mut results = Vec::new();
         self.visit(root, None, &mut |path| {
-            let left = max_results + 1 - results.len();
-            let hits = self.hits(&literal, &path, left)?;
+            let left = max_results.saturating_add(1) - results.len();
+            let (hits, _) = self.hits(&literal, &path, (left, usize::MAX))?;
             if !hits.is_empty() {
                 let name = self.to_workspace_relative_display(&path);
                 let shown = |hit: Hit| format!("{name}:{}:{}", hit.line, hit.text);
@@ -55,8 +57,13 @@ impl ToolOperator {
     }
 
     /// None of a file that cannot be read or is no text. A call that was stopped is an error.
-    fn hits(&self, literal: &Literal, path: &Path, most: usize) -> Result<Vec<Hit>> {
-        let hits = literal.hits(path, most, &|| self.go_on());
+    fn hits(
+        &self,
+        literal: &Literal,
+        path: &Path,
+        most: (usize, usize),
+    ) -> Result<(Vec<Hit>, bool)> {
+        let hits = literal.hits_within(path, most, &|| self.go_on());
         self.go_on()?;
         Ok(hits.unwrap_or_default())
     }
@@ -107,10 +114,12 @@ impl ToolOperator {
         let query = non_empty_trimmed(query)
             .context("search_content requires a non-empty 'query' field")?;
         let literal = Literal::new(query)?;
-        let (mut matches, mut bytes) = (Vec::new(), 0);
+        let (mut matches, mut bytes, mut more) = (Vec::new(), 0, false);
         self.visit(&self.working_dir, path_glob, &mut |path| {
-            let left = MOST_FOUND.saturating_sub(bytes) / MOST_SHOWN + 1;
-            for Hit { line, text } in self.hits(&literal, &path, left)? {
+            let left = (MOST_LINES, MOST_FOUND - bytes);
+            let (hits, cut) = self.hits(&literal, &path, left)?;
+            more |= cut;
+            for Hit { line, text } in hits {
                 bytes += path.as_os_str().len() + text.len();
                 matches.push(SearchMatch {
                     file: path.clone(),
@@ -118,6 +127,7 @@ impl ToolOperator {
                     line_text: text,
                 });
             }
+            more |= bytes >= MOST_FOUND;
             Ok(bytes < MOST_FOUND)
         })?;
 
@@ -126,7 +136,7 @@ impl ToolOperator {
                 .cmp(&right.file)
                 .then_with(|| left.line_number.cmp(&right.line_number))
         });
-        Ok((matches, bytes >= MOST_FOUND))
+        Ok((matches, more))
     }
 
     /// What `search_content` answers.

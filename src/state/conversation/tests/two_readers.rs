@@ -237,3 +237,20 @@ async fn a_cancel_stops_a_read_at_the_next_piece() {
     assert!(pieces.load(Ordering::SeqCst) <= 6, "of 43 pieces");
     assert_eq!((free(&memory), memory.used()), (2, 0));
 }
+
+/// In the text protocol a result is text, and it takes the same room.
+#[tokio::test]
+async fn results_in_a_text_are_counted_too() {
+    let memory = Memory::default();
+    let (_dir, mut manager) = conversation(&memory, &[]);
+    let result = format!("tool_result read_file:\n{}", "x".repeat(50_000));
+    for (text, most) in [("a question".to_string(), 0), (result, 50_000)] {
+        manager.api_messages.push(ApiMessage {
+            role: "user".into(),
+            content: Content::Text(text),
+            cache_hint: None,
+        });
+        manager.count_results();
+        assert!(memory.used() >= most && (most > 0 || memory.used() == 0));
+    }
+}

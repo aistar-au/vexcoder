@@ -161,14 +161,66 @@ fn a_shorter_result_takes_nothing_from_an_older_one() {
     let same_lines = json!({ "path": "a.rs", "offset": 8, "limit": 5 });
     reader.manager.tool_operator.begin_pulse();
     let short = reader.call_as("short", same_lines, true, 400).unwrap();
+    assert!(short.contains(" bytes from "), "it is given again: {short}");
     assert!(!short.contains("same();"), "{short}");
     reader.answered();
     reader.refuses("same();");
-    let file = reader.dir.path().join("a.rs");
-    let version =
-        crate::tools::source::Version::of(&file, &Default::default(), &|| Ok(())).unwrap();
-    let files = &reader.manager.tool_operator;
-    let file = files.existing_path("a.rs").unwrap().unwrap();
-    let end = std::fs::metadata(&file).unwrap().len();
-    assert!(files.reads().has(&file, &version, &(end - 8..end)));
+}
+
+/// What an earlier pulse was given is no reason for an edit, so the part has to be given again.
+#[test]
+fn a_new_pulse_can_read_the_same_lines_and_edit() {
+    let mut reader = Reader::new("a.rs", TWINS);
+    reader.read(1, 1);
+    reader.answered();
+    reader.manager.tool_operator.begin_pulse();
+    let id = reader.read(1, 1);
+    assert_eq!(payload(&reader.seen(&id)), "same();\n");
+    reader.answered();
+    assert_eq!(reader.edit("same();").unwrap(), 1);
+}
+
+/// The second result of the same lines names the lines that are shown, and a line that goes on is
+/// given again with the cursor that leads on.
+#[test]
+fn a_repeated_read_tells_only_what_is_in_the_prompt() {
+    let text: String = (1..=60)
+        .map(|n| format!("let value_{n} = {n};\n"))
+        .collect();
+    let mut reader = Reader::new("a.rs", &text);
+    let all = json!({ "path": "a.rs" });
+    let first = reader.call_as("one", all.clone(), true, 600).unwrap();
+    let last = next_offset(&first).unwrap() - 1;
+    assert!(last < 40);
+    reader.answered();
+    let again = reader.call_as("two", all, true, 600).unwrap();
+    assert!(again.starts_with("No changes"), "{again}");
+    assert!(again.contains(&format!("lines 1-{last}. ")), "{again}");
+
+    let mut reader = Reader::new("a.rs", &"é".repeat(9_000));
+    let all = json!({ "path": "a.rs" });
+    for id in ["one", "two"] {
+        let text = reader.call_as(id, all.clone(), true, 600).unwrap();
+        assert!(next_cursor(&text).is_some(), "{text}");
+        reader.answered();
+    }
+}
+
+/// Text that a model wrote itself is no result, also when the bytes are the same.
+#[test]
+fn a_quoted_part_is_not_in_the_prompt() {
+    let mut reader = Reader::new("a.rs", TWINS);
+    let input = json!({ "path": "a.rs", "offset": 1, "limit": 1 });
+    let text = reader.call_as("one", input, false, 6_000).unwrap();
+    reader.answered();
+    let quoted = text.split_once(":\n").unwrap().1.to_string();
+    let last = reader.manager.api_messages.len() - 1;
+    let cause = crate::state::conversation::prompt_log::RewriteCause::BudgetPrune;
+    reader
+        .manager
+        .rewrite_history(cause, last..last + 1, |this| {
+            this.api_messages[last].role = "assistant".into();
+            this.api_messages[last].content = Content::Text(format!("It says:\n{quoted}"));
+        });
+    reader.refuses("same();");
 }

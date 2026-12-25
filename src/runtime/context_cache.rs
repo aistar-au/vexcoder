@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
+use crate::tools::memory::Room;
 use crate::tools::{ToolOperator, source};
 
 const MAX_CACHE_ENTRIES: usize = 64;
@@ -28,12 +29,13 @@ struct Key {
     max_bytes: usize,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct CacheEntry {
     bytes: Vec<u8>,
     content: String,
     limited: bool,
     last_access: u64,
+    _room: Room,
 }
 
 impl CacheEntry {
@@ -133,7 +135,16 @@ pub(crate) fn read_cached_file(
         limited,
         cache_hit: false,
     };
+    // One long excerpt would push out all the others.
+    if head.bytes.len() > MAX_CACHE_FILE_BYTES {
+        return Ok(read);
+    }
+    let held = head.bytes.capacity() + content.capacity();
+    let Ok(room) = operator.memory().take(held) else {
+        return Ok(read);
+    };
     let entry = CacheEntry {
+        _room: room,
         bytes: head.bytes,
         content,
         limited,
@@ -281,6 +292,26 @@ mod tests {
             ("alpha", false)
         );
         assert_eq!((read(2).content.as_str(), read(2).limited), ("al", true));
+    }
+
+    /// Nobody asks for so much today. It would leave no room for the others.
+    #[test]
+    fn a_long_excerpt_pushes_nothing_out_and_the_cache_takes_room() {
+        let _lock = lock_context_cache_for_tests();
+        reset_context_cache_for_tests();
+        let workspace = tempfile::tempdir().unwrap();
+        let operator = ToolOperator::new(workspace.path().to_path_buf());
+        fs::write(workspace.path().join("a.txt"), "alpha").unwrap();
+        fs::write(workspace.path().join("long.txt"), "x".repeat(3 << 20)).unwrap();
+        read_cached_file(&operator, "a.txt").unwrap();
+        assert!(operator.memory().used() >= 10);
+        for _ in 0..2 {
+            let long = super::read_cached_file(&operator, "long.txt", 4 << 20).unwrap();
+            assert_eq!((long.content.len(), long.cache_hit), (3 << 20, false));
+        }
+        assert!(read_cached_file(&operator, "a.txt").unwrap().cache_hit);
+        reset_context_cache_for_tests();
+        assert_eq!(operator.memory().used(), 0);
     }
 
     #[test]

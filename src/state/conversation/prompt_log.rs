@@ -140,6 +140,13 @@ impl ConversationManager {
         out
     }
 
+    /// No answer has come to a request with this message, so another text of it changes nothing
+    /// that the server can have kept.
+    pub(super) fn last_message_is_new(&mut self) {
+        let before = self.api_messages.len().saturating_sub(1);
+        self.prompt_log.known.truncate(before);
+    }
+
     /// The block about the workspace that this pulse begins with.
     pub(super) fn workspace_block(&mut self, block: Option<&str>) {
         let Some(now) = block.map(|block| xxh3_128(block.as_bytes())) else {

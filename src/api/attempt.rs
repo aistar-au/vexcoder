@@ -13,6 +13,9 @@ pub(crate) struct Attempt {
     pub(crate) local: bool,
     pub(crate) counters: Counters,
     pub(crate) outcome: Option<&'static str>,
+    /// What was sent, and every change of the history since the request before it.
+    pub(crate) prompt: Option<Arc<Projection>>,
+    pub(crate) rewrites: Value,
 }
 
 impl Attempt {
@@ -47,7 +50,9 @@ struct Record {
     /// Of which task, pulse and round.
     place: Value,
     earlier: Option<Arc<Projection>>,
+    /// Of the attempt that begins next.
     prompt: Option<Arc<Projection>>,
+    rewrites: Value,
     attempts: Vec<Attempt>,
 }
 
@@ -57,13 +62,14 @@ impl Record {
         let rows = self.attempts.iter().enumerate().map(|(at, attempt)| {
             let mut row = attempt.row();
             row["attempt"] = json!(at + 1);
-            if let Some(prompt) = &self.prompt {
+            row["rewrites"] = attempt.rewrites.clone();
+            if let Some(prompt) = &attempt.prompt {
                 row["projected_prompt_xxh3"] = json!(prompt.digest());
                 row["projected_prompt_bytes"] = json!(prompt.len());
                 // Only the server knows its tokens. Equal bytes do not prove equal tokens.
                 row["rendered_prompt"] = json!("unmeasured");
             }
-            if let (Some(prompt), Some(earlier)) = (&self.prompt, &self.earlier) {
+            if let (Some(prompt), Some(earlier)) = (&attempt.prompt, &self.earlier) {
                 let common = prompt.common_with(earlier);
                 row["protected_bytes"] = json!(earlier.len());
                 row["common_bytes"] = json!(common.bytes);
@@ -96,18 +102,14 @@ impl Attempts {
             place,
             earlier,
             prompt: None,
+            rewrites: json!([]),
             attempts: Vec::new(),
         })))
     }
 
-    /// Adds to every row.
-    pub(crate) fn note(&self, name: &str, value: Value) {
-        self.with(|record| {
-            if !record.place.is_object() {
-                record.place = json!({});
-            }
-            record.place[name] = value;
-        });
+    /// The changes since the last request, for the attempt that begins next.
+    pub(crate) fn rewrites(&self, rewrites: Value) {
+        self.with(|record| record.rewrites = rewrites);
     }
 
     pub(crate) fn prompt(&self, prompt: Projection) {
@@ -119,7 +121,15 @@ impl Attempts {
     }
 
     pub(crate) fn begin(&self, attempt: Attempt) {
-        self.with(|record| record.attempts.push(attempt));
+        self.with(|record| {
+            let prompt = record.prompt.clone();
+            let rewrites = std::mem::replace(&mut record.rewrites, json!([]));
+            record.attempts.push(Attempt {
+                prompt,
+                rewrites,
+                ..attempt
+            });
+        });
     }
 
     pub(crate) fn update(&self, counters: Counters) {
@@ -143,5 +153,36 @@ impl Attempts {
 
     fn with<T>(&self, act: impl FnOnce(&mut Record) -> T) -> T {
         act(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first request was refused, and the second one has another history.
+    #[test]
+    fn each_attempt_keeps_what_was_sent_with_it() {
+        let prompt = |text: &str| {
+            let payload = json!({ "messages": [{ "role": "user", "content": text }] });
+            Projection::of("messages", &payload)
+        };
+        let attempts = Attempts::default();
+        for (text, rewrites) in [("a long text", json!(["one"])), ("short", json!(["two"]))] {
+            attempts.rewrites(rewrites);
+            attempts.prompt(prompt(text));
+            attempts.begin(Attempt::default());
+        }
+        // The same prompt once more, without streaming.
+        attempts.begin(Attempt::default());
+        let rows = attempts.rows();
+        let field = |name: &str| rows.iter().map(|row| row[name].clone()).collect::<Vec<_>>();
+        assert_eq!(
+            field("rewrites"),
+            [json!(["one"]), json!(["two"]), json!([])]
+        );
+        let sent = field("projected_prompt_xxh3");
+        assert!(sent[0] != sent[1] && sent[1] == sent[2], "{sent:?}");
+        assert_eq!(sent[1], json!(prompt("short").digest()));
     }
 }

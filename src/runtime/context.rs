@@ -237,6 +237,14 @@ impl RuntimeContext {
         }
     }
 
+    /// Nothing while a pulse is running.
+    pub(crate) fn tools_of_next_request(&self) -> Option<Vec<String>> {
+        let conversation = self.conversation.try_lock().ok()?;
+        let tools = conversation.client().selected_tools();
+        let names = tools.iter().filter_map(|tool| tool["name"].as_str());
+        Some(names.map(String::from).collect())
+    }
+
     /// The user adds a permitted tool to a targeted set.
     pub(crate) fn admit_tool(&self, name: &str) -> Result<(), String> {
         let conversation = self.conversation.try_lock();

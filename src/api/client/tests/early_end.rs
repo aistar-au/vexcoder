@@ -11,7 +11,14 @@ async fn run(body: String) -> (usize, Vec<RuntimeSignal>) {
 }
 
 async fn run_recorded(body: String) -> (usize, Vec<RuntimeSignal>, Vec<Value>) {
-    type Shared = (RequestLog, String);
+    let (sent, stream, attempts) = ask(body.into()).await;
+    let items: Vec<_> = stream.unwrap().collect().await;
+    let signals = items.into_iter().map(|item| item.unwrap().signal).collect();
+    (sent.lock().unwrap().len(), signals, attempts.rows())
+}
+
+async fn ask(body: Vec<u8>) -> (RequestLog, Result<SignalStream>, Attempts) {
+    type Shared = (RequestLog, Vec<u8>);
     async fn handler(
         State((log, body)): State<Shared>,
         Json(request): Json<Value>,
@@ -34,12 +41,17 @@ async fn run_recorded(body: String) -> (usize, Vec<RuntimeSignal>, Vec<Value>) {
     let attempts = Attempts::default();
     let hi = single_user_message("Hi");
     let stream = client.create_stream_limited(&hi, 64, &attempts).await;
-    let items: Vec<_> = stream.unwrap().collect().await;
+    // The whole answer is on its way to the client, so the server can go when it was read.
+    let stream = match stream {
+        Ok(stream) => {
+            let items: Vec<_> = stream.collect().await;
+            let again: SignalStream = Box::pin(futures::stream::iter(items));
+            Ok(again)
+        }
+        Err(error) => Err(error),
+    };
     server.abort();
-    let signals = items.into_iter().map(|item| item.unwrap().signal).collect();
-    let sent = log.lock().unwrap().len();
-    let rows = attempts.rows();
-    (sent, signals, rows)
+    (log, stream, attempts)
 }
 
 fn incomplete(signals: &[RuntimeSignal]) -> bool {
@@ -76,4 +88,12 @@ async fn each_request_has_its_own_counts() {
         field("outcome"),
         [json!("no_initial_sse_frame"), json!("whole_answer")]
     );
+}
+
+/// An answer that cannot be read has ended, too.
+#[tokio::test]
+async fn an_answer_that_is_no_text_has_an_outcome() {
+    let (_, stream, attempts) = ask(b"data: \xff\xfe\n\n".to_vec()).await;
+    assert!(stream.is_err());
+    assert_eq!(attempts.rows()[0]["outcome"], json!("malformed"));
 }

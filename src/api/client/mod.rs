@@ -715,7 +715,7 @@ impl ApiClient {
                     "top_p": self.top_p,
                     "stream": true,
                     "system": system_prompt.clone(),
-                    "messages": messages,
+                    "messages": wire_messages(messages),
                 });
                 if self.supports_structured_tool_protocol() {
                     let payload_object = payload
@@ -1365,6 +1365,12 @@ pub(crate) use tools::{
     ToolKind, builtin_tool_schemas, builtin_tool_summaries, canonical_tool_name, is_readonly_tool,
     tool_capability, tool_kind,
 };
+
+/// Only the fields that the protocol has. The hint is for this program.
+fn wire_messages(messages: &[ApiMessage]) -> Value {
+    let wire = |message: &ApiMessage| json!({ "role": message.role, "content": message.content });
+    messages.iter().map(wire).collect()
+}
 
 fn apply_local_chat_compat_stream_flags(payload_object: &mut serde_json::Map<String, Value>) {
     payload_object.insert("return_progress".to_string(), json!(true));
