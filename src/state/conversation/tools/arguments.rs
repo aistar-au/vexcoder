@@ -85,6 +85,12 @@ pub(crate) fn check_arguments(
         {
             return refuse(reason.to_string());
         }
+        if tool == "apply_patch"
+            && let (Some(path), Some(patch)) = (input["path"].as_str(), input["patch"].as_str())
+            && let Err(reason) = crate::tools::operator::check_patch(path, patch)
+        {
+            return refuse(reason.to_string());
+        }
         return Ok(());
     }
     let extra = |entry: &&Value| entry["name"] == tool;

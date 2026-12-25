@@ -100,12 +100,26 @@ fn schema_domain_regression() {
         ("rename_file", json!({"old_path":" ","new_path":"y"})),
         ("edit_file", json!({"path":"a","old_str":"","new_str":"y"})),
         ("apply_patch", json!({"path":"a","patch":""})),
+        // Nobody should be asked to allow a patch that no file can take.
+        (
+            "apply_patch",
+            json!({"path":"a","patch":"@@ -1 +1 @@\n same\n"}),
+        ),
+        (
+            "apply_patch",
+            json!({"path":"a","patch":"@@ -1 +1 @@\nsame\n"}),
+        ),
         ("search", json!({"query":"   "})),
         ("find_files", json!({"name_glob":""})),
     ] {
         assert!(native(name, input).is_err(), "{name}");
     }
     native("write_file", json!({"path":"a","content":""})).unwrap();
+    native(
+        "apply_patch",
+        json!({"path":"a","patch":"@@ -1 +1 @@\n-x\n+y\n"}),
+    )
+    .unwrap();
     native("edit_file", json!({"path":"a","old_str":" ","new_str":""})).unwrap();
     let d = tempfile::tempdir().unwrap();
     std::fs::write(d.path().join("x"), "alpha\nbeta\ngamma\n").unwrap();

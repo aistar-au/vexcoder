@@ -132,6 +132,11 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
     Ok(done)
 }
 
+/// What is wrong with the text of a patch whatever the file says, so nobody is asked to allow it.
+pub(crate) fn check_patch(path: &str, patch: &str) -> Result<()> {
+    read(path, patch).map(drop)
+}
+
 fn without_end(line: &str) -> &str {
     let line = line.strip_suffix('\n').unwrap_or(line);
     line.strip_suffix('\r').unwrap_or(line)

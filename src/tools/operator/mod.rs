@@ -4,6 +4,7 @@ mod file_ops;
 pub(crate) use file_ops::MOST_CHANGED;
 mod git_ops;
 mod patch;
+pub(crate) use patch::check_patch;
 pub(crate) mod policy;
 mod search;
 mod search_words;
