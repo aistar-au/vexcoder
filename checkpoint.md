@@ -204,3 +204,7 @@
 - 23:07 UTC: kit reviewed (files equal, review 30 of 32, resume works, its GPU check refuses a server without GPU; CPU smoke stopped at the wish of the user). gpu/vex-gpu.sh written and tested here without CUDA up to the first case. No GPU run yet.
 
 - 23:20 UTC: Mac records received, 12 of 12 pass both judges, published in stack-3-recovery 07e9acf1709962860073e76aa14103c81e0e31c9. The user will add a card at Modal and run the GPU set. Only NVIDIA is open.
+
+- 25 Dec 01:50 UTC: T4 run built everything and the exact model, then stopped before case 1: port 8080 in use; continue with PORT=18080, vex-gpu.sh fixed. L4 records (32, ee695a9) checked here: sums equal to branch claude/vexcoder-gpu-run-prep-ud9bca 2098528c, both judges 31 of 32 (correct-1-messages: inference). That branch also changes src (repeated text, frame limit); no hosted checks. Do not publish the L4 records twice.
+
+- 25 Dec 02:08 UTC: general script gpu/vex-live.sh (sha256 eb0c8e59...) tested here: CPU, full setup with given model, edit-1-chat [] in 178 s, repeat skips in 22 s. Untested: NVIDIA, Metal, download and conversion. Other session: 88d888e9 five edit/search faults verified (967 unit tests pass, each new test fails alone on the old code); no second parser/schema/event path. It is changing input to count the whole prompt: check send_message.rs:396, judge.rs:112, repeated usage events, chat cached_tokens. T4 run going with PORT=18080.
