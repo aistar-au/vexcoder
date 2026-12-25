@@ -536,7 +536,7 @@ if __name__ == "__main__":
         sys.path.insert(0, str(HERE.parent / "live"))
         import git_tools
         folder.mkdir(parents=True, exist_ok=True)
-        git_tools.env = dict(os.environ)
+        git_tools.env, git_tools.base = dict(os.environ), folder
         git_tools.hardware(folder)
         with git_tools.serving(folder, 701) as (address, _):
             run(folder, kinds, address)
