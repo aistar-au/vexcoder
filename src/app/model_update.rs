@@ -324,23 +324,6 @@ impl TuiMode {
                 self.complete_turn_if_idle(ctx);
             }
 
-            UiUpdate::ContextCompacted {
-                messages_before,
-                messages_after,
-                summary,
-            } => {
-                use crate::runtime::ContextCompactionRecord;
-                let turn_index = self.task_doc.completed_turns.len();
-                self.task_doc
-                    .context_compaction
-                    .push(ContextCompactionRecord {
-                        turn_index,
-                        messages_before,
-                        messages_after,
-                        summary,
-                    });
-            }
-
             UiUpdate::Error(PulseError { message: msg, .. }) => {
                 if let Some(t) = self.task_doc.active_pulse.as_mut() {
                     t.command_sessions.clear();

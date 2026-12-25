@@ -50,6 +50,8 @@ mod provider;
 mod provider_results;
 #[path = "runtime_integration/readbacks.rs"]
 mod readbacks;
+#[path = "runtime_integration/removed.rs"]
+mod removed;
 #[path = "runtime_integration/surfaces.rs"]
 mod surfaces;
 #[path = "runtime_integration/tui.rs"]

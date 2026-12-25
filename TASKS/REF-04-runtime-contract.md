@@ -405,6 +405,7 @@ A frame over 128 KiB is shortened before it gets a position. Input, notices and 
 | `validation_result` | Owner | Store the validation evidence |
 | `server_metadata` | Provider | Store progress and timings |
 | `usage_updated` | Owner | Replace the pulse usage |
+| `history_removed` | Owner | Add a record with the messages before and after, and the reason: `window` or `compaction`. It never names what was removed |
 | `error` | Owner | Set `last_error` |
 | `max_turns_reached` | Owner | Set the status |
 | `pulse_end` | Owner | Move the pulse to history with its outcome |
@@ -516,7 +517,7 @@ One user input is one pulse, including an edit loop. Each attempt calls `run_rou
 | `ToolApprovalRequest` | Removed. The `approval_request` frame opens the overlay. All surfaces answer through `decide` |
 | `EditLoopComplete` | Removed. `validation_result` and `pulse_end` |
 | `CommandSessionStarted`, `Attached`, `Finished` | Kept as control updates |
-| `ContextCompacted` | Kept as a control update |
+| `ContextCompacted` | Removed. The `history_removed` frame, so that the local API and headless learn it too |
 | `Error` | Kept for failures outside a pulse |
 
 `ConversationStreamUpdate` is deleted. Control updates pass through `TaskHandle::control`, so their order against frames is fixed.

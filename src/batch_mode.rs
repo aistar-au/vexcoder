@@ -313,6 +313,11 @@ impl BatchMode {
             RuntimeSignal::TranscriptBlockComplete { index } => {
                 self.current_turn_text_block_indices.remove(&index);
             }
+            RuntimeSignal::HistoryRemoved { .. } if self.format == OutputFormat::Jsonl => {
+                let line = serde_json::to_string(&signal)
+                    .expect("batch JSONL event serialization must succeed");
+                self.output_lines.push(line);
+            }
             _ => {}
         }
     }
@@ -372,7 +377,6 @@ impl RuntimeMode for BatchMode {
             UiUpdate::CommandSessionAttached { .. } => {}
             UiUpdate::CommandSessionFinished { .. } => {}
             UiUpdate::EditLoopComplete { .. } => {}
-            UiUpdate::ContextCompacted { .. } => {}
         }
     }
 

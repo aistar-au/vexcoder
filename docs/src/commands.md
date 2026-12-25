@@ -70,6 +70,12 @@ Runs a non-interactive single-pulse batch task. Task content is supplied via
 Each JSONL pulse record includes a `tokens` object with `input`, `output`, and
 `estimated` fields.
 
+When old messages were removed from what the model is told, JSONL output has a
+line with that event before the pulse record. It is the same event that the
+local API sends: `{"type":"history_removed","messages_before":13,"messages_after":7,"reason":"window"}`.
+The reason is `window` when a request would not fit, and `compaction` when the
+share of the window that you set was reached. A record has no `type`.
+
 ### `vex doctor`
 
 Runs a read-only environment health check. Validates config loading, checks

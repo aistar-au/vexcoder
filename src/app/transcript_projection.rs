@@ -2,6 +2,7 @@ use crate::edit_diff::DEFAULT_EDIT_DIFF_CONTEXT_LINES;
 use crate::runtime::task_document::{
     ActiveTurnDocument, AssistantPhase, NoticeSeverity, PulseEntry, TaskDocument,
 };
+use crate::runtime::{ContextCompactionRecord, HistoryRemovalReason};
 use crate::state::ToolStatus;
 use crate::status_contract::{
     WAITING_FOR_RESPONSE_LINE, completed_status_label, pending_status_label,
@@ -39,22 +40,31 @@ pub(crate) fn project_committed_transcript_rows(
             .is_some_and(|r| r.turn_index <= turn_idx)
         {
             let record = compaction_iter.next().unwrap();
-            rows.push(TranscriptRow::Plain(format!(
-                "[context compacted: {}]",
-                record.summary
-            )));
+            rows.push(removed_history_row(record));
         }
         append_turn_rows(&mut rows, &completed.entries);
     }
 
     for record in compaction_iter {
-        rows.push(TranscriptRow::Plain(format!(
-            "[context compacted: {}]",
-            record.summary
-        )));
+        rows.push(removed_history_row(record));
     }
 
     rows
+}
+
+fn removed_history_row(record: &ContextCompactionRecord) -> TranscriptRow {
+    let (before, after) = (record.messages_before, record.messages_after);
+    let text = match record.reason {
+        Some(HistoryRemovalReason::Window) => {
+            let removed = before.saturating_sub(after);
+            format!("removed {removed} of {before} messages to fit the window")
+        }
+        Some(HistoryRemovalReason::Compaction) => {
+            format!("{before} → {after} messages (proactive)")
+        }
+        None => record.summary.clone(),
+    };
+    TranscriptRow::Plain(format!("[context compacted: {text}]"))
 }
 
 pub(crate) fn project_active_transcript_rows(
@@ -447,4 +457,29 @@ pub(super) fn extract_assistant_response(entries: &[PulseEntry]) -> String {
         }
     }
     parts.join("\n")
+}
+
+#[cfg(test)]
+mod removed_history {
+    use super::*;
+
+    #[test]
+    fn a_row_says_the_event_in_words_and_an_older_record_keeps_its_own() {
+        let shown = |record: &str| {
+            let record: ContextCompactionRecord = serde_json::from_str(record).unwrap();
+            removed_history_row(&record).to_history_string()
+        };
+        let numbers = r#""turn_index":0,"messages_before":13,"messages_after":7"#;
+        for (rest, text) in [
+            (
+                r#""reason":"window""#,
+                "removed 6 of 13 messages to fit the window",
+            ),
+            (r#""reason":"compaction""#, "13 → 7 messages (proactive)"),
+            (r#""summary":"/compact: cleared""#, "/compact: cleared"),
+        ] {
+            let shown = shown(&format!("{{{numbers},{rest}}}"));
+            assert_eq!(shown, format!("[context compacted: {text}]"));
+        }
+    }
 }

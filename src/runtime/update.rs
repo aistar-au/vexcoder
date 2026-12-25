@@ -66,10 +66,4 @@ pub enum UiUpdate {
         changed_files: Vec<String>,
     },
     Error(PulseError),
-
-    ContextCompacted {
-        messages_before: usize,
-        messages_after: usize,
-        summary: String,
-    },
 }

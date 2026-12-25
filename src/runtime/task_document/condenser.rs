@@ -1,7 +1,7 @@
 use crate::pulse_evidence::note_changed_files_from_tool_call;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::session_task::now_millis;
-use crate::runtime::task_state::TaskStatus;
+use crate::runtime::task_state::{ContextCompactionRecord, TaskStatus};
 use crate::runtime::{ApprovalScope, Capability};
 use crate::state::{PulseToolPolicy, StreamBlock};
 use crate::usage::PulseTokens;
@@ -368,6 +368,17 @@ impl TaskDocumentCondenser {
                 }
             }
             RuntimeSignal::UsageUpdated { .. } => {}
+            RuntimeSignal::HistoryRemoved {
+                messages_before,
+                messages_after,
+                reason,
+            } => doc.context_compaction.push(ContextCompactionRecord {
+                turn_index: doc.completed_turns.len(),
+                messages_before,
+                messages_after,
+                reason: Some(reason),
+                summary: String::new(),
+            }),
             RuntimeSignal::PulseEnd {
                 status: _,
                 changed_files,

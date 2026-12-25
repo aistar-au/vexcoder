@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use crate::pulse_evidence::TurnEvidenceState;
 use crate::runtime::session_task::{SessionTask, SessionTaskStatus, now_millis};
-use crate::runtime::{ApprovalScope, Capability};
+use crate::runtime::{ApprovalScope, Capability, HistoryRemovalReason};
 
 pub(crate) mod envelope;
 pub(crate) mod header_cache;
@@ -84,6 +84,10 @@ pub struct ContextCompactionRecord {
     pub turn_index: usize,
     pub messages_before: usize,
     pub messages_after: usize,
+    /// None: `/compact`, or a session that was saved before the reason was. `summary` has the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<HistoryRemovalReason>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub summary: String,
 }
 

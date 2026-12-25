@@ -2,13 +2,13 @@ use super::super::stream_block::{StreamBlock, ToolStatus};
 use super::core::CompletedToolCall;
 use super::cut_call::CutCall;
 use super::refused_call::{broken_arguments, refused_tools, with_missing_path, wrong_again};
-use super::{ConversationManager, PulseToolPolicy, history::*, streaming::*, tools::*};
+use super::{ConversationManager, PulseToolPolicy, history::*, tools::*};
 use crate::runtime::UiUpdate;
 use crate::runtime::json_handoff::{UNTYPED_CALL_ID, WRITTEN_CALL_ID};
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
-use crate::runtime::{PulseError, RuntimeSignal, TokenUsageEnvelope};
+use crate::runtime::{HistoryRemovalReason, PulseError, RuntimeSignal, TokenUsageEnvelope};
 use crate::tools::pulse_ledger::clear_pulse_ledger;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
@@ -91,18 +91,14 @@ impl ConversationManager {
 
         self.client.refresh_window().await;
         let ctx_window = self.client.budget().window;
-        if let Some((before, after, _heuristic_content)) = self.run_proactive_compaction(ctx_window)
-        {
+        if let Some((messages_before, messages_after)) = self.run_proactive_compaction(ctx_window) {
             turn_user_anchor_index = self.api_messages.len().saturating_sub(1);
-            let display_summary = format!("{before} → {after} messages (proactive)");
-            emit_stream_update(
-                stream_delta_tx,
-                UiUpdate::ContextCompacted {
-                    messages_before: before,
-                    messages_after: after,
-                    summary: display_summary,
-                },
-            );
+            let removed = RuntimeSignal::HistoryRemoved {
+                messages_before,
+                messages_after,
+                reason: HistoryRemovalReason::Compaction,
+            };
+            self.publish(removed, stream_delta_tx);
         }
 
         loop {
@@ -145,18 +141,12 @@ impl ConversationManager {
                 };
                 turn_user_anchor_index = admitted.question;
                 if let Some((messages_before, messages_after)) = admitted.cut {
-                    let summary = format!(
-                        "removed {} of {messages_before} messages to fit the window",
-                        messages_before - messages_after
-                    );
-                    emit_stream_update(
-                        stream_delta_tx,
-                        UiUpdate::ContextCompacted {
-                            messages_before,
-                            messages_after,
-                            summary,
-                        },
-                    );
+                    let removed = RuntimeSignal::HistoryRemoved {
+                        messages_before,
+                        messages_after,
+                        reason: HistoryRemovalReason::Window,
+                    };
+                    self.publish(removed, stream_delta_tx);
                 }
                 let reply_limit = self.client.reply_limit(admitted.prompt, wanted_output);
                 if let Some(cut) = retry {
@@ -200,7 +190,8 @@ impl ConversationManager {
                 };
 
                 match signal.clone() {
-                    RuntimeSignal::PulseStart { .. } => {}
+                    // A server that is a runtime itself speaks of its own pulse and history.
+                    RuntimeSignal::PulseStart { .. } | RuntimeSignal::HistoryRemoved { .. } => {}
                     RuntimeSignal::TranscriptBlockStart { index, block } => match &block {
                         StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. } => {
                             self.upsert_turn_block(index, block, stream_delta_tx);

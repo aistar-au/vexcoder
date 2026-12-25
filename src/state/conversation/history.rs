@@ -108,7 +108,7 @@ impl ConversationManager {
     pub(super) fn run_proactive_compaction(
         &mut self,
         context_window_tokens: usize,
-    ) -> Option<(usize, usize, String)> {
+    ) -> Option<(usize, usize)> {
         let config = self.compaction_config.clone();
         if !self.should_compact_proactively(&config, context_window_tokens) {
             return None;
@@ -121,7 +121,7 @@ impl ConversationManager {
             return None;
         }
         let messages_after = self.api_messages.len();
-        Some((messages_before, messages_after, summary))
+        Some((messages_before, messages_after))
     }
 
     /// `call_is_kept`: the history has the call with all its arguments, as in a native round.

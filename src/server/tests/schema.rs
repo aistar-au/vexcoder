@@ -127,6 +127,7 @@ async fn served_envelope_matches_serialized_signals() {
         json!({"type":"approval_resolved","capability":"read-file","scope":"once","approved":false}),
         json!({"type":"validation_result","passed":true,"outputs":[]}),
         json!({"type":"server_metadata","metadata":{"choice_index":0}}),
+        json!({"type":"history_removed","messages_before":13,"messages_after":7,"reason":"window"}),
         json!({"type":"usage_updated","usage":usage}),
         json!({"type":"error","code":"unavailable","message":"retry","recoverable":true}),
         json!({"type":"max_turns_reached","max_turns":2}),
@@ -143,7 +144,7 @@ async fn served_envelope_matches_serialized_signals() {
         .into_response();
     let bytes = to_bytes(sse.into_body(), 1 << 20).await.unwrap();
     let frames = decode_sse(std::str::from_utf8(&bytes).unwrap());
-    assert_eq!(frames.len(), 20);
+    assert_eq!(frames.len(), 21);
     if let Some(path) = std::env::var_os("VEX_SCHEMA_SAMPLE") {
         std::fs::write(
             path,
@@ -169,7 +170,7 @@ async fn served_envelope_matches_serialized_signals() {
         assert_eq!(serde_json::to_value(parsed).unwrap(), json!([frame]));
         names.insert(frame["signal"]["type"].as_str().unwrap());
     }
-    assert_eq!(names.len(), 19);
+    assert_eq!(names.len(), 20);
     let advertised = schema["$defs"]["RuntimeSignal"]["oneOf"]
         .as_array()
         .unwrap()

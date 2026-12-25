@@ -300,6 +300,7 @@ impl TaskState {
 mod tests {
     use super::*;
     use crate::pulse_evidence::TurnEvidenceState;
+    use crate::runtime::HistoryRemovalReason;
     use crate::runtime::approval::{ApprovalScope, Capability};
     use crate::runtime::task_state::{
         CacheUsageStats, CommandEvidence, ContextCompactionRecord, ConversationCheckpoint,
@@ -352,7 +353,8 @@ mod tests {
                 turn_index: 1,
                 messages_before: 20,
                 messages_after: 4,
-                summary: "trimmed early pulses".to_string(),
+                reason: Some(HistoryRemovalReason::Window),
+                summary: String::new(),
             }],
             cache_usage: CacheUsageStats {
                 total_cache_creation_tokens: 500,

@@ -151,8 +151,10 @@ impl Runs {
                 issue,
             );
         }
+        // Headless passes on the events for removed history. An export has no events.
+        let records = records.iter().filter(|record| record["type"].is_null());
         // Known gap (#495): no field of a record shows a call, its arguments or its result.
-        assert_eq!(*records, export, "TUI and headless");
+        assert!(records.eq(&export), "TUI and headless: {export:?}");
         assert_eq!(tui.run.file, run.file, "TUI and headless");
         assert_eq!(named(&tui.run.requests), named(&run.requests));
         let failed = tui.saved.status != TaskStatus::Ready;

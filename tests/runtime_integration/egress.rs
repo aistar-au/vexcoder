@@ -134,28 +134,16 @@ pub fn cached(prompt: usize) -> usize {
 /// same room is left for each answer. That room comes from the estimate of the prompt.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_large_cached_part_changes_no_estimate_and_no_history() {
-    let step = |round: usize| {
-        let id = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"][round];
-        let content = format!("round {round}, one two three four five six seven\n").repeat(60);
-        let input = json!({"path": "out.txt", "content": content});
-        calls(vec![(id, "write_file", input.to_string())])
-    };
-    let long = Script {
-        window: Some(8_192),
-        ..script((0..8).map(step).collect())
-    };
-    row(long, |runs| {
-        // Only the TUI is told that history was removed. No event says it, so a user of the local
-        // API or of headless does not learn it.
-        let removed = std::mem::take(&mut runs.tui.saved.context_compaction);
-        assert!(!removed.is_empty(), "the history was cut");
+    row(removed::long(), |runs| {
         let run = &runs.tui.run;
-        assert_eq!(ends(run), vec![Complete; 8]);
+        assert_eq!(ends(run), vec![Complete; removed::ROUNDS]);
         let requests: Vec<Value> = run.requests.iter().map(said).collect();
         let kept = |round: usize, word: &str| requests[round]["turns"].to_string().contains(word);
-        assert!(kept(1, "round 0"), "nothing is cut before it has to be");
-        assert!(!kept(8, "round 0"), "the oldest exchange was cut");
-        assert!(kept(8, "round 7"), "the newest one stays");
+        assert!(kept(1, "round 0,"), "nothing is cut before it has to be");
+        let last = removed::ROUNDS;
+        assert!(!kept(last, "round 0,"), "the oldest exchange was cut");
+        let newest = format!("round {},", last - 1);
+        assert!(kept(last, &newest), "the newest one stays");
         let room = |request: &Value| request["rest"]["max_tokens"].as_u64().unwrap();
         assert!(room(&requests[1]) < 4_096, "the window sets the room");
 

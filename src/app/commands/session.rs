@@ -316,6 +316,7 @@ impl TuiMode {
                 turn_index,
                 messages_before: turns_before,
                 messages_after: 0,
+                reason: None,
                 summary: format!("/compact: cleared {turns_before} completed pulse(s)"),
             });
 

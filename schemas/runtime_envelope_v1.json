@@ -153,6 +153,21 @@
         "annotations"
       ]
     },
+    "HistoryRemovalReason": {
+      "description": "Why old messages were removed.",
+      "oneOf": [
+        {
+          "description": "The next request would not fit into the window of the model.",
+          "type": "string",
+          "const": "window"
+        },
+        {
+          "description": "The user switched compaction on, and its share of the window was reached.",
+          "type": "string",
+          "const": "compaction"
+        }
+      ]
+    },
     "Omission": {
       "type": "string",
       "enum": [
@@ -824,6 +839,36 @@
           "required": [
             "type",
             "metadata"
+          ]
+        },
+        {
+          "description": "Old messages were removed from what the model is told. It comes before the answer to the\nfirst request without them, once for each removal, and never says what was removed.",
+          "type": "object",
+          "properties": {
+            "messages_after": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "messages_before": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "reason": {
+              "$ref": "#/$defs/HistoryRemovalReason"
+            },
+            "type": {
+              "type": "string",
+              "const": "history_removed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "messages_before",
+            "messages_after",
+            "reason"
           ]
         },
         {

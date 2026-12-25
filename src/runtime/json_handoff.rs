@@ -177,6 +177,13 @@ pub enum RuntimeSignal {
     ServerMetadata {
         metadata: Box<StreamChunkMetadata>,
     },
+    /// Old messages were removed from what the model is told. It comes before the answer to the
+    /// first request without them, once for each removal, and never says what was removed.
+    HistoryRemoved {
+        messages_before: usize,
+        messages_after: usize,
+        reason: HistoryRemovalReason,
+    },
     UsageUpdated {
         usage: TokenUsageEnvelope,
     },
@@ -199,6 +206,16 @@ pub enum RuntimeSignal {
         #[schemars(extend("minimum" = 1))]
         max_turns: u32,
     },
+}
+
+/// Why old messages were removed.
+#[derive(schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryRemovalReason {
+    /// The next request would not fit into the window of the model.
+    Window,
+    /// The user switched compaction on, and its share of the window was reached.
+    Compaction,
 }
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -619,7 +636,9 @@ fn source_for_signal(signal: &RuntimeSignal) -> RuntimeEnvelopeSource {
         | RuntimeSignal::ServerMetadata { .. }
         | RuntimeSignal::UsageUpdated { .. } => RuntimeEnvelopeSource::Model,
 
-        RuntimeSignal::TranscriptBlockDelta { .. } => RuntimeEnvelopeSource::Runtime,
+        RuntimeSignal::TranscriptBlockDelta { .. } | RuntimeSignal::HistoryRemoved { .. } => {
+            RuntimeEnvelopeSource::Runtime
+        }
         RuntimeSignal::ToolCallStatusUpdated { .. }
         | RuntimeSignal::TranscriptBlockPhaseUpdated { .. }
         | RuntimeSignal::ToolCallCompleted { .. }
