@@ -2,6 +2,7 @@
 //! is still in the prompt, and that is the only one it can have seen.
 use super::reading::*;
 use super::*;
+use crate::state::conversation::prompt_log::RewriteCause;
 
 const TWINS: &str = "same();\na\nb\nc\nd\ne\nf\ng\nh\ni\nsame();\n";
 
@@ -223,4 +224,25 @@ fn a_quoted_part_is_not_in_the_prompt() {
             this.api_messages[last].content = Content::Text(format!("It says:\n{quoted}"));
         });
     reader.refuses("same();");
+}
+
+/// A change that nobody declared is an error in this program, and a test build stops there. It must
+/// not leave a wrong edit too, whether the next thing is a request or a change of nothing.
+#[test]
+fn a_part_that_left_the_prompt_without_a_word_gives_nothing() {
+    for request in [true, false] {
+        let mut reader = Reader::new("a.rs", TWINS);
+        reader.read(1, 1);
+        reader.manager.rewrites_before_sending();
+        reader.answered();
+        reader.manager.api_messages.clear();
+        let manager = &mut reader.manager;
+        let next = std::panic::AssertUnwindSafe(|| match request {
+            true => drop(manager.rewrites_before_sending()),
+            false => manager.rewrite_history(RewriteCause::BudgetPrune, 0..0, |_| ()),
+        });
+        let stopped = std::panic::catch_unwind(next);
+        assert_eq!(stopped.is_err(), request);
+        reader.refuses("same();");
+    }
 }

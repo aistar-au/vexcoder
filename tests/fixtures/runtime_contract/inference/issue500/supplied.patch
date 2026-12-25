@@ -1,0 +1,60 @@
+--- a/src/state/conversation/tests/read_pages.rs
++++ b/src/state/conversation/tests/read_pages.rs
+@@ -237,3 +237,57 @@
+     reader.read(30, 20);
+     assert_eq!(edit(&reader).unwrap(), 35);
+ }
++
++#[test]
++fn hidden_after_cut_cannot_anchor_a_duplicate() {
++    let mut rows = vec!["let x = 1;".to_string(); 30];
++    rows[0] = "a".repeat(145);
++    rows[1] = format!("same();{}", "b".repeat(145));
++    rows[23] = "same();".into();
++    let source = rows.join("\n");
++    let mut reader = Reader::new("a.rs", &source);
++    let id = reader.read(1, 10);
++    reader.manager.shorten_new_results(0, 300);
++    let text = reader.seen(&id);
++    assert_eq!(next_offset(&text), Some(2), "{text}");
++    assert!(!text.contains("same();"));
++    let files = &reader.manager.tool_operator;
++    let got = files.edit_file("a.rs", "same();", "other();");
++    assert!(got.is_err(), "edited invisible line {got:?}");
++    assert_eq!(
++        fs::read_to_string(reader._dir.path().join("a.rs")).unwrap(),
++        source
++    );
++}
++
++#[test]
++fn hidden_middle_cannot_anchor_a_duplicate() {
++    let s = "é".repeat(10_000);
++    let source = format!("// {s}same();{s}\n1\n2\n3\n4\n5\nsame();");
++    let mut reader = Reader::new("a.rs", &source);
++    let id = reader.read(1, 1);
++    reader.manager.shorten_new_results(0, 300);
++    assert!(!reader.seen(&id).contains("same();"));
++    let files = &reader.manager.tool_operator;
++    let got = files.edit_file("a.rs", "same();", "other();");
++    assert!(got.is_err(), "edited partial line {got:?}");
++    assert_eq!(
++        fs::read_to_string(reader._dir.path().join("a.rs")).unwrap(),
++        source
++    );
++}
++
++#[test]
++fn hidden_tail_cannot_anchor_a_multiline_duplicate() {
++    let source = "first();\nsecond();\n1\n2\n3\n4\n5\nfirst();\nsecond();";
++    let mut reader = Reader::new("a.rs", source);
++    let id = reader.read(1, 1);
++    assert!(!reader.seen(&id).contains("second();"));
++    let files = &reader.manager.tool_operator;
++    let got = files.edit_file("a.rs", "first();\nsecond();", "other();");
++    assert!(got.is_err(), "edited beyond shown span {got:?}");
++    assert_eq!(
++        fs::read_to_string(reader._dir.path().join("a.rs")).unwrap(),
++        source
++    );
++}

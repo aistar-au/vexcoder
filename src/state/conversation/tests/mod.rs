@@ -42,6 +42,7 @@ mod streaming;
 mod tool_evidence;
 mod tool_execution;
 mod two_readers;
+mod two_workspaces;
 mod undo;
 mod workspace_index;
 mod write_guards;

@@ -7,9 +7,12 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
-const LONG: Duration = Duration::from_secs(20);
+pub(super) const LONG: Duration = Duration::from_secs(20);
 
-fn conversation(memory: &Memory, files: &[(&str, &str)]) -> (TempDir, ConversationManager) {
+pub(super) fn conversation(
+    memory: &Memory,
+    files: &[(&str, &str)],
+) -> (TempDir, ConversationManager) {
     let dir = TempDir::new().unwrap();
     for (name, text) in files {
         std::fs::write(dir.path().join(name), text).unwrap();
@@ -34,7 +37,7 @@ fn before_piece(manager: &mut ConversationManager, act: impl Fn(&str) + Send + S
     manager.tool_operator.before_piece = Some(Arc::new(act));
 }
 
-fn until(done: impl Fn() -> bool) {
+pub(super) fn until(done: impl Fn() -> bool) {
     let start = Instant::now();
     while !done() {
         assert!(start.elapsed() < LONG, "nothing happened");
@@ -73,7 +76,7 @@ impl Watch {
     }
 }
 
-fn free(memory: &Memory) -> usize {
+pub(super) fn free(memory: &Memory) -> usize {
     memory.workers.available_permits()
 }
 

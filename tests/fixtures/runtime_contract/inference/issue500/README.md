@@ -30,6 +30,40 @@ That makes 10 passed and 9 failed.
   of the context: its start is read, and nothing of it is kept. C1 does not close the memory that
   the assembly of the context needs. That is closed when the readers of C7 are in.
 - **The page size of the live task with a hidden middle.** The task runs with 1,200 characters for
-  each result. A line of 20,000 letters of two bytes then takes 17 to 20 pages, inside the default
-  of 24 rounds. The case with 300 characters takes at least 67 pages. It is only a test of the page
-  driver, across pulses, and no live pulse is expected to finish it.
+  each result. Its line of 20,000 letters then takes 19 pages, inside the default of 24 rounds.
+  The case with 300 characters takes at least 67 pages. It is only a test of the page driver,
+  across pulses, and no live pulse is expected to finish it.
+
+## The real changes
+
+`real_edits.py` is a second judge. The frozen one in `../live/git_tools.py` and its score stay as
+they are. Each trial has a project of its own whose bytes are pinned to commit `c7041a7b`. A change
+is only allowed when the program would write exactly the expected bytes, and only once. For a patch
+the program itself says so before the answer to the question (`preview_of_a_live_patch` in
+`tests/source_edits.rs`). Every other proposal is denied, and the pulse is stopped after four.
+
+| Seed | Task | Project | Tool |
+| ---: | :--- | :--- | :--- |
+| 701 | `locate`: find `emit_tool_error`, rename one binding | whole tree | `edit_file` |
+| 702 | `hint`: the same with the line | whole tree | `edit_file` |
+| 703 | `patch`: the same with a diff of its own | whole tree | `apply_patch` |
+| 704 | `guided`: the same with a given diff | whole tree | `apply_patch` |
+| 705 | `hunks`: three places in 288 lines of Rust | one file | `apply_patch` |
+| 706 | `supplied`: the diff of 2,240 bytes | whole tree | `apply_patch` |
+| 711 | `control`: as `hint` | one file | `edit_file` |
+| 712 | `rust`: one value in 288 lines | one file | `edit_file` |
+| 713 | `repeated`: the middle one of three equal lines | one file | `edit_file` |
+| 714 | `tabs` | one file | `edit_file` |
+| 715 | `crlf` | one file | `edit_file` |
+| 716 | `no_final_newline` | one file | `edit_file` |
+| 717 | `cancel`: stopped while it asks | one file | `edit_file` |
+| 721 | `middle`: a value inside one line of 20,000 letters | one file | `read_file` |
+| 722 | `compare`: 500 and 500 records | two files | `compare_records` |
+
+The grades are separate: `git_takes_the_raw_diff`, `proposed_exactly`, `asked_and_allowed_once`,
+`completed`, `exact_bytes`, `nothing_else` (status, index, `HEAD` and mode), `diff_applies_again`
+(on a fresh tree, with the index), `read_before`, `read_after`, `says_done` and `one_end_per_call`.
+A task is fulfilled by its effect. `false_success` is a DONE without the expected bytes.
+
+`real_edits.py mock OUT` plays a right, a wrong and a lazy model against every task on both
+protocols. All 88 trials get the grades that they should.

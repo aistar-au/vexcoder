@@ -94,11 +94,14 @@ impl PromptLog {
         });
     }
 
-    fn check_growth(&mut self, now: &[u128]) {
-        if !now.starts_with(&self.known) {
+    /// False after a change that nobody declared.
+    fn check_growth(&mut self, now: &[u128]) -> bool {
+        let grown = now.starts_with(&self.known);
+        if !grown {
             let known = std::mem::take(&mut self.known);
             self.add(RewriteCause::Unexpected, &known, now, Vec::new());
         }
+        grown
     }
 }
 
@@ -111,7 +114,9 @@ impl ConversationManager {
         act: impl FnOnce(&mut Self) -> T,
     ) -> T {
         let before = digests(&self.api_messages);
-        self.prompt_log.check_growth(&before);
+        if !self.prompt_log.check_growth(&before) {
+            self.follow_history();
+        }
         let old = self.api_messages.clone();
         let out = act(self);
         let after = digests(&self.api_messages);
@@ -167,7 +172,9 @@ impl ConversationManager {
     /// Everything that changed since the last request. Called once for each request.
     pub(super) fn rewrites_before_sending(&mut self) -> Vec<Rewrite> {
         let now = digests(&self.api_messages);
-        self.prompt_log.check_growth(&now);
+        if !self.prompt_log.check_growth(&now) {
+            self.follow_history();
+        }
         let head = self.client.prompt_head();
         if let Some(old) = self.prompt_log.head.replace(head.clone()) {
             for (changed, cause) in [
