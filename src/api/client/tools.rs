@@ -174,7 +174,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_status",
-                    "description": "Show git repository status, short by default.",
+                    "description": "Show git status. Short by default: first column staged, second column unstaged, ?? untracked.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -207,7 +207,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_log",
-                    "description": "Show commit IDs and subjects, newest first. max_count is 10 by default.",
+                    "description": "Show one commit per line, newest first: its short ID, then its subject. max_count is 10 by default.",
                     "input_schema": {
                         "type": "object",
                         "properties": {

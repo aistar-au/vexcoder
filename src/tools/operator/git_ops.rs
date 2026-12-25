@@ -67,13 +67,19 @@ impl ToolOperator {
                 &format!("{revision}^{{object}}"),
             ],
         )?;
-        self.run_git(vec![
+        let mut told = self.run_git(vec![
             "show".to_string(),
             "--stat".to_string(),
             "--oneline".to_string(),
-            oid,
+            oid.clone(),
             "--".to_string(),
-        ])
+        ])?;
+        // A line that starts with the ID is the line of a commit and not the text of a file.
+        let id = told.split_whitespace().next().unwrap_or_default();
+        if !told.contains('\n') && !id.is_empty() && oid.starts_with(id) {
+            told.push_str("\nThis commit changed no files.");
+        }
+        Ok(told)
     }
 
     pub fn git_add(&self, path: &str) -> Result<String> {
