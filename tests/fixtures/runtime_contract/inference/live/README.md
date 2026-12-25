@@ -99,3 +99,11 @@ LIVE_SCENE=edit LIVE_PROTOCOL=chat LIVE_SERVER=http://127.0.0.1:8080 LIVE_RECORD
 The other runs of `3d71415`, 56 with the default limit, are in commit `40d5d90`, folder `results/3d71415-machine-3`, with the three failures.
 
 Both judges give the same verdicts for all of these records. `scenes.py` was corrected for that in two places, only in the part that judges. The Rust judge has one more row: a change that is reported as done must be in the file. The Python tools stay until the Rust recorder has recorded each scene.
+
+## The seven Git tools
+
+`git_tools.py` runs seven cases on both protocols: status, unstaged and staged changes over
+several pages, log, show, add and commit. The task never names a tool. Git itself says what is
+right, and the Rust parser and argument check read each recorded answer again. `VEX_REV` is the
+commit, `VEX_SERVER` the model server, `VEX_LAB_ROOT` the folder with the model. `SEEDS` repeats
+the cases. Every case leaves an archive in `save`, also when it fails.
