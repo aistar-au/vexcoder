@@ -839,8 +839,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 828 | `tests/runtime_integration/screen.rs` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/screen.rs> |
 | 829 | `tests/runtime_integration/screen_tests.rs` | 233 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/screen_tests.rs> |
 | 830 | `src/api/client/native_git_wire.rs` | 56 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/native_git_wire.rs> |
-| 831 | `src/state/conversation/git_output.rs` | 237 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/git_output.rs> |
+| 831 | `src/state/conversation/git_output.rs` | 235 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/git_output.rs> |
 | 832 | `src/state/conversation/tools/native_git_cases.rs` | 334 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/native_git_cases.rs> |
-| 833 | `tests/fixtures/runtime_contract/inference/live/git_tools.py` | 550 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/git_tools.py> |
-| 834 | `tests/runtime_integration/git_pages.rs` | 131 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/git_pages.rs> |
+| 833 | `tests/fixtures/runtime_contract/inference/live/git_tools.py` | 551 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/live/git_tools.py> |
+| 834 | `tests/runtime_integration/git_pages.rs` | 130 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/git_pages.rs> |
 | 835 | `tests/runtime_integration/git_tools.rs` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/git_tools.rs> |

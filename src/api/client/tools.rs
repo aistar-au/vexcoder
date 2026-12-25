@@ -196,7 +196,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_output",
-                    "description": "Read on in a Git result that came in pages. cursor is the ID in the first line of the page, a colon and the next byte. END marks the last page.",
+                    "description": "Read on in a long Git result. The first line of each page gives the cursor. END marks the last page.",
                     "input_schema": {
                         "type": "object",
                         "properties": {

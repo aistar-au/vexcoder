@@ -305,7 +305,7 @@ def pulse(d,w,settings,task,approval):
                         granted=True
                     if s["type"]=="tool_call_completed":
                         print(" ",s["tool_name"],s["status"],flush=True)
-                        need(s["status"]=="complete" and s["tool_name"] in GIT|{"list_files","list_directory","list_dir"},"failed or off-path call")
+                        need(s["status"]=="complete" and s["tool_name"] in GIT|READS,f"{s['tool_name']} failed or is not for reading")
                     if s["type"]=="pulse_end":break
             return signals
         finally:
@@ -384,8 +384,8 @@ def grade(d,proto,rounds,signals,expected,values,task,kind,approval):
         offset=len(joined)
         joined+=body.encode()
         total=len(expected.encode())
-        hint="END" if len(joined)==total else f"next byte {len(joined)}"
-        need(body and expected.encode().startswith(joined) and head==f"Git page {root}:{offset}/{total} {hint}","gap, overlap or supplied call")
+        hint="END" if len(joined)==total else f"The rest: git_output with cursor {root}:{len(joined)}"
+        need(body and expected.encode().startswith(joined) and head==f"Git page {root}:{offset}/{total} {hint}","gap or overlap")
         pages.append(body)
         put(d/"progress.json",dict(pages=len(pages),bytes=len(joined),total=total))
     need(required.issubset({x["name"] for x in proof}),"missing required native tool")
@@ -406,6 +406,7 @@ def grade(d,proto,rounds,signals,expected,values,task,kind,approval):
 
 KINDS=("unstaged","staged","status","log","show","add","commit")
 SUITE={101+10*n+i:kind for n in range(SEEDS) for i,kind in enumerate(KINDS)}
+READS={"list_files","list_directory","list_dir","read_file","search_files","search","search_content","find_files","glob_files","codebase_search"}
 GIT={"git_"+x for x in ("status","log","show","add","commit","output","diff")}
 def scenario(w,settings,kind,tokens):
     def git(*args):

@@ -6,9 +6,8 @@ use super::*;
 pub fn next_page(body: &serde_json::Value) -> Option<Step> {
     let (_, text) = told(body).pop()?;
     let first = text.lines().next()?.strip_prefix("Git page ")?;
-    let (range, offset) = first.split_once(" next byte ")?;
-    let (id, _) = range.split_once(':')?;
-    let args = json!({"cursor": format!("{id}:{offset}")});
+    let (_, cursor) = first.split_once("git_output with cursor ")?;
+    let args = json!({ "cursor": cursor });
     Some(calls(vec![("page", "git_output", args.to_string())]))
 }
 

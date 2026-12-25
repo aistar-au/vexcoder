@@ -19,7 +19,7 @@ fn original(name: &str) -> bool {
 
 // Offsets are UTF-8 byte positions. The budget counts Unicode scalar values.
 // Reserve space for the header and the optional text-protocol tool_result prefix.
-const HEADER: usize = 132;
+const HEADER: usize = 160;
 const PREFIX: usize = 32;
 fn page(id: &str, start: usize, total: usize, remaining: &str, budget: usize) -> String {
     let room = budget.saturating_sub(HEADER);
@@ -31,7 +31,8 @@ fn page(id: &str, start: usize, total: usize, remaining: &str, budget: usize) ->
     let hint = if next == total {
         "END".to_owned()
     } else {
-        format!("next byte {next}")
+        // A model that read only "next byte" went on with another tool. The call is named.
+        format!("The rest: git_output with cursor {id}:{next}")
     };
     let header = format!("Git page {id}:{start}/{total} {hint}\n");
     debug_assert!(header.len() <= HEADER);
@@ -173,10 +174,7 @@ mod tests {
                 assert!(result.chars().count() <= chars);
                 let (line, part) = result.split_once('\n').unwrap();
                 assert!(!part.is_empty() && full.starts_with(part));
-                assert!(
-                    line.ends_with(&format!("next byte {}", part.len()))
-                        && !line.contains("git_output")
-                );
+                assert!(line.ends_with(&format!("git_output with cursor {ID}:{}", part.len())));
             }
         }
     }
