@@ -576,7 +576,7 @@ async fn execute_run_command_tool(
             result.push_str(&format!("stderr:\n{stderr}"));
         }
     }
-    if output.exit_code != 0 && stderr.contains("corrupt patch at line") {
+    if output.exit_code != 0 && stderr.contains("corrupt patch at ") {
         result.push_str(CORRUPT_PATCH);
     }
     Ok(result)
