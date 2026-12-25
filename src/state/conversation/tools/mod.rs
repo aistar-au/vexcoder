@@ -26,6 +26,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use self::config::{append_capped, max_command_output_bytes};
 use self::index::{CODEBASE_INDEX, build_codebase_index, refresh_codebase_index};
+use self::program_call::ProgramCall;
 
 #[cfg(all(test, not(windows)))]
 static HOOK_WARNINGS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
@@ -422,45 +423,6 @@ async fn execute_mcp_tool(
     }
 }
 
-/// What `run_command` is asked to start. Read before the approval and again to start it.
-struct ProgramCall<'a> {
-    program: &'a str,
-    args: Vec<String>,
-    shell: bool,
-}
-
-impl<'a> ProgramCall<'a> {
-    fn read(input: &'a serde_json::Value) -> Result<Self> {
-        let program = required_tool_string(input, "run_command", "command")?;
-        let shell = match input.get("shell") {
-            None => false,
-            Some(value) => value
-                .as_bool()
-                .context("run_command needs \"shell\" as true or false")?,
-        };
-        let args = match input.get("args") {
-            None => None,
-            Some(value) => Some(
-                serde_json::from_value::<Vec<String>>(value.clone())
-                    .context("run_command needs \"args\" as a list of texts")?,
-            ),
-        };
-        if shell && args.is_some() {
-            bail!("run_command takes \"args\" or \"shell\", not both");
-        }
-        if !shell && args.is_none() && program.contains(char::is_whitespace) {
-            bail!(
-                "\"{program}\" is not a program name. Send the program as \"command\" and the rest as \"args\", or set \"shell\" to true"
-            );
-        }
-        Ok(Self {
-            program,
-            args: args.unwrap_or_default(),
-            shell,
-        })
-    }
-}
-
 async fn execute_run_command_tool(
     tool_operator: &ToolOperator,
     sandbox: &ConfiguredSandbox,
@@ -623,6 +585,7 @@ pub(crate) mod arguments;
 pub(crate) mod config;
 pub(crate) mod formatting;
 pub(crate) mod index;
+mod program_call;
 pub(crate) mod routing;
 #[cfg(test)]
 mod tests;

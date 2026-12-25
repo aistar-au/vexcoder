@@ -11,6 +11,7 @@ from tasks import SCENES
 REPO=os.environ.get('REPO') or os.path.abspath(HERE+'/../../../../..')
 WINDOW,PROMPT_LIMIT=8192,6656
 CHANGES={'edit_file':'new_str','write_file':'content','apply_patch':'content'}
+COMMAND_FORMS=('is not a program name. Send the program as','takes "args" or "shell", not both')
 PROGRAMS={'python3','python','cat','ls','grep','sed','head','tail','wc','find','echo','cd','pwd','diff','sort','git','true','mkdir','touch'}
 open_=urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
@@ -183,7 +184,7 @@ def judge(path):
             if ran(i) or C[i].get('results'): bad.append(f'{i} was cut and has an effect')
             continue
         wrong=[e.message for e in jsonschema.Draft202012Validator(tools.get(C[i]['name'],{'not':{}})).iter_errors(C[i].get('input',{}))]
-        advised=not ran(i) and 'is not a program name. Send the program as' in C[i].get('output','')
+        advised=not ran(i) and any(a in C[i].get('output','') for a in COMMAND_FORMS)
         if wrong or advised: refused.append(i)
         if wrong and ran(i): bad.append(f"{C[i]['name']} ran with wrong arguments: {wrong[0][:120]}")
         if not wrong and not advised and not ran(i) and i not in denied: bad.append(f"{C[i]['name']} {C[i].get('input')} fits the schema and did not run: {C[i].get('output','')[:160]}")

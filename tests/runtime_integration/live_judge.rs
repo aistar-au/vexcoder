@@ -11,6 +11,11 @@ use std::collections::HashSet;
 const WINDOW: u64 = 8_192;
 const LONGEST_PROMPT: u64 = 6_656;
 pub const CHANGES: [&str; 3] = ["edit_file", "write_file", "apply_patch"];
+/// The refusals of a command that the schema allows, but no program could start from.
+const COMMAND_FORMS: [&str; 2] = [
+    "is not a program name. Send the program as",
+    "takes \"args\" or \"shell\", not both",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Cause {
@@ -118,8 +123,10 @@ impl<'a> Judge<'a> {
             let fits = schemas
                 .get(&call.name)
                 .is_some_and(|s| jsonschema::is_valid(s, &call.input));
-            let advised = "is not a program name. Send the program as";
-            let advised = call.output.as_ref().is_some_and(|o| o.contains(advised));
+            let advised = call
+                .output
+                .as_ref()
+                .is_some_and(|o| COMMAND_FORMS.iter().any(|a| o.contains(a)));
             let is_denied = denied.contains(call.id.as_str());
             if call.runs > 0 && (!fits || is_denied) {
                 wrong.push(format!("ran although it must not: {call:?}"));
