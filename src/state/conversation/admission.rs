@@ -190,6 +190,7 @@ impl ConversationManager {
             add_note(&mut this.api_messages[question], entries);
             question
         });
+        self.follow_known_reads();
         (question, changed)
     }
 

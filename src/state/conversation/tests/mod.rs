@@ -25,6 +25,7 @@ mod cut_answers;
 mod edit_location_probe;
 mod history;
 mod hooks;
+mod known_reads;
 mod large_files;
 mod model_switch;
 mod old_reads;

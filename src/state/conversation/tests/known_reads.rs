@@ -1,0 +1,97 @@
+//! "The text is in an earlier result" may only be said while it is there (issue 502). In two live
+//! runs six requests in a row still said so after a cut had taken that text.
+use super::reading::*;
+use super::*;
+use crate::api::client::ServerInfo;
+use crate::state::conversation::old_reads::CLEARED;
+use crate::state::conversation::prompt_log::RewriteCause;
+use crate::state::conversation::results::NO_CHANGES;
+
+fn file() -> String {
+    let mut text = "same();\n".to_string();
+    text.extend((2..=60).map(|n| format!("let line_{n} = {n};\n")));
+    text + "same();\n"
+}
+
+/// The next request has to be shorter than this one. Every change is in the record of the prompts.
+fn cut(manager: &mut ConversationManager) {
+    manager.rewrites_before_sending();
+    let now = manager.client.fixed_prompt_tokens() + manager.counted_history();
+    manager.refused_prompt = Some(now);
+    assert!(manager.admit_request(0, 0).unwrap().cut.is_some());
+    let rewrites = manager.rewrites_before_sending();
+    assert!(!rewrites.is_empty());
+    assert!(
+        rewrites
+            .iter()
+            .all(|one| one.cause == RewriteCause::BudgetPrune)
+    );
+}
+
+/// The first 40 lines were read, and the first 20 of them once more.
+fn read_again() -> (Reader, String, String) {
+    let mut reader = Reader::new("a.rs", &file());
+    reader.ask(1);
+    let first = reader.read(1, 40);
+    reader.answered();
+    let again = reader.read(1, 20);
+    assert!(reader.seen(&again).starts_with(NO_CHANGES));
+    (reader, first, again)
+}
+
+#[test]
+fn a_read_that_is_new_gets_its_text_when_a_cut_takes_the_earlier_one() {
+    let (mut reader, first, again) = read_again();
+    cut(&mut reader.manager);
+    assert_eq!(reader.seen(&first), CLEARED);
+    let lines: String = file().split_inclusive('\n').take(20).collect();
+    assert_eq!(payload(&reader.seen(&again)), lines);
+    // It counts as read once the model has answered, as every other read.
+    reader.refuses("same();");
+    reader.answered();
+    assert_eq!(reader.edit("same();").unwrap(), 1);
+}
+
+#[test]
+fn a_read_that_was_answered_says_that_the_earlier_text_is_gone() {
+    let (mut reader, first, again) = read_again();
+    reader.answered();
+    reader.read(45, 5);
+    cut(&mut reader.manager);
+    assert_eq!(reader.seen(&first), CLEARED);
+    assert_eq!(reader.seen(&again), CLEARED);
+    reader.answered();
+    reader.refuses("same();");
+}
+
+#[test]
+fn a_read_still_points_to_the_earlier_text_while_that_is_there() {
+    let (mut reader, first, again) = read_again();
+    let before = [&first, &again].map(|id| reader.seen(id));
+    reader.manager.client.set_server_info(ServerInfo {
+        n_ctx: 8_192,
+        ..ServerInfo::default()
+    });
+    assert!(reader.manager.admit_request(0, 0).unwrap().cut.is_none());
+    assert_eq!([&first, &again].map(|id| reader.seen(id)), before);
+}
+
+#[test]
+fn a_read_in_the_text_protocol_gets_its_text_too() {
+    let mut reader = Reader::new("a.rs", &file());
+    reader.ask(1);
+    let read = |reader: &mut Reader, id: &str, limit: usize| {
+        let input = json!({ "path": "a.rs", "offset": 1, "limit": limit });
+        reader.call_as(id, input, false, 6_000).unwrap()
+    };
+    read(&mut reader, "one", 40);
+    reader.answered();
+    assert!(read(&mut reader, "two", 20).contains(NO_CHANGES));
+    cut(&mut reader.manager);
+    let sent = serde_json::to_string(&reader.manager.api_messages).unwrap();
+    assert!(!sent.contains(NO_CHANGES), "{sent}");
+    assert!(
+        sent.contains("let line_20 = 20;") && !sent.contains("let line_21 = 21;"),
+        "{sent}"
+    );
+}

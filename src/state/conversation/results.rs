@@ -7,6 +7,8 @@ use super::comparisons::{COMPARE, Comparisons};
 use super::core::CompletedToolCall;
 use super::excerpt::Excerpt;
 use super::git_output;
+use super::old_reads::CLEARED;
+use super::prompt_log::RewriteCause;
 use crate::api::client::{ToolKind, tool_kind};
 use crate::runtime::UiUpdate;
 use crate::runtime::task_document::PulseEntry;
@@ -20,6 +22,7 @@ use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
+use std::ops::Range;
 use tokio::sync::mpsc;
 
 /// As many as the list of reads has.
@@ -59,10 +62,24 @@ impl HeldPage {
     }
 }
 
+/// A read whose text the prompt had already, so its result only says so.
+#[derive(Debug)]
+struct KnownRead {
+    /// Has its text until the model has answered.
+    page: FilePage,
+    room: usize,
+    bytes: Range<u64>,
+    said: String,
+    answered: bool,
+    from: Option<String>,
+    task: Option<String>,
+}
+
 /// By the name that a cursor has.
 #[derive(Debug, Default)]
 pub(super) struct HeldPages {
     pages: HashMap<String, HeldPage>,
+    known: HashMap<String, KnownRead>,
     order: VecDeque<String>,
 }
 
@@ -196,6 +213,47 @@ impl RoundResults {
     }
 }
 
+fn message_says(message: &ApiMessage, id: &str, said: &str) -> bool {
+    match &message.content {
+        Content::Text(all) => {
+            message.role == "user" && all.contains(&format!("{READ_IN_TEXT}{said}"))
+        }
+        Content::Blocks(blocks) => blocks.iter().any(|block| match block {
+            ContentBlock::ToolResult {
+                tool_use_id,
+                content,
+                ..
+            } => cursor::id_of(tool_use_id) == id && content == said,
+            _ => false,
+        }),
+    }
+}
+
+fn say_instead(message: &mut ApiMessage, id: &str, said: &str, text: &str) {
+    match &mut message.content {
+        Content::Text(all) => {
+            let (old, new) = (
+                format!("{READ_IN_TEXT}{said}"),
+                format!("{READ_IN_TEXT}{text}"),
+            );
+            *all = all.replacen(&old, &new, 1);
+        }
+        Content::Blocks(blocks) => {
+            for block in blocks {
+                if let ContentBlock::ToolResult {
+                    tool_use_id,
+                    content,
+                    ..
+                } = block
+                    && cursor::id_of(tool_use_id) == id
+                {
+                    *content = text.into();
+                }
+            }
+        }
+    }
+}
+
 impl ConversationManager {
     /// Everything after a call ended, for calls that ran alone and for calls that ran together.
     pub(super) fn complete_call(
@@ -310,6 +368,8 @@ impl ConversationManager {
             let text = excerpt.shown(room);
             (Body::Text(excerpt), text)
         };
+        let from = input["cursor"].as_str().and_then(Cursor::parse);
+        let from = from.map(|cursor| cursor.id);
         let changed = {
             let reads = self.tool_operator.reads();
             let changed = reads.changed(&page.file, &page.version);
@@ -320,31 +380,99 @@ impl ConversationManager {
                 return note(shown.text);
             };
             // Inside a line only the cursor of this result leads on.
-            if shown.next != Next::Inside
-                && reads.has(&page.file, &page.version, &page.span(shown.end))
-            {
-                return note(format!(
+            let bytes = page.span(shown.end);
+            if shown.next != Next::Inside && reads.has(&page.file, &page.version, &bytes) {
+                let (body, said) = note(format!(
                     "{NO_CHANGES}{} lines {first}-{last}. The text is in an earlier result.",
                     page.path
                 ));
+                let known = KnownRead {
+                    page,
+                    room,
+                    bytes,
+                    said: said.clone(),
+                    answered: false,
+                    from,
+                    task: self.task_id().cloned(),
+                };
+                self.read_pages.known.insert(id, known);
+                return (body, said);
             }
             changed
         };
-        let from = input["cursor"].as_str().and_then(Cursor::parse);
         let held = HeldPage {
             page,
             room,
             changed,
             in_prompt: true,
             reading: Reading::Closed,
-            from: from.map(|cursor| cursor.id),
+            from,
             task: self.task_id().cloned(),
         };
+        (Body::File, self.hold_page(id, held))
+    }
+
+    fn hold_page(&mut self, id: String, held: HeldPage) -> String {
+        let room = held.room;
         if let Some(gone) = self.read_pages.insert(id.clone(), held) {
             self.tool_operator.reads().revoke(&gone);
         }
-        let text = self.show_page(&id, room).unwrap_or_default();
-        (Body::File, text)
+        self.show_page(&id, room).unwrap_or_default()
+    }
+
+    /// After a cut: a result may not point to a text that is gone. The model has not seen the
+    /// newest results yet, so those get the text. The others say that it was removed.
+    pub(super) fn follow_known_reads(&mut self) {
+        let mut gone = Vec::new();
+        {
+            let reads = self.tool_operator.reads();
+            for (id, known) in &self.read_pages.known {
+                if !reads.has(&known.page.file, &known.page.version, &known.bytes) {
+                    gone.push(id.clone());
+                }
+            }
+        }
+        for id in gone {
+            let Some(known) = self.read_pages.known.remove(&id) else {
+                continue;
+            };
+            let says = |message: &ApiMessage| message_says(message, &id, &known.said);
+            let at = match known.answered {
+                true => self.api_messages.iter().position(says),
+                false => self.api_messages.iter().rposition(says),
+            };
+            let Some(at) = at else { continue };
+            self.rewrite_history(RewriteCause::BudgetPrune, at..at + 1, |this| {
+                let said = known.said.clone();
+                let text = match known.answered {
+                    true => CLEARED.into(),
+                    false => this.show_known_read(&id, known),
+                };
+                say_instead(&mut this.api_messages[at], &id, &said, &text);
+            });
+        }
+    }
+
+    fn show_known_read(&mut self, id: &str, known: KnownRead) -> String {
+        let held = HeldPage {
+            page: known.page,
+            room: known.room,
+            changed: false,
+            in_prompt: true,
+            reading: Reading::Closed,
+            from: known.from,
+            task: known.task,
+        };
+        let text = self.hold_page(id.into(), held);
+        let mut round = std::mem::take(&mut self.round);
+        let mut items = round.items.iter_mut();
+        if let Some(item) = items.find(|item| cursor::id_of(&item.id) == id) {
+            let prefix = item.text.len() - known.said.len();
+            item.text.replace_range(prefix.., &text);
+            item.body = Body::File;
+        }
+        self.round = round;
+        text
     }
 
     /// Shows a page with this much room and offers what is in it.
@@ -486,6 +614,10 @@ impl ConversationManager {
         }
         self.tool_operator.reads().accept();
         self.comparisons.accept();
+        for known in self.read_pages.known.values_mut() {
+            known.answered = true;
+            known.page.let_text_go();
+        }
         let mut used = Vec::new();
         for held in self.read_pages.pages.values_mut() {
             held.reading = match std::mem::replace(&mut held.reading, Reading::Closed) {
