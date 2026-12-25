@@ -426,8 +426,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 415 | `src/startup.rs` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/startup.rs> |
 | 416 | `src/state.rs` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state.rs> |
 | 417 | `src/state/conversation.rs` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation.rs> |
-| 418 | `src/state/conversation/admission.rs` | 404 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission.rs> |
-| 419 | `src/state/conversation/admission_note_tests.rs` | 134 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
+| 418 | `src/state/conversation/admission.rs` | 436 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission.rs> |
+| 419 | `src/state/conversation/admission_note_tests.rs` | 185 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
 | 420 | `src/state/conversation/admission_tests.rs` | 248 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_tests.rs> |
 | 421 | `src/state/conversation/admit.rs` | 99 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admit.rs> |
 | 422 | `src/state/conversation/comparisons.rs` | 239 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/comparisons.rs> |
@@ -482,8 +482,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 471 | `src/state/conversation/tests/undo.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/undo.rs> |
 | 472 | `src/state/conversation/tests/workspace_index.rs` | 169 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/workspace_index.rs> |
 | 473 | `src/state/conversation/tests/write_guards.rs` | 81 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_guards.rs> |
-| 474 | `src/state/conversation/tools/arguments.rs` | 280 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments.rs> |
-| 475 | `src/state/conversation/tools/arguments_tests.rs` | 210 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments_tests.rs> |
+| 474 | `src/state/conversation/tools/arguments.rs` | 284 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments.rs> |
+| 475 | `src/state/conversation/tools/arguments_tests.rs` | 211 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments_tests.rs> |
 | 476 | `src/state/conversation/tools/config.rs` | 53 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/config.rs> |
 | 477 | `src/state/conversation/tools/formatting.rs` | 169 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/formatting.rs> |
 | 478 | `src/state/conversation/tools/index.rs` | 243 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/index.rs> |

@@ -99,6 +99,7 @@ fn schema_domain_regression() {
         ("read_file", json!({"path":"x","limit":-1})),
         ("rename_file", json!({"old_path":" ","new_path":"y"})),
         ("edit_file", json!({"path":"a","old_str":"","new_str":"y"})),
+        ("edit_file", json!({"path":"a","old_str":"x","new_str":"x"})),
         ("apply_patch", json!({"path":"a","patch":""})),
         // Nobody should be asked to allow a patch that no file can take.
         (

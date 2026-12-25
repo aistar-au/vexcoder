@@ -175,6 +175,10 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
     match tool {
         "read_file" => one_place(input)?,
         "compare_records" => two_inputs(input)?,
+        // Nobody should be asked to allow it.
+        "edit_file" if input["old_str"] == input["new_str"] => {
+            return Err("old_str and new_str are the same text, so it changes nothing. Write in new_str how the text shall be.".into());
+        }
         _ => {}
     }
     let required = |name: &str| {

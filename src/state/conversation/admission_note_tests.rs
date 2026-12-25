@@ -132,3 +132,54 @@ fn plan_08_note_gives_way_before_the_pulse_fails() {
     assert!(!text.contains("script_1.sh") && text.contains("script_29.sh"));
     assert!(text.contains("script_15.sh"), "only as much as needed");
 }
+
+/// A task with several changes in one file was begun again after a cut, because the note only
+/// named the file.
+#[test]
+fn plan_08_note_says_what_an_edit_changed() {
+    let change = |name: &str, input: serde_json::Value| {
+        let call = ContentBlock::ToolUse {
+            id: "1".into(),
+            name: name.into(),
+            input,
+            metadata: None,
+        };
+        let result = ContentBlock::ToolResult {
+            tool_use_id: "1".into(),
+            content: "Updated snippet".into(),
+            is_error: false,
+        };
+        let messages = [("assistant", call), ("user", result)].map(|(role, block)| ApiMessage {
+            role: role.into(),
+            content: Content::Blocks(vec![block]),
+            cache_hint: None,
+        });
+        removed_entries(&messages).concat()
+    };
+    let edit = |old: &str, new: &str| {
+        let input = serde_json::json!({"path": "a.rs", "old_str": old, "new_str": new});
+        change("edit_file", input)
+    };
+    let patch = |patch: &str| {
+        let input = serde_json::json!({"path": "a.rs", "patch": patch});
+        change("apply_patch", input)
+    };
+    let done = "- edit_file: a.rs, now `let half = 2;` -> done";
+    assert_eq!(
+        edit("fn a() {\n    let h = 2;", "fn a() {\n    let half = 2;"),
+        done
+    );
+    let gone = "- edit_file: a.rs, without `let h = 2;` -> done";
+    assert_eq!(edit("fn a() {\n    let h = 2;\n", "fn a() {\n"), gone);
+    let head = "--- a/a.rs\n+++ b/a.rs\n@@ -1,2 +1,2 @@\n fn a() {\n";
+    let done = "- apply_patch: a.rs, now `let half = 2;` -> done";
+    let new = format!("{head}-    let h = 2;\n+    let half = 2;\n");
+    assert_eq!(patch(&new), done);
+    let gone = "- apply_patch: a.rs, without `let h = 2;` -> done";
+    assert_eq!(patch(&format!("{head}-    let h = 2;\n")), gone);
+    let long = edit("a", &"é".repeat(500));
+    assert!(
+        long.ends_with("é` -> done") && long.chars().count() < 160,
+        "{long}"
+    );
+}

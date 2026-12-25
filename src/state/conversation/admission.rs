@@ -19,6 +19,8 @@ const NOTE_READS: usize = 12;
 const ENTRY_CHARS: usize = 160;
 /// Enough to know the command again. A long script is not worth its tokens in every request.
 const COMMAND_CHARS: usize = 48;
+/// Of a line that a change wrote.
+const CHANGE_CHARS: usize = 80;
 const READ_REMOVED: &str = "-> result removed";
 /// Tokens that a chat template adds around one message.
 const MESSAGE_FRAME: usize = 6;
@@ -239,8 +241,9 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                             id, name, input, ..
                         } => {
                             let request = match name.as_str() {
+                                "edit_file" | "apply_patch" => changed_line(input),
                                 // The preview starts with the path.
-                                "edit_file" | "write_file" => tool_input_preview(name, input),
+                                "write_file" => tool_input_preview(name, input),
                                 "run_command" => command_line(input),
                                 _ => input.to_string(),
                             };
@@ -315,6 +318,35 @@ fn call_entry(call: &str, failed: Option<&str>) -> Option<String> {
     }
     let outcome = failed.map_or("done".to_string(), first_line);
     Some(format!("- {} -> {outcome}", first_line(call)))
+}
+
+/// The file and the first line that is new in it. One file may have many changes, and the model
+/// must see which of them are made.
+fn changed_line(input: &serde_json::Value) -> String {
+    let text = |name: &str| input[name].as_str().unwrap_or_default();
+    let (old, new): (Vec<&str>, Vec<&str>) = match input["patch"].as_str() {
+        Some(patch) => {
+            let hunks = || patch.lines().skip_while(|line| !line.starts_with("@@"));
+            let with = |sign: char| hunks().filter_map(move |line| line.strip_prefix(sign));
+            (with('-').collect(), with('+').collect())
+        }
+        None => (
+            text("old_str").lines().collect(),
+            text("new_str").lines().collect(),
+        ),
+    };
+    let only_in = |these: &[&str], others: &[&str]| {
+        let line = these
+            .iter()
+            .find(|line| !line.trim().is_empty() && !others.contains(line))?;
+        Some(line.trim().chars().take(CHANGE_CHARS).collect::<String>())
+    };
+    let path = text("path");
+    match (only_in(&new, &old), only_in(&old, &new)) {
+        (Some(line), _) => format!("{path}, now `{line}`"),
+        (None, Some(line)) => format!("{path}, without `{line}`"),
+        (None, None) => path.to_string(),
+    }
 }
 
 fn command_line(input: &serde_json::Value) -> String {
