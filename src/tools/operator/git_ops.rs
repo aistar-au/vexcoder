@@ -40,7 +40,11 @@ impl ToolOperator {
             true => "Nothing is staged.",
             false => "No changes. Staged changes and new files are not shown here.",
         };
-        self.run_git(args).map(|told| or_if_empty(told, nothing))
+        let told = self.run_git(args)?;
+        if let Some(path) = path.filter(|path| told.is_empty() && self.is_only_a_commit(path)) {
+            bail!("\"{path}\" names a commit, not a file. git_show tells what a commit changed.");
+        }
+        Ok(or_if_empty(told, nothing))
     }
 
     pub fn git_log(&self, max_count: usize) -> Result<String> {
@@ -58,14 +62,14 @@ impl ToolOperator {
         if revision.starts_with('-') {
             bail!("git_show requires a revision, not an option");
         }
+        // After a colon comes a path, for example HEAD:src/main.rs, and it would take the suffix.
+        let wanted = match revision.contains(':') {
+            true => revision.to_string(),
+            false => format!("{revision}^{{object}}"),
+        };
         let oid = git::text(
             &self.working_dir,
-            &[
-                "rev-parse",
-                "--verify",
-                "--end-of-options",
-                &format!("{revision}^{{object}}"),
-            ],
+            &["rev-parse", "--verify", "--end-of-options", &wanted],
         )?;
         let mut told = self.run_git(vec![
             "show".to_string(),
@@ -96,6 +100,20 @@ impl ToolOperator {
             "-m".to_string(),
             message.to_string(),
         ])
+    }
+
+    /// Git has no file with this name, but a commit.
+    fn is_only_a_commit(&self, name: &str) -> bool {
+        let known = |args: &[&str]| git::text(&self.working_dir, args).is_ok();
+        !self.working_dir.join(name).exists()
+            && !known(&["ls-files", "--error-unmatch", "--", name])
+            && known(&[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                "--end-of-options",
+                &format!("{name}^{{commit}}"),
+            ])
     }
 
     fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {

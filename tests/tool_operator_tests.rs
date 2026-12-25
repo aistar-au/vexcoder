@@ -184,3 +184,65 @@ fn run_git(path: &Path, args: &[&str]) {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+fn fixture_repo() -> TempDir {
+    let temp = TempDir::new().unwrap();
+    init_git_repo(temp.path());
+    fs::write(temp.path().join("a.txt"), "before\n").unwrap();
+    run_git(temp.path(), &["add", "a.txt"]);
+    run_git(temp.path(), &["commit", "-m", "fix: base", "--no-gpg-sign"]);
+    fs::write(temp.path().join("a.txt"), "after\n").unwrap();
+    temp
+}
+
+/// The model had only `run_command` for this, and the user had to approve a read.
+#[test]
+fn git_show_reads_a_file_as_it_was_in_a_commit() {
+    let repo = fixture_repo();
+    let operator = ToolOperator::new(repo.path().to_path_buf());
+    assert_eq!(operator.git_show("HEAD:a.txt").unwrap(), "before");
+    assert!(
+        operator
+            .git_show("HEAD^{/fix: base}")
+            .unwrap()
+            .contains("fix: base")
+    );
+    for wrong in ["HEAD:none.txt", "none:a.txt", "--output=x:y"] {
+        assert!(operator.git_show(wrong).is_err(), "{wrong}");
+    }
+}
+
+/// "No changes." was the answer for a commit that was given as a path.
+#[test]
+fn git_diff_does_not_take_a_commit_for_a_path_without_changes() {
+    let repo = fixture_repo();
+    let operator = ToolOperator::new(repo.path().to_path_buf());
+    let error = operator
+        .git_diff(false, Some("HEAD"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("names a commit") && error.contains("git_show"),
+        "{error}"
+    );
+    assert!(
+        operator
+            .git_diff(false, Some("a.txt"))
+            .unwrap()
+            .contains("+after")
+    );
+    // A file may have the name of a revision, and a path may be gone.
+    fs::write(repo.path().join("HEAD"), "x").unwrap();
+    assert!(
+        operator
+            .git_diff(false, Some("HEAD"))
+            .unwrap()
+            .starts_with("No changes.")
+    );
+    assert!(
+        operator
+            .git_diff(false, Some("gone.txt"))
+            .unwrap()
+            .starts_with("No changes.")
+    );
+}
