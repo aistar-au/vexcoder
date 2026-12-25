@@ -196,7 +196,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_output",
-                    "description": "Read on in a long Git result. The first line of each page gives the cursor. END marks the last page.",
+                    "description": "Read on in a long Git result. The first line of each page ends with the cursor to send, or with END on the last page.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
@@ -207,7 +207,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "git_log",
-                    "description": "Show one commit per line, newest first: its short ID, then its subject. max_count is 10 by default.",
+                    "description": "Show commit IDs and subjects, newest first. max_count is 10 by default.",
                     "input_schema": {
                         "type": "object",
                         "properties": {

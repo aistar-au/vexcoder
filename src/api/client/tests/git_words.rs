@@ -1,5 +1,5 @@
-//! What the model is told about an answer and about the lines of a Git result. The request has
-//! no other place where it could learn this.
+//! What the model is told about the lines of a Git result. The request has no other place where it
+//! could learn this.
 use super::*;
 
 fn description(name: &str) -> String {
@@ -9,20 +9,15 @@ fn description(name: &str) -> String {
     tool["description"].as_str().unwrap().to_owned()
 }
 
-/// Right values with an explanation around them are not what "reply only with" asks for.
-#[test]
-fn the_prompt_asks_for_the_reply_that_the_user_described() {
-    assert!(BASE_SYSTEM_PROMPT.contains("If the user says what to reply with, send only that."));
-}
-
-/// A subject such as "5642865e16" was taken for a second ID, and the log was read again.
-#[test]
-fn git_log_names_the_two_parts_of_a_line() {
-    assert!(description("git_log").contains("its short ID, then its subject"));
-}
-
 /// " M part1.txt" was taken for a file that is ready for the commit.
 #[test]
 fn git_status_names_its_two_columns() {
     assert!(description("git_status").contains("first column staged, second column unstaged"));
+}
+
+/// The first line of a page has the place of the page itself and the cursor of the next one.
+/// "gives the cursor" fitted both, and the model asked for the first page again.
+#[test]
+fn git_output_names_the_one_cursor_to_send() {
+    assert!(description("git_output").contains("ends with the cursor to send, or with END"));
 }
