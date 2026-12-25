@@ -526,8 +526,13 @@ parameter is provided. When not set, derives from `VEX_MAX_TOKENS`: roughly
 A result also ends at the last whole line that fits into one tool result: 2,500
 characters with a local server, 6,000 otherwise
 (`VEX_MAX_TOOL_RESULT_HISTORY_CHARS`, 200 to 40,000).
-A shorter result starts with the lines shown, the length of the file and the
-next offset, for example `(showing lines 1-50 of 420, next offset 51)`.
+The first line of a result names the lines shown, the length of the file, the
+number of bytes that follow and how to read on, for example
+`(src/a.rs: lines 1-50 of 420, 2048 bytes from 0, version 1a2b3c4d, next offset 51)`.
+Everything after that line is the exact text of the file, with its own line
+ends. Inside a line that is longer than a result, the first line names a cursor
+instead of an offset. `read_file` takes that `cursor` alone and goes on at the
+next byte.
 
 | Context budget | Auto-cap |
 | :--- | :--- |

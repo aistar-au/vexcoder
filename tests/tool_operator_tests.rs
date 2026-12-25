@@ -55,8 +55,8 @@ fn file_crud_write_read_range_rename_list_and_search() {
         executor
             .read_file_range("lines.txt", Some(5), None, usize::MAX)
             .unwrap()
-            .text,
-        "(file has 3 lines, offset 5 is past end)"
+            .text(),
+        "(lines.txt: the file has 3 lines, and the offset is past its end)"
     );
 
     let listed = executor.list_files(Some("."), 100).unwrap();

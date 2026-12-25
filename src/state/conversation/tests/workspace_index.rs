@@ -19,7 +19,7 @@ fn probe(value: usize) -> String {
 
 fn tool(root: &Path, name: &str, input: serde_json::Value) -> String {
     let files = ToolOperator::new(root.into());
-    call_tool_routing_with_config(&files, name, &input, &SearchConfig::default(), 2000).unwrap()
+    call_tool_routing_with_config(&files, name, &input, &SearchConfig::default()).unwrap()
 }
 
 fn search(root: &Path) -> String {
@@ -114,7 +114,7 @@ fn other_settings_make_another_index() {
     let files = ToolOperator::new(dir.path().into());
     let found = |settings: &SearchConfig| {
         let query = json!({"query": "shared_root_probe"});
-        call_tool_routing_with_config(&files, "codebase_search", &query, settings, 2000).unwrap()
+        call_tool_routing_with_config(&files, "codebase_search", &query, settings).unwrap()
     };
     let without = SearchConfig {
         exclude: vec!["first.rs".into()],

@@ -5,7 +5,7 @@ VEX=target/debug/vex python3 read_parts.py
 import json,os,re,shutil,sys,tempfile
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import cases as c, cut_call as x
-ROWS=120; RANGE=r'\(showing lines (\d+)-(\d+) of (\d+)(?:, next offset (\d+))?\)'
+ROWS=120; RANGE=r'\(long\.txt: lines (\d+)-(\d+) of (\d+), \d+ bytes from \d+, version \w+(?:, next offset (\d+)|, end of the file)\)'
 script,make=x.call,tempfile.mkdtemp
 def call(pr,k,args,reason,name='write_file'):
     """The model reads on at the next offset, 50 lines at a time."""
@@ -22,7 +22,7 @@ def main():
             if got!=want: bad.append(f'{kind}: {got}')
         model=json.dumps(log[-1][0]['messages']); got=[tuple(v or '' for v in m) for m in re.findall(RANGE,model)]
         if got!=want: bad.append(f'model: {got}')
-        if 'content changed' in model: bad.append('the file did not change')
+        if 'changed since the last read' in model: bad.append('the file did not change')
         if any(f'row {n}' not in model for n in range(1,ROWS+1)): bad.append('a line is missing')
         failed+=bool(bad); print('FAIL' if bad else 'ok  ',pr,'; '.join(bad))
     print(f'{2-failed} of 2 cases pass'); return failed

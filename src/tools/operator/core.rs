@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::super::pulse_ledger::PulseLedger;
 use super::super::workspace_ignore::WorkspaceIgnore;
@@ -19,6 +19,12 @@ impl ToolOperator {
     }
 
     /// For a new pulse. A call of the last one that is still running keeps the old list.
+    pub(crate) fn begin_pulse(&mut self) {
+        let next = self.reads().next_pulse();
+        self.reads = Arc::new(Mutex::new(next));
+    }
+
+    /// Nothing that was read counts any more.
     pub(crate) fn forget_reads(&mut self) {
         self.reads = Default::default();
     }

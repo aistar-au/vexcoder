@@ -4,7 +4,7 @@ use std::fs::{File, Metadata};
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
-use xxhash_rust::xxh3::Xxh3;
+use xxhash_rust::xxh3::{Xxh3, xxh3_128};
 
 pub(crate) const PIECE: usize = 64 * 1024;
 /// A file up to this length is compared byte by byte, a longer one by its digest.
@@ -30,42 +30,68 @@ impl std::fmt::Debug for Version {
 
 impl Version {
     /// `go_on` is asked before every piece.
-    #[cfg(test)]
     pub(crate) fn of(path: &Path, go_on: &dyn Fn() -> Result<()>) -> Result<Self> {
-        stable(path, |file| Self::read(file, go_on))
-    }
-
-    pub(crate) fn read(file: &mut impl Read, go_on: &dyn Fn() -> Result<()>) -> Result<Self> {
-        let mut start = Vec::new();
-        file.by_ref()
-            .take(SMALL as u64 + 1)
-            .read_to_end(&mut start)?;
-        if start.len() <= SMALL {
-            return Ok(Self::Bytes(start.into()));
-        }
-        let mut digest = Xxh3::new();
-        digest.update(&start);
-        let mut len = start.len() as u64;
-        let mut piece = start;
-        piece.resize(PIECE, 0);
-        loop {
-            go_on()?;
-            let count = file.read(&mut piece)?;
-            if count == 0 {
-                let digest = digest.digest128();
-                return Ok(Self::Digest { len, digest });
+        stable(path, |file| {
+            let mut version = Versioner::default();
+            let mut piece = vec![0; PIECE];
+            loop {
+                go_on()?;
+                match file.read(&mut piece)? {
+                    0 => return Ok(std::mem::take(&mut version).finish()),
+                    count => version.update(&piece[..count]),
+                }
             }
-            digest.update(&piece[..count]);
-            len += count as u64;
+        })
+    }
+
+    /// Of a text that is in memory.
+    pub(crate) fn of_bytes(bytes: &[u8]) -> Self {
+        let mut version = Versioner::default();
+        version.update(bytes);
+        version.finish()
+    }
+
+    /// A short name for the model. It proves nothing.
+    pub(crate) fn name(&self) -> String {
+        let digest = match self {
+            Self::Bytes(bytes) => xxh3_128(bytes),
+            Self::Digest { digest, .. } => *digest,
+        };
+        format!("{:08x}", digest as u32)
+    }
+}
+
+/// Makes a version while the file goes by.
+#[derive(Default)]
+pub(crate) struct Versioner {
+    /// All of it, as long as it is small.
+    small: Vec<u8>,
+    long: Option<Box<Xxh3>>,
+    len: u64,
+}
+
+impl Versioner {
+    pub(crate) fn update(&mut self, piece: &[u8]) {
+        self.len += piece.len() as u64;
+        if let Some(digest) = &mut self.long {
+            digest.update(piece);
+        } else if self.small.len() + piece.len() <= SMALL {
+            self.small.extend_from_slice(piece);
+        } else {
+            let mut digest = Box::new(Xxh3::new());
+            digest.update(&std::mem::take(&mut self.small));
+            digest.update(piece);
+            self.long = Some(digest);
         }
     }
 
-    /// What it keeps in memory.
-    #[cfg(test)]
-    pub(crate) fn held(&self) -> usize {
-        match self {
-            Self::Bytes(bytes) => bytes.len(),
-            Self::Digest { .. } => 0,
+    pub(crate) fn finish(self) -> Version {
+        match self.long {
+            None => Version::Bytes(self.small.into()),
+            Some(digest) => Version::Digest {
+                len: self.len,
+                digest: digest.digest128(),
+            },
         }
     }
 }
@@ -132,7 +158,7 @@ mod tests {
             std::fs::write(&path, &bytes).unwrap();
             let before = version();
             assert_eq!(before, version());
-            assert_eq!(before.held(), if len <= SMALL { len } else { 0 });
+            assert_eq!(matches!(before, Version::Bytes(_)), len <= SMALL);
             for at in [0, len / 2, len.saturating_sub(1)] {
                 if len > 0 {
                     bytes[at] = b'b';
@@ -191,7 +217,7 @@ mod tests {
     #[test]
     fn a_long_read_can_be_stopped() {
         let stop = || bail!("stopped");
-        let error = Version::read(&mut std::io::repeat(b'a'), &stop).unwrap_err();
+        let error = Version::of(Path::new(file!()), &stop).unwrap_err();
         assert_eq!(error.to_string(), "stopped");
     }
 }

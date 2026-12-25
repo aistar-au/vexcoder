@@ -1,47 +1,48 @@
 //! Edits and searches in files that are larger than the window. The model sees only parts of such a
 //! file, so each test takes the old text from what `read_file` showed, as a model does.
+use super::reading::*;
 use super::*;
 use crate::config::SearchConfig;
 use std::fs;
 
 struct Space {
-    dir: TempDir,
-    files: ToolOperator,
+    reader: std::cell::RefCell<Reader>,
 }
 
 impl Space {
-    fn new() -> Self {
-        let dir = TempDir::new().unwrap();
-        let files = ToolOperator::new(dir.path().to_path_buf());
-        Self { dir, files }
+    fn with(name: &str, text: &str) -> Self {
+        let reader = Reader::new(name, text);
+        Self {
+            reader: reader.into(),
+        }
     }
 
-    fn with(name: &str, text: &str) -> Self {
-        let space = Self::new();
-        fs::write(space.dir.path().join(name), text).unwrap();
-        space
+    fn path(&self, name: &str) -> std::path::PathBuf {
+        self.reader.borrow().dir.path().join(name)
     }
 
     fn call(&self, tool: &str, input: serde_json::Value) -> Result<String> {
-        let config = SearchConfig::default();
-        call_tool_routing_with_config(&self.files, tool, &input, &config, 20_000)
+        let files = &self.reader.borrow().manager.tool_operator;
+        call_tool_routing_with_config(files, tool, &input, &SearchConfig::default())
     }
 
     /// What another conversation in the same folder works with.
     fn other(&self) -> ToolOperator {
-        ToolOperator::new(self.dir.path().to_path_buf())
+        ToolOperator::new(self.path(""))
     }
 
     fn text(&self, name: &str) -> String {
-        fs::read_to_string(self.dir.path().join(name)).unwrap()
+        fs::read_to_string(self.path(name)).unwrap()
     }
 
-    /// The lines that `read_file` shows, without their numbers.
+    /// The lines that `read_file` shows. Models leave the `\r` at the end of a line out.
     fn shown(&self, name: &str, offset: usize, limit: usize) -> String {
-        let part = json!({ "path": name, "offset": offset, "limit": limit });
-        let part = self.call("read_file", part).unwrap();
-        let lines = part.lines().filter_map(|line| line.split_once('\t'));
-        lines.map(|(_, line)| line).collect::<Vec<_>>().join("\n")
+        let mut reader = self.reader.borrow_mut();
+        assert_eq!(reader.path, name);
+        let id = reader.read(offset, limit);
+        reader.answered();
+        let text = reader.seen(&id);
+        payload(&text).lines().collect::<Vec<_>>().join("\n")
     }
 }
 
@@ -184,7 +185,7 @@ fn a_search_says_when_there_is_more_and_when_there_is_nothing() {
 fn a_new_text_for_a_file_keeps_its_rights_and_the_files_beside_it() {
     use std::os::unix::fs::PermissionsExt;
     let space = Space::with("run.sh", "echo 1\n");
-    let path = |name| space.dir.path().join(name);
+    let path = |name| space.path(name);
     fs::set_permissions(path("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(path("run.tmp"), "mine").unwrap();
     let input = json!({ "path": "run.sh", "patch": "@@ -1 +1 @@\n-echo 1\n+echo 2\n" });
@@ -200,7 +201,7 @@ fn an_empty_search_leads_to_the_words_of_its_text() {
     let source = "fn default_rules() {\n    rules.insert(\n        Capability::Network,\n    );\n}\n// a task\n";
     let space = Space::with("rules.rs", source);
     fs::write(
-        space.dir.path().join("other.md"),
+        space.path("other.md"),
         "default".to_string() + &"\n".repeat(20) + "rule\n",
     )
     .unwrap();
@@ -224,7 +225,7 @@ fn an_empty_search_leads_to_the_words_of_its_text() {
         assert_eq!(told.lines().count(), 1, "{told}");
     }
     let many = "default rules\n".replace(' ', "_").repeat(12);
-    fs::write(space.dir.path().join("rules.rs"), many).unwrap();
+    fs::write(space.path("rules.rs"), many).unwrap();
     let told = ask("search_files", "default rule");
     assert_eq!(told.lines().count(), 12, "{told}");
     assert!(told.ends_with("there are more)"), "{told}");

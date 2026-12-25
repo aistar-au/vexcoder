@@ -140,40 +140,6 @@ fn overflow_error() -> anyhow::Result<SignalStream> {
 }
 
 #[test]
-fn format_tool_result_tracks_read_diff_and_repeat_cycle() {
-    let mut manager = ConversationManager::new_mock(
-        ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
-            vec![],
-        ))),
-        HashMap::new(),
-    );
-    let input = serde_json::json!({ "path": "cal.rs" });
-    let first = manager.format_tool_result_for_history(
-        "read_file",
-        &input,
-        &Ok("line1\nline2".to_string()),
-        true,
-    );
-    assert!(first.contains("Content for model context:") && first.contains("line1"));
-
-    let second = manager.format_tool_result_for_history(
-        "read_file",
-        &input,
-        &Ok("line1\nline2".to_string()),
-        true,
-    );
-    assert!(second.contains("No changes since last read"));
-
-    let third = manager.format_tool_result_for_history(
-        "read_file",
-        &input,
-        &Ok("line1\nchanged".to_string()),
-        true,
-    );
-    assert!(third.contains("content changed") && third.contains("line1\nchanged"));
-}
-
-#[test]
 fn text_protocol_tool_results_count_as_tool_result_messages() {
     let message = ApiMessage {
         role: "user".to_string(),
@@ -232,17 +198,6 @@ async fn send_message_applies_shared_prefix_cache_hint_to_user_turn() {
 }
 
 #[test]
-fn a_text_that_is_cut_twice_tells_the_whole_loss() {
-    let text = "\u{e9}".repeat(20_000);
-    let once = truncate_for_history(&text, 2_500);
-    for cut in [truncate_for_history(&once, 1_200), once] {
-        let kept = cut.matches('\u{e9}').count();
-        let told = format!("\n...[{} chars omitted]...\n", 20_000 - kept);
-        assert!(cut.contains(&told), "{kept} are left");
-    }
-}
-
-#[test]
 fn truncate_for_history_preserves_head_and_suffix_context() {
     let long = "head-aaaa-bbbb-cccc-dddd-eeee-ffff-gggg-suffix";
     let shortened = truncate_for_history(long, 40);
@@ -261,8 +216,8 @@ fn truncate_for_history_preserves_head_and_suffix_context() {
 #[test]
 fn a_short_git_status_says_which_letters_are_staged() {
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
-    let mut manager = ConversationManager::new_mock(client, HashMap::new());
-    let mut told = |input: serde_json::Value, output: &str| {
+    let manager = ConversationManager::new_mock(client, HashMap::new());
+    let told = |input: serde_json::Value, output: &str| {
         manager.format_tool_result_for_history("git_status", &input, &Ok(output.into()), true)
     };
     let line = "\"M \" is staged, \" M\" is changed but not staged";

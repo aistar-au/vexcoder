@@ -1,6 +1,5 @@
 use crate::edit_diff::format_edit_hunks;
 use serde_json::Value;
-use std::collections::HashMap;
 
 const PARTIAL_TOOL_INPUT_PREVIEW_CHAR_LIMIT: usize = 240;
 
@@ -8,76 +7,6 @@ const PARTIAL_TOOL_INPUT_PREVIEW_CHAR_LIMIT: usize = 240;
 pub enum ToolPreviewStyle {
     Compact,
     Structured,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReadFileRollupSummary {
-    FirstRead {
-        chars: usize,
-        lines: usize,
-    },
-    Unchanged {
-        chars: usize,
-        lines: usize,
-    },
-    Changed {
-        before_chars: usize,
-        before_lines: usize,
-        after_chars: usize,
-        after_lines: usize,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReadFileSummaryMessageStyle {
-    History,
-    Streaming,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct ReadFileRollupCache {
-    entries: HashMap<String, (u64, usize, usize)>,
-}
-
-impl ReadFileRollupCache {
-    pub fn summarize(&mut self, path: &str, content: &str) -> ReadFileRollupSummary {
-        let (after_chars, after_lines) = content_stats(content);
-        let after_hash = hash_content(content);
-
-        match self.entries.get(path).copied() {
-            None => {
-                self.entries
-                    .insert(path.to_string(), (after_hash, after_chars, after_lines));
-                ReadFileRollupSummary::FirstRead {
-                    chars: after_chars,
-                    lines: after_lines,
-                }
-            }
-            Some((prev_hash, prev_chars, prev_lines)) if prev_hash == after_hash => {
-                ReadFileRollupSummary::Unchanged {
-                    chars: prev_chars,
-                    lines: prev_lines,
-                }
-            }
-            Some((_, before_chars, before_lines)) => {
-                self.entries
-                    .insert(path.to_string(), (after_hash, after_chars, after_lines));
-                ReadFileRollupSummary::Changed {
-                    before_chars,
-                    before_lines,
-                    after_chars,
-                    after_lines,
-                }
-            }
-        }
-    }
-}
-
-fn hash_content(content: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    content.hash(&mut h);
-    h.finish()
 }
 
 pub fn content_stats(content: &str) -> (usize, usize) {
@@ -88,61 +17,6 @@ pub fn content_stats(content: &str) -> (usize, usize) {
             .count()
             .max(usize::from(!content.is_empty())),
     )
-}
-
-pub fn read_file_path(input: &Value) -> Option<String> {
-    first_input_str(input, &["path", "file_path", "file"]).map(|s| s.to_string())
-}
-
-pub fn format_read_file_rollup_message(
-    path: &str,
-    summary: ReadFileRollupSummary,
-    style: ReadFileSummaryMessageStyle,
-) -> String {
-    match (style, summary) {
-        (
-            ReadFileSummaryMessageStyle::History,
-            ReadFileRollupSummary::FirstRead { chars, lines },
-        ) => format!(
-            "Read {path}: {chars} chars, {lines} lines. Full content omitted; use search_files for targeted string matches."
-        ),
-        (
-            ReadFileSummaryMessageStyle::History,
-            ReadFileRollupSummary::Unchanged { chars, lines },
-        ) => {
-            format!("No changes since last read of {path} ({chars} chars, {lines} lines).")
-        }
-        (
-            ReadFileSummaryMessageStyle::History,
-            ReadFileRollupSummary::Changed {
-                before_chars,
-                before_lines,
-                after_chars,
-                after_lines,
-            },
-        ) => format!(
-            "Read {path}: content changed ({before_chars} chars/{before_lines} lines -> {after_chars} chars/{after_lines} lines). Full content omitted; use search_files for targeted string matches."
-        ),
-        (
-            ReadFileSummaryMessageStyle::Streaming,
-            ReadFileRollupSummary::FirstRead { chars, lines },
-        ) => format!("content: {chars} chars, {lines} lines (hidden)"),
-        (
-            ReadFileSummaryMessageStyle::Streaming,
-            ReadFileRollupSummary::Unchanged { chars, lines },
-        ) => format!("no changes since last read ({chars} chars, {lines} lines)"),
-        (
-            ReadFileSummaryMessageStyle::Streaming,
-            ReadFileRollupSummary::Changed {
-                before_chars,
-                before_lines,
-                after_chars,
-                after_lines,
-            },
-        ) => format!(
-            "content changed: {before_chars} chars/{before_lines} lines -> {after_chars} chars/{after_lines} lines"
-        ),
-    }
 }
 
 pub fn preview_lines(
@@ -279,6 +153,9 @@ pub fn preview_tool_input(
             if let Some(limit) = input.get("limit").and_then(|v| v.as_u64()) {
                 out.push_str(&format!("\nlimit: {limit}"));
             }
+            if let Some(cursor) = input.get("cursor").and_then(Value::as_str) {
+                out.push_str(&format!("\ncursor: {cursor}"));
+            }
             out
         }
         (ToolPreviewStyle::Structured, "rename_file") => {
@@ -358,92 +235,6 @@ mod tests {
         assert_eq!(
             preview_lines(None, "a\nb", 10, 1, "  "),
             "  1   a\n  2   b\n"
-        );
-    }
-
-    #[test]
-    fn test_snapshot_cache_states() {
-        let mut cache = ReadFileRollupCache::default();
-
-        let first = cache.summarize("a.rs", "abc");
-        assert_eq!(
-            first,
-            ReadFileRollupSummary::FirstRead { chars: 3, lines: 1 }
-        );
-
-        let unchanged = cache.summarize("a.rs", "abc");
-        assert_eq!(
-            unchanged,
-            ReadFileRollupSummary::Unchanged { chars: 3, lines: 1 }
-        );
-
-        let changed = cache.summarize("a.rs", "abcd");
-        assert_eq!(
-            changed,
-            ReadFileRollupSummary::Changed {
-                before_chars: 3,
-                before_lines: 1,
-                after_chars: 4,
-                after_lines: 1,
-            }
-        );
-
-        let after_change_repeat = cache.summarize("a.rs", "abcd");
-        assert_eq!(
-            after_change_repeat,
-            ReadFileRollupSummary::Unchanged { chars: 4, lines: 1 }
-        );
-    }
-
-    #[test]
-    fn test_read_file_path_extraction() {
-        let with_path = serde_json::json!({ "path": "src/app/mod.rs" });
-        assert_eq!(
-            read_file_path(&with_path),
-            Some("src/app/mod.rs".to_string())
-        );
-
-        let with_alias = serde_json::json!({ "file_path": "src/lib.rs" });
-        assert_eq!(read_file_path(&with_alias), Some("src/lib.rs".to_string()));
-
-        let missing_path = serde_json::json!({ "query": "needle" });
-        assert_eq!(read_file_path(&missing_path), None);
-
-        let non_string = serde_json::json!({ "path": 42 });
-        assert_eq!(read_file_path(&non_string), None);
-
-        let fallback = read_file_path(&missing_path).unwrap_or_else(|| "<missing>".to_string());
-        assert_eq!(fallback, "<missing>");
-    }
-
-    #[test]
-    fn test_format_read_file_rollup_message_styles() {
-        let history = format_read_file_rollup_message(
-            "src/app/mod.rs",
-            ReadFileRollupSummary::Unchanged {
-                chars: 10,
-                lines: 2,
-            },
-            ReadFileSummaryMessageStyle::History,
-        );
-        assert_eq!(
-            history,
-            "No changes since last read of src/app/mod.rs (10 chars, 2 lines)."
-        );
-
-        let stream = format_read_file_rollup_message(
-            "src/app/mod.rs",
-            ReadFileRollupSummary::Changed {
-                before_chars: 9,
-                before_lines: 2,
-                after_chars: 10,
-                after_lines: 2,
-            },
-            ReadFileSummaryMessageStyle::Streaming,
-        );
-        assert_eq!(
-            stream,
-            "content changed: 9 chars/2 lines -> 10 chars/2 lines"
         );
     }
 

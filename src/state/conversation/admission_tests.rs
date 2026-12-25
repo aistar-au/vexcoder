@@ -104,23 +104,6 @@ fn plan_08_every_request_fits_from_4k_to_128k() {
 }
 
 #[test]
-fn plan_08_shortened_result_can_be_read_again() {
-    let mut manager = manager(8_192, vec![message("user", QUESTION)]);
-    let read = |manager: &mut ConversationManager| {
-        let input = serde_json::json!({ "path": "src/1.rs" });
-        let content = Ok("middle ".repeat(9_000));
-        manager.format_tool_result_for_history("read_file", &input, &content, true)
-    };
-    let first = read(&mut manager);
-    manager
-        .api_messages
-        .extend(round(1, "read_file", &first.repeat(20), false));
-    manager.admit_request(0, 0).unwrap();
-    assert!(json(&manager)[2].contains("chars omitted"));
-    assert!(read(&mut manager).contains("Content for model context:"));
-}
-
-#[test]
 fn plan_08_new_results_are_shortened_before_the_pulse_fails() {
     let mut messages = vec![message("user", QUESTION)];
     messages.extend(round(1, "read_file", &"word ".repeat(9_000), false));

@@ -5,8 +5,8 @@ use std::path::Path;
 
 use super::edit::named;
 use super::patch::patched;
-use super::{FilePart, PendingPatch, ToolOperator};
-use crate::tools::source::Version;
+use super::{PendingPatch, ToolOperator};
+use crate::tools::pages::{self, FilePage, Start};
 
 impl ToolOperator {
     pub fn read_file(&self, path: &str) -> Result<String> {
@@ -17,66 +17,34 @@ impl ToolOperator {
         fs::read_to_string(resolved).context("Failed to read file")
     }
 
-    /// Whole lines from `offset` on, at most `limit` of them and no more than fit into
-    /// `max_chars`. The first line is always shown, however long it is.
+    /// The file from line `offset` on, at most `limit` lines and `room` characters.
     pub fn read_file_range(
         &self,
         path: &str,
         offset: Option<usize>,
         limit: Option<usize>,
-        max_chars: usize,
-    ) -> Result<FilePart> {
+        room: usize,
+    ) -> Result<FilePage> {
+        let start = Start::Line {
+            first: offset.unwrap_or(1).max(1),
+            most: limit.unwrap_or(usize::MAX),
+        };
+        self.read_page(path, &start, room, &|| Ok(()))
+    }
+
+    pub(crate) fn read_page(
+        &self,
+        path: &str,
+        start: &Start,
+        room: usize,
+        go_on: &dyn Fn() -> Result<()>,
+    ) -> Result<FilePage> {
+        let path = path.trim();
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
         }
-        let content = fs::read_to_string(&resolved).context("Failed to read file")?;
-        let version = Version::read(&mut content.as_bytes(), &|| Ok(()))?;
-        let total = content.lines().count();
-        let first = offset.unwrap_or(1).max(1);
-        if first > total {
-            // An offset past the end of nothing would read as if the file were missing.
-            let text = match total {
-                0 => "(file exists and is empty)".into(),
-                _ => format!("(file has {total} lines, offset {first} is past end)"),
-            };
-            return Ok(FilePart {
-                text,
-                lines: None,
-                version,
-            });
-        }
-
-        // No number in the first line of a part is higher than `total`.
-        let widest = format!("(showing lines {total}-{total} of {total}, next offset {total})\n");
-        let mut room = max_chars.saturating_sub(widest.len());
-        let most = limit.unwrap_or(total).max(1);
-        let mut shown = Vec::new();
-        for (index, line) in content.lines().enumerate().skip(first - 1).take(most) {
-            let line = format!("{:>5}\t{line}", index + 1);
-            let chars = line.chars().count() + 1;
-            if chars > room && !shown.is_empty() {
-                break;
-            }
-            room = room.saturating_sub(chars);
-            shown.push(line);
-        }
-        let last = first + shown.len() - 1;
-        if shown.len() < total {
-            let next = match last < total {
-                true => format!(", next offset {}", last + 1),
-                false => String::new(),
-            };
-            shown.insert(
-                0,
-                format!("(showing lines {first}-{last} of {total}{next})"),
-            );
-        }
-        Ok(FilePart {
-            text: shown.join("\n"),
-            lines: Some((first, last)),
-            version,
-        })
+        pages::read(path, &resolved, start, room, go_on)
     }
 
     pub fn read_file_if_exists(&self, path: &str) -> Result<Option<String>> {

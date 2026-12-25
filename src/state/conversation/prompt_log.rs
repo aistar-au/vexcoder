@@ -136,6 +136,7 @@ impl ConversationManager {
             RewriteCause::Unexpected
         };
         self.prompt_log.add(cause, &before, &after, calls);
+        self.follow_history();
         out
     }
 
@@ -168,6 +169,9 @@ impl ConversationManager {
                 (old.system != head.system, RewriteCause::PromptChange),
                 (old.tools != head.tools, RewriteCause::CapabilityReadmission),
             ] {
+                if changed && cause == RewriteCause::ModelSwitch {
+                    self.tool_operator.reads().offer_all_again();
+                }
                 if changed {
                     self.prompt_log.add(cause, &now, &now, Vec::new());
                 }

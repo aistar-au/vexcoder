@@ -1,13 +1,11 @@
 use super::ConversationManager;
+use super::excerpt::Excerpt;
 use super::prompt_log::RewriteCause;
 use crate::api::client::{ToolKind, is_readonly_tool, tool_kind};
 use crate::config::CompactionConfig;
 use crate::edit_diff::DEFAULT_EDIT_DIFF_CONTEXT_LINES;
 use crate::state::conversation::tools::routing::missing_read_only_location_prompt;
-use crate::tool_preview::{
-    ReadFileRollupSummary, ReadFileSummaryMessageStyle, ToolPreviewStyle,
-    format_read_file_rollup_message, preview_tool_input, read_file_path,
-};
+use crate::tool_preview::{ToolPreviewStyle, preview_tool_input};
 use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::Result;
 use std::time::Duration;
@@ -18,8 +16,6 @@ const LOCAL_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 20;
 const REMOTE_DEFAULT_MAX_ASSISTANT_HISTORY_CHARS: usize = 3_000;
 const REMOTE_DEFAULT_MAX_TOOL_RESULT_HISTORY_CHARS: usize = 6_000;
 const REMOTE_DEFAULT_TOOL_TIMEOUT_SECS: u64 = 60;
-/// The text around a read, without the path, which it names three times.
-const READ_FRAME_CHARS: usize = 300;
 
 #[derive(Clone, Copy)]
 pub(super) struct HistoryLimits {
@@ -129,7 +125,7 @@ impl ConversationManager {
     /// `call_is_kept`: the history has the call with all its arguments, as in a native round.
     /// A failed result then does not repeat them.
     pub(super) fn format_tool_result_for_history(
-        &mut self,
+        &self,
         name: &str,
         input: &serde_json::Value,
         result: &Result<String>,
@@ -143,64 +139,11 @@ impl ConversationManager {
             return format_tool_error_for_model_context(name, input, &error, call_is_kept);
         };
 
-        if name == "read_file" {
-            let mut path = read_file_path(input).unwrap_or_else(|| "<missing>".to_string());
-            let mut content = output.as_str();
-            // A note in place of lines is not counted as content of the file.
-            let note = output.strip_prefix("(file ");
-            if let Some(note) = note.and_then(|note| note.strip_suffix(')')) {
-                return format!("Read {path}: no lines to show, the file {note}.");
-            }
-            // A part of a file is compared with the same part only, and is counted as a part.
-            if let Some((part, lines)) = output
-                .strip_prefix("(showing lines ")
-                .and_then(|rest| rest.split_once('\n'))
-            {
-                let part = part.split([',', ')']).next().unwrap_or(part);
-                path = format!("{path} lines {part}");
-                content = lines;
-            }
-            let summary = self.read_file_history_cache.summarize(&path, content);
-            return self.format_read_file_result_for_model_context(&path, output, summary);
-        }
-
         if should_enrich_tool_result(name, output) {
             return format_generic_tool_result_for_model_context(name, input, output);
         }
 
         output.clone()
-    }
-
-    pub(super) fn format_read_file_result_for_model_context(
-        &self,
-        path: &str,
-        output: &str,
-        summary: ReadFileRollupSummary,
-    ) -> String {
-        match summary {
-            ReadFileRollupSummary::Unchanged { .. } => {
-                format_read_file_rollup_message(path, summary, ReadFileSummaryMessageStyle::History)
-            }
-            ReadFileRollupSummary::FirstRead { .. } | ReadFileRollupSummary::Changed { .. } => {
-                let summary_message = match summary {
-                    ReadFileRollupSummary::FirstRead { chars, lines } => format!(
-                        "Read {path}: {chars} chars, {lines} lines. Snapshot included below for model context."
-                    ),
-                    ReadFileRollupSummary::Changed {
-                        before_chars,
-                        before_lines,
-                        after_chars,
-                        after_lines,
-                    } => format!(
-                        "Read {path}: content changed ({before_chars} chars/{before_lines} lines -> {after_chars} chars/{after_lines} lines). Snapshot included below for model context."
-                    ),
-                    ReadFileRollupSummary::Unchanged { .. } => unreachable!(),
-                };
-                format!(
-                    "{summary_message}\nContent for model context:\n--- {path} ---\n{output}\n--- end {path} ---"
-                )
-            }
-        }
     }
 }
 
@@ -249,15 +192,6 @@ pub(super) fn resolve_history_limits(is_local_endpoint: bool) -> HistoryLimits {
     }
 }
 
-/// How many characters of a file one read may return, so that the history takes the read whole.
-/// The rest is for what `format_read_file_result_for_model_context` puts around it.
-pub(super) fn max_read_chars(is_local_endpoint: bool, input: &serde_json::Value) -> usize {
-    let path = read_file_path(input).map_or(0, |path| path.chars().count());
-    let limits = resolve_history_limits(is_local_endpoint);
-    let frame = READ_FRAME_CHARS + 3 * path;
-    limits.max_tool_result_history_chars.saturating_sub(frame)
-}
-
 pub(super) fn resolve_tool_timeout(is_local_endpoint: bool) -> Duration {
     let default_secs = if is_local_endpoint {
         LOCAL_DEFAULT_TOOL_TIMEOUT_SECS
@@ -288,46 +222,9 @@ pub(super) fn env_override_usize(key: &str, default: usize, min: usize, max: usi
 
 const ENRICHED_TOOL_RESULT_INLINE_CHARS: usize = 240;
 
-const CUT_START: &str = "\n...[";
-const CUT_END: &str = " chars omitted]...\n";
-
-/// What earlier cuts took away, when their marks are in `text`. The marks are no part of the text.
-fn lost_before(text: &str) -> usize {
-    let marks = text.match_indices(CUT_END).filter_map(|(end, _)| {
-        let number = &text[text[..end].rfind(CUT_START)? + CUT_START.len()..end];
-        let mark = CUT_START.len() + number.len() + CUT_END.len();
-        number.parse::<usize>().ok()?.checked_sub(mark)
-    });
-    marks.fold(0, usize::saturating_add)
-}
-
-/// Takes the middle out. The mark in its place tells the whole loss, also of a text that was cut
-/// before.
+/// Takes the middle out. The mark in its place tells the whole loss.
 pub(super) fn truncate_for_history(text: &str, max_chars: usize) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let total = chars.len();
-    if total <= max_chars {
-        return text.to_string();
-    }
-
-    let mut omitted = total - max_chars;
-    loop {
-        let mark = format!("{CUT_START}{omitted}{CUT_END}");
-        if mark.len() >= max_chars {
-            return chars.into_iter().take(max_chars).collect();
-        }
-        let kept = max_chars - mark.len();
-        let (head, rest) = chars.split_at(kept / 2);
-        let (middle, suffix) = rest.split_at(total - kept);
-        let middle: String = middle.iter().collect();
-        let lost = (total - kept).saturating_add(lost_before(&middle));
-        // A longer number leaves less room for the text.
-        if lost <= omitted {
-            let (head, suffix): (String, String) = (head.iter().collect(), suffix.iter().collect());
-            return format!("{head}{mark}{suffix}");
-        }
-        omitted = lost;
-    }
+    Excerpt::of(text, max_chars).shown(max_chars)
 }
 
 fn should_enrich_tool_result(name: &str, output: &str) -> bool {

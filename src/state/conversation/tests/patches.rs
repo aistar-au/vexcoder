@@ -37,14 +37,8 @@ pub(super) fn call(dir: &TempDir, path: &str, patch: &str) -> Result<String, Str
     let mut input = json!({"path": path, "patch": patch});
     check_arguments("apply_patch", &mut input, false, &[])?;
     let files = ToolOperator::new(dir.path().to_path_buf());
-    call_tool_routing_with_config(
-        &files,
-        "apply_patch",
-        &input,
-        &SearchConfig::default(),
-        20_000,
-    )
-    .map_err(|error| format!("{error:#}"))
+    call_tool_routing_with_config(&files, "apply_patch", &input, &SearchConfig::default())
+        .map_err(|error| format!("{error:#}"))
 }
 
 pub(super) fn with(path: &str, text: &str) -> TempDir {
@@ -246,7 +240,7 @@ fn an_edit_that_changes_nothing_is_not_reported_as_done() {
         "            Capability::Network,\n            PolicyAction::Prompt(ApprovalScope::Once),";
     let input = json!({"path": RULES, "old_str": line, "new_str": line});
     let config = SearchConfig::default();
-    let said = call_tool_routing_with_config(&files, "edit_file", &input, &config, 20_000);
+    let said = call_tool_routing_with_config(&files, "edit_file", &input, &config);
     assert!(said.unwrap_err().to_string().contains("are the same text"));
     assert_eq!(text(&dir, RULES), before);
 }

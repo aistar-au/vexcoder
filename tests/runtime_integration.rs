@@ -24,6 +24,8 @@ mod egress;
 mod envelopes;
 #[path = "runtime_integration/error_codes.rs"]
 mod error_codes;
+#[path = "runtime_integration/file_pages.rs"]
+mod file_pages;
 #[path = "runtime_integration/git_pages.rs"]
 mod git_pages;
 #[path = "runtime_integration/git_tools.rs"]

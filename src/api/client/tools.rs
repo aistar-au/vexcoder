@@ -40,15 +40,15 @@ pub(super) fn tool_definitions() -> &'static Value {
             json!([
                 {
                     "name": "read_file",
-                    "description": "Read file content from an explicit non-empty path. A long file comes in parts, each with its line range, the length of the file and the next offset. For repository overviews, use list_files or codebase_search first.",
+                    "description": "Read a file by its path, or read on with a cursor alone. The first line of a result tells the lines, the length of the file and how to read on: a next offset or, inside a long line, a next cursor. All after it is the exact text. For repository overviews, use list_files or codebase_search first.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
                             "path": { "type": "string", "description": "Non-empty file path relative to workspace root" },
                             "offset": { "type": "integer", "description": "First line (1-based), default 1. To read on, use the next offset." },
-                            "limit": { "type": "integer", "description": "Maximum number of lines. Omit for a part of the default length." }
-                        },
-                        "required": ["path"]
+                            "limit": { "type": "integer", "description": "Maximum number of lines. Omit for a part of the default length." },
+                            "cursor": { "type": "string", "description": "The next cursor of a result, without other fields" }
+                        }
                     }
                 },
                 {

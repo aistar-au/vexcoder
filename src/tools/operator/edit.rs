@@ -8,7 +8,8 @@ use super::ToolOperator;
 
 const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
 const MAX_EDIT_SNIPPET_LINES: usize = 80;
-const EDIT_ANCHOR_LINE_PAD: usize = 3;
+/// So near to a part that was read, a place still counts against the others.
+const NEAR_LINES: usize = 3;
 const MOST_LINES_NAMED: usize = 5;
 
 impl ToolOperator {
@@ -47,7 +48,7 @@ impl ToolOperator {
             );
         }
 
-        let version = Version::read(&mut content.as_bytes(), &|| Ok(()))?;
+        let version = Version::of_bytes(content.as_bytes());
         let places = places(&content, &old);
         let at = match places[..] {
             [] => bail!(
@@ -55,7 +56,12 @@ impl ToolOperator {
                 nearest(&content, old_str)
             ),
             [at] => at,
-            _ => match shown_once(&self.reads().reads(&resolved, &version), &content, &places) {
+            _ => match shown_once(
+                &self.reads().reads(&resolved, &version),
+                &content,
+                &places,
+                old.len(),
+            ) {
                 Some(at) => at,
                 None => bail!(
                     "String '{old_str}' appears {} times; must be unique. It is at {}. Add the lines around the one you mean.",
@@ -65,12 +71,15 @@ impl ToolOperator {
             },
         };
         let edited = [&content[..at], &new, &content[at + old.len()..]].concat();
+        if Version::of(&resolved, &|| Ok(()))? != version {
+            bail!("{path} changed while it was edited. Nothing was written. Read it again.");
+        }
         fs::write(resolved, edited).context("Failed to edit file")?;
         Ok(line_of(&content, at))
     }
 }
 
-/// Lines are shown without `\r`, so the model cannot know that a file has them.
+/// Many models leave `\r` out, although it is in what they read.
 fn with_line_ends_of(content: &str, old: &str, new: &str) -> (String, String) {
     let ends = content.matches("\r\n").count();
     let all = ends == content.matches('\n').count();
@@ -96,25 +105,34 @@ fn line_of(content: &str, at: usize) -> usize {
     content[..at].matches('\n').count() + 1
 }
 
-/// The one place in the parts of the file that were read since its last change. Every line that the
-/// model may have seen counts as a place, but only one that is still shown is meant.
-fn shown_once(reads: &[LocatedRead], content: &str, places: &[usize]) -> Option<usize> {
-    let within = |line: usize, end: fn(&LocatedRead) -> usize| {
-        reads.iter().any(|read| {
-            read.start_line.saturating_sub(EDIT_ANCHOR_LINE_PAD) <= line
-                && line <= end(read).saturating_add(EDIT_ANCHOR_LINE_PAD)
-        })
+/// The one place in the parts of the file that were read since its last change. A place counts when
+/// the model may have seen any line of it. It is only meant when one part that is in the prompt has
+/// all its bytes.
+fn shown_once(reads: &[LocatedRead], content: &str, places: &[usize], len: usize) -> Option<usize> {
+    let seen = |first: usize, last: usize| {
+        let near = |read: &LocatedRead| {
+            read.lines.0 <= last + NEAR_LINES && first <= read.lines.1 + NEAR_LINES
+        };
+        reads.iter().any(near)
     };
     let (mut line, mut from, mut found) = (1, 0, None);
     for &at in places {
         line += content[from..at].matches('\n').count();
         from = at;
-        if within(line, |read| read.end_line) && found.replace((at, line)).is_some() {
+        let text = &content[at..at + len];
+        let more = text.strip_suffix('\n').unwrap_or(text);
+        let last = line + more.matches('\n').count();
+        if seen(line, last) && found.replace(at).is_some() {
             return None;
         }
     }
-    let (at, line) = found?;
-    within(line, |read| read.shown_until).then_some(at)
+    let at = found?;
+    let bytes = at as u64..(at + len) as u64;
+    let shown = |read: &LocatedRead| {
+        let shown = read.shown.as_ref();
+        shown.is_some_and(|shown| shown.start <= bytes.start && bytes.end <= shown.end)
+    };
+    reads.iter().any(shown).then_some(at)
 }
 
 pub(super) fn named(lines: impl Iterator<Item = usize>) -> String {

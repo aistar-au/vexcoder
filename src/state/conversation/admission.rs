@@ -8,7 +8,6 @@ use crate::api::client::is_readonly_tool;
 use crate::runtime::PulseError;
 use crate::runtime::token_budget::ContextExceeded;
 use crate::runtime::token_count::token_count;
-use crate::tool_preview::ReadFileRollupCache;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::Result;
 
@@ -162,9 +161,8 @@ impl ConversationManager {
         })
     }
 
-    /// Results that the model has not read yet. Shortening them costs no reuse. The model may
-    /// read the same part again and gets the content, not "no changes since the last read".
-    /// That read still counts as a repeat, so it cannot go on for ever.
+    /// Results that the model has not read yet. Shortening them costs no reuse. A read that is done
+    /// again still counts as a repeat, so it cannot go on for ever.
     pub(super) fn shorten_new_results(&mut self, question: usize, chars: usize) {
         let new = question + 1..self.api_messages.len();
         self.rewrite_history(BudgetPrune, new, |this| {
@@ -173,31 +171,14 @@ impl ConversationManager {
     }
 
     fn make_results_shorter(&mut self, question: usize, chars: usize) {
-        self.read_file_history_cache = ReadFileRollupCache::default();
         let mut messages = std::mem::take(&mut self.api_messages);
         for message in messages.iter_mut().skip(question + 1) {
-            if message.role != "user" {
-                continue;
-            }
-            match &mut message.content {
-                Content::Blocks(blocks) => {
-                    for block in blocks {
-                        if let ContentBlock::ToolResult {
-                            tool_use_id,
-                            content,
-                            ..
-                        } = block
-                        {
-                            *content = self
-                                .shorter_read(tool_use_id, content, chars)
-                                .unwrap_or_else(|| super::git_output::shrink(content, chars));
-                        }
-                    }
-                }
-                Content::Text(text) if is_result_text(text) => {
-                    *text = super::git_output::shrink(text, chars);
-                }
-                Content::Text(_) => {}
+            let results = match &message.content {
+                Content::Blocks(_) => true,
+                Content::Text(text) => is_result_text(text),
+            };
+            if message.role == "user" && results {
+                self.shorten_results_in(message, chars);
             }
         }
         self.api_messages = messages;

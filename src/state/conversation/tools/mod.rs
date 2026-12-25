@@ -1,4 +1,5 @@
-use super::history::max_read_chars;
+use super::core::Produced;
+use super::history::resolve_history_limits;
 use super::{ConversationManager, PulseToolPolicy, ToolApprovalRequest};
 use crate::api::client::canonical_tool_name;
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
@@ -26,7 +27,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
-use self::config::{append_capped, max_command_output_bytes};
+use self::config::{append_capped, max_command_output_bytes, read_file_max_lines};
 use self::index::{refresh_codebase_index, search_index, stale};
 use self::program_call::ProgramCall;
 
@@ -73,6 +74,7 @@ impl ConversationManager {
         approved
     }
 
+    #[cfg(test)]
     pub(super) async fn execute_tool_with_timeout_with_updates(
         &self,
         name: &str,
@@ -80,13 +82,19 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> Result<String> {
-        self.execute_with_evidence(&mut None, name, input, tool_timeout, stream_delta_tx)
-            .await
+        self.execute(
+            &mut Produced::default(),
+            name,
+            input,
+            tool_timeout,
+            stream_delta_tx,
+        )
+        .await
     }
 
-    pub(super) async fn execute_with_evidence(
+    pub(super) async fn execute(
         &self,
-        evidence: &mut Option<Box<Evidence>>,
+        produced: &mut Produced,
         name: &str,
         input: &serde_json::Value,
         tool_timeout: Duration,
@@ -97,6 +105,20 @@ impl ConversationManager {
         if let Some(reason) = self.client.refused_tool(name) {
             bail!("{reason}");
         }
+
+        // A cursor stands for a file and a place. Hooks and rules get the file.
+        let mut place = None;
+        let mut named = None;
+        if name == "read_file" {
+            let (path, start) = self.start_of_read(input, read_file_max_lines())?;
+            if !input["cursor"].is_null() {
+                let mut with_path = input.clone();
+                with_path["path"] = path.as_str().into();
+                named = Some(with_path);
+            }
+            place = Some((path, start));
+        }
+        let input = named.as_ref().unwrap_or(input);
 
         let tool_name = name.to_string();
         self.run_hooks(HookTrigger::PreTool, &tool_name, input, stream_delta_tx)
@@ -121,40 +143,42 @@ impl ConversationManager {
             let record =
                 execute_mcp_tool(self.mcp_registry.as_ref(), name, input, tool_timeout).await;
             let result = record.as_result();
-            *evidence = Some(Box::new(record));
+            produced.evidence = Some(Box::new(record));
             result
         } else {
             let task_name = tool_name.clone();
             let task_input = input.clone();
             let task_executor = self.tool_operator.clone();
             let task_search_config = self.search_config.clone();
-            let max_read_chars = max_read_chars(self.client.is_local_endpoint(), input);
+            let limits = resolve_history_limits(self.client.is_local_endpoint());
+            let most = limits.max_tool_result_history_chars;
+            // A read that nobody waits for any more stops at its next piece.
+            let stop = self.cancel.child_token();
+            let _stop_with_the_call = stop.clone().drop_guard();
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
             let running = self.file_tools.read().await;
             let mut task = tokio::task::spawn_blocking(move || {
                 #[cfg(test)]
-                {
-                    call_tool_blocking_with_operator(
-                        &task_executor,
-                        &task_name,
-                        &task_input,
-                        &task_search_config,
-                        max_read_chars,
-                        task_mock_responses,
-                    )
+                if let Some(result) = mocked_read(task_mock_responses, &task_name, &task_input) {
+                    return Ok((result?, None));
                 }
-                #[cfg(not(test))]
-                {
-                    call_tool_blocking_with_operator(
-                        &task_executor,
-                        &task_name,
-                        &task_input,
-                        &task_search_config,
-                        max_read_chars,
-                    )
+                if let Some((path, start)) = place {
+                    let go_on = || match stop.is_cancelled() {
+                        true => bail!("the read was stopped"),
+                        false => Ok(()),
+                    };
+                    let page = task_executor.read_page(&path, &start, most, &go_on)?;
+                    return Ok((String::new(), Some(Box::new(page))));
                 }
+                let result = call_tool_routing_with_config(
+                    &task_executor,
+                    &task_name,
+                    &task_input,
+                    &task_search_config,
+                );
+                result.map(|text| (text, None))
             });
 
             let waiting = task.abort_handle();
@@ -172,7 +196,11 @@ impl ConversationManager {
             drop(running);
             match ended {
                 Ok(join_result) => match join_result {
-                    Ok(result) => result,
+                    Ok(result) => result.map(|(text, page)| {
+                        let shown = page.as_ref().map(|page| page.text());
+                        produced.page = page;
+                        shown.unwrap_or(text)
+                    }),
                     Err(join_error) if join_error.is_cancelled() => {
                         self.unless_cancelled().await;
                         bail!("Tool execution task failed for {tool_name}: {join_error}")

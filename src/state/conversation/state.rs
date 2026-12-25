@@ -15,7 +15,6 @@ use crate::runtime::task_state::{TaskStatus, WorkingSetRecord};
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::token_budget::TokenRatio;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
-use crate::tool_preview::ReadFileRollupCache;
 use crate::tools::ToolOperator;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
@@ -35,6 +34,7 @@ pub struct UndoCheckpoint {
     pub previous_content: Option<Vec<u8>>,
 }
 
+use super::results::{HeldPages, RoundResults, without_cursor};
 use super::streaming::emit_stream_update;
 
 pub struct ToolApprovalRequest {
@@ -69,9 +69,10 @@ pub struct ConversationManager {
     pub(super) last_turn_tokens: PulseTokens,
     /// The texts of the runtime itself in this pulse.
     pub(super) own_texts: usize,
-    pub(super) read_file_history_cache: ReadFileRollupCache,
-    /// What the reads of this pulse returned, by call.
-    pub(super) read_pages: HashMap<String, super::read_pages::ReadPage>,
+    /// What the reads of this task returned, by call.
+    pub(super) read_pages: HeldPages,
+    /// The results of the last round, as they were before any cut.
+    pub(super) round: RoundResults,
     pub(super) undo_stack: Vec<UndoCheckpoint>,
     pub(super) max_undo_checkpoints: usize,
     pub(super) undo_enabled: bool,
@@ -127,8 +128,8 @@ impl ConversationManager {
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
             own_texts: 0,
-            read_file_history_cache: ReadFileRollupCache::default(),
-            read_pages: HashMap::new(),
+            read_pages: HeldPages::default(),
+            round: RoundResults::default(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
             undo_enabled: true,
@@ -222,8 +223,8 @@ impl ConversationManager {
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
             own_texts: 0,
-            read_file_history_cache: ReadFileRollupCache::default(),
-            read_pages: HashMap::new(),
+            read_pages: HeldPages::default(),
+            round: RoundResults::default(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
             undo_enabled: true,
@@ -272,8 +273,7 @@ impl ConversationManager {
         self.current_round_stream_block_count = 0;
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
-        self.read_file_history_cache = ReadFileRollupCache::default();
-        self.read_pages.clear();
+        self.forget_pages();
         self.working_set = None;
         self.client.set_supplementary_system_prompt(None);
     }
@@ -395,6 +395,8 @@ impl ConversationManager {
             let now = now_millis();
             self.condenser.finish_turn(doc, outcome, tokens, now);
         }
+        // Only an accepted answer proves that the model got a part, and there is none to come.
+        self.tool_operator.reads().drop_offered();
         self.tool_call_started_at.clear();
     }
 
@@ -518,7 +520,11 @@ impl ConversationManager {
             match latest {
                 Some(PulseEntry::ToolResult {
                     output, is_error, ..
-                }) => (truncate_for_history(output, limit), *is_error),
+                }) => {
+                    let read = (!is_error).then(|| self.text_of_read(id)).flatten();
+                    let text = read.unwrap_or_else(|| truncate_for_history(output, limit));
+                    (text, *is_error)
+                }
                 Some(PulseEntry::ToolCall {
                     status: ToolStatus::Pending | ToolStatus::WaitingApproval,
                     ..
@@ -638,10 +644,8 @@ impl ConversationManager {
         self.undo_stack.len()
     }
 
-    /// Called when results leave the prompt. The model may read them again: that is no repeat,
-    /// and it gets the content, not "no changes since the last read".
+    /// Called when results leave the prompt. The model may read them again: that is no repeat.
     pub(super) fn results_left_the_prompt(&mut self) {
-        self.read_file_history_cache = ReadFileRollupCache::default();
         self.progress_start = self
             .task_doc
             .as_ref()
@@ -692,7 +696,9 @@ impl ConversationManager {
                 false => 0,
             };
             !calls(from, position).any(|(earlier, old_id, old_name, old_input)| {
-                old_name == name && old_input == input && result_after(earlier, old_id) == result
+                old_name == name
+                    && old_input == input
+                    && same_result(name, result_after(earlier, old_id), result)
             })
         })
     }
@@ -730,6 +736,18 @@ impl ConversationManager {
             cleanup_path,
             previous_content: previous,
         })
+    }
+}
+
+type ToolOutput<'a> = Option<(&'a String, &'a bool)>;
+
+/// The next cursor of a read has the name of its own call.
+fn same_result(tool: &str, old: ToolOutput<'_>, new: ToolOutput<'_>) -> bool {
+    match (old, new) {
+        (Some((old, false)), Some((new, false))) if tool == "read_file" => {
+            without_cursor(old) == without_cursor(new)
+        }
+        _ => old == new,
     }
 }
 

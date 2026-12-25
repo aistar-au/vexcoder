@@ -1,34 +1,19 @@
-use super::super::history::truncate_for_history;
-use super::super::send_message::emit_tool_error;
+use super::super::excerpt::Excerpt;
+use super::super::results::RoundResults;
+use crate::types::Content;
 
+/// The words in front of a result take their room from it, and the loss is told once.
 #[test]
-fn test_emit_tool_error_text_protocol_clips_rendered_payload_once() {
-    let clarification = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    let limit = 32;
-    let mut tool_result_blocks = Vec::new();
-    let mut text_protocol_tool_results = Vec::new();
-
-    emit_tool_error(
-        "read_file",
-        clarification,
-        "toolu_error_01".to_string(),
-        false,
-        limit,
-        &mut tool_result_blocks,
-        &mut text_protocol_tool_results,
-    );
-
-    let expected = truncate_for_history(&format!("tool_error read_file:\n{clarification}"), limit);
-    let double_clipped = truncate_for_history(
-        &format!(
-            "tool_error read_file:\n{}",
-            truncate_for_history(clarification, limit)
-        ),
-        limit,
-    );
-
-    assert!(tool_result_blocks.is_empty());
-    assert_eq!(text_protocol_tool_results, vec![expected.clone()]);
-    // A second cut loses no more, and its mark still tells the whole loss.
-    assert_eq!(expected, double_clipped);
+fn a_refusal_in_the_text_protocol_is_cut_once_with_its_prefix() {
+    let reason = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let prefix = "tool_error read_file:\n";
+    let mut round = RoundResults::new(false, 70);
+    round.refuse("toolu_error_01".into(), "read_file", reason);
+    let Content::Text(text) = round.message().content else {
+        panic!("a text");
+    };
+    let room = 70 - prefix.len();
+    let cut = Excerpt::of(reason, room).shown(room);
+    assert_eq!(text, format!("{prefix}{cut}"));
+    assert!(text.chars().count() <= 70 && text.contains(" chars omitted]..."));
 }

@@ -1,6 +1,8 @@
 use super::super::stream_block::ToolStatus;
 use super::{ConversationManager, PulseToolPolicy, UndoCheckpoint, tools::*};
 use crate::runtime::UiUpdate;
+use crate::tool_evidence::Evidence;
+use crate::tools::FilePage;
 use crate::types::ContentBlock;
 use anyhow::{Result, anyhow};
 use futures::future::join_all;
@@ -11,6 +13,44 @@ pub(super) struct CompletedToolCall {
     pub(super) name: String,
     pub(super) input: serde_json::Value,
     pub(super) result: Result<String>,
+    pub(super) evidence: Option<Box<Evidence>>,
+    pub(super) page: Option<Box<FilePage>>,
+}
+
+/// What a call returned beside its text.
+#[derive(Debug, Default)]
+pub(super) struct Produced {
+    pub(super) evidence: Option<Box<Evidence>>,
+    pub(super) page: Option<Box<FilePage>>,
+}
+
+impl CompletedToolCall {
+    pub(super) fn new(
+        id: &str,
+        name: &str,
+        input: &serde_json::Value,
+        result: Result<String>,
+        produced: Produced,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            input: input.clone(),
+            result,
+            evidence: produced.evidence,
+            page: produced.page,
+        }
+    }
+
+    /// The file that it read and the first line.
+    pub(super) fn place_of_read(&self) -> Option<(String, Option<u64>)> {
+        if self.name != "read_file" || self.result.is_err() {
+            return None;
+        }
+        let path = self.page.as_ref().map(|page| page.path.as_str());
+        let path = path.or_else(|| self.input["path"].as_str())?;
+        Some((path.into(), self.input["offset"].as_u64()))
+    }
 }
 
 impl ConversationManager {
@@ -54,26 +94,19 @@ impl ConversationManager {
                     return None;
                 };
                 Some(async move {
-                    CompletedToolCall {
-                        id: id.clone(),
-                        name: name.clone(),
-                        input: input.clone(),
-                        result: if let Some(message) =
-                            missing_read_only_location_prompt(name, input)
-                                .or_else(|| missing_mutating_location_prompt(name, input))
-                        {
-                            Err(anyhow!(message))
-                        } else {
+                    let mut produced = Produced::default();
+                    let missing = missing_read_only_location_prompt(name, input)
+                        .or_else(|| missing_mutating_location_prompt(name, input));
+                    let result = match missing {
+                        Some(message) => Err(anyhow!(message)),
+                        None => {
+                            let out = &mut produced;
                             manager
-                                .execute_tool_with_timeout_with_updates(
-                                    name,
-                                    input,
-                                    tool_timeout,
-                                    stream_delta_tx,
-                                )
+                                .execute(out, name, input, tool_timeout, stream_delta_tx)
                                 .await
-                        },
-                    }
+                        }
+                    };
+                    CompletedToolCall::new(id, name, input, result, produced)
                 })
             })
             .collect::<Vec<_>>();

@@ -6,10 +6,16 @@ use super::{
 };
 use crate::api::client::{ToolKind, tool_kind};
 use crate::runtime::task_document::PulseEntry;
+use crate::tools::cursor::{Cursor, is_id};
 use anyhow::{Result, anyhow, ensure};
 use serde_json::Value;
 
-fn original(name: &str) -> bool {
+/// The result of this tool is one page of a saved result.
+pub(super) fn is_page(name: &str) -> bool {
+    name == "git_output"
+}
+
+pub(super) fn original(name: &str) -> bool {
     name != "git_output"
         && matches!(
             tool_kind(name),
@@ -59,7 +65,7 @@ pub(super) fn shrink(text: &str, budget: usize) -> String {
         let (id, offsets) = range.split_once(':')?;
         let (a, b) = offsets.split_once('/')?;
         let (start, total) = (a.parse::<usize>().ok()?, b.parse::<usize>().ok()?);
-        if !valid(id)
+        if !is_id(id)
             || total > 999_999_999
             || start.checked_add(body.len())? > total
             || budget <= HEADER + prefix.len()
@@ -73,50 +79,34 @@ pub(super) fn shrink(text: &str, budget: usize) -> String {
     };
     parse().unwrap_or_else(|| truncate_for_history(text, budget))
 }
-fn valid(id: &str) -> bool {
-    id.strip_prefix("tx_")
-        .is_some_and(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
-}
 impl ConversationManager {
-    pub(super) fn history_for_call(
-        &mut self,
+    /// `None` when the whole result is short.
+    pub(super) fn first_git_page(
+        &self,
         id: &str,
         name: &str,
         input: &Value,
-        result: &Result<String>,
-        structured: bool,
-        limit: usize,
-    ) -> String {
-        if let Ok(text) = result {
-            if name == "git_output" {
-                return text.clone();
-            }
-            if original(name) && valid(id) {
-                let budget = limit.saturating_sub(PREFIX);
-                if text.len() > 300 || text.chars().count() > budget {
-                    return page(id, 0, text.len(), text, budget);
-                }
-                // Avoid a long request preview displacing the result.
-                let shown = self.format_tool_result_for_history(name, input, result, structured);
-                if shown.chars().count() > budget.min(260) {
-                    return page(id, 0, text.len(), text, budget);
-                }
-                return shown;
-            }
+        text: &str,
+        room: usize,
+    ) -> Option<String> {
+        if !is_id(id) {
+            return None;
         }
-        let shown = self.format_tool_result_for_history(name, input, result, structured);
-        match result {
-            Ok(output) if name == "read_file" => self.page_of_read(id, input, output, shown, limit),
-            _ => truncate_for_history(&shown, limit),
-        }
+        let budget = room.saturating_sub(PREFIX);
+        // A long request preview must not displace the result.
+        let shown = |text: &str| {
+            self.format_tool_result_for_history(name, input, &Ok(text.into()), true)
+                .chars()
+                .count()
+        };
+        let long = text.len() > 300 || text.chars().count() > budget;
+        (long || shown(text) > budget.min(260)).then(|| page(id, 0, text.len(), text, budget))
     }
     pub(super) fn saved_git_output(&self, input: &Value) -> Result<String> {
-        let (id, offset) = input["cursor"]
-            .as_str()
-            .and_then(|v| v.split_once(':'))
-            .ok_or_else(|| anyhow!("Missing Git cursor"))?;
-        ensure!(valid(id), "Invalid Git cursor");
-        let offset = offset.parse::<usize>()?;
+        let text = input["cursor"].as_str();
+        let text = text.ok_or_else(|| anyhow!("Missing Git cursor"))?;
+        let cursor = Cursor::parse(text).ok_or_else(|| anyhow!("Invalid Git cursor"))?;
+        let (id, offset) = (cursor.id.as_str(), cursor.at);
         let task = self.task_doc().ok_or_else(|| anyhow!("No active task"))?;
         let mut turns = task
             .active_pulse

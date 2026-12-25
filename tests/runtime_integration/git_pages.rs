@@ -5,7 +5,16 @@ use super::*;
 /// result nor its length.
 pub fn next_page(body: &serde_json::Value) -> Option<Step> {
     let (_, text) = told(body).pop()?;
-    let first = text.lines().next()?.strip_prefix("Git page ")?;
+    let first = text.lines().next()?;
+    if let Some((_, next)) = first.split_once(", next ") {
+        let (kind, value) = next.strip_suffix(')')?.split_once(' ')?;
+        let args = match kind {
+            "cursor" => json!({ "cursor": value }),
+            _ => json!({ "path": "a.rs", "offset": value.parse::<u64>().ok()? }),
+        };
+        return Some(calls(vec![("page", "read_file", args.to_string())]));
+    }
+    let first = first.strip_prefix("Git page ")?;
     let (_, cursor) = first.split_once("git_output with cursor ")?;
     let args = json!({ "cursor": cursor });
     Some(calls(vec![("page", "git_output", args.to_string())]))

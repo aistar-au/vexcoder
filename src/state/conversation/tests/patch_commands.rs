@@ -15,7 +15,7 @@ fn git_says_that_there_is_nothing_to_show() {
     let files = ToolOperator::new(dir.path().to_path_buf());
     let ask = |tool, input: Value| {
         let config = SearchConfig::default();
-        call_tool_routing_with_config(&files, tool, &input, &config, 20_000).unwrap()
+        call_tool_routing_with_config(&files, tool, &input, &config).unwrap()
     };
     assert_eq!(ask("git_status", json!({"short": true})), "No changes.");
     assert!(ask("git_diff", json!({})).starts_with("No changes."));

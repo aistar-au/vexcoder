@@ -1,6 +1,4 @@
-use super::config::{
-    read_file_max_lines, write_file_diff_preferred_above_lines, write_file_max_lines,
-};
+use super::config::{write_file_diff_preferred_above_lines, write_file_max_lines};
 use super::index::search_index;
 use super::*;
 use crate::config::SearchConfig;
@@ -15,40 +13,19 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 #[cfg(test)]
-pub(crate) fn call_tool_blocking_with_operator(
-    tool_operator: &ToolOperator,
+pub(crate) fn mocked_read(
+    responses: Option<Arc<Mutex<HashMap<String, String>>>>,
     name: &str,
     input: &serde_json::Value,
-    search_config: &SearchConfig,
-    max_read_chars: usize,
-    mock_tool_operator_responses: Option<Arc<Mutex<HashMap<String, String>>>>,
-) -> Result<String> {
-    if let Some(responses_arc) = mock_tool_operator_responses {
-        let responses = responses_arc.lock().unwrap();
-        if name == "read_file" {
-            let path = required_tool_string(input, name, "path")?;
-            if let Some(content) = responses.get(path) {
-                return Ok(content.clone());
-            }
-            return Err(anyhow::anyhow!(
-                "Mock tool 'read_file' not configured for path: {}",
-                path
-            ));
-        }
-    }
-
-    call_tool_routing_with_config(tool_operator, name, input, search_config, max_read_chars)
-}
-
-#[cfg(not(test))]
-pub(crate) fn call_tool_blocking_with_operator(
-    tool_operator: &ToolOperator,
-    name: &str,
-    input: &serde_json::Value,
-    search_config: &SearchConfig,
-    max_read_chars: usize,
-) -> Result<String> {
-    call_tool_routing_with_config(tool_operator, name, input, search_config, max_read_chars)
+) -> Option<Result<String>> {
+    let responses = responses.filter(|_| name == "read_file")?;
+    let path = input["path"].as_str().unwrap_or_default();
+    let content = responses.lock().unwrap().get(path).cloned();
+    Some(
+        content.ok_or_else(|| {
+            anyhow::anyhow!("Mock tool 'read_file' not configured for path: {path}")
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -57,22 +34,14 @@ pub(crate) fn call_tool_routing(
     name: &str,
     input: &serde_json::Value,
 ) -> Result<String> {
-    call_tool_routing_with_config(
-        tool_operator,
-        name,
-        input,
-        &SearchConfig::default(),
-        usize::MAX,
-    )
+    call_tool_routing_with_config(tool_operator, name, input, &SearchConfig::default())
 }
 
-/// `max_read_chars`: what the history takes of one read. A longer part would lose its middle.
 pub(crate) fn call_tool_routing_with_config(
     tool_operator: &ToolOperator,
     name: &str,
     input: &serde_json::Value,
     search_config: &SearchConfig,
-    max_read_chars: usize,
 ) -> Result<String> {
     let get_bool =
         |key: &str, default: bool| input.get(key).and_then(|v| v.as_bool()).unwrap_or(default);
@@ -87,21 +56,7 @@ pub(crate) fn call_tool_routing_with_config(
     let get_usize = |key: &str, default: usize| number(key).unwrap_or(default);
 
     match name {
-        "read_file" => {
-            let path = required_tool_string(input, name, "path")?;
-            let offset = number("offset");
-            let limit = number("limit");
-
-            let limit = limit.or(Some(read_file_max_lines()));
-            let part = tool_operator.read_file_range(path, offset, limit, max_read_chars)?;
-            if let Some((first, last)) = part.lines
-                && let Ok(Some(resolved)) = tool_operator.existing_path(path)
-            {
-                let mut reads = tool_operator.reads();
-                reads.record(resolved, first, last, part.version);
-            }
-            Ok(part.text)
-        }
+        "read_file" => bail!("read_file needs a conversation, which keeps what was read"),
         "write_file" => {
             let path = required_tool_string(input, name, "path")?;
             let content = required_text(input, name, "content")?;
@@ -335,7 +290,7 @@ pub(crate) fn missing_read_only_location_prompt(
 
     match name {
         "read_file" => {
-            if missing("path") {
+            if missing("path") && missing("cursor") {
                 Some("I need an explicit file path before reading a file. If the user referenced a file with `@` or a `[file: ...]` block, extract that exact path and reuse the embedded content when it is sufficient; otherwise call `read_file` or `search_files` with that concrete path for targeted inspection. Do not invent a substitute filename or retry without a non-empty `path`. No file changes were made.".to_string())
             } else {
                 None
@@ -355,14 +310,7 @@ mod required_text_tests {
         let file = dir.path().join("f");
         std::fs::write(&file, "keep me and this").unwrap();
         let operator = ToolOperator::new(dir.path().to_path_buf());
-        let result = call_tool_blocking_with_operator(
-            &operator,
-            tool,
-            &input,
-            &SearchConfig::default(),
-            usize::MAX,
-            None,
-        );
+        let result = call_tool_routing(&operator, tool, &input);
         let text = match &result {
             Ok(text) => text.clone(),
             Err(error) => error.to_string(),

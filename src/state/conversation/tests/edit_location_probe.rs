@@ -1,5 +1,4 @@
-use super::*;
-use crate::config::SearchConfig;
+use super::reading::*;
 use crate::tools::{pulse_ledger::LocatedRead, source::Version};
 use std::fs;
 
@@ -21,17 +20,26 @@ fn anchor_fixture() -> String {
     buf
 }
 
-fn seed_workspace(contents: &str) -> (TempDir, std::path::PathBuf) {
-    let workspace = TempDir::new().expect("tempdir");
-    let path = workspace.path().join("module.rs");
-    fs::write(&path, contents).expect("seed fixture");
-    (workspace, path)
+/// The parts of the file, as it is now, that the model has read.
+fn reads(reader: &Reader) -> Vec<LocatedRead> {
+    let files = &reader.manager.tool_operator;
+    let path = files.existing_path(&reader.path).unwrap().unwrap();
+    let now = Version::of(&path, &|| Ok(())).unwrap();
+    files.reads().reads(&path, &now)
 }
 
-/// The parts of the file, as it is now, that the model has read.
-fn reads(operator: &ToolOperator, path: &std::path::Path) -> Vec<LocatedRead> {
-    let now = Version::of(path, &|| Ok(())).unwrap();
-    operator.reads().reads(path, &now)
+/// The model has read the second of three equal blocks.
+fn read_second_block() -> (Reader, std::path::PathBuf) {
+    let fixture = anchor_fixture();
+    let mut reader = Reader::new("module.rs", &fixture);
+    let offset = second_block_offset(&fixture);
+    let id = reader.read(offset, 3);
+    reader.answered();
+    assert!(payload(&reader.seen(&id)).starts_with("fn second"));
+    let read = reads(&reader).pop().expect("the read is known");
+    assert_eq!(read.lines, (offset, offset + 2));
+    let path = reader.dir.path().join("module.rs");
+    (reader, path)
 }
 
 fn second_block_offset(fixture: &str) -> usize {
@@ -44,123 +52,47 @@ fn second_block_offset(fixture: &str) -> usize {
 
 #[test]
 fn probe_a_anchored_match_resolves_ambiguous_edit() {
-    let fixture = anchor_fixture();
-    let (workspace, file_path) = seed_workspace(&fixture);
-    let operator = ToolOperator::new(workspace.path().to_path_buf());
-    let search_config = SearchConfig::default();
-
-    let offset = second_block_offset(&fixture);
-    let read_output = call_tool_routing_with_config(
-        &operator,
-        "read_file",
-        &json!({"path": "module.rs", "offset": offset, "limit": 3}),
-        &search_config,
-        usize::MAX,
-    )
-    .expect("read_file should succeed");
-    assert!(read_output.contains("fn second"));
-
-    let recorded = reads(&operator, &file_path)
-        .pop()
-        .expect("ledger must record the read");
-    assert_eq!(recorded.start_line, offset);
-
-    operator
-        .edit_file("module.rs", "    let value = 1;", "    let value = 99;")
-        .expect("anchored edit should resolve uniquely inside the read window");
-
-    let edited = fs::read_to_string(&file_path).expect("read edited file");
-    assert!(
-        edited.contains("fn second() {\n    let value = 99;\n}"),
-        "the edit must land on the in-window occurrence"
-    );
-    assert!(
-        edited.contains("fn first() {\n    let value = 1;\n}"),
-        "first occurrence (out of window) must be untouched"
-    );
-    assert!(
-        edited.contains("fn third() {\n    let value = 1;\n}"),
-        "third occurrence (out of window) must be untouched"
-    );
+    let (reader, _) = read_second_block();
+    let edit = |old, new| {
+        let files = &reader.manager.tool_operator;
+        files.edit_file("module.rs", old, new)
+    };
+    edit("    let value = 1;", "    let value = 99;").unwrap();
+    let edited = reader.text();
+    assert!(edited.contains("fn second() {\n    let value = 99;\n}"));
+    for other in ["first", "third"] {
+        let block = format!("fn {other}() {{\n    let value = 1;\n}}");
+        assert!(edited.contains(&block), "{other} was not read");
+    }
 }
 
 #[test]
 fn probe_b_ledger_invalidates_after_external_mutation() {
     use filetime::{FileTime, set_file_mtime};
 
-    let fixture = anchor_fixture();
-    let (workspace, file_path) = seed_workspace(&fixture);
-    set_file_mtime(&file_path, FileTime::from_unix_time(1, 0)).expect("set initial mtime");
-    let operator = ToolOperator::new(workspace.path().to_path_buf());
-    let search_config = SearchConfig::default();
-
-    let offset = second_block_offset(&fixture);
-    call_tool_routing_with_config(
-        &operator,
-        "read_file",
-        &json!({"path": "module.rs", "offset": offset, "limit": 3}),
-        &search_config,
-        usize::MAX,
-    )
-    .expect("read_file should succeed");
-    assert!(reads(&operator, &file_path).pop().is_some());
-
-    let mutated = format!("// drift inserted before original content\n{fixture}");
-    fs::write(&file_path, mutated).expect("rewrite fixture");
-    set_file_mtime(&file_path, FileTime::from_unix_time(2, 0)).expect("bump mtime");
-
-    assert!(
-        reads(&operator, &file_path).pop().is_none(),
-        "external mutation must invalidate the ledger entry by fingerprint"
+    let (reader, path) = read_second_block();
+    let changed = format!(
+        "// drift inserted before original content\n{}",
+        reader.text()
     );
-
-    let error = operator
-        .edit_file("module.rs", "    let value = 1;", "    let value = 99;")
-        .expect_err(
-            "ambiguous edit must fall back to the uniqueness rule once the anchor is stale",
-        );
-    let message = format!("{error:#}");
-    assert!(
-        message.contains("appears") && message.contains("must be unique"),
-        "fallback path must surface the existing uniqueness error, got: {message}"
-    );
+    fs::write(&path, changed).unwrap();
+    set_file_mtime(&path, FileTime::from_unix_time(2, 0)).unwrap();
+    assert!(reads(&reader).is_empty());
+    reader.refuses("    let value = 1;");
 }
 
 #[test]
 fn probe_c_ledger_clears_between_pulses() {
-    let fixture = anchor_fixture();
-    let (workspace, file_path) = seed_workspace(&fixture);
-    let mut operator = ToolOperator::new(workspace.path().to_path_buf());
-    let search_config = SearchConfig::default();
-
-    let offset = second_block_offset(&fixture);
-    call_tool_routing_with_config(
-        &operator,
-        "read_file",
-        &json!({"path": "module.rs", "offset": offset, "limit": 3}),
-        &search_config,
-        usize::MAX,
-    )
-    .expect("read_file should succeed");
-    assert!(reads(&operator, &file_path).pop().is_some());
-
-    operator.forget_reads();
-
-    assert!(
-        reads(&operator, &file_path).pop().is_none(),
-        "clearing the ledger between pulses must remove every entry"
-    );
-
-    let error = operator
-        .edit_file("module.rs", "    let value = 1;", "    let value = 99;")
-        .expect_err(
-            "with no ledger entry the ambiguous edit must fall back to the uniqueness rule",
-        );
-    let message = format!("{error:#}");
-    assert!(
-        message.contains("appears") && message.contains("must be unique"),
-        "fallback path must surface the existing uniqueness error, got: {message}"
-    );
+    let (mut reader, _) = read_second_block();
+    reader.manager.tool_operator.begin_pulse();
+    let read = reads(&reader)
+        .pop()
+        .expect("the lines are still in the prompt");
+    assert_eq!(read.shown, None, "and they are no reason for an edit");
+    reader.refuses("    let value = 1;");
+    reader.manager.clear_messages();
+    assert!(reads(&reader).is_empty());
+    reader.refuses("    let value = 1;");
 }
 
 /// The same length and the same time, but another text: the read says nothing about it.
@@ -169,14 +101,12 @@ fn unchanged_size_and_mtime_do_not_prove_version() {
     use filetime::{FileTime, set_file_mtime};
 
     let time = FileTime::from_unix_time(1, 0);
-    let (workspace, path) = seed_workspace("same\nmark_a\nsame\n");
+    let mut reader = Reader::new("module.rs", "same\nmark_a\nsame\n");
+    let path = reader.dir.path().join("module.rs");
     set_file_mtime(&path, time).unwrap();
-    let operator = ToolOperator::new(workspace.path().to_path_buf());
-    let read = json!({"path": "module.rs", "offset": 1, "limit": 1});
-    let config = SearchConfig::default();
-    call_tool_routing_with_config(&operator, "read_file", &read, &config, usize::MAX).unwrap();
+    reader.read(1, 1);
+    reader.answered();
     fs::write(&path, "same\nmark_b\nsame\n").unwrap();
     set_file_mtime(&path, time).unwrap();
-    assert!(operator.edit_file("module.rs", "same", "new").is_err());
-    assert_eq!(fs::read_to_string(&path).unwrap(), "same\nmark_b\nsame\n");
+    reader.refuses("same");
 }

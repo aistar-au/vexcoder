@@ -85,13 +85,14 @@ fn good(scene: &str) -> Vec<Step> {
         "reread" => {
             let day = |name: &str| read(&format!("logs/{name}.log"));
             // The script counts four bytes as a token, and the real model needs more for numbers.
-            // So the three logs do not fill the window here, and these parts do.
+            // So the three logs do not fill the window here, and these parts do. A read of lines
+            // that are still in the prompt would bring none of them again.
             let part = |n: usize| {
-                let input = json!({"path": "logs/tue.log", "offset": n, "limit": 30 - n});
-                one("read_file", input)
+                let show = format!("print(open('logs/tue.log').read()[{n}:])");
+                python(&["-c", &show])
             };
             let mut steps = vec![day("mon"), day("tue"), day("wed")];
-            steps.extend((2..10).map(part));
+            steps.extend((2..14).map(part));
             steps.push(day("mon"));
             steps.push(Step::Text("pump-4 in mon.log and pump-2 in wed.log."));
             steps
@@ -100,7 +101,7 @@ fn good(scene: &str) -> Vec<Step> {
             search("VEX_MAX_TOOL_ROUNDS"),
             one(
                 "read_file",
-                json!({"path": "src/state/conversation/history.rs", "offset": 256, "limit": 30}),
+                json!({"path": "src/state/conversation/history.rs", "offset": 201, "limit": 30}),
             ),
             search("resolve_max_tool_rounds"),
             Step::Text(
@@ -227,7 +228,7 @@ async fn a_failing_test_with_two_causes() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_that_left_the_prompt() {
-    accepted_only_when_whole("reread", 11, "NotExercised").await;
+    accepted_only_when_whole("reread", 15, "NotExercised").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

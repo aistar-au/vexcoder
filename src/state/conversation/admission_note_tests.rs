@@ -60,14 +60,7 @@ fn plan_08_note_names_the_reads_of_this_pulse_whose_results_are_gone() {
     messages.extend(round(2, "write_file", "written", false));
     messages.extend(round(3, "read_file", "newest", false));
     let mut manager = manager(8_192, messages);
-    let read = |manager: &mut ConversationManager| {
-        let input = serde_json::json!({ "path": "src/1.rs" });
-        manager.format_tool_result_for_history("read_file", &input, &Ok("content".into()), true)
-    };
-    assert!(read(&mut manager).contains("content") && read(&mut manager).contains("No changes"));
     manager.admit_request(0, 0).unwrap();
-    // The content left the prompt, so the next read has to bring it back.
-    assert!(read(&mut manager).contains("Content for model context:"));
     let Content::Text(text) = &manager.api_messages[0].content else {
         panic!("text");
     };

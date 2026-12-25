@@ -8,7 +8,6 @@ mod search;
 mod search_words;
 
 use super::pulse_ledger::PulseLedger;
-use super::source::Version;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -21,15 +20,6 @@ pub struct ToolOperator {
     canonical_working_dir: PathBuf,
     /// Shared with the copies that run a call. Another conversation has its own.
     reads: Arc<Mutex<PulseLedger>>,
-}
-
-/// A part of a file, with the numbers of its lines in front of them.
-pub struct FilePart {
-    pub text: String,
-    /// The first and the last line shown, from 1. `None` when the offset is past the end.
-    pub lines: Option<(usize, usize)>,
-    /// What the whole file was when the part was taken.
-    pub(crate) version: Version,
 }
 
 pub struct PendingPatch {

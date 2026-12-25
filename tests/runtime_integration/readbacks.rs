@@ -39,7 +39,7 @@ fn line(number: usize) -> String {
 async fn the_next_request_says_what_a_result_says() {
     let report: String = (1..=LINES).map(|number| line(number) + "\n").collect();
     let command = |arguments: &[&str]| json!({"command": "git", "args": arguments});
-    let next = 30;
+    let next = 38;
     let work: Vec<Call> = vec![
         (
             "p1",
@@ -111,11 +111,10 @@ async fn the_next_request_says_what_a_result_says() {
             "diff",
             diff,
         );
-        let part = format!(
-            "(showing lines 1-{} of {LINES}, next offset {next})",
-            next - 1
-        );
-        let right = first.contains(&part) && shown(first).into_iter().eq(1..next);
+        let part = format!("(report.txt: lines 1-{} of {LINES}, ", next - 1);
+        let on = format!(", next offset {next})\n");
+        let right =
+            first.starts_with(&part) && first.contains(&on) && shown(first).into_iter().eq(1..next);
         check(right, "first part", first);
         check(
             shown(second).into_iter().eq(next..=LINES),

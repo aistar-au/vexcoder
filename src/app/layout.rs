@@ -439,7 +439,7 @@ mod tests {
     fn scope_detail_prefers_builtin_tool_description() {
         assert_eq!(
             tool_scope_detail("read_file"),
-            "Read file content from an explicit non-empty path. A long file comes in parts, each with its line range, the length of the file and the next offset. For repository overviews, use list_files or codebase_search first."
+            "Read a file by its path, or read on with a cursor alone. The first line of a result tells the lines, the length of the file and how to read on: a next offset or, inside a long line, a next cursor. All after it is the exact text. For repository overviews, use list_files or codebase_search first."
         );
     }
 

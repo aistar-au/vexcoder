@@ -1,4 +1,5 @@
 //! The one check of a call's arguments. It runs before the user is asked for permission.
+use crate::tools::cursor::Cursor;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -165,6 +166,9 @@ fn write_whole_numbers(input: &mut Value) {
 /// Values of the right type that no tool can use. The schema does not name these rules: each
 /// would be in every prompt, and a model server may not know the pattern.
 fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String> {
+    if tool == "read_file" {
+        one_place(input)?;
+    }
     let required = |name: &str| {
         let mut names = schema["required"].as_array().into_iter().flatten();
         names.any(|entry| entry == name)
@@ -202,6 +206,26 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
         }
     }
     Ok(())
+}
+
+/// A part of a file is named by its path and lines or by a cursor. The schema has all four fields
+/// side by side, because not every model server knows alternatives.
+fn one_place(input: &Value) -> Result<(), String> {
+    let Some(cursor) = input["cursor"].as_str() else {
+        return match input["path"].as_str().map(str::trim) {
+            Some("") => Err("\"path\" is empty".into()),
+            Some(_) => Ok(()),
+            None => Err("it needs \"path\", or \"cursor\" to read on inside a line".into()),
+        };
+    };
+    if Cursor::parse(cursor).is_none() {
+        return Err("cursor_malformed: \"cursor\" is not one that a result ended with".into());
+    }
+    let mixed = ["path", "offset", "limit"].map(|name| !input[name].is_null());
+    match mixed.contains(&true) {
+        true => Err("cursor_mixed: \"cursor\" goes alone, without path, offset and limit".into()),
+        false => Ok(()),
+    }
 }
 
 fn first_errors(validator: &jsonschema::Validator, input: &Value) -> Result<(), String> {

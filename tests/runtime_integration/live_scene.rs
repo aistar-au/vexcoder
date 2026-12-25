@@ -11,7 +11,7 @@ pub struct Scene {
     pub files: Start,
     #[serde(default)]
     pub needed: Vec<String>,
-    /// The needed lines as a command prints them. `read_file` puts numbers in front of them.
+    /// The needed lines as a command prints them, for scenes whose lines are given by number.
     pub printed: Option<String>,
     #[serde(default)]
     pub answer: Vec<String>,

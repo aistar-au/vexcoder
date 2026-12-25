@@ -111,7 +111,9 @@ fn schema_domain_regression() {
     std::fs::write(d.path().join("x"), "alpha\nbeta\ngamma\n").unwrap();
     let op = crate::tools::ToolOperator::new(d.path().to_path_buf());
     let args = native("read_file", json!({"path":"x","offset":2.0,"limit":1.0})).unwrap();
-    let text = super::super::routing::call_tool_routing(&op, "read_file", &args).unwrap();
+    let number = |name: &str| args[name].as_u64().map(|n| n as usize);
+    let (offset, limit) = (number("offset"), number("limit"));
+    let text = op.read_file_range("x", offset, limit, 500).unwrap().text();
     assert!(
         text.contains("beta") && !text.contains("alpha") && !text.contains("gamma"),
         "{text}"

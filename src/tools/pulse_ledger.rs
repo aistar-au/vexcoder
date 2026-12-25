@@ -1,114 +1,251 @@
+//! Which bytes of which files the model was given. A worker writes nothing here. The conversation
+//! offers a part when its result goes into the history, and the part counts only when an answer to
+//! a request with it was accepted. When the result leaves the prompt, the part counts no more.
 use super::source::Version;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-/// Lines of a file that the model was given.
+/// A part of a file in one result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Delivery {
+    /// The call that returned it.
+    pub(crate) call: String,
+    pub(crate) path: PathBuf,
+    pub(crate) version: Version,
+    /// What the call returned. The model may have seen all of it at some time.
+    pub(crate) lines: (usize, usize),
+    /// The bytes that are in the prompt.
+    pub(crate) shown: Range<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum State {
+    Offered,
+    /// In this pulse.
+    Accepted(u64),
+    /// Not in the prompt any more. It still makes a text ambiguous.
+    Gone,
+}
+
+#[derive(Debug, Clone)]
+struct Entry {
+    delivery: Delivery,
+    state: State,
+}
+
+/// A part that was read, as an edit needs to know it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LocatedRead {
-    pub(crate) path: PathBuf,
-    pub(crate) start_line: usize,
-    pub(crate) end_line: usize,
-    /// The last line that is still in the prompt whole. The model may have seen the others.
-    pub(crate) shown_until: usize,
-    pub(crate) version: Version,
+    pub(crate) lines: (usize, usize),
+    /// The bytes that this pulse was given and that are still in the prompt.
+    pub(crate) shown: Option<Range<u64>>,
 }
 
 const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 
-/// What one conversation read since its pulse began.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct PulseLedger {
-    entries: Vec<LocatedRead>,
+    pulse: u64,
+    entries: Vec<Entry>,
     /// Files of which an entry had to go. What is left of them no longer tells every line seen.
     incomplete: Vec<PathBuf>,
 }
 
 impl PulseLedger {
-    pub(crate) fn record(
-        &mut self,
-        path: PathBuf,
-        start_line: usize,
-        end_line: usize,
-        version: Version,
-    ) {
-        let read = LocatedRead {
-            path,
-            start_line,
-            end_line,
-            shown_until: end_line,
-            version,
-        };
-        // Other parts of the same text stay. What was read before a change says nothing any more.
-        self.entries.retain(|entry| {
-            entry.path != read.path || (entry.version == read.version && *entry != read)
-        });
-        self.entries.push(read);
+    /// The ledger of the next pulse. What the last one was given may still be in the prompt, but
+    /// it is no reason for an edit.
+    pub(crate) fn next_pulse(&self) -> Self {
+        let mut next = self.clone();
+        next.pulse += 1;
+        next.drop_offered();
+        next.entries.retain(|entry| entry.state != State::Gone);
+        next
+    }
+
+    /// The same call again replaces what it offered before.
+    pub(crate) fn offer(&mut self, delivery: Delivery) {
+        let state = State::Offered;
+        let old = self.entries.iter_mut();
+        let mut old = old.filter(|entry| entry.delivery.call == delivery.call);
+        if let Some(old) = old.next() {
+            *old = Entry { delivery, state };
+            return;
+        }
+        self.entries.push(Entry { delivery, state });
         while self.entries.len() > MAX_PULSE_LEDGER_ENTRIES {
-            let gone = self.entries.remove(0).path;
+            let gone = self.entries.remove(0).delivery.path;
             if !self.incomplete.contains(&gone) {
                 self.incomplete.push(gone);
             }
         }
     }
 
-    /// The result with these lines now ends earlier.
-    pub(crate) fn shorten(&mut self, path: &Path, lines: (usize, usize), shown_until: usize) {
-        let same = |entry: &&mut LocatedRead| {
-            entry.path == path && (entry.start_line, entry.end_line) == lines
-        };
-        for entry in self.entries.iter_mut().filter(same) {
-            entry.shown_until = shown_until;
+    /// An answer to a request with everything that was offered was accepted.
+    pub(crate) fn accept(&mut self) {
+        for entry in &mut self.entries {
+            if entry.state == State::Offered {
+                entry.state = State::Accepted(self.pulse);
+            }
         }
     }
 
-    /// Every part that was read of the file as it is now, the newest last. Nothing when a part is
-    /// missing.
+    /// The request failed. Nobody knows what the model got, so the lines still count as seen.
+    pub(crate) fn drop_offered(&mut self) {
+        for entry in &mut self.entries {
+            if entry.state == State::Offered {
+                entry.state = State::Gone;
+            }
+        }
+    }
+
+    /// The result of this call is not in the prompt any more, or it is another text.
+    pub(crate) fn revoke(&mut self, call: &str) {
+        for entry in &mut self.entries {
+            if entry.delivery.call == call {
+                entry.state = State::Gone;
+            }
+        }
+    }
+
+    /// Another model has not got anything yet. The next accepted answer gives it all back.
+    pub(crate) fn offer_all_again(&mut self) {
+        for entry in &mut self.entries {
+            if entry.state == State::Accepted(self.pulse) {
+                entry.state = State::Offered;
+            }
+        }
+    }
+
+    /// Every part that was read of the file as it is now. Nothing when a part is missing.
     pub(crate) fn reads(&self, path: &Path, now: &Version) -> Vec<LocatedRead> {
         if self.incomplete.iter().any(|gone| gone == path) {
             return Vec::new();
         }
         let reads = self.entries.iter();
-        let reads = reads.filter(|entry| entry.path == path && entry.version == *now);
-        reads.cloned().collect()
+        let reads = reads.filter(|e| e.delivery.path == path && e.delivery.version == *now);
+        let located = |entry: &Entry| {
+            let now = entry.state == State::Accepted(self.pulse);
+            LocatedRead {
+                lines: entry.delivery.lines,
+                shown: now.then(|| entry.delivery.shown.clone()),
+            }
+        };
+        reads.map(located).collect()
+    }
+
+    /// These bytes are in the prompt already, in one piece.
+    pub(crate) fn has(&self, path: &Path, version: &Version, bytes: &Range<u64>) -> bool {
+        self.entries.iter().any(|Entry { delivery, state }| {
+            matches!(state, State::Accepted(_))
+                && delivery.path == path
+                && delivery.shown.start <= bytes.start
+                && bytes.end <= delivery.shown.end
+                && delivery.version == *version
+        })
+    }
+
+    /// The last part of this file that was read came from another text.
+    pub(crate) fn changed(&self, path: &Path, now: &Version) -> bool {
+        let last = self.entries.iter().rfind(|e| e.delivery.path == path);
+        last.is_some_and(|entry| entry.delivery.version != *now)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
 
     fn version(text: &str) -> Version {
-        Version::Bytes(Arc::from(text.as_bytes()))
+        Version::of_bytes(text.as_bytes())
+    }
+
+    fn part(call: &str, path: &str, text: &str, shown: Range<u64>) -> Delivery {
+        Delivery {
+            call: call.into(),
+            path: path.into(),
+            version: version(text),
+            lines: (1, 3),
+            shown,
+        }
     }
 
     #[test]
-    fn a_read_counts_only_for_the_text_that_was_read() {
+    fn a_part_counts_from_the_accepted_answer_until_it_leaves_the_prompt() {
         let mut ledger = PulseLedger::default();
-        let path = PathBuf::from("note.txt");
-        ledger.record(path.clone(), 1, 3, version("alpha\n"));
-        let hit = ledger.reads(&path, &version("alpha\n")).pop().unwrap();
-        assert_eq!((hit.start_line, hit.end_line, hit.shown_until), (1, 3, 3));
-        assert!(ledger.reads(&path, &version("bravo\n")).is_empty());
-        assert!(
-            ledger
-                .reads(Path::new("other"), &version("alpha\n"))
-                .is_empty()
+        let path = Path::new("a");
+        let shown = |ledger: &PulseLedger| {
+            let mut reads = ledger.reads(path, &version("alpha"));
+            assert!(reads.len() <= 1);
+            reads.pop().map(|read| read.shown)
+        };
+        ledger.offer(part("one", "a", "alpha", 0..5));
+        assert_eq!(
+            shown(&ledger),
+            Some(None),
+            "seen, and no reason for an edit"
         );
-        // The first read of another text replaces those of the old one.
-        ledger.record(path.clone(), 5, 5, version("bravo\n"));
-        assert!(ledger.reads(&path, &version("alpha\n")).is_empty());
+        // The prompt had less room.
+        ledger.offer(part("one", "a", "alpha", 0..2));
+        ledger.accept();
+        assert_eq!(shown(&ledger), Some(Some(0..2)));
+        assert!(ledger.has(path, &version("alpha"), &(0..2)));
+        assert!(!ledger.has(path, &version("alpha"), &(0..3)));
+        assert!(!ledger.has(path, &version("bravo"), &(0..2)));
+        assert!(ledger.changed(path, &version("bravo")));
+        assert!(ledger.reads(path, &version("bravo")).is_empty());
+        assert!(ledger.reads(Path::new("b"), &version("alpha")).is_empty());
+
+        ledger.offer_all_again();
+        assert_eq!(shown(&ledger), Some(None));
+        ledger.accept();
+        assert_eq!(shown(&ledger.next_pulse()), Some(None), "another pulse");
+        assert!(ledger.next_pulse().has(path, &version("alpha"), &(0..2)));
+        ledger.revoke("one");
+        ledger.accept();
+        assert_eq!(shown(&ledger), Some(None), "nothing brings it back");
+    }
+
+    #[test]
+    fn a_request_that_failed_gives_no_reason_for_an_edit() {
+        let mut ledger = PulseLedger::default();
+        ledger.offer(part("one", "a", "alpha", 0..5));
+        ledger.drop_offered();
+        ledger.accept();
+        let read = &ledger.reads(Path::new("a"), &version("alpha"))[0];
+        assert_eq!(read.shown, None);
+    }
+
+    /// Two parts with the same lines are two parts.
+    #[test]
+    fn a_shorter_part_of_the_same_lines_changes_no_other_call() {
+        let mut ledger = PulseLedger::default();
+        ledger.offer(part("one", "a", "alpha", 0..5));
+        ledger.offer(part("two", "a", "alpha", 0..5));
+        ledger.offer(part("two", "a", "alpha", 0..1));
+        ledger.accept();
+        ledger.revoke("two");
+        let reads = ledger.reads(Path::new("a"), &version("alpha"));
+        let shown: Vec<_> = reads.into_iter().map(|read| read.shown).collect();
+        assert_eq!(shown, [Some(0..5), None]);
     }
 
     #[test]
     fn test_pulse_ledger_evicts_oldest_when_capped() {
         let mut ledger = PulseLedger::default();
-        let path = |index: usize| PathBuf::from(format!("note-{index}.txt"));
-        for index in 0..MAX_PULSE_LEDGER_ENTRIES + 4 {
-            ledger.record(path(index), 1, 1, version("a"));
+        for index in 0..MAX_PULSE_LEDGER_ENTRIES + 1 {
+            let path = if index < 2 {
+                "twice".into()
+            } else {
+                format!("{index}")
+            };
+            ledger.offer(part(&index.to_string(), &path, "a", 0..1));
         }
-        for index in 0..MAX_PULSE_LEDGER_ENTRIES + 4 {
-            let kept = !ledger.reads(&path(index), &version("a")).is_empty();
-            assert_eq!(kept, index >= 4, "{index}");
+        ledger.accept();
+        // One of the two is gone, so the other does not tell every line that was seen.
+        assert!(ledger.reads(Path::new("twice"), &version("a")).is_empty());
+        for index in 2..MAX_PULSE_LEDGER_ENTRIES + 1 {
+            let path = index.to_string();
+            assert_eq!(ledger.reads(Path::new(&path), &version("a")).len(), 1);
         }
     }
 }
