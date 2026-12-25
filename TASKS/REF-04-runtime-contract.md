@@ -8,9 +8,11 @@ Every source link is pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https:
 - **Source** means read at the pin and not run.
 - **Prototype** means the behavior exists in [prototype.patch](../tests/fixtures/runtime_contract/prototype.patch) and its tests pass.
 
+**Normative scope.** The main-source observations above use `0b43a89f`. [The revised implementation order](REF-03-runtime-implementation.md#current-implementation-order), [P03](REF-03-runtime-implementation.md#p03-schema-correctness) and [protocol conformance](REF-03-runtime-implementation.md#protocol-conformance-matrix) supersede the original precedence and prototype rules. Sections 5, 6 and 15 apply those requirements.
+
 ## 1. Target
 
-Vexcoder is built for local inference on hosts with 16 to 32 GB of memory. The model takes most of that memory, so context tokens, file excerpts and the process itself are all budgeted. Clients see one API. Both wire protocols, chat-compat and messages-v1, are translated at the ingress and never reach a client. The API sends `RuntimeEnvelope` JSON over SSE, headless output writes JSON lines, and the TUI reads the same events in process.
+Target local inference on hosts with 16 to 32 GB of memory. Budget prompt tokens, file excerpts and process memory. Messages v1 and Chat Completions are the primary model APIs. [P03](REF-03-runtime-implementation.md#p03-tool-call-schemas) also covers tagged JSON, XML-style parameters, functions with JSON bodies and mixed rounds. Runtime v1, MCP and observer protocols have separate wire contracts. Every result passes through the same validated `RuntimeEnvelope` stream before projection. The server table lists supported model APIs per discovery profile.
 
 | Server | Status here | Window comes from | Prompt over the window | Protocols |
 | --- | --- | --- | --- | --- |
@@ -19,7 +21,7 @@ Vexcoder is built for local inference on hosts with 16 to 32 GB of memory. The m
 | **mlx-lm** (`GET /health`, `GET /v1/models`) | Designed, build deferred (P21) | Not reported | No check. The cache grows with the prompt | Chat-compat |
 | **Loaded-instances server** (`GET /api/v1/models`) | Designed, build deferred (P21) | `loaded_instances[].config.context_length` | Policy of the server. Not verified | Both |
 
-Internet inference is out of scope, design included. Existing code for non-local endpoints keeps its present behavior and gets no new limits. Two ingress rules in section 5 reach it as well, because the code is shared: reasoning is dropped, and calls written as text are read by one parser.
+Existing remote endpoints retain their existing budgets. Apply the shared reasoning filter, call validator and single parser to every endpoint.
 
 [Section 14](#14-upstream-grounding) records the revisions behind this table. [Section 16](#16-open-issues) maps every open issue to a patch.
 
@@ -51,7 +53,7 @@ Internet inference is out of scope, design included. Existing code for non-local
 | S5 | An edit loop cannot cancel a model turn that is running | **Source** · [drive_edit_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L213-L243) takes no token | P06 |
 | S6 | A failing post-tool hook replaces a successful tool result | **Source** · [execute_with_evidence](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/mod.rs#L81-L180) | P12 |
 | S7 | A cancelled TUI pulse is stored as completed and every restored pulse is completed | **Source** · [commit_completed_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L224-L280) [restore_from_snapshot](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/task_document/task_state_bridge.rs#L69-L122) | P04, P09 |
-| S8 | A final session-task update with an equal timestamp is not sent to a watcher | **Source** · [watch_session_task_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/session.rs#L166-L240) | P10 |
+| S8 | A session-task completion update with an equal timestamp is not sent to a watcher | **Source** · [watch_session_task_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/session.rs#L166-L240) | P10 |
 | S9 | Reading another part of the same file tells the model that the file changed, because the check compares by path only | **Source** · [summarize](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tool_preview.rs#L43-L73) | P08a |
 | S10 | A failed working-set write is printed to stderr and its result is dropped. `/resume` then loads the older file without saying so | **Source** · [write_working_set_sidecar](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L72-L84) [commit_completed_turn](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/pulse.rs#L224-L280) | P09 |
 
@@ -68,7 +70,7 @@ Internet inference is out of scope, design included. Existing code for non-local
 | C1 | A run that hits its tool round limit reports success | It reports `failed` with `max_turns_reached`. `vex exec` exits nonzero | 7 | Module | `plan_04_replay` |
 | C2 | A loop-guard stop reports success | It reports `failed` with code `loop_guard`. The guard message still shows | 7 | No | `plan_04_replay` |
 | C3 | Model reasoning appears as thinking text or inside the answer | It appears nowhere. A reply with reasoning only fails with `empty_answer` | 5 | Yes | `plan_05_visibility` |
-| C4 | Headless `response` holds the text of every round | It holds the final answer. Earlier text stays in the frames | 5 | Module | `plan_07_three_views` |
+| C4 | Headless `response` holds the text of every round | It holds the committed response. Earlier text stays in the frames | 5 | Module | `plan_07_three_views` |
 | C5 | At or below 8,192 tokens the model gets 21 tools | It gets six. All 21 names still work when called | 4 | Yes | `plan_08_budget` |
 | C6 | Tool results in model context are cut in the middle of a line | They end on a whole line and name the next offset | 4 | Yes | `plan_08_budget` |
 | C7 | A request that does not fit is sent anyway | Old results are removed first. If the request still does not fit, it fails with `context_too_small` | 4 | Yes | `plan_08_budget` |
@@ -237,19 +239,17 @@ A local server has few slots, and two tasks that alternate in one slot remove ea
 
 `plan_08_budget` gains these cases: windows 2,047, 2,048, 4,096, 8,192, 16,384 and 131,072; the ten-file run above; a 300 MiB file read at line 5; a refused prompt with corrected numbers; a reported count under half the local count; a nudge round in which every call has an answer; 4,096 tokens of project instructions at each window; a messages-v1 usage record with reused tokens; line 39 of a 40-line result read back after a cut; the same file read again after a cut; 500 lines read in pages; each of the three result errors; a result over 1 MiB; ten rounds written as text; tool output that contains a user message, which must not reach the note. Two existing tests change. `local_summary.rs` has one test with a 1,024 token window, which becomes 2,048 (C9). `local_endpoint_normalizes_tagged_text_tool_calls` reads the request and not the stored history.
 
-## 5. One API from two protocols (P03, P05)
+## 5. Model ingress and runtime egress (P03, P05)
 
 ### 5.1 The ingress boundary
 
-**Locked rule.** Only the ingress reads what a model server sends: native calls, tagged calls, JSON written as text, reasoning and stop reasons. It turns all of it into `RuntimeEnvelope`. Everything after it is a consumer: the TUI, headless output, export, the API and its SSE clients. No consumer branches on a provider format, parses call markup or learns how the model wrote a call. ADR-047 and REF-01 already say this. It is not one of the choices in section 3, and no patch may weaken it.
+**Invariant.** Apply [one parser, one egress and one internal API](REF-03-runtime-implementation.md#single-parser-single-egress-single-internal-api). `StreamParser` owns wire framing and discrimination. `StreamTextNormaliser` handles written calls within it. Provider adapters emit typed inputs. Only the task writer assigns canonical positions through `RuntimeEnvelopeNormalizer`, validates and reduces. Reject malformed v1 input without provider fallback. The writer publishes immutable `Arc<AcceptedFrame>` values.
 
-The ingress is `src/api/` and `src/runtime/json_handoff/protocol_ingress.rs`. Text passes `StreamParser`, `StreamTextNormaliser`, `protocol_ingress` and `RuntimeEnvelopeNormalizer`, once and in this order.
-
-| Path | Format | Rule |
-| --- | --- | --- |
-| Model server to Vexcoder | SSE in chat-compat or messages-v1. A call is native or written in the text | Only the ingress reads it. Each call becomes one `tool_call_started` |
-| Vexcoder to consumers | `RuntimeEnvelope` JSON: SSE on the API, JSON lines headless, in process for the TUI | No sign of the form the model used |
-| Vexcoder back to the model | The next request | Each round goes back in the form the model used: native rounds as structured calls and results, written rounds as text (4.2). A model that only writes text repeats itself when it gets structured rounds |
+| Direction | Required behavior |
+| --- | --- |
+| Model response | Decode SSE or JSON once. Validate native and [written calls](REF-03-runtime-implementation.md#p03-tool-call-schemas) in P03. Reject ambiguous data before authorization. |
+| Model request | One encoder selects the protocol arm from `ModelProtocol`. Encode native calls and results with their original provider IDs. Preserve written rounds as text under section 4.2. Count and transmit identical bytes. |
+| Runtime result | The SSE encoder emits accepted envelope bytes. In-process projections consume those accepted frames or their committed snapshot. Headless JSONL derives pulse and summary records. No consumer examines provider markup or reconstructs a call. |
 
 **Where main breaks it.** The source test finds 18 lines in three files:
 
@@ -259,16 +259,16 @@ The ingress is `src/api/` and `src/runtime/json_handoff/protocol_ingress.rs`. Te
 | `src/state/conversation/send_message.rs` | Compares the stop reasons of both protocols and the prefix of call IDs | Asks `RoundFacts` |
 | `src/state/conversation/tools/formatting.rs` | Builds call markup that no request uses | Deleted, with the empty `scrub_materialized_tool_markup` in `src/app/model_update.rs` |
 
-**What the worker may know. Prototype** · `src/api/stream/round_facts.rs`. The worker passes each signal of a round to `RoundFacts` and gets three answers: `native_call`, `incomplete` and `broken_call`. It uses the first only to choose the form of the return trip, for that round and never for the whole task. A round is native if one of its call IDs lacks the prefix `toolu_tagged_`, which the ingress gives to written calls. ADR-047 spells that prefix `toulu_tagged_`. The code is right, and the new amendment (5.2) corrects the ADR.
+**Round metadata.** Derive `RoundFacts` from the typed ingress state. Retain call origin inside the adapter for request serialization. The worker receives completion and recovery decisions. Remove prefix-based classification, including `toolu_tagged_`, and provider stop-reason comparisons outside ingress. Identifiers carry no authority.
 
-**Guards. Prototype.** They land in P05 with the removals, because both fail on main. `nextest` and `test-all-targets` run them, and `main` already requires both checks. Every later patch keeps them passing.
+**P05 guards.** Register both prototype tests below and `plan_05_single_egress`. Require failure on an injected bypass and success after removal. Run the [P03 call corpus](REF-03-runtime-implementation.md#p03-tool-call-schemas) independently of projection tests.
 
 | Test | What fails it |
 | --- | --- |
 | `plan_00_no_downstream_parser` in `tests/ingress_boundary_tests.rs` | One of 17 provider words or parser types in any file of `src/` outside the ingress, for example `<tool_call`, `finish_reason`, `toolu_tagged_` or `StreamTextNormaliser`. Tests may hold them. `src/config` may name the protocol, because it is a setting |
 | `plan_00_one_call_three_consumers` in `src/server/tests/one_ingress.rs` | Any difference in the 42 cells below. Also any change to call-shaped text in a file or in a quoted answer |
 
-The 42 cells are seven forms of one `read_file` call, in chat-compat and messages-v1, seen by the API, headless output and the screen:
+The 42 assertions cover seven forms of `read_file` on two model APIs and three projections. [Protocol conformance](REF-03-runtime-implementation.md#protocol-conformance-matrix) requires additional fixtures for JSON fallback, XML-style calls, runtime SSE and non-model interfaces.
 
 | Form | What the model server sends |
 | --- | --- |
@@ -281,14 +281,16 @@ The 42 cells are seven forms of one `read_file` call, in chat-compat and message
 | Written and native | The JSON form, then the native call with the same arguments |
 
 - **Control, required for P05.** `run.sh control` plants a second parser in `src/batch_mode.rs` that avoids every word of the first test. The first test passes and the second must fail. A patch that changes either test runs this control again.
-- Consumers get equal text, calls, arguments, outputs and results. The number of frames may differ, because a server can stream arguments in parts. After P04 the second test compares `TaskDocument` values.
+- Compare exact envelope identity and order from one capture. Across separate model fixtures compare typed calls, arguments, outcomes, usage and reduced text. Transport chunk counts may differ.
+
 - A new written form needs a parser rule and one row in `forms()`. Nothing after the ingress changes.
 - A new entry in the list of allowed files needs an amendment to ADR-047.
 
 **Other ingress rules**
 
 - Chat-compat and messages-v1 streams both become [RuntimeSignal](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff.rs#L64-L205) values in [protocol_ingress.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/protocol_ingress.rs#L154-L330). Nothing after the ingress knows which protocol was used. Clients keep `/v1/pulses` and the v1 envelope of ADR-025.
-- **Parity.** `plan_04_protocol_parity` adds reasoning, usage and errors to the 42 cells: sent in both protocols, they give equal frames after times and IDs are removed.
+- **Parity.** `plan_04_protocol_parity` covers reasoning, usage, refusal and error handling on both model APIs. Inject a fixed clock and deterministic IDs. Preserve the original capture.
+
 - **Reasoning. Prototype.** Drop it at the ingress: thinking blocks, `delta.thinking`, `reasoning_content` and `reasoning`. The last name is what mlx-lm sends. No visibility type is needed, which replaces the enum in REF-03 P05. Nothing is lost for the next request: the history stores [text and tool calls only](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L515-L541), so main never sends thinking or its signature back.
 - **Empty answer. Prototype.** If a round had reasoning, no visible text and no tool call, the ingress emits `error` with code `empty_answer`.
 - **Provider errors** end the pulse. The worker ignores the provider's `recoverable` flag and stops reading at the first error.
@@ -298,16 +300,16 @@ The 42 cells are seven forms of one `read_file` call, in chat-compat and message
 
 ### 5.2 Calls written as text
 
-**Prototype** · `src/api/stream/text_normaliser.rs`. Some local models have no native call format, or their server does not recognize it. ADR-047 (amendment of 2026-05-01) turns such text into ordinary calls at the ingress. That stays. Clients see `tool_call_started` and no markup. These rules close R15:
+**P03 requirement.** [The call schema table](REF-03-runtime-implementation.md#p03-tool-call-schemas) governs the supported grammar and negative corpus. Validate model-native calls first, then all written forms in SSE and JSON responses. Apply this policy inside `StreamTextNormaliser`.
 
 | Case | Decision |
 | --- | --- |
-| Forms | `<tool_call>` with a JSON object that has `name` and `arguments`; `<function=name>` with `<parameter=key>` elements or a JSON body; one or more functions inside one `<tool_call>`. No other form |
+| Forms | Tagged JSON with `name` and exactly one of `arguments` or `parameters`. XML-style `<function=name>` with unique `<parameter=key>` elements or one JSON object. Allow multiple complete functions in a closed `<tool_call>` wrapper. |
 | Streaming | Hold text from an opening tag to its closing tag, at most 1 MiB. Also hold an ending that may be the start of a tag. The calls found do not depend on where the stream was split |
 | Quotation | A call in inline code or in a code block stays text. An answer that only quotes a call ends normally |
-| Broken | A call that is never closed or cannot be parsed stays text, unchanged. `arguments` given as a string that is not valid JSON makes the call broken. Today it runs with `{}` |
+| Broken | Truncated tags, duplicate keys, malformed JSON or mixed body forms produce no dispatch. Retain only a safe diagnostic. Never substitute empty arguments. |
 | Round without a call | `RoundFacts::broken_call` decides. The first time in a pulse, store the answer, add `That tool call was incomplete or not valid, so it did not run. Send it again.` and ask again. The second time, end with `Failed`, `tool_call_in_text`, and name the server's chat template in the message |
-| Native call in the same answer | It wins, and written calls are ignored wherever they stand. Hold written calls until the round ends, then decide. On main the flag for this is set only at [one place in the chat-compat path](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/json_handoff/protocol_ingress.rs#L886-L894). So chat-compat ignores only a written call that comes second, messages-v1 ignores none, and the same call runs twice. Set the flag for native calls of both protocols |
+| Native and written calls | Defer written candidates until round closure. Native calls take precedence in either order. Invalid native input blocks execution of the written fallback. Two distinct native IDs retain separate results. |
 | Authority | A written call passes the same policy, approval and limits as a native one. Tool output never passes through this parser, so call-shaped text in a file or an MCP result cannot run |
 | One place | Only the ingress parses (5.1) |
 
@@ -321,7 +323,7 @@ Not in the prototype. A server without a parser for the model's template sends r
 | --- | --- |
 | `<think>` as the first text | Hold everything up to `</think>` and drop it with both tags. It counts as reasoning for `empty_answer` |
 | `<think>` first and never closed | The round had no answer: `empty_answer` |
-| `</think>` without an opening tag, outside a quotation | Complete the current text block and start a new one. Only the text after the tag goes into the history and can become the final answer. Frames already sent stay as earlier text that is not final |
+| `</think>` without an opening tag, outside a quotation | Complete the current text block and start a new one. Only the text after the tag goes into the history and can become the committed response. Frames already sent stay as earlier provisional text |
 | These tags anywhere else, and any other tag | Text |
 
 ### 5.4 Tool results for the model and for clients
@@ -361,12 +363,12 @@ Not in the prototype. A server without a parser for the model's template sends r
 
 | Rule | Decision |
 | --- | --- |
-| Position | `Position { pulse: u32, seq: u64 }`. `seq` starts at 1 in each pulse and has no gaps. Nothing is reserved, because `u64` cannot run out here |
+| Position | `Position { pulse: u32, seq: u64 }`. `seq` starts at 1 in each pulse and has no gaps. Use `checked_add` before mutation. Reserve space for open call and block closures plus error and end. Leave `u64::MAX` unused |
 | Frame ID | `evt:{task}:{pulse}:{seq}`, checked on every accepted frame |
 | Parent | Absent, or an earlier frame of the same pulse. Status, arguments and results point to their `tool_call_started` |
-| Call ID | `tx_{n}_{pulse as 4 hex digits}`. `n` counts for the whole task and is restored from the checkpoint |
+| Call ID | `format!("tx_{n}_{:04x}", pulse & 0xffff)`. Allocate `n` once with checked task-wide increment. Restore it from the checkpoint. Test pulses 65,535 and 65,536 and counter exhaustion |
 | Blocks | Text only. One index sequence per pulse, from 0. Tool calls and results use `tool_call_*` frames and never a block |
-| Final answer | `transcript_block_phase_updated` with phase `final` for text blocks of the last round only. Remove the synthetic index 1,000,000 and padding blocks |
+| Committed response | `transcript_block_phase_updated` with phase `final` for text blocks of the last round only. Remove the synthetic index 1,000,000 and padding blocks |
 | Provider limits | A provider cannot send an approval, a status, a limit, validation or a pulse end. Those return `OrderError::Reserved` and end the pulse with `provider_protocol` |
 
 A call moves `pending` → `waiting_approval` or `executing` or `cancelled`; `waiting_approval` → `executing` or `cancelled`; `executing` → `cancelled`. A result finishes any open call. Anything after that is `OrderError::Call`.
@@ -381,7 +383,7 @@ A wrong or late result never changes the document:
 | After `pulse_end` | `OrderError::Phase`. One warning. A tool that finishes late is recorded in the journal (section 10) and not in the document |
 | Two calls with equal text and different IDs | Two results |
 
-`TaskRun::finish` always writes in this order: complete open blocks, promote the final round, close only unfinished calls using §7.5, write the error or limit frame, write one `pulse_end`. A second `finish` writes nothing, so the first outcome wins.
+`TaskRun::finish` always writes in this order: complete open blocks, promote the response round, close only unfinished calls using §7.5, write the error or limit frame, write one `pulse_end`. A second `finish` writes nothing, so the first outcome wins.
 
 ### 6.1 Frame limits
 
@@ -396,7 +398,7 @@ A frame over 128 KiB is shortened before it gets a position. Input, notices and 
 | `pulse_start` | Owner | Open the pulse, clear `last_error` |
 | `transcript_line` | Owner | Add a notice |
 | `transcript_block_start`, `_delta`, `_complete` | Provider, translated | Add or extend a text entry. The first delta sets `ttft_ms` |
-| `transcript_block_phase_updated` | Owner | Mark the entry final |
+| `transcript_block_phase_updated` | Owner | Mark the entry committed |
 | `tool_call_started` | Provider, translated | Add the call with its arguments |
 | `tool_call_arguments_delta` | Provider, translated | Replace the arguments when a complete value is present |
 | `tool_call_status_updated` | Owner | Set the status |
@@ -419,7 +421,7 @@ P07 builds screen rows from the document with this key, and P19 uses it for the 
 struct RowKey { step: Position, call: Option<String>, revision: u32, row: u32, finalized: bool }
 ```
 
-`step` is the position of the frame that opened the entry. `call` is the tool call ID. `revision` counts the frames applied to the entry. `row` is the line after wrapping. `finalized` turns true with the entry's complete frame and never turns back. Only finalized rows go to the scrollback, once for each `(step, row)`. These are `logical_step_id`, `tool_call_id`, `content_revision`, `visual_row_index` and `finalized` in #453 and #455.
+`step` is the position of the frame that opened the entry. `call` is the tool call ID. `revision` counts the frames applied to the entry. `row` is the line after wrapping. `finalized` turns true with the entry's complete frame and never turns back. Only committed rows go to the scrollback, once for each `(step, row)`. These are `logical_step_id`, `tool_call_id`, `content_revision`, `visual_row_index` and `finalized` in #453 and #455.
 
 ## 7. The pulse worker (P04, P06)
 
@@ -467,7 +469,7 @@ Split [send_message_with_policy](https://github.com/aistar-au/vexcoder/blob/0b43
 | Exit in `send_message.rs` | Today | `End` |
 | --- | --- | --- |
 | [Built-in reply](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L34-L43) | Completed | `Completed`, round 0. The reply is one text block |
-| [Round limit](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L91-L113) | Ok | `LimitReached`, after the one final-answer round that exists today |
+| [Round limit](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L91-L113) | Ok | `LimitReached`, after one existing response-only round |
 | [Request failed](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L159-L168) | Failed | `Failed`, `provider_request` |
 | [Stream failed](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L182-L193) | Failed | `Failed`, `provider_stream` |
 | [Provider error signal](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/send_message.rs#L386-L395) | Reading continues | `Failed` with the provider's code, at once |
@@ -530,7 +532,7 @@ One user input is one pulse, including an edit loop. Each attempt calls `run_rou
 - The handle checks that each frame directly follows the last one it sent. A gap is `DeliveryError::Missed` and ends delivery, never the run.
 - One POST has one stream, and there is no replay in v1. Each SSE event gets `id: {pulse}:{seq}`. A POST to `/v1/pulses` with a `Last-Event-ID` header is a reconnect and not a new request: answer 409 with reason `resume_unavailable` and start nothing. The client then reads the task through the existing task routes.
 - [turns_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/mod.rs#L315-L364) and [runtime_sse_response](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/sse.rs#L10-L22) take the bounded receiver. [emit_envelopes](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/local_api.rs#L187-L195) is deleted, and `on_accepted` offers `frame.json`.
-- The session-task watcher sends a final update whose timestamp equals the last one (S8). After `Lagged` it reads the current state, sends it and continues. The buffer of 64 stays. No watcher at all is normal and is not reported.
+- The session-task watcher sends a completion update whose timestamp equals the last one (S8). After `Lagged` it reads the current state, sends it and continues. The buffer of 64 stays. No watcher at all is normal and is not reported.
 - A frame that cannot be serialized is refused before it gets a position (`OrderError::Encode`), so a sent sequence has no silent gap. The pulse ends with `internal_order`. A test serializes every signal variant.
 - A tool never runs again because a client missed its result.
 
@@ -624,7 +626,7 @@ Only the points REF-03 left open.
 | --- | --- |
 | P00 | [Pulse worker patch](https://github.com/aistar-au/vexcoder/commit/7e90e02ab3af3d242d9cc39484b76e88329d3c41) · §7.5 · [eight regressions and reference replay](../tests/fixtures/runtime_contract/P00.md) |
 | P01 | Preserve the conversation-owned PulseLedger. Only the current pulse can use its accepted deliveries as edit proof. Test revocation and concurrent isolation under #500. |
-| P02 | Obsolete once P04 lands, because results have one path. Land it only if P04 is delayed. Its test `plan_02_single_result` lands with P04 in either case |
+| P02 | Remove the duplicate result write as part of P04 and require `plan_02_single_result`. |
 | P06 | `build_task_context(config, task_id, profile)` replaces three constructors: [build_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79), [build_batch_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L457-L504) and the copy inside [run_batch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L511-L630). Headless keeps HTTP hooks and undo off. All three discover the window |
 | P05 | Also carries the boundary of 5.1 with both guards and the control, and 5.2, 5.3 and 5.4. The guards, the parser, `RoundFacts` and the evidence text are in the prototype |
 | P08b | The disk part of 4.5: `<task>.run/evidence/`, 1 MiB per result and 16 MiB per task. The prompt-size rule in REF-03 P08 is replaced by section 4. An unknown window is assumed and never refused |
@@ -635,7 +637,7 @@ Only the points REF-03 left open.
 | P17 | As REF-03. Lookup order: environment, CLI account, then the old launcher account on macOS |
 | P18 | Job name `tool-evidence-contract`. It runs the tests named for #455 E1 to E7 and E11 to E15 (section 16) and `run.sh prototype` until P04 lands. The Python validator moves to a requirements file with hashes: `jsonschema==4.26.0` and `rfc3339-validator==0.1.4`, as #455 asks. The job runs `dependency_direction_tests`, which finds forbidden imports in server tests that `make check-arch` misses (#465). Main already guards the all-zero base SHA and counts `*_tests.rs`. Making the job required needs a repository administrator |
 | P19 | As REF-03, after P18, with the row key in 6.3. The upstream resize fix was not in a release when #449 was written, so test the locked version first. Needs a physical host |
-| P20 | Extend the existing `tests/runtime_integration.rs` with child modules on the candidate. Add the two-protocol parity run, the ten-file budget run and the acceptance case of #495: one model request read by all three surfaces, two calls with equal output and different IDs, and a synthetic credential in an MCP diagnostic that reaches no output |
+| P20 | Extend the existing `tests/runtime_integration.rs` with child modules on the candidate. Add the [protocol matrix](REF-03-runtime-implementation.md#protocol-conformance-matrix), the ten-file budget run and the acceptance case of #495: one model request read by all three surfaces, two calls with equal output and different IDs, and a synthetic credential in an MCP diagnostic that reaches no output |
 | P21 | Deferred. Discovery for the other three local servers, section 13 |
 
 ## 13. Deferred design: other local servers (P21)
@@ -687,32 +689,20 @@ The naming gate excludes two project names and their links. For those, this tabl
 
 ## 15. Landing order
 
-The owner confirmed this order on December 23, 2026. Apply the [current source corrections](REF-03-runtime-implementation.md#current-implementation-order) to each step. Each row is one pull request. The gate is REF-03's acceptance block plus the named tests.
+Follow the [commit-locked dependencies](REF-03-runtime-implementation.md#current-implementation-order). Patch numbers identify fixtures. They do not determine execution order. Require the preceding row on the integration SHA before advancing.
 
-| Step | Patches | Why here |
+| Order | Work | Required evidence |
 | --- | --- | --- |
-| 1 | P00 | Preserve completed results and close interrupted rounds once. Repeat [the seven checks](../tests/fixtures/runtime_contract/P00.md#review-gates) |
-| 2 | P08a | The largest gain on small hosts. Independent of the owner change. Includes `ResultStore` and rounds written as text |
-| 3 | P05 with strict JSON from P03 | The ingress, its guards and evidence text. The second parser goes here |
-| 4 | P01 | Independent |
-| 5 | #490, then P04 with P10 | New modules first, not yet called. Then the worker switch |
-| 6 | P06, P07 | One constructor, then the three surfaces together. Port #494 here |
-| 7 | P11, P12, P09 | Approvals, then effects, then checkpoints |
-| 8 | #492, #493, P13, P14, P15, P17 | Git and providers |
-| 9 | P18, P08b, P20 | Contract job, evidence on disk, integration |
-| 10 | P19, P21, P16 | Need hosts or a separate decision |
+| 1 | #500 and #502 in progress | P01 pulse ownership, P08a bounded reads and history, P00 regression controls and separate paired outcomes. Preserve the public v1 boundary. |
+| 2 | **P03 schema correctness** | [E1 and E11](#16-open-issues). Messages v1 and Chat Completions first. Require XML-style parameters, function JSON, tagged JSON, fragmentation and mixed-call negatives. Validate v1 requests, served schemas, emitted SSE and ordering. |
+| 3 | P05, then #490 identity and P04 with P02 and P10 | One parser and encoder per direction, one task writer, one reducer and bounded delivery. Require protocol parity, injected bypass failures and zero repeated effects. |
+| 4 | P06 and P07 | Share initialization and consume the same accepted sequence. Port only the #494 projection. Verify exact capture equality and authorized output. |
+| 5 | #493 scope, P11, P12, P08b durable storage and P09 | Version scoped approval separately, verify effect admission and restore one coherent checkpoint. |
+| 6 | #492 lease state, P13, P14, P15 and P17 | Enforce Git, MCP and provider admission. Leave parallel mutation disabled. |
+| 7 | P18 and P20 | Require all applicable [contract cases](#16-open-issues), ruleset evidence and an integrated execution. Keep outstanding host checks open. |
+| Deferred | P19 after P18, P16 host qualification and P21 discovery | Keep independent host and discovery receipts. P16 refusal cases remain mandatory in P18. |
 
-Steps 1 to 4 can be reviewed in any order. `prototype.patch` is a reference, not a merge candidate: its `task_run/tests.rs` exceeds the 300-line limit, Clippy reports code that is not called yet, and the worker, modes and API still use the old paths.
-
-Historical PR state on December 23, 2026. See [current heads and CI](REF-03-upstream.md#revision-ledger). #490 to #493 are based on the pinned commit. #494 is stacked on an earlier head of #493.
-
-| PR | State | Use |
-| --- | --- | --- |
-| #490 | All checks pass | Step 5. Steps 1 to 4 do not need it |
-| #491 | All checks pass | Documents only. Land at any time |
-| #492 | All checks pass | Step 8, before P13 |
-| #493 | `windows-test` fails on a path test for session notes, so 293 of 901 tests did not run there | Step 8, after that test is fixed |
-| #494 | `arch-check` fails on a Git test that #493 fixes at `57bb514e`, and it conflicts with #493 | Port into P07. Do not merge as it is |
+Use the [pinned PR evidence](REF-03-upstream.md#review-evidence) for source selection. Recheck conflicts and CI after every port. Keep `prototype.patch` as a test reference. Its unconnected worker paths and oversized test module preclude direct integration.
 
 ## 16. Open issues
 
@@ -722,11 +712,11 @@ Historical PR state on December 23, 2026. See [current heads and CI](REF-03-upst
 | --- | --- | --- |
 | [#449](https://github.com/aistar-au/vexcoder/issues/449) | P19 after P18 | Scripted screen exists. Verify partial writes, resize, cursor, restore and physical scrollback against the locked implementation. |
 | [#450](https://github.com/aistar-au/vexcoder/issues/450) | P03 to P11 and P18 | Track A-J below. Require all child evidence on the same integrated tree before closing. |
-| [#451](https://github.com/aistar-au/vexcoder/issues/451) | P03 and P18 | A1-A10 recorded on #475 [5787642d](https://github.com/aistar-au/vexcoder/commit/5787642dd1903e504260276bb0e51ad56cd40455). Retest served v1 against both readers after the 19 to 20 variant change. |
-| [#452](https://github.com/aistar-au/vexcoder/issues/452) | P03, P05 and P18 | #490 covers B10 on its branch. Complete B1-B9, including the ten B5 cases, resource authorization, explicit omissions, original timing and provider versus local identity. |
+| [#451](https://github.com/aistar-au/vexcoder/issues/451) | P03 and P18 | A1-A10 recorded on #475 [5787642d](https://github.com/aistar-au/vexcoder/commit/5787642dd1903e504260276bb0e51ad56cd40455). Require 19 published v1 variants, 20 shape fixtures, four request variants and the ordered positive and negative corpora. |
+| [#452](https://github.com/aistar-au/vexcoder/issues/452) | P03, P04, P05 and P18 | Validate native and written schemas before #490 correlation. #490 covers B10 on its branch. Complete B1-B9, including the ten B5 cases, resource authorization, explicit omissions, original timing and provider versus local identity. |
 | [#453](https://github.com/aistar-au/vexcoder/issues/453) | P02 with P04 | Deduplicate by identity in both result arms. Two distinct calls with equal output survive. Reject conflicting replay. |
 | [#454](https://github.com/aistar-au/vexcoder/issues/454) | P08 and P09 | #500 pages and #502 clearing cannot supply restart evidence. Retrieve line 39 by authorized reference or return an explicit denial without dispatch. |
-| [#455](https://github.com/aistar-au/vexcoder/issues/455) | P18 | [Ruleset 29350156](https://github.com/aistar-au/vexcoder/rules/29350156) has ten baseline checks per the issue. E8-E10 need a failing control, passing PR and main runs, and proof the exact new check is required. |
+| [#455](https://github.com/aistar-au/vexcoder/issues/455) | P03 and P18 | [Ruleset 29350156](https://github.com/aistar-au/vexcoder/rules/29350156) has ten baseline checks per the issue. E8-E10 need a failing control, passing PR and main runs, and proof the exact new check is required. |
 | [#456](https://github.com/aistar-au/vexcoder/issues/456) | P03 and P18 | #477 [4caf9491](https://github.com/aistar-au/vexcoder/commit/4caf9491b651f835eda8d40228f8c55ff9e86bd2) covers F1-F6 and F8-F12. Keep F7 open for E11. Reject malformed envelopes, including gaps, before provider fallback. |
 | [#457](https://github.com/aistar-au/vexcoder/issues/457) | P10 and E12 | Force queue saturation, stream error, passive disconnect and watch lag. Record delivery separately and never resubmit a pulse. |
 | [#458](https://github.com/aistar-au/vexcoder/issues/458) | P07, P10 and E13 | Close the frontend before and after publication. Detect loss without changing the task result. |
@@ -745,20 +735,20 @@ Historical PR state on December 23, 2026. See [current heads and CI](REF-03-upst
 | [#484](https://github.com/aistar-au/vexcoder/issues/484) | P20 | Generator and portable publication remain proposals. Preserve exact tracked membership and line counts in the current map. |
 | [#485](https://github.com/aistar-au/vexcoder/issues/485) | P16 | W1-W3 establish restricted pipes. Keep agent PTY disabled until W4-W11 verify host identity, byte fidelity, containment and platform policy. |
 | [#489](https://github.com/aistar-au/vexcoder/issues/489) | P20 | The checker recognizes 97 test files on main and 185 on [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Four still exceed 300 lines. Preserve discovery, count inline tests separately and require zero oversized files before tightening. |
-| [#495](https://github.com/aistar-au/vexcoder/issues/495) | P04, P07 and P20 | One counted request, one ordered capture, SSE, TUI and JSONL equivalence, no replay effects. Separate executions remain diagnostic. |
+| [#495](https://github.com/aistar-au/vexcoder/issues/495) | P03, P04, P05, P07 and P20 | One counted request, one ordered capture, SSE, TUI and JSONL equivalence, no replay effects. Separate executions remain diagnostic. |
 | [#500](https://github.com/aistar-au/vexcoder/issues/500) | P01 and P08 | [Targeted reads](REF-03-runtime-implementation.md#targeted-reads-and-memory). Prove gap-free serialized bytes, concurrent pulse isolation, verified edits and the repeatable 16 GB comparison. |
-| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Require paired control, both protocols and valid counters. Step 4 remains inconclusive. |
+| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Seed 902 on `6414cc11` failed 5/6. Verify retained references after pruning. Require paired byte grading and distinguish scripted written calls from live inference. |
 
-The proposed contract job of #455 runs these tests:
+The proposed `tool-evidence-contract` job for #455 must discover exactly one test per listed leaf name. Fail missing, duplicate, ignored, filtered or failed cases. E1 and E11 block work after P03 even before P18 makes the integrated check mandatory.
 
 | Check | Test |
 | --- | --- |
-| E1 Schema and transport, E11 strict input | `plan_03_wire` |
-| E2 Typed results | `plan_05_evidence` |
+| E1 Schema and transport, E11 strict input | `runtime_schema_matches_types`, `served_envelope_matches_serialized_signals`, `plan_03_wire`, `plan_03_call_schemas` |
+| E2 Typed results | `plan_05_evidence`, `plan_04_protocol_parity` |
 | E3 One logical result | `plan_02_single_result`, `plan_04_replay` |
 | E4 Context and cuts | `plan_08_budget` |
 | E5 Equal views on three surfaces | `plan_07_three_views` |
-| E6 Injection | `plan_05_visibility`, `plan_00_one_call_three_consumers`, `a_call_inside_a_tool_result_never_runs` |
+| E6 Injection | `plan_00_no_downstream_parser`, `plan_05_single_egress`, `plan_05_visibility`, `plan_00_one_call_three_consumers`, `a_call_inside_a_tool_result_never_runs` |
 | E7 Fixtures and diagnostics | `plan_18_contract` |
 | E12 SSE delivery, E13 screen delivery | `plan_10_delivery` |
 | E14 Approvals | `plan_11_approval` |

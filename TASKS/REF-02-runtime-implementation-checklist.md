@@ -2,18 +2,25 @@
 
 [ADR-055](../adr/ADR-055-runtime-result-ownership.md) · [Audit and sources](REF-02-runtime-direction-audit.md) · [Review receipts](../tests/fixtures/runtime_audit/README.md) · [Patch specification](REF-03-runtime-implementation.md)
 
-Start with the [commit-locked amendment](REF-03-runtime-implementation.md#current-implementation-order). The tasks below require integrated evidence. Keep branch observations and release decisions separate.
+## Required order
+
+- [ ] Complete the [#500 serialized page and CPU checks](REF-03-runtime-implementation.md#targeted-reads-and-memory) and [#502 paired pruning study](REF-03-runtime-implementation.md#old-read-clearing). Verify that every reference to earlier text resolves in the serialized prompt after either cut strategy.
+- [ ] **P03 immediately after #500 and #502.** Require [schema correctness](REF-03-runtime-implementation.md#p03-schema-correctness) on the integration SHA. Compare generated, committed and served schemas with published v1. Run Rust and Python against the same positive and negative corpus. Reject malformed requests and out-of-order SSE before mutation.
+- [ ] Establish Messages v1 and Chat Completions first. Require [native and written call conformance](REF-03-runtime-implementation.md#p03-tool-call-schemas) for both, including XML-style parameters, function JSON, tagged JSON, split input, conflicting forms and inert text. Run `plan_03_wire` and `plan_03_call_schemas` before advancing.
+- [ ] Require [single parser, single egress and single internal API](REF-03-runtime-implementation.md#single-parser-single-egress-single-internal-api). Prove each [protocol boundary](REF-03-runtime-implementation.md#protocol-conformance-matrix) with its own fixture. Reject independent result synthesis and provider parsing in every consumer.
+
+The numbered sections group regression cases. Apply the [dependency order](REF-04-runtime-contract.md#15-landing-order) on the same integration SHA.
 
 ## 1. Reproduce the failures on one revision
 
-- [ ] Verify the [frozen inputs](REF-03-upstream.md#revision-ledger) and record the new integration tree and locked versions. Recheck the [five candidate diffs](REF-02-runtime-direction-audit.md#pull-requests-and-integration-evidence) and port only the #494 projection delta. Preserve the #493 and #494 failure controls.
+- [ ] Verify the [frozen inputs](REF-03-upstream.md#revision-ledger) and record the new integration tree and locked versions. Recheck the [five candidate diffs](REF-02-runtime-direction-audit.md#pull-requests-and-integration-evidence) and defer the #494 projection port to P07. Preserve the #493 and #494 failure controls.
 - [ ] Build one integration tree. Resolve generated inventory changes once. Record the tree ID and run `cargo check --locked --workspace --all-targets`.
 - [ ] Turn the [six probes](REF-02-runtime-direction-audit.md#results-measured-in-isolated-test-copies) into regression tests. Count model requests, tool invocations and document entries independently.
 - [ ] Record the failing assertion for each reproduced defect. Keep the passing Rust test for malformed timestamps.
 
 ## 2. Isolate reads and remove duplicate writes
 
-- [ ] Move [read anchors](../src/tools/pulse_ledger.rs) into task and pulse state. Pass the owning ledger through [read routing](../src/state/conversation/tools/routing.rs) and [edit selection](../src/tools/operator/file_ops.rs).
+- [ ] Preserve the #500 conversation-owned [read anchors](../src/tools/pulse_ledger.rs) and enforce task and pulse isolation. Pass the owning ledger through [read routing](../src/state/conversation/tools/routing.rs) and [edit selection](../src/tools/operator/file_ops.rs).
 - [ ] Repeat an ambiguous edit in task B after task A reads the target. Require rejection until B reads it. Clear B’s anchors and verify A retains its own.
 - [ ] Trace `ToolCallCompleted` through [send_message_with_policy](../src/state/conversation/send_message.rs) and [push_tool_result_block](../src/state/conversation/streaming.rs). Remove the second document mutation. Preserve the model’s tool response.
 - [ ] Feed one completion through the conversation fixture. Require exactly one document result before rendering. ([#453](https://github.com/aistar-au/vexcoder/issues/453), [#463](https://github.com/aistar-au/vexcoder/issues/463), [#469](https://github.com/aistar-au/vexcoder/issues/469))
@@ -28,14 +35,12 @@ Start with the [commit-locked amendment](REF-03-runtime-implementation.md#curren
 ## 4. Drive three views from one execution
 
 - [ ] Extend [the schema fixture](../src/server/tests/schema.rs) to capture one single-round request and its ordered envelopes. Fail on a second model POST.
-- [ ] Serialize the authorized capture as SSE in [the Local API](../src/local_api.rs). Remove the second normalization pass.
+- [ ] Encode the authorized capture once as SSE in [the Local API](../src/local_api.rs). Remove the second normalization pass.
 - [ ] Render the reduced document in [the TUI](../src/app/model_update.rs). Remove corresponding result writes. Keep input, approval responses and viewport controls local.
 - [ ] Apply the same capture to `BatchProjection` in [batch mode](../src/batch_mode.rs). Emit one record per pulse and one summary. Verify `vex -p hello -m jsonl exec` separately with the Local API stopped.
 - [ ] Compare decoded SSE, document and batch results for answer, ordered calls, usage, changes, validation and outcome. Repeat for denial, cancellation, failure and limits. Block cutover on any mismatch. ([#495](https://github.com/aistar-au/vexcoder/issues/495))
 
 ## 5. Preserve evidence across compaction and restart
-
-- [ ] Pass the [#500 serialized page and CPU checks](REF-03-runtime-implementation.md#targeted-reads-and-memory) and the separate [#502 paired study](REF-03-runtime-implementation.md#old-read-clearing). Neither establishes restart durability.
 
 - [ ] Filter private data before storage. Save permitted evidence by task, pulse and call before [bounding excerpts](../src/tool_evidence.rs). Enforce disk limits and check access on retrieval.
 - [ ] Budget instructions, schemas, history, tool output and response reserve per request. Compact a 40-line result. Restart and retrieve line 39 without invoking the tool. Deny expired and cross-task reads.
@@ -44,7 +49,7 @@ Start with the [commit-locked amendment](REF-03-runtime-implementation.md#curren
 
 ## 6. Validate the API and bound delivery
 
-- [ ] Validate live requests and SSE against `GET /v1/schema`. Reject `bad-date` in both Rust and [the CI validator](../scripts/check_runtime_envelope.py). Test old readers before emitting `repository_scope`. Version incompatible changes.
+- [ ] Repeat P03 on live requests and SSE against `GET /v1/schema`. Reject `bad-date` in both Rust and [the CI validator](../scripts/check_runtime_envelope.py). Test old readers before emitting `repository_scope`. Version incompatible changes.
 - [ ] Bound [pulse delivery](../src/server/handlers/mod.rs) by bytes and event count. Simulate stalled readers, disconnects and serialization failures. Preserve the committed result and expose incomplete delivery. Never retry a pulse POST to recover output.
 - [ ] Recover [watch lag](../src/server/handlers/session.rs) from a fresh snapshot. Report closed [frontend channels](../src/runtime/context.rs). Verify a passive disconnect leaves the outcome unchanged.
 - [ ] Expire outstanding approvals on controller loss. Test closed, expired, revoked and mismatched decisions through `POST /v1/approve`. Require zero privileged effects. ([#451](https://github.com/aistar-au/vexcoder/issues/451), [#457](https://github.com/aistar-au/vexcoder/issues/457), [#458](https://github.com/aistar-au/vexcoder/issues/458), [#459](https://github.com/aistar-au/vexcoder/issues/459))
@@ -65,13 +70,13 @@ Start with the [commit-locked amendment](REF-03-runtime-implementation.md#curren
 
 ## 9. Verify native scrollback after step 8
 
-- [ ] Keep mutable rows in the live viewport. Send only finalized entries through one [Ratatui writer](../src/tui_frontend.rs). Acknowledge confirmed insertions before drawing.
+- [ ] Keep mutable rows in the live viewport. Send only committed entries through one [Ratatui writer](../src/tui_frontend.rs). Acknowledge confirmed insertions before drawing.
 - [ ] Inject setup, partial insertion, draw and [restoration](../src/tui_handle.rs) failures. Preserve pending entries and stop on uncertain writes. Verify cleanup and cursor restoration.
-- [ ] Resize with overlays, wrapping and wide characters. Compare the locked build with the [upstream resize fix](https://github.com/ratatui/ratatui/commit/b45e20c16291a9369affb7d963cda7f2ed97d701). Verify every finalized entry appears once in PTY/VT tests and on supported physical displays. ([#449](https://github.com/aistar-au/vexcoder/issues/449))
+- [ ] Resize with overlays, wrapping and wide characters. Compare the locked build with the [upstream resize fix](https://github.com/ratatui/ratatui/commit/b45e20c16291a9369affb7d963cda7f2ed97d701). Verify every committed entry appears once in PTY/VT tests and on supported physical displays. ([#449](https://github.com/aistar-au/vexcoder/issues/449))
 
-## 10. Verify the final revision
+## 10. Verify the integration revision
 
-- [ ] Repeat step 8 on the final revision. Attach the results from steps 2–9 to [the integration checklist](https://github.com/aistar-au/vexcoder/issues/474). Leave each unverified item open.
+- [ ] Repeat step 8 on the integration revision. Attach the results from steps 2–9 to [the integration checklist](https://github.com/aistar-au/vexcoder/issues/474). Leave each unverified item open.
 
 ## Independent maintenance
 
