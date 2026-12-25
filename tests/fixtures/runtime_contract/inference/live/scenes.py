@@ -10,7 +10,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 from tasks import SCENES
 REPO=os.environ.get('REPO') or os.path.abspath(HERE+'/../../../../..')
 WINDOW,PROMPT_LIMIT=8192,6656
-CHANGES={'edit_file':'new_str','write_file':'content','apply_patch':'content'}
+CHANGES={'edit_file':'new_str','write_file':'content','apply_patch':'patch'}
 COMMAND_FORMS=('is not a program name. Send the program as','takes "args" or "shell", not both')
 PROGRAMS={'python3','python','cat','ls','grep','sed','head','tail','wc','find','echo','cd','pwd','diff','sort','git','true','mkdir','touch'}
 open_=urllib.request.build_opener(urllib.request.ProxyHandler({})).open

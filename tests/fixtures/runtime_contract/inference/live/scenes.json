@@ -500,5 +500,22 @@
   },
   "by": "git apply",
   "requests": 3
+ },
+ "diff": {
+  "files": "source",
+  "task": "Vexcoder asks the user once for each network access, because its built-in default rules say so. Find that rule in the Rust source. One answer shall count for the whole session instead. Every other default keeps its rule, and no other line may change. Use apply_patch for the change, with a unified diff as git diff prints it. Then tell me in one sentence what you changed.",
+  "needed": [
+   "Capability::Network,"
+  ],
+  "answer": [
+   "(?i)session"
+  ],
+  "change": {
+   "path": "src/runtime/approval.rs",
+   "from": "            Capability::Network,\n            PolicyAction::Prompt(ApprovalScope::Once),",
+   "to": "            Capability::Network,\n            PolicyAction::Prompt(ApprovalScope::Session),"
+  },
+  "by": "apply_patch",
+  "requests": 3
  }
 }

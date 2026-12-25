@@ -144,6 +144,15 @@ fn good(scene: &str) -> Vec<Step> {
             ),
             Step::Text("Network access now asks once for each session."),
         ],
+        "diff" => vec![
+            search("Capability::Network"),
+            read("src/runtime/approval.rs"),
+            one(
+                "apply_patch",
+                json!({"path": "src/runtime/approval.rs", "patch": PATCH}),
+            ),
+            Step::Text("Network access now asks once for each session."),
+        ],
         "crlf" => vec![
             python(&["test_orders.py"]),
             read("shop/orders.py"),
@@ -261,6 +270,7 @@ async fn a_line_that_is_there_three_times() {
 async fn one_place_in_a_rust_file_by_edit_and_by_patch() {
     accepted_only_when_whole("rust", 2, "Inference").await;
     accepted_only_when_whole("patch", 2, "Inference").await;
+    accepted_only_when_whole("diff", 2, "Inference").await;
     for protocol in Protocol::BOTH {
         // The right change in another way than the task asks for.
         let mut steps = good("patch");

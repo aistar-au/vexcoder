@@ -162,10 +162,10 @@ fn damage(protocol: Protocol, answer: &mut String) -> Option<Value> {
         return None;
     }
     let mut input: Value = serde_json::from_str(&call.arguments).ok()?;
-    let field = if call.name == "edit_file" {
-        "new_str"
-    } else {
-        "content"
+    let field = match &*call.name {
+        "edit_file" => "new_str",
+        "apply_patch" => "patch",
+        _ => "content",
     };
     input.as_object_mut()?.remove(field)?;
     // The pieces of the arguments are JSON strings on the wire. The first one gets all of the new
