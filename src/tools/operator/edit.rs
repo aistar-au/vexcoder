@@ -36,6 +36,11 @@ impl ToolOperator {
         }
 
         let (old, new) = with_line_ends_of(&content, old_str, new_str);
+        if old == new {
+            bail!(
+                "old_str and new_str are the same text, so {path} is as it was. Nothing was changed."
+            );
+        }
         if old == content {
             bail!(
                 "edit_file refuses full-file replacement; provide a focused old_str snippet instead"
@@ -110,7 +115,7 @@ fn shown_once(file: &Path, content: &str, places: &[usize]) -> Option<usize> {
     found
 }
 
-fn named(lines: impl Iterator<Item = usize>) -> String {
+pub(super) fn named(lines: impl Iterator<Item = usize>) -> String {
     let lines: Vec<usize> = lines.take(MOST_LINES_NAMED + 1).collect();
     let first = lines.iter().take(MOST_LINES_NAMED).map(usize::to_string);
     let first = first.collect::<Vec<_>>().join(", ");
@@ -122,7 +127,7 @@ fn named(lines: impl Iterator<Item = usize>) -> String {
 }
 
 /// What to do about a text that is not in the file.
-fn nearest(content: &str, old: &str) -> String {
+pub(super) fn nearest(content: &str, old: &str) -> String {
     let numbered = |line: &str| {
         let number = line.split_once('\t').map(|(number, _)| number.trim());
         number.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))

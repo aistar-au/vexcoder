@@ -250,5 +250,20 @@ fn how_long_they_take() {
             forth = !forth;
         });
         println!("edit_file, {} KB: {time:?}", size / 1024);
+        // The 21 edits, an odd number, left the new line there.
+        let mut forth = false;
+        let time = median(|| {
+            let old = old.trim_end();
+            let (from, to) = if forth {
+                (old, "// new")
+            } else {
+                ("// new", old)
+            };
+            let patch = format!("@@ -1 +1 @@\n-{from}\n+{to}\n");
+            let pending = tools.propose_patch(name, &patch).unwrap();
+            tools.apply_patch(pending).unwrap();
+            forth = !forth;
+        });
+        println!("apply_patch, {} KB: {time:?}", size / 1024);
     }
 }

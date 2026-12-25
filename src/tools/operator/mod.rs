@@ -2,6 +2,7 @@ mod core;
 mod edit;
 mod file_ops;
 mod git_ops;
+mod patch;
 pub(crate) mod policy;
 mod search;
 mod search_words;
@@ -25,9 +26,10 @@ pub struct FilePart {
 }
 
 pub struct PendingPatch {
-    pub diff: String,
     pub new_content: String,
     pub path: PathBuf,
+    /// What it does, for the model: the lines where it changes the file, and how many.
+    pub done: String,
 }
 
 pub struct SearchMatch {
@@ -111,7 +113,7 @@ mod tests {
         );
 
         let pending = op
-            .propose_patch("target.rs", "fn old() {}", "fn new() {}")
+            .propose_patch("target.rs", "@@ -1 +1 @@\n-fn old() {}\n+fn new() {}\n")
             .expect("propose failed");
 
         assert_eq!(

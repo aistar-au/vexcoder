@@ -29,7 +29,7 @@ mod tool_tests {
     fn test_tests_only_policy_blocks_apply_patch_source_paths() {
         let input = json!({
             "path": "src/lib.rs",
-            "content": "pub fn answer() -> i32 { 42 }\n",
+            "patch": "@@ -1 +1 @@\n-old\n+pub fn answer() -> i32 { 42 }\n",
         });
 
         let message = tests_only_mutation_conflict_prompt(
@@ -44,7 +44,7 @@ mod tool_tests {
     #[test]
     fn test_tests_only_policy_parses_apply_patch_diff_headers_when_path_missing() {
         let input = json!({
-            "content": "\
+            "patch": "\
         diff --git a/src/lib.rs b/src/lib.rs\n\
         --- a/src/lib.rs\n\
         +++ b/src/lib.rs\n\

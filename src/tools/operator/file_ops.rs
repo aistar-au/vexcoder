@@ -3,8 +3,8 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use crate::edit_diff::format_edit_hunks;
-
+use super::edit::named;
+use super::patch::patched;
 use super::{FilePart, PendingPatch, ToolOperator};
 
 impl ToolOperator {
@@ -105,23 +105,20 @@ impl ToolOperator {
         fs::write(resolved, content).context("Failed to write file")
     }
 
-    pub fn propose_patch(
-        &self,
-        path: &str,
-        old_content: &str,
-        new_content: &str,
-    ) -> Result<PendingPatch> {
-        let resolved = self.resolve_path(path)?;
-        if resolved.is_dir() {
-            bail!("propose_patch expected a file path, got a directory: {path}");
-        }
-
-        let diff = format_edit_hunks(old_content, new_content, "", 2);
-
+    /// Puts a unified diff for `path` into the text of the file. Nothing is written.
+    pub fn propose_patch(&self, path: &str, patch: &str) -> Result<PendingPatch> {
+        let content = self.read_file_if_exists(path)?;
+        let patched = patched(path, content.as_deref(), patch)?;
+        let done = format!(
+            "at {}: {} added, {} removed",
+            named(patched.at.iter().copied()),
+            patched.added,
+            patched.removed
+        );
         Ok(PendingPatch {
-            diff,
-            new_content: new_content.to_string(),
-            path: resolved,
+            new_content: patched.text,
+            path: self.resolve_path(path)?,
+            done,
         })
     }
 
@@ -130,6 +127,9 @@ impl ToolOperator {
 
         let failed = || format!("Failed to apply patch to: {}", pending.path.display());
         let Ok(before) = fs::metadata(&pending.path) else {
+            if let Some(folder) = pending.path.parent() {
+                fs::create_dir_all(folder).with_context(failed)?;
+            }
             return fs::write(&pending.path, &pending.new_content).with_context(failed);
         };
         // The new text takes the place of the old one in one step. Its own name is free, and it is

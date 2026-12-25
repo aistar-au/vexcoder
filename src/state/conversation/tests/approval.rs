@@ -36,6 +36,27 @@ async fn rename_file_refreshes_codebase_search_index() -> Result<()> {
 }
 
 #[tokio::test]
+async fn apply_patch_refreshes_codebase_search_index() -> Result<()> {
+    let _env_lock = crate::test_support::ENV_LOCK.lock().await;
+    let temp = TempDir::new()?;
+    std::fs::create_dir_all(temp.path().join("src"))?;
+    std::fs::write(temp.path().join("src/a.rs"), "pub fn early_symbol() {}\n")?;
+    rebuild_codebase_index_for_tests(temp.path());
+    let operator = ToolOperator::new(temp.path().to_path_buf());
+    let patch =
+        "@@ -1 +1,3 @@\n+// one\n+// two\n-pub fn early_symbol() {}\n+pub fn later_symbol() {}\n";
+    let input = json!({"path": "src/a.rs", "patch": patch});
+    call_tool_routing(&operator, "apply_patch", &input)?;
+    let input = json!({"query": "later_symbol", "max_results": 5});
+    let found = call_tool_routing(&operator, "codebase_search", &input)?;
+    assert!(
+        found.contains("src/a.rs:3-3") && !found.contains("early_symbol"),
+        "{found}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn codebase_search_works_without_embeddings() -> Result<()> {
     let _env_lock = crate::test_support::ENV_LOCK.lock().await;
     crate::test_support::test_remove_var(&_env_lock, "VEX_EMBEDDING_PROVIDER");

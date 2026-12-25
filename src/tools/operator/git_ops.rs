@@ -4,6 +4,15 @@ use std::path::PathBuf;
 
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 
+/// An empty answer reads as success, so it says what it means.
+fn or_if_empty(told: String, nothing: &str) -> String {
+    if told.is_empty() {
+        nothing.into()
+    } else {
+        told
+    }
+}
+
 impl ToolOperator {
     pub fn git_status(&self, short: bool, path: Option<&str>) -> Result<String> {
         let mut args = vec!["status".to_string()];
@@ -15,6 +24,7 @@ impl ToolOperator {
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
         self.run_git(args)
+            .map(|told| or_if_empty(told, "No changes."))
     }
 
     pub fn git_diff(&self, cached: bool, path: Option<&str>) -> Result<String> {
@@ -26,7 +36,11 @@ impl ToolOperator {
             args.push("--".to_string());
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
-        self.run_git(args)
+        let nothing = match cached {
+            true => "Nothing is staged.",
+            false => "No changes. Staged changes and new files are not shown here.",
+        };
+        self.run_git(args).map(|told| or_if_empty(told, nothing))
     }
 
     pub fn git_log(&self, max_count: usize) -> Result<String> {
@@ -93,11 +107,7 @@ impl ToolOperator {
     fn run_git(&self, args: Vec<String>) -> Result<String> {
         let output = git::run(&self.working_dir, args)?;
         let stdout = String::from_utf8_lossy(&output).trim().to_owned();
-        if stdout.is_empty() {
-            Ok("OK".to_string())
-        } else {
-            Ok(stdout)
-        }
+        Ok(stdout)
     }
 
     pub fn repo_root(&self) -> Result<PathBuf> {

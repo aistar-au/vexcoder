@@ -12,7 +12,8 @@ fn other_spellings(tool: &str, field: &str) -> &'static [&'static str] {
         ("list_files" | "list_directory" | "list_dir" | "search_files" | "search", "path") => {
             &["dir", "directory", "root"]
         }
-        ("write_file" | "apply_patch", "content") => &["text", "new_content"],
+        ("write_file", "content") => &["text", "new_content"],
+        ("apply_patch", "patch") => &["diff", "content", "text"],
         ("edit_file", "old_str") => &["old_text", "old_string", "find", "search"],
         ("edit_file", "new_str") => &[
             "new_text",

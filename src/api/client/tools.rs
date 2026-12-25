@@ -66,14 +66,14 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "apply_patch",
-                    "description": "Apply the provided full-file content as a patch to an existing workspace path. Keep the resulting diff minimal, preserve surrounding style, and keep Rust edits rustfmt-consistent instead of introducing formatting-only churn.",
+                    "description": "Change one file with a unified diff, as git diff prints it. Copy a few unchanged lines around each change exactly. The lines find the place, so the numbers after @@ do not have to be right. All hunks are applied or none. Keep Rust edits rustfmt-consistent.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
                             "path": { "type": "string" },
-                            "content": { "type": "string" }
+                            "patch": { "type": "string" }
                         },
-                        "required": ["path", "content"]
+                        "required": ["path", "patch"]
                     }
                 },
                 {

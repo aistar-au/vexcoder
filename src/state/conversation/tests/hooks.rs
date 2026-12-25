@@ -54,7 +54,7 @@ async fn hook_post_tool_runs_after_apply_patch() -> Result<()> {
     let result = manager
         .execute_tool_with_timeout_with_updates(
             "apply_patch",
-            &json!({"path": "note.txt", "content": "after\n"}),
+            &json!({"path": "note.txt", "patch": "@@ -1 +1 @@\n-before\n+after\n"}),
             Duration::from_secs(2),
             Some(&tx),
         )

@@ -167,38 +167,12 @@ fn a_new_text_for_a_file_keeps_its_rights_and_the_files_beside_it() {
     let path = |name| space.dir.path().join(name);
     fs::set_permissions(path("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(path("run.tmp"), "mine").unwrap();
-    let input = json!({ "path": "run.sh", "content": "echo 2\n" });
+    let input = json!({ "path": "run.sh", "patch": "@@ -1 +1 @@\n-echo 1\n+echo 2\n" });
     space.call("apply_patch", input).unwrap();
     assert_eq!(space.text("run.sh"), "echo 2\n");
     let mode = fs::metadata(path("run.sh")).unwrap().permissions().mode() & 0o777;
     let beside = fs::read_to_string(path("run.tmp")).unwrap_or("gone".into());
     assert_eq!((mode, beside.as_str()), (0o755, "mine"));
-}
-
-#[test]
-fn a_diff_does_not_become_the_file() {
-    let change = "@@ -1 +1 @@\n-one\n+two\n";
-    let files = "--- a/notes.txt\n+++ b/notes.txt\n";
-    let diffs = [
-        format!("diff --git a/notes.txt b/notes.txt\n{files}{change}"),
-        format!("\n{files}{change}"),
-        change.to_string(),
-        "*** Begin Patch\n*** Update File: notes.txt\n-one\n+two\n*** End Patch\n".to_string(),
-    ];
-    for diff in diffs {
-        let space = Space::with("notes.txt", "one\n");
-        let input = |path| json!({ "path": path, "content": diff });
-        let told = space.call("apply_patch", input("notes.txt")).unwrap_err();
-        assert!(told.to_string().contains("edit_file"), "{told}");
-        assert_eq!(space.text("notes.txt"), "one\n");
-        space.call("apply_patch", input("change.patch")).unwrap();
-        assert_eq!(space.text("change.patch"), diff);
-    }
-    let space = Space::with("page.md", "one\n");
-    let page = "---\ntitle: one\n---\n";
-    let input = json!({ "path": "page.md", "content": page });
-    space.call("apply_patch", input).unwrap();
-    assert_eq!(space.text("page.md"), page);
 }
 
 #[test]

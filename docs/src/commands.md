@@ -329,7 +329,7 @@ session/capability auto-approval grant).
 | :--- | :--- |
 | `write_file` | Write full file content. Files above `VEX_DIFF_PREFERRED_ABOVE_LINES` (default 200) trigger a warning suggesting `apply_patch` or `edit_file`. Files above `VEX_WRITE_FILE_MAX_LINES` (default 500) are rejected. |
 | `edit_file` | Replace one exact unique snippet (`old_str` → `new_str`). Preferred for targeted edits. Transcript previews keep multiline diff hunks so added and removed rows stay visible during review. |
-| `apply_patch` | Apply full-file content as a patch. Preferred for large-scale changes where `edit_file` is impractical. |
+| `apply_patch` | Change one file with a unified diff. The lines of each hunk find their place, and the numbers after `@@` are not used. All hunks are applied or none. |
 | `rename_file` | Rename or move a file within the workspace. |
 | `run_command` | Call a shell command in the workspace. |
 

@@ -138,16 +138,12 @@ pub(crate) fn call_tool_routing_with_config(
         }
         "apply_patch" => {
             let path = required_tool_string(input, name, "path")?;
-            let content = non_empty_text(input, name, "content")?;
-            refuse_a_diff_as_the_file(path, content)?;
-            let old_content = tool_operator.read_file_if_exists(path)?.unwrap_or_default();
-            let pending = tool_operator.propose_patch(path, &old_content, content)?;
+            let patch = non_empty_text(input, name, "patch")?;
+            let pending = tool_operator.propose_patch(path, patch)?;
+            let done = format!("Applied patch to {path} {}.", pending.done);
             tool_operator.apply_patch(pending)?;
-            let (chars, lines) = text_stats(content);
             refresh_codebase_index(path, tool_operator.working_dir(), search_config);
-            Ok(format!(
-                "Applied patch to {path} ({chars} chars, {lines} lines)."
-            ))
+            Ok(done)
         }
         "edit_file" => {
             let path = required_tool_string(input, name, "path")?;

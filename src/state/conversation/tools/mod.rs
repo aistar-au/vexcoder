@@ -423,6 +423,11 @@ async fn execute_mcp_tool(
     }
 }
 
+/// What `git apply` means by a corrupt patch. Its own words name only a line of the patch.
+const CORRUPT_PATCH: &str = "\nThe numbers in an @@ line do not fit the lines below it, or the last line \
+of the patch has no line end. Add a line end to the patch file and use git apply --recount, or send \
+the diff to apply_patch, which needs neither.\n";
+
 async fn execute_run_command_tool(
     tool_operator: &ToolOperator,
     sandbox: &ConfiguredSandbox,
@@ -568,6 +573,9 @@ async fn execute_run_command_tool(
         } else {
             result.push_str(&format!("stderr:\n{stderr}"));
         }
+    }
+    if output.exit_code != 0 && stderr.contains("corrupt patch at line") {
+        result.push_str(CORRUPT_PATCH);
     }
     Ok(result)
 }
