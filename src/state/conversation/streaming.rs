@@ -140,32 +140,12 @@ impl ConversationManager {
         text: &str,
         stream_delta_tx: Option<&mpsc::UnboundedSender<UiUpdate>>,
     ) -> String {
-        let (delta, found_entry) = {
-            let doc_opt = self.task_doc.as_ref();
-            match doc_opt.and_then(|d| d.active_pulse.as_ref()) {
-                Some(active) => {
-                    let maybe_block = active.entries.iter().rev().find_map(|entry| {
-                        if let PulseEntry::AssistantBlock { block, .. } = entry
-                            && block.block_index == index
-                        {
-                            return Some(block);
-                        }
-                        None
-                    });
-                    match maybe_block {
-                        Some(block_entry) => {
-                            let d = crate::state::transcript_delta::bounded_incremental_suffix(
-                                &block_entry.content,
-                                text,
-                            );
-                            (d, true)
-                        }
-                        None => (String::new(), false),
-                    }
-                }
-                None => (String::new(), false),
-            }
-        };
+        let active = self.task_doc.as_ref().and_then(|d| d.active_pulse.as_ref());
+        let found_entry = active.is_some_and(|active| {
+            active.entries.iter().any(|entry| {
+                matches!(entry, PulseEntry::AssistantBlock { block, .. } if block.block_index == index)
+            })
+        });
 
         if !found_entry {
             self.upsert_turn_block(
@@ -179,17 +159,18 @@ impl ConversationManager {
             return text.to_string();
         }
 
-        if delta.is_empty() {
+        // The normalizer sends every piece once. A piece that repeats the start is new text.
+        if text.is_empty() {
             return String::new();
         }
 
         let signal = RuntimeSignal::TranscriptBlockDelta {
             index,
-            delta: delta.clone(),
+            delta: text.to_string(),
         };
         self.publish(signal, stream_delta_tx);
 
-        delta
+        text.to_string()
     }
 
     pub(super) fn set_tool_call_status(

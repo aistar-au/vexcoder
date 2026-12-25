@@ -27,6 +27,7 @@ mod hooks;
 mod model_switch;
 mod read_file_guard;
 mod refused_tools;
+mod repeated_text;
 mod setup;
 mod signals;
 mod streaming;

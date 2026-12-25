@@ -1,6 +1,5 @@
 mod conversation;
 mod stream_block;
-pub(crate) mod transcript_delta;
 
 pub(crate) use conversation::OWN_TEXT_INDEX;
 pub use conversation::{ConversationManager, PulseToolPolicy, ToolApprovalRequest, UndoCheckpoint};
