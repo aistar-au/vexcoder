@@ -31,6 +31,16 @@ fn cut(manager: &mut ConversationManager) {
     assert!(manager.admit_request(0, 0).unwrap().cut.is_some());
 }
 
+impl ConversationManager {
+    /// For the tests of the app: a conversation whose old read was just cleared in place.
+    pub(crate) fn test_with_cleared_read() -> (Self, TempDir) {
+        let (mut reader, old) = read_twice();
+        cut(&mut reader.manager);
+        assert_eq!(reader.seen(&old), CLEARED);
+        (reader.manager, reader.dir)
+    }
+}
+
 #[test]
 fn cleared_read_can_be_repeated_once_and_stays_bounded() {
     let mut manager = manager_in_pulse();
