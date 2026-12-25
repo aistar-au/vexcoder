@@ -1,0 +1,26 @@
+Every recorded answer of a real model through the program's one stream parser and one normalizer again. 25 December 2026.
+221 records, 1,943 answers, on both protocols: replay-records.txt names them. No model is needed.
+
+INGRESS_ALL=1 INGRESS_RECORDS=FOLDER cargo test --release --test ingress_replay -- --nocapture
+FOLDER holds the 90 records that are in no folder of this commit. Without it, the 131 records of this commit are read.
+
+With the corrected program, fa0b661d and the tests of this commit
+second reader: 1943 recorded answers, 1010 of them chat, 55166268 bytes
+ways to arrive: 2023 answers, 56644 checks
+early ends: 1943 answers, 118312 places
+both protocols: 1000 made answers, 415 with several calls
+planted mistakes: 118, all noticed
+test result: ok. 8 passed; 0 failed
+
+What each line says
+second reader    A reader that shares no code with the program reads the same bytes. Text, calls, arguments, ends and tokens are equal.
+ways to arrive   Each answer in 7 spellings that the SSE standard allows, each at once, byte by byte, and in pieces up to 7 and up to 200 bytes.
+early ends       The stream stops at this many places. The text is a start of the whole text, no call has other arguments, and an answer that is not whole ends with an error.
+both protocols   Answers made by a random generator, sent on both protocols. Both give the same internal answer, and it is the one that was put in.
+planted mistakes One event left out or changed. The judge notices every one, so it can see a fault.
+The limits of 1 MiB, for the arguments of one call and for one frame, are tested in the same run: tests/ingress_replay/limit.rs.
+
+With the program before, ee695a9a
+test result: FAILED. 6 passed; 2 failed
+limit::frames_below_the_limit_arrive_however_they_are_cut: frames of 95 % of the limit, pieces of 417792: sse_buffer_overflow
+limit::a_frame_of_one_byte_more_than_the_limit_is_an_error_however_it_is_cut: 0 over the limit, pieces of 65536: sse_buffer_overflow

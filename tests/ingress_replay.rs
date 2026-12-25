@@ -131,10 +131,17 @@ fn spellings(text: &str) -> [String; 6] {
 fn recorded_answers_mean_what_a_second_reader_says() {
     let answers = recorded();
     assert!(answers.len() > 700, "{} answers", answers.len());
+    let mut chat = 0;
     for (name, raw) in &answers {
         let wrong = judge::judge(&reader::read(raw), &events([raw.as_bytes()]));
         assert!(wrong.is_empty(), "{name}: {wrong:?}");
+        chat += usize::from(raw.contains("\"choices\""));
     }
+    let bytes: usize = answers.iter().map(|(_, raw)| raw.len()).sum();
+    println!(
+        "second reader: {} recorded answers, {chat} of them chat, {bytes} bytes",
+        answers.len()
+    );
 }
 
 #[test]
@@ -149,8 +156,9 @@ fn the_way_bytes_arrive_changes_nothing() {
             .map(|(i, raw)| (format!("made {i}"), raw))
             .collect()
     };
-    let mut dice = Dice(17);
+    let (mut dice, mut checks, mut taken) = (Dice(17), 0, 0);
     for (name, raw) in sample(&answers).chain(&made) {
+        taken += 1;
         let whole = judge::told(&events([raw.as_bytes()]));
         let mut check = |raw: &str, how: &str| {
             let bytes = raw.as_bytes();
@@ -164,6 +172,7 @@ fn the_way_bytes_arrive_changes_nothing() {
                 whole,
                 "{name}, {how}, byte by byte"
             );
+            checks += 4;
             for most in [7, 200] {
                 let some = pieces(bytes, &mut dice, most);
                 assert_eq!(
@@ -178,6 +187,7 @@ fn the_way_bytes_arrive_changes_nothing() {
             check(other, &format!("spelling {i}"));
         }
     }
+    println!("ways to arrive: {taken} answers, {checks} checks");
 }
 
 #[test]
@@ -212,6 +222,7 @@ fn both_protocols_give_the_same_internal_answer() {
         assert!(output.eq(input), "answer {i}");
     }
     assert!(several > 300, "{several}");
+    println!("both protocols: 1000 made answers, {several} with several calls");
 }
 
 #[test]
@@ -224,8 +235,10 @@ fn a_planted_mistake_is_noticed() {
     let raw = made.chat();
     let (answer, right) = (reader::read(&raw), events([raw.as_bytes()]));
     assert!(judge::judge(&answer, &right).is_empty());
+    let mut planted = 0;
     for lost in 0..right.len() {
         let kind = &right[lost]["signal"]["type"];
+        planted += 1;
         let mut events = right.clone();
         events.remove(lost);
         assert!(
@@ -238,10 +251,12 @@ fn a_planted_mistake_is_noticed() {
             .filter(|delta| !delta.is_empty())
         {
             events[lost]["signal"]["delta"] = format!("{delta}?").into();
+            planted += 1;
             assert!(
                 !judge::judge(&answer, &events).is_empty(),
                 "nobody saw the change in event {lost}, {kind}"
             );
         }
     }
+    println!("planted mistakes: {planted}, all noticed");
 }

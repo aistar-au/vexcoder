@@ -7,6 +7,7 @@ use serde_json::Value;
 fn an_answer_that_is_cut_never_passes_for_a_whole_one() {
     let mut dice = Dice(23);
     let answers = recorded();
+    let (mut taken, mut cuts) = (0, 0);
     for (name, raw) in sample(&answers) {
         let whole = judge::told(&events([raw.as_bytes()])).0;
         let ends: Vec<usize> = raw.match_indices("\n\n").map(|(at, _)| at + 2).collect();
@@ -18,6 +19,8 @@ fn an_answer_that_is_cut_never_passes_for_a_whole_one() {
             .chain(ends.iter().rev().take(5).copied())
             .collect();
         places.extend((0..25).map(|_| dice.below(raw.len())));
+        taken += 1;
+        cuts += places.len();
         for at in places {
             let cut = events([&raw.as_bytes()[..at]]);
             if cut.is_empty() {
@@ -44,6 +47,7 @@ fn an_answer_that_is_cut_never_passes_for_a_whole_one() {
             assert!(error || complete, "{name}, byte {at}: no error");
         }
     }
+    println!("early ends: {taken} answers, {cuts} places");
 }
 
 /// Text and calls of events that may stop anywhere. A call without its last arguments has none.

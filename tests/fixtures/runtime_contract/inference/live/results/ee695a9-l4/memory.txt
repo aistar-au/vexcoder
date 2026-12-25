@@ -1,0 +1,191 @@
+broken-1-chat
+0.00.440.137 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.440.138 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.15.634.084 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.15.634.085 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+broken-1-messages
+0.00.413.891 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.413.892 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.15.518.052 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.15.518.052 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+correct-1-chat
+0.00.583.365 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.583.366 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.39.679.149 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.39.679.150 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+correct-1-messages
+0.00.429.631 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.429.632 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.27.660.608 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.27.660.609 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+correct-3-chat
+0.00.433.893 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.433.894 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.23.717.614 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.23.717.615 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+correct-3-messages
+0.00.431.979 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.431.980 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.23.667.158 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.23.667.159 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+cut-1-chat
+0.00.444.071 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.444.071 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.37.714.647 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.37.714.648 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+cut-1-messages
+0.00.437.812 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.437.813 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.37.699.393 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.37.699.394 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+cut-2-chat
+0.00.442.955 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.442.956 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.35.714.585 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.35.714.586 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+cut-2-messages
+0.00.443.719 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.443.719 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.37.675.580 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.37.675.581 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+edit-1-chat
+0.00.520.276 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.520.277 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.14.018.992 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.14.018.993 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+edit-1-messages
+0.00.437.383 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.437.384 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.13.730.326 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.13.730.326 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+fix-1-chat
+0.00.441.270 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.441.271 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.25.792.663 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.25.792.664 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+fix-1-messages
+0.00.444.258 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.444.258 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.25.803.578 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.25.803.579 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+fix-2-chat
+0.00.426.251 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.426.251 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.25.791.660 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.25.791.661 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+fix-2-messages
+0.00.440.864 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.440.865 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.25.784.588 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.25.784.589 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+fix-3-chat
+0.00.426.080 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.426.081 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.25.481.580 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.25.481.581 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+fix-3-messages
+0.00.453.762 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.453.763 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.25.713.750 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.25.713.751 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+reread-1-chat
+0.00.444.771 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.444.771 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.15.637.763 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.15.637.763 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+reread-1-messages
+0.00.441.116 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.441.117 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.15.607.336 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.15.607.337 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+reread-3-chat
+0.00.427.319 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.427.320 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.15.440.177 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.15.440.177 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+reread-3-messages
+0.00.437.277 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.437.277 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.15.580.259 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.15.580.260 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+same-1-chat
+0.00.420.307 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.420.308 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.17.690.077 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.17.690.078 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+same-1-messages
+0.00.440.903 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.440.903 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.17.575.329 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.17.575.329 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+same-3-chat
+0.00.438.836 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.438.837 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.17.619.064 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.17.619.065 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+same-3-messages
+0.00.496.876 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.496.877 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.17.726.943 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.17.726.943 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+survey-1-chat
+0.00.438.324 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.438.325 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.21.642.584 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.21.642.584 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+survey-1-messages
+0.00.425.991 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.425.992 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.21.471.355 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.21.471.355 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+survey-3-chat
+0.00.447.878 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.447.879 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.27.685.575 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.27.685.575 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+survey-3-messages
+0.00.470.607 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.470.608 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.27.723.330 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.27.723.330 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+survey-5-chat
+0.00.434.625 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.434.626 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.27.694.879 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.27.694.879 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |
+
+survey-5-messages
+0.00.439.128 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 22369 + (13407 = 12543 +     768 +      96) +      -13213 |
+0.00.439.129 I common_memory_breakdown_print: |   - Host               |                    151 =   127 +       0 +      24                |
+0.27.621.164 I common_memory_breakdown_print: |   - CUDA0 (L4)         | 22563 = 8915 + (13399 = 12543 +     768 +      88) +         248 |
+0.27.621.165 I common_memory_breakdown_print: |   - Host               |                   155 =   127 +       0 +      28                |

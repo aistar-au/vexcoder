@@ -1,0 +1,56 @@
+00:52:17 folder /content/vex-live with 215 GB free, 12 processors, 52 GB of memory, commit ee695a9a127a
+00:52:17 card 0, NVIDIA L4, 23034 MiB, 22564 MiB, 580.82.07, 8.9
+00:52:17 packages: done in 0 s
+00:52:17 sources: done in 0 s
+00:52:17 vexcoder: started
+00:52:17 vexcoder: done in 0 s
+00:52:17 server: started
+00:52:17 server: done in 0 s
+00:52:18 32 runs to do on 1 card(s). First check: edit chat 1
+commit: ee695a9a127adcf5e477648cba642b60e9599071
+changed files: 0
+program: d6138c76508f3c9e80553d2faf9174de1569f660c68f9b254a1a439428a55135
+model: model.gguf 13292481120 bytes 8c3c5cb77c4591dd958a96b7131e49394a4140d5de2177d8ce7395b51ee995b0
+server: version: 1.2.0-dev (build 1, commit b73db58) d5b5a980312a66d7e17c9c1ba1c04402cb56b4a2f9f757b16b33b09c6dbda9b9
+server options: -ngl 999 --no-repack --ctx-size 8192 --parallel 1 --cache-ram 0 --jinja -lv 4 --seed SEED
+system: Linux 6.6.159+ x86_64
+machine: model name	: Intel(R) Xeon(R) CPU @ 2.20GHz 
+edit-1-chat | all | edit ChatCompat: [] | 6 s | server memory 720 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49 | swap before: SwapCached:            0 kB SwapTotal:             0 kB SwapFree:              0 kB  | swap after: SwapCached:            0 kB SwapTotal:             0 kB SwapFree:              0 kB 
+An empty list [] is a passed run. Every other entry names a cause.
+    0.01.424.407 I load_tensors: offloaded 49/49 layers to GPU
+    0.01.424.421 I load_tensors:        CUDA0 model buffer size = 12543.49 MiB
+    0.04.707.844 I llama_kv_cache:      CUDA0 KV buffer size =   768.00 MiB
+    0.04.742.789 I sched_reserve:      CUDA0 compute buffer size =    88.01 MiB
+00:53:11 the first check is done
+00:53:11 card 0: 31 runs
+[0] same-3-messages | all | same MessagesV1: [] | 10 s | server memory 743 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] edit-1-messages | all | edit MessagesV1: [] | 6 s | server memory 722 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] same-3-chat | all | same ChatCompat: [] | 10 s | server memory 743 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] same-1-messages | all | same MessagesV1: [] | 10 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] same-1-chat | all | same ChatCompat: [] | 10 s | server memory 743 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] broken-1-messages | all | broken MessagesV1: [] | 8 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] broken-1-chat | all | broken ChatCompat: [] | 8 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] reread-3-messages | all | reread MessagesV1: [] | 8 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] reread-3-chat | all | reread ChatCompat: [] | 8 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] reread-1-messages | all | reread MessagesV1: [] | 8 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] reread-1-chat | all | reread ChatCompat: [] | 8 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] survey-1-chat | all | survey ChatCompat: [] | 14 s | server memory 743 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] survey-1-messages | all | survey MessagesV1: [] | 14 s | server memory 743 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] fix-1-chat | all | fix ChatCompat: [] | 19 s | server memory 745 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] fix-1-messages | all | fix MessagesV1: [] | 18 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] fix-2-chat | all | fix ChatCompat: [] | 18 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] fix-2-messages | all | fix MessagesV1: [] | 18 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] fix-3-chat | all | fix ChatCompat: [] | 18 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] cut-2-messages | all | cut MessagesV1: [] | 30 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] correct-1-chat | all | correct ChatCompat: [] | 32 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] survey-5-chat | all | survey ChatCompat: [] | 20 s | server memory 749 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] fix-3-messages | all | fix MessagesV1: [] | 18 s | server memory 724 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] cut-1-chat | all | cut ChatCompat: [] | 30 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] survey-5-messages | all | survey MessagesV1: [] | 20 s | server memory 750 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] cut-1-messages | all | cut MessagesV1: [] | 30 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] correct-3-chat | all | correct ChatCompat: [] | 16 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] correct-1-messages | all | correct MessagesV1: ["Inference"] | 20 s | server memory 743 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] cut-2-chat | all | cut ChatCompat: [] | 28 s | server memory 723 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] correct-3-messages | all | correct MessagesV1: [] | 16 s | server memory 744 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] survey-3-chat | all | survey ChatCompat: [] | 20 s | server memory 749 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49
+[0] survey-3-messages | all | survey MessagesV1: [] | 20 s | server memory 749 MiB | buffers on the graphics processor 13399 MiB: CUDA0 compute 88.01 CUDA0 KV 768.00 CUDA0 model 12543.49

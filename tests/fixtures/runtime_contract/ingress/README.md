@@ -22,6 +22,8 @@ A scripted model server sends fixed streams to the real program. The command of 
 | `results-p08c.txt` | With the range and the next offset of a part, all suites. `read_parts.py` also with the program before it |
 | `results-p08d.txt` | Without the arguments in a failed native result, all suites. Tokens of the request before and after |
 | `results-p05e.txt` | With one limit and one parse for the arguments of a call, all suites |
+| `results-replay.txt` | Every recorded answer of a real model through the stream parser again, in every way it can arrive. Also with the program before |
+| `replay-records.txt` | The 221 records of that run, with their sums |
 | `SHA256SUMS` | Checksums |
 
 ## Run
@@ -84,3 +86,12 @@ No Rust test started the HTTP listener, and none read all events of one call.
 3. Blocks and events of one call had different identifiers.
 
 The API cases need one start and one identifier for each call, from the first block to the result.
+
+## Defects that only the recorded answers found
+
+`tests/ingress_replay.rs` sends the 1,943 answers of the recorded runs through the stream parser again and compares them with a second reader. The parser and the normalizer read all of them right. The steps beside them did not.
+
+1. A step after the normalizer dropped each piece of text that was equal to the start of the answer: `1889` became `889`, and list signs and closing code fences went missing. 2 of 189 runs lost a letter, on both protocols. `append_text_delta` now passes on every piece. The case is in `src/state/conversation/tests/repeated_text.rs`.
+2. A frame below 1 MiB was refused with `sse_buffer_overflow` when the same piece from the network held the start of the next frame, because the limit counted both. It now counts one frame.
+
+One difference between the protocols is open. `input` of the token counts holds the cached part on chat-compat, and not on messages-v1. The total is equal.
