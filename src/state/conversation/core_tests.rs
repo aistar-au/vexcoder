@@ -29,5 +29,6 @@ fn test_emit_tool_error_text_protocol_clips_rendered_payload_once() {
 
     assert!(tool_result_blocks.is_empty());
     assert_eq!(text_protocol_tool_results, vec![expected.clone()]);
-    assert_ne!(expected, double_clipped);
+    // A second cut loses no more, and its mark still tells the whole loss.
+    assert_eq!(expected, double_clipped);
 }

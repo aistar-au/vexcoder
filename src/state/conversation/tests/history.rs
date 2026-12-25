@@ -232,6 +232,17 @@ async fn send_message_applies_shared_prefix_cache_hint_to_user_turn() {
 }
 
 #[test]
+fn a_text_that_is_cut_twice_tells_the_whole_loss() {
+    let text = "\u{e9}".repeat(20_000);
+    let once = truncate_for_history(&text, 2_500);
+    for cut in [truncate_for_history(&once, 1_200), once] {
+        let kept = cut.matches('\u{e9}').count();
+        let told = format!("\n...[{} chars omitted]...\n", 20_000 - kept);
+        assert!(cut.contains(&told), "{kept} are left");
+    }
+}
+
+#[test]
 fn truncate_for_history_preserves_head_and_suffix_context() {
     let long = "head-aaaa-bbbb-cccc-dddd-eeee-ffff-gggg-suffix";
     let shortened = truncate_for_history(long, 40);

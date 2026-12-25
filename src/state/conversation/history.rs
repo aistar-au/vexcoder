@@ -286,36 +286,46 @@ pub(super) fn env_override_usize(key: &str, default: usize, min: usize, max: usi
 
 const ENRICHED_TOOL_RESULT_INLINE_CHARS: usize = 240;
 
-pub(super) fn truncate_for_history(text: &str, max_chars: usize) -> String {
-    if max_chars == 0 {
-        return String::new();
-    }
+const CUT_START: &str = "\n...[";
+const CUT_END: &str = " chars omitted]...\n";
 
+/// What earlier cuts took away, when their marks are in `text`. The marks are no part of the text.
+fn lost_before(text: &str) -> usize {
+    let marks = text.match_indices(CUT_END).filter_map(|(end, _)| {
+        let number = &text[text[..end].rfind(CUT_START)? + CUT_START.len()..end];
+        let mark = CUT_START.len() + number.len() + CUT_END.len();
+        number.parse::<usize>().ok()?.checked_sub(mark)
+    });
+    marks.fold(0, usize::saturating_add)
+}
+
+/// Takes the middle out. The mark in its place tells the whole loss, also of a text that was cut
+/// before.
+pub(super) fn truncate_for_history(text: &str, max_chars: usize) -> String {
     let chars: Vec<char> = text.chars().collect();
-    if chars.len() <= max_chars {
+    let total = chars.len();
+    if total <= max_chars {
         return text.to_string();
     }
 
-    let total = chars.len();
-    let indicator = format!(
-        "\n...[{} chars omitted]...\n",
-        total.saturating_sub(max_chars)
-    );
-    let indicator_len = indicator.chars().count();
-    if indicator_len >= max_chars {
-        return chars.into_iter().take(max_chars).collect();
+    let mut omitted = total - max_chars;
+    loop {
+        let mark = format!("{CUT_START}{omitted}{CUT_END}");
+        if mark.len() >= max_chars {
+            return chars.into_iter().take(max_chars).collect();
+        }
+        let kept = max_chars - mark.len();
+        let (head, rest) = chars.split_at(kept / 2);
+        let (middle, suffix) = rest.split_at(total - kept);
+        let middle: String = middle.iter().collect();
+        let lost = (total - kept).saturating_add(lost_before(&middle));
+        // A longer number leaves less room for the text.
+        if lost <= omitted {
+            let (head, suffix): (String, String) = (head.iter().collect(), suffix.iter().collect());
+            return format!("{head}{mark}{suffix}");
+        }
+        omitted = lost;
     }
-
-    let available = max_chars - indicator_len;
-    let keep_head = available / 2;
-    let keep_suffix = available - keep_head;
-
-    let head: String = chars.iter().take(keep_head).collect();
-    let suffix: String = chars
-        .iter()
-        .skip(total.saturating_sub(keep_suffix))
-        .collect();
-    format!("{head}{indicator}{suffix}")
 }
 
 fn should_enrich_tool_result(name: &str, output: &str) -> bool {
