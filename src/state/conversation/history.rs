@@ -144,6 +144,11 @@ impl ConversationManager {
         if name == "read_file" {
             let mut path = read_file_path(input).unwrap_or_else(|| "<missing>".to_string());
             let mut content = output.as_str();
+            // A note in place of lines is not counted as content of the file.
+            let note = output.strip_prefix("(file ");
+            if let Some(note) = note.and_then(|note| note.strip_suffix(')')) {
+                return format!("Read {path}: no lines to show, the file {note}.");
+            }
             // A part of a file is compared with the same part only, and is counted as a part.
             if let Some((part, lines)) = output
                 .strip_prefix("(showing lines ")

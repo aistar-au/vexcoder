@@ -33,10 +33,12 @@ impl ToolOperator {
         let total = content.lines().count();
         let first = offset.unwrap_or(1).max(1);
         if first > total {
-            return Ok(FilePart {
-                text: format!("(file has {total} lines, offset {first} is past end)"),
-                lines: None,
-            });
+            // An offset past the end of nothing would read as if the file were missing.
+            let text = match total {
+                0 => "(file exists and is empty)".into(),
+                _ => format!("(file has {total} lines, offset {first} is past end)"),
+            };
+            return Ok(FilePart { text, lines: None });
         }
 
         // No number in the first line of a part is higher than `total`.

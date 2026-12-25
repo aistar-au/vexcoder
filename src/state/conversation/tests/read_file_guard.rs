@@ -199,3 +199,27 @@ fn a_part_is_compared_with_the_same_part_only() {
     let text = read_part(&mut manager, &files, end);
     assert!(text.starts_with("No changes since last read of a.txt lines 3-4 of 4 "));
 }
+
+/// A model that read "0 lines, offset 1 is past end" took the file for missing and wrote it anew.
+#[test]
+fn an_empty_file_is_there_and_empty() {
+    let dir = tempfile::TempDir::new().unwrap();
+    std::fs::write(dir.path().join("__init__.py"), "").unwrap();
+    std::fs::write(dir.path().join("three.txt"), "one\ntwo\nthree\n").unwrap();
+    let files = ToolOperator::new(dir.path().to_path_buf());
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+    let mut manager = ConversationManager::new(client, files.clone());
+    let mut told = |input: serde_json::Value| {
+        let config = SearchConfig::default();
+        let result = call_tool_routing_with_config(&files, "read_file", &input, &config, 20_000);
+        manager.format_tool_result_for_history("read_file", &input, &result, true)
+    };
+    let empty = "Read __init__.py: no lines to show, the file exists and is empty.";
+    assert_eq!(told(json!({"path": "__init__.py"})), empty);
+    assert_eq!(told(json!({"path": "__init__.py", "offset": 4})), empty);
+    assert_eq!(
+        told(json!({"path": "three.txt", "offset": 5})),
+        "Read three.txt: no lines to show, the file has 3 lines, offset 5 is past end."
+    );
+    assert!(told(json!({"path": "three.txt"})).contains("3\tthree"));
+}
