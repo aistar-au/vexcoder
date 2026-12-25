@@ -90,15 +90,7 @@ impl ToolOperator {
             candidates.push(path);
         }
 
-        let escaped = regex_lite::escape(query);
-        let case_sensitive = query.chars().any(char::is_uppercase);
-        let pattern = if case_sensitive {
-            escaped
-        } else {
-            format!("(?i){escaped}")
-        };
-
-        let raw = parallel_search_files(&candidates, &pattern);
+        let raw = parallel_search_files(&candidates, query);
 
         let mut matches: Vec<SearchMatch> = raw
             .into_iter()

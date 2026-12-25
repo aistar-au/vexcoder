@@ -5627,7 +5627,6 @@ dependencies = [
  "clap_complete",
  "color-eyre",
  "console 0.15.11",
- "crossbeam-channel",
  "crossterm",
  "dialoguer",
  "dirs",

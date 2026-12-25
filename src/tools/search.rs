@@ -2,8 +2,8 @@ use crate::tools::index::IndexChunk;
 use crate::tools::semantic::SemanticChunkScore;
 use bm25::{Document as Bm25Document, Language, SearchEngineBuilder};
 use bstr::ByteSlice;
-use grep_regex::RegexMatcher;
-use grep_searcher::{SearcherBuilder, sinks::UTF8};
+use grep_regex::{RegexMatcher, RegexMatcherBuilder};
+use grep_searcher::{Searcher, SearcherBuilder, sinks::UTF8};
 use memmap2::Mmap;
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -571,22 +571,29 @@ pub fn format_search_results(query: &str, results: &[SearchResult]) -> String {
     out
 }
 
-pub fn grep_search_file(path: &Path, pattern: &str) -> Vec<(u64, String)> {
-    let matcher = match RegexMatcher::new(pattern) {
-        Ok(m) => m,
-        Err(_) => return Vec::new(),
-    };
+/// Finds the text itself, and nothing in it is read as a pattern. Case counts only when it has a capital.
+/// A line is the most that a match can be, so a text of several lines has none.
+fn plain_text(text: &str) -> Option<RegexMatcher> {
+    RegexMatcherBuilder::new()
+        .fixed_strings(true)
+        .case_insensitive(!text.chars().any(char::is_uppercase))
+        .line_terminator(Some(b'\n'))
+        .build(text)
+        .ok()
+}
+
+fn lines_with(
+    searcher: &mut Searcher,
+    matcher: &RegexMatcher,
+    content: &[u8],
+) -> Vec<(u64, String)> {
     let mut matches: Vec<(u64, String)> = Vec::new();
-    let mut searcher = SearcherBuilder::new().line_number(true).build();
-    match searcher.search_path(
-        &matcher,
-        path,
-        UTF8(|line_number, line| {
-            matches.push((line_number, line.trim_end_matches('\n').to_string()));
-            Ok(true)
-        }),
-    ) {
-        Ok(_) => matches,
+    let sink = UTF8(|line_number, line| {
+        matches.push((line_number, line.trim_end_matches('\n').to_string()));
+        Ok(true)
+    });
+    match searcher.search_slice(matcher, content, sink) {
+        Ok(()) => matches,
         Err(_) => Vec::new(),
     }
 }
@@ -602,28 +609,22 @@ pub fn is_binary_content(bytes: &[u8]) -> bool {
     probe.find_byte(b'\0').is_some()
 }
 
-pub fn parallel_search_files(paths: &[PathBuf], pattern: &str) -> Vec<(String, u64, String)> {
-    use crossbeam_channel::unbounded;
-    let (tx, rx) = unbounded::<(String, u64, String)>();
-
-    paths.par_iter().for_each(|path| {
-        let tx = tx.clone();
-
-        match mmap_read_file(path) {
-            Some(mmap) => {
-                if is_binary_content(&mmap) {
-                    return;
-                }
-            }
-            None => return,
-        }
-        for (line_num, text) in grep_search_file(path, pattern) {
-            let _ = tx.send((path.to_string_lossy().into_owned(), line_num, text));
-        }
+pub fn parallel_search_files(paths: &[PathBuf], text: &str) -> Vec<(String, u64, String)> {
+    let Some(matcher) = plain_text(text) else {
+        return Vec::new();
+    };
+    let searcher = || SearcherBuilder::new().line_number(true).build();
+    let found = paths.par_iter().map_init(searcher, |searcher, path| {
+        let content = mmap_read_file(path).filter(|content| !is_binary_content(content))?;
+        let name = path.to_string_lossy();
+        let lines = lines_with(searcher, &matcher, &content).into_iter();
+        Some(
+            lines
+                .map(|(at, line)| (name.to_string(), at, line))
+                .collect::<Vec<_>>(),
+        )
     });
-
-    drop(tx);
-    rx.into_iter().collect()
+    found.flatten().flatten().collect()
 }
 
 #[cfg(test)]
@@ -927,23 +928,21 @@ mod tests {
     }
 
     #[test]
-    fn test_grep_search_file_finds_pattern() {
+    fn a_search_takes_its_text_as_it_is() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sample.rs");
-        std::fs::write(&path, "line one\nfn hello() {}\nline three\n").unwrap();
-        let hits = grep_search_file(&path, "hello");
-        assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].0, 2);
-        assert!(hits[0].1.contains("hello"));
-    }
-
-    #[test]
-    fn test_grep_search_file_invalid_regex_returns_empty() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("sample.txt");
-        std::fs::write(&path, "content").unwrap();
-        let hits = grep_search_file(&path, "[invalid");
-        assert!(hits.is_empty());
+        std::fs::write(&path, "line one\nfn hello() {}\r\nlet a = [invalid;\n").unwrap();
+        let lines = |text| {
+            let hits = parallel_search_files(std::slice::from_ref(&path), text);
+            hits.into_iter()
+                .map(|(_, at, line)| (at, line))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lines("hello()"), [(2, "fn hello() {}\r".to_string())]);
+        assert_eq!(lines("LINE"), []);
+        assert_eq!(lines("[invalid"), [(3, "let a = [invalid;".to_string())]);
+        assert_eq!(lines("h.llo"), []);
+        assert_eq!(lines("line one\nfn"), []);
     }
 
     #[test]
