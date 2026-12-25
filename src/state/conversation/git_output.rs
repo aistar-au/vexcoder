@@ -104,10 +104,11 @@ impl ConversationManager {
                 return shown;
             }
         }
-        truncate_for_history(
-            &self.format_tool_result_for_history(name, input, result, structured),
-            limit,
-        )
+        let shown = self.format_tool_result_for_history(name, input, result, structured);
+        match result {
+            Ok(output) if name == "read_file" => self.page_of_read(id, input, output, shown, limit),
+            _ => truncate_for_history(&shown, limit),
+        }
     }
     pub(super) fn saved_git_output(&self, input: &Value) -> Result<String> {
         let (id, offset) = input["cursor"]

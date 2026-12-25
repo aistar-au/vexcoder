@@ -4,7 +4,7 @@ use super::config::{
 use super::index::{CODEBASE_INDEX, build_codebase_index};
 use super::*;
 use crate::config::SearchConfig;
-use crate::tools::pulse_ledger::{file_fingerprint, record_pulse_read};
+use crate::tools::pulse_ledger::file_fingerprint;
 use crate::tools::search;
 use crate::tools::{ToolOperator, glob_files, list_dir};
 use anyhow::{Result, bail};
@@ -99,7 +99,8 @@ pub(crate) fn call_tool_routing_with_config(
                 && !resolved.is_dir()
                 && let Ok(fingerprint) = file_fingerprint(&resolved)
             {
-                record_pulse_read(resolved, first, last, fingerprint);
+                let mut reads = tool_operator.reads();
+                reads.record(resolved, first, last, fingerprint);
             }
             Ok(part.text)
         }

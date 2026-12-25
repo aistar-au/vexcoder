@@ -2,26 +2,18 @@
 //! file, so each test takes the old text from what `read_file` showed, as a model does.
 use super::*;
 use crate::config::SearchConfig;
-use crate::tools::pulse_ledger::{clear_pulse_ledger, lock_pulse_ledger_for_tests};
 use std::fs;
 
 struct Space {
     dir: TempDir,
     files: ToolOperator,
-    _lock: std::sync::MutexGuard<'static, ()>,
 }
 
 impl Space {
     fn new() -> Self {
-        let lock = lock_pulse_ledger_for_tests();
-        clear_pulse_ledger();
         let dir = TempDir::new().unwrap();
         let files = ToolOperator::new(dir.path().to_path_buf());
-        Self {
-            dir,
-            files,
-            _lock: lock,
-        }
+        Self { dir, files }
     }
 
     fn with(name: &str, text: &str) -> Self {
@@ -33,6 +25,11 @@ impl Space {
     fn call(&self, tool: &str, input: serde_json::Value) -> Result<String> {
         let config = SearchConfig::default();
         call_tool_routing_with_config(&self.files, tool, &input, &config, 20_000)
+    }
+
+    /// What another conversation in the same folder works with.
+    fn other(&self) -> ToolOperator {
+        ToolOperator::new(self.dir.path().to_path_buf())
     }
 
     fn text(&self, name: &str) -> String {
@@ -127,6 +124,29 @@ fn a_text_that_was_shown_twice_is_not_changed_at_a_guess() {
         at.map(|n| n + 1)
     );
     assert_eq!(changed, before);
+}
+
+/// The list of read lines was one for the whole process, and every new pulse emptied it.
+#[tokio::test]
+async fn a_pulse_of_another_conversation_takes_no_read_away() {
+    let before = source(3_000);
+    for offsets in [[10, 1_498], [1_498, 10]] {
+        let space = Space::with("big.rs", &before);
+        for (turn, offset) in offsets.into_iter().enumerate() {
+            space.shown("big.rs", offset, 3);
+            if turn == 0 {
+                let answer = plain_text_round("msg_other", "Done.");
+                let client = crate::api::mock_client::MockApiClient::new(vec![answer]);
+                let client = ApiClient::new_mock(Arc::new(client));
+                let mut other = ConversationManager::new(client, space.other());
+                other.send_message("hello".into(), None).await.unwrap();
+            }
+        }
+        let input = json!({ "path": "big.rs", "old_str": "}", "new_str": "} // end" });
+        let told = space.call("edit_file", input);
+        assert!(told.is_err(), "{offsets:?}: {told:?}");
+        assert_eq!(space.text("big.rs"), before);
+    }
 }
 
 #[test]

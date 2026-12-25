@@ -1,9 +1,8 @@
 //! `edit_file`: finds the one place that a model means, in a file of which it saw only parts.
 use anyhow::{Context, Result, bail};
 use std::fs;
-use std::path::Path;
 
-use super::super::pulse_ledger::find_pulse_reads;
+use super::super::pulse_ledger::LocatedRead;
 use super::ToolOperator;
 
 const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
@@ -54,7 +53,7 @@ impl ToolOperator {
                 nearest(&content, old_str)
             ),
             [at] => at,
-            _ => match shown_once(&resolved, &content, &places) {
+            _ => match shown_once(&self.reads().reads(&resolved), &content, &places) {
                 Some(at) => at,
                 None => bail!(
                     "String '{old_str}' appears {} times; must be unique. It is at {}. Add the lines around the one you mean.",
@@ -95,24 +94,25 @@ fn line_of(content: &str, at: usize) -> usize {
     content[..at].matches('\n').count() + 1
 }
 
-/// The one place in the parts of the file that were read since its last change.
-fn shown_once(file: &Path, content: &str, places: &[usize]) -> Option<usize> {
-    let reads = find_pulse_reads(file);
-    let shown = |line: usize| {
+/// The one place in the parts of the file that were read since its last change. Every line that the
+/// model may have seen counts as a place, but only one that is still shown is meant.
+fn shown_once(reads: &[LocatedRead], content: &str, places: &[usize]) -> Option<usize> {
+    let within = |line: usize, end: fn(&LocatedRead) -> usize| {
         reads.iter().any(|read| {
             read.start_line.saturating_sub(EDIT_ANCHOR_LINE_PAD) <= line
-                && line <= read.end_line.saturating_add(EDIT_ANCHOR_LINE_PAD)
+                && line <= end(read).saturating_add(EDIT_ANCHOR_LINE_PAD)
         })
     };
     let (mut line, mut from, mut found) = (1, 0, None);
     for &at in places {
         line += content[from..at].matches('\n').count();
         from = at;
-        if shown(line) && found.replace(at).is_some() {
+        if within(line, |read| read.end_line) && found.replace((at, line)).is_some() {
             return None;
         }
     }
-    found
+    let (at, line) = found?;
+    within(line, |read| read.shown_until).then_some(at)
 }
 
 pub(super) fn named(lines: impl Iterator<Item = usize>) -> String {

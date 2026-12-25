@@ -3,6 +3,7 @@ mod core;
 mod cut_call;
 mod git_output;
 mod history;
+mod read_pages;
 mod refused_call;
 mod send_message;
 mod state;

@@ -68,6 +68,8 @@ pub struct ConversationManager {
     /// The texts of the runtime itself in this pulse.
     pub(super) own_texts: usize,
     pub(super) read_file_history_cache: ReadFileRollupCache,
+    /// What the reads of this pulse returned, by call.
+    pub(super) read_pages: HashMap<String, super::read_pages::ReadPage>,
     pub(super) undo_stack: Vec<UndoCheckpoint>,
     pub(super) max_undo_checkpoints: usize,
     pub(super) undo_enabled: bool,
@@ -121,6 +123,7 @@ impl ConversationManager {
             last_turn_tokens: PulseTokens::default(),
             own_texts: 0,
             read_file_history_cache: ReadFileRollupCache::default(),
+            read_pages: HashMap::new(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
             undo_enabled: true,
@@ -213,6 +216,7 @@ impl ConversationManager {
             last_turn_tokens: PulseTokens::default(),
             own_texts: 0,
             read_file_history_cache: ReadFileRollupCache::default(),
+            read_pages: HashMap::new(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
             undo_enabled: true,
@@ -257,6 +261,7 @@ impl ConversationManager {
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
         self.read_file_history_cache = ReadFileRollupCache::default();
+        self.read_pages.clear();
         self.working_set = None;
         self.client.set_supplementary_system_prompt(None);
     }

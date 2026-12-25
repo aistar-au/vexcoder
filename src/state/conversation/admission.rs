@@ -156,17 +156,25 @@ impl ConversationManager {
     /// Results that the model has not read yet. Shortening them costs no reuse. The model may
     /// read the same part again and gets the content, not "no changes since the last read".
     /// That read still counts as a repeat, so it cannot go on for ever.
-    fn shorten_new_results(&mut self, question: usize, chars: usize) {
+    pub(super) fn shorten_new_results(&mut self, question: usize, chars: usize) {
         self.read_file_history_cache = ReadFileRollupCache::default();
-        for message in self.api_messages.iter_mut().skip(question + 1) {
+        let mut messages = std::mem::take(&mut self.api_messages);
+        for message in messages.iter_mut().skip(question + 1) {
             if message.role != "user" {
                 continue;
             }
             match &mut message.content {
                 Content::Blocks(blocks) => {
                     for block in blocks {
-                        if let ContentBlock::ToolResult { content, .. } = block {
-                            *content = super::git_output::shrink(content, chars);
+                        if let ContentBlock::ToolResult {
+                            tool_use_id,
+                            content,
+                            ..
+                        } = block
+                        {
+                            *content = self
+                                .shorter_read(tool_use_id, content, chars)
+                                .unwrap_or_else(|| super::git_output::shrink(content, chars));
                         }
                     }
                 }
@@ -176,6 +184,7 @@ impl ConversationManager {
                 Content::Text(_) => {}
             }
         }
+        self.api_messages = messages;
     }
 }
 

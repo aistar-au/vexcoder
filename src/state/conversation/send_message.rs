@@ -9,7 +9,6 @@ use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{HistoryRemovalReason, PulseError, RuntimeSignal, TokenUsageEnvelope};
-use crate::tools::pulse_ledger::clear_pulse_ledger;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
 use anyhow::Result;
@@ -52,7 +51,8 @@ impl ConversationManager {
     ) -> Result<String> {
         self.last_turn_tokens = PulseTokens::default();
         self.own_texts = 0;
-        clear_pulse_ledger();
+        self.tool_operator.forget_reads();
+        self.read_pages.clear();
         let original_user_input = content.clone();
         self.ensure_task_doc();
         self.begin_turn_doc(content.clone(), turn_tool_policy);

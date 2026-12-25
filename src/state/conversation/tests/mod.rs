@@ -29,6 +29,7 @@ mod model_switch;
 mod patch_commands;
 mod patches;
 mod read_file_guard;
+mod read_pages;
 mod refused_tools;
 mod repeated_text;
 mod setup;

@@ -1,8 +1,5 @@
 use super::*;
 use crate::config::SearchConfig;
-use crate::tools::pulse_ledger::{
-    clear_pulse_ledger, find_pulse_read, lock_pulse_ledger_for_tests,
-};
 use std::fs;
 
 fn anchor_fixture() -> String {
@@ -40,9 +37,6 @@ fn second_block_offset(fixture: &str) -> usize {
 
 #[test]
 fn probe_a_anchored_match_resolves_ambiguous_edit() {
-    let _lock = lock_pulse_ledger_for_tests();
-    clear_pulse_ledger();
-
     let fixture = anchor_fixture();
     let (workspace, file_path) = seed_workspace(&fixture);
     let operator = ToolOperator::new(workspace.path().to_path_buf());
@@ -59,7 +53,11 @@ fn probe_a_anchored_match_resolves_ambiguous_edit() {
     .expect("read_file should succeed");
     assert!(read_output.contains("fn second"));
 
-    let recorded = find_pulse_read(&file_path).expect("ledger must record the read");
+    let recorded = operator
+        .reads()
+        .reads(&file_path)
+        .pop()
+        .expect("ledger must record the read");
     assert_eq!(recorded.start_line, offset);
 
     operator
@@ -79,16 +77,11 @@ fn probe_a_anchored_match_resolves_ambiguous_edit() {
         edited.contains("fn third() {\n    let value = 1;\n}"),
         "third occurrence (out of window) must be untouched"
     );
-
-    clear_pulse_ledger();
 }
 
 #[test]
 fn probe_b_ledger_invalidates_after_external_mutation() {
     use filetime::{FileTime, set_file_mtime};
-
-    let _lock = lock_pulse_ledger_for_tests();
-    clear_pulse_ledger();
 
     let fixture = anchor_fixture();
     let (workspace, file_path) = seed_workspace(&fixture);
@@ -105,14 +98,14 @@ fn probe_b_ledger_invalidates_after_external_mutation() {
         usize::MAX,
     )
     .expect("read_file should succeed");
-    assert!(find_pulse_read(&file_path).is_some());
+    assert!(operator.reads().reads(&file_path).pop().is_some());
 
     let mutated = format!("// drift inserted before original content\n{fixture}");
     fs::write(&file_path, mutated).expect("rewrite fixture");
     set_file_mtime(&file_path, FileTime::from_unix_time(2, 0)).expect("bump mtime");
 
     assert!(
-        find_pulse_read(&file_path).is_none(),
+        operator.reads().reads(&file_path).pop().is_none(),
         "external mutation must invalidate the ledger entry by fingerprint"
     );
 
@@ -126,18 +119,13 @@ fn probe_b_ledger_invalidates_after_external_mutation() {
         message.contains("appears") && message.contains("must be unique"),
         "fallback path must surface the existing uniqueness error, got: {message}"
     );
-
-    clear_pulse_ledger();
 }
 
 #[test]
 fn probe_c_ledger_clears_between_pulses() {
-    let _lock = lock_pulse_ledger_for_tests();
-    clear_pulse_ledger();
-
     let fixture = anchor_fixture();
     let (workspace, file_path) = seed_workspace(&fixture);
-    let operator = ToolOperator::new(workspace.path().to_path_buf());
+    let mut operator = ToolOperator::new(workspace.path().to_path_buf());
     let search_config = SearchConfig::default();
 
     let offset = second_block_offset(&fixture);
@@ -149,12 +137,12 @@ fn probe_c_ledger_clears_between_pulses() {
         usize::MAX,
     )
     .expect("read_file should succeed");
-    assert!(find_pulse_read(&file_path).is_some());
+    assert!(operator.reads().reads(&file_path).pop().is_some());
 
-    clear_pulse_ledger();
+    operator.forget_reads();
 
     assert!(
-        find_pulse_read(&file_path).is_none(),
+        operator.reads().reads(&file_path).pop().is_none(),
         "clearing the ledger between pulses must remove every entry"
     );
 
@@ -168,6 +156,4 @@ fn probe_c_ledger_clears_between_pulses() {
         message.contains("appears") && message.contains("must be unique"),
         "fallback path must surface the existing uniqueness error, got: {message}"
     );
-
-    clear_pulse_ledger();
 }

@@ -7,7 +7,9 @@ pub(crate) mod policy;
 mod search;
 mod search_words;
 
+use super::pulse_ledger::PulseLedger;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 #[cfg(test)]
 use crate::tools::workspace_explore::glob_matches;
@@ -16,6 +18,8 @@ use crate::tools::workspace_explore::glob_matches;
 pub struct ToolOperator {
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
+    /// Shared with the copies that run a call. Another conversation has its own.
+    reads: Arc<Mutex<PulseLedger>>,
 }
 
 /// A part of a file, with the numbers of its lines in front of them.

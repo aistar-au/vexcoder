@@ -1,7 +1,9 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::{MutexGuard, PoisonError};
 
+use super::super::pulse_ledger::PulseLedger;
 use super::super::workspace_ignore::WorkspaceIgnore;
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 
@@ -12,7 +14,17 @@ impl ToolOperator {
         Self {
             working_dir,
             canonical_working_dir,
+            reads: Default::default(),
         }
+    }
+
+    /// For a new pulse. A call of the last one that is still running keeps the old list.
+    pub(crate) fn forget_reads(&mut self) {
+        self.reads = Default::default();
+    }
+
+    pub(crate) fn reads(&self) -> MutexGuard<'_, PulseLedger> {
+        self.reads.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(in super::super) fn resolve_path(&self, path: &str) -> Result<PathBuf> {
