@@ -1,5 +1,6 @@
 use super::*;
 use crate::config::SearchConfig;
+use crate::tools::{pulse_ledger::LocatedRead, source::Version};
 use std::fs;
 
 fn anchor_fixture() -> String {
@@ -25,6 +26,12 @@ fn seed_workspace(contents: &str) -> (TempDir, std::path::PathBuf) {
     let path = workspace.path().join("module.rs");
     fs::write(&path, contents).expect("seed fixture");
     (workspace, path)
+}
+
+/// The parts of the file, as it is now, that the model has read.
+fn reads(operator: &ToolOperator, path: &std::path::Path) -> Vec<LocatedRead> {
+    let now = Version::of(path, &|| Ok(())).unwrap();
+    operator.reads().reads(path, &now)
 }
 
 fn second_block_offset(fixture: &str) -> usize {
@@ -53,9 +60,7 @@ fn probe_a_anchored_match_resolves_ambiguous_edit() {
     .expect("read_file should succeed");
     assert!(read_output.contains("fn second"));
 
-    let recorded = operator
-        .reads()
-        .reads(&file_path)
+    let recorded = reads(&operator, &file_path)
         .pop()
         .expect("ledger must record the read");
     assert_eq!(recorded.start_line, offset);
@@ -98,14 +103,14 @@ fn probe_b_ledger_invalidates_after_external_mutation() {
         usize::MAX,
     )
     .expect("read_file should succeed");
-    assert!(operator.reads().reads(&file_path).pop().is_some());
+    assert!(reads(&operator, &file_path).pop().is_some());
 
     let mutated = format!("// drift inserted before original content\n{fixture}");
     fs::write(&file_path, mutated).expect("rewrite fixture");
     set_file_mtime(&file_path, FileTime::from_unix_time(2, 0)).expect("bump mtime");
 
     assert!(
-        operator.reads().reads(&file_path).pop().is_none(),
+        reads(&operator, &file_path).pop().is_none(),
         "external mutation must invalidate the ledger entry by fingerprint"
     );
 
@@ -137,12 +142,12 @@ fn probe_c_ledger_clears_between_pulses() {
         usize::MAX,
     )
     .expect("read_file should succeed");
-    assert!(operator.reads().reads(&file_path).pop().is_some());
+    assert!(reads(&operator, &file_path).pop().is_some());
 
     operator.forget_reads();
 
     assert!(
-        operator.reads().reads(&file_path).pop().is_none(),
+        reads(&operator, &file_path).pop().is_none(),
         "clearing the ledger between pulses must remove every entry"
     );
 
@@ -156,4 +161,22 @@ fn probe_c_ledger_clears_between_pulses() {
         message.contains("appears") && message.contains("must be unique"),
         "fallback path must surface the existing uniqueness error, got: {message}"
     );
+}
+
+/// The same length and the same time, but another text: the read says nothing about it.
+#[test]
+fn unchanged_size_and_mtime_do_not_prove_version() {
+    use filetime::{FileTime, set_file_mtime};
+
+    let time = FileTime::from_unix_time(1, 0);
+    let (workspace, path) = seed_workspace("same\nmark_a\nsame\n");
+    set_file_mtime(&path, time).unwrap();
+    let operator = ToolOperator::new(workspace.path().to_path_buf());
+    let read = json!({"path": "module.rs", "offset": 1, "limit": 1});
+    let config = SearchConfig::default();
+    call_tool_routing_with_config(&operator, "read_file", &read, &config, usize::MAX).unwrap();
+    fs::write(&path, "same\nmark_b\nsame\n").unwrap();
+    set_file_mtime(&path, time).unwrap();
+    assert!(operator.edit_file("module.rs", "same", "new").is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "same\nmark_b\nsame\n");
 }

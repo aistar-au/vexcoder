@@ -1,61 +1,74 @@
-use anyhow::{Context, Result};
+//! The starts of the files that a question names, for the context of a pulse. A file is read each
+//! time, and a kept excerpt is only used when the bytes are still the same: length, time and a
+//! change event do not prove that.
+use anyhow::{Result, bail};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
-use std::time::SystemTime;
 
-use crate::tools::ToolOperator;
+use crate::tools::{ToolOperator, source};
 
 const MAX_CACHE_ENTRIES: usize = 64;
 const MAX_CACHE_TOTAL_BYTES: usize = 2 * 1024 * 1024;
-const MAX_CACHE_FILE_BYTES: u64 = 64 * 1024;
+const MAX_CACHE_FILE_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Clone)]
 pub(crate) struct CachedFileRead {
     pub(crate) content: String,
+    /// The file goes on after `content`.
+    pub(crate) limited: bool,
     pub(crate) cache_hit: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FileFingerprint {
-    len: u64,
-    modified: SystemTime,
+/// The workspace, the file in it and how much of it is taken.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Key {
+    root: PathBuf,
+    path: PathBuf,
+    max_bytes: usize,
 }
 
 #[derive(Debug, Clone)]
 struct CacheEntry {
+    bytes: Vec<u8>,
     content: String,
-    fingerprint: FileFingerprint,
+    limited: bool,
     last_access: u64,
+}
+
+impl CacheEntry {
+    fn held(&self) -> usize {
+        self.bytes.capacity() + self.content.capacity()
+    }
 }
 
 #[derive(Debug, Default)]
 struct ContextCache {
-    entries: HashMap<PathBuf, CacheEntry>,
+    entries: HashMap<Key, CacheEntry>,
     total_bytes: usize,
     next_access: u64,
 }
 
 impl ContextCache {
-    fn next_access_tick(&mut self) -> u64 {
-        self.next_access = self.next_access.saturating_add(1);
-        self.next_access
+    fn remove(&mut self, key: &Key) {
+        if let Some(removed) = self.entries.remove(key) {
+            self.total_bytes -= removed.held();
+        }
     }
 
-    fn evict_to_fit(&mut self) {
+    fn insert(&mut self, key: Key, entry: CacheEntry) {
+        self.remove(&key);
+        self.total_bytes += entry.held();
+        self.entries.insert(key, entry);
         while self.entries.len() > MAX_CACHE_ENTRIES || self.total_bytes > MAX_CACHE_TOTAL_BYTES {
-            let Some(oldest_path) = self
+            let oldest = self
                 .entries
                 .iter()
-                .min_by_key(|(_, entry)| entry.last_access)
-                .map(|(path, _)| path.clone())
-            else {
+                .min_by_key(|(_, entry)| entry.last_access);
+            let Some(oldest) = oldest.map(|(key, _)| key.clone()) else {
                 break;
             };
-
-            if let Some(removed) = self.entries.remove(&oldest_path) {
-                self.total_bytes = self.total_bytes.saturating_sub(removed.content.len());
-            }
+            self.remove(&oldest);
         }
     }
 }
@@ -68,108 +81,87 @@ fn global_context_cache() -> &'static Mutex<ContextCache> {
 #[cfg(test)]
 static CONTEXT_CACHE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
-pub(crate) fn read_cached_file(operator: &ToolOperator, path: &str) -> Result<CachedFileRead> {
+/// At most `max_bytes` from the start of the file. No more than that is read of a long file.
+pub(crate) fn read_cached_file(
+    operator: &ToolOperator,
+    path: &str,
+    max_bytes: usize,
+) -> Result<CachedFileRead> {
+    // The path is resolved each time, so a link that leads somewhere else now is refused.
     let Some(resolved) = operator.existing_path(path)? else {
-        return Ok(CachedFileRead {
-            content: operator.read_file(path)?,
-            cache_hit: false,
-        });
+        bail!("Failed to read file");
     };
-
     if resolved.is_dir() {
-        return Ok(CachedFileRead {
-            content: operator.read_file(path)?,
-            cache_hit: false,
-        });
+        bail!("read_file expected a file path, got a directory: {path}");
     }
-
-    let Ok(fingerprint) = file_fingerprint(&resolved) else {
-        return Ok(CachedFileRead {
-            content: operator.read_file(path)?,
-            cache_hit: false,
-        });
+    let most = max_bytes.max(MAX_CACHE_FILE_BYTES);
+    let head = source::head(&resolved, most)?;
+    let key = Key {
+        root: std::fs::canonicalize(operator.working_dir())?,
+        path: std::fs::canonicalize(&resolved)?,
+        max_bytes,
     };
-
-    if fingerprint.len > MAX_CACHE_FILE_BYTES {
-        return Ok(CachedFileRead {
-            content: operator.read_file(path)?,
-            cache_hit: false,
-        });
-    }
-
-    if let Some(content) = try_read_from_cache(&resolved, fingerprint) {
+    if !head.whole {
+        let (content, _) = excerpt(&head.bytes, false, max_bytes)?;
+        forget(&key);
         return Ok(CachedFileRead {
             content,
+            limited: true,
+            cache_hit: false,
+        });
+    }
+
+    let mut cache = global_context_cache()
+        .lock()
+        .expect("context cache mutex poisoned");
+    cache.next_access += 1;
+    let last_access = cache.next_access;
+    if let Some(entry) = cache.entries.get_mut(&key)
+        && entry.bytes == head.bytes
+    {
+        entry.last_access = last_access;
+        return Ok(CachedFileRead {
+            content: entry.content.clone(),
+            limited: entry.limited,
             cache_hit: true,
         });
     }
-
-    let content = operator.read_file(path)?;
-    insert_into_cache(resolved, fingerprint, &content);
-
-    Ok(CachedFileRead {
-        content,
+    cache.remove(&key);
+    let (content, limited) = excerpt(&head.bytes, true, max_bytes)?;
+    let read = CachedFileRead {
+        content: content.clone(),
+        limited,
         cache_hit: false,
-    })
+    };
+    let entry = CacheEntry {
+        bytes: head.bytes,
+        content,
+        limited,
+        last_access,
+    };
+    cache.insert(key, entry);
+    Ok(read)
 }
 
-fn file_fingerprint(path: &Path) -> Result<FileFingerprint> {
-    let metadata = std::fs::metadata(path)
-        .with_context(|| format!("Failed to read metadata for {}", path.display()))?;
-    let modified = metadata
-        .modified()
-        .with_context(|| format!("Failed to read modified time for {}", path.display()))?;
-
-    Ok(FileFingerprint {
-        len: metadata.len(),
-        modified,
-    })
-}
-
-fn try_read_from_cache(path: &Path, fingerprint: FileFingerprint) -> Option<String> {
+fn forget(key: &Key) {
     let mut cache = global_context_cache()
         .lock()
         .expect("context cache mutex poisoned");
+    cache.remove(key);
+}
 
-    let is_hit = matches!(
-        cache.entries.get(path),
-        Some(entry) if entry.fingerprint == fingerprint
-    );
-
-    if !is_hit {
-        if let Some(removed) = cache.entries.remove(path) {
-            cache.total_bytes = cache.total_bytes.saturating_sub(removed.content.len());
+/// The text up to `max_bytes`, and whether something is left out.
+fn excerpt(bytes: &[u8], whole: bool, max_bytes: usize) -> Result<(String, bool)> {
+    let text = match std::str::from_utf8(bytes) {
+        Ok(text) => text,
+        // The end of the read is in the middle of a character.
+        Err(error) if !whole && error.error_len().is_none() => {
+            std::str::from_utf8(&bytes[..error.valid_up_to()])?
         }
-        return None;
-    }
-
-    let access_tick = cache.next_access_tick();
-    let entry = cache.entries.get_mut(path)?;
-    entry.last_access = access_tick;
-    Some(entry.content.clone())
-}
-
-fn insert_into_cache(path: PathBuf, fingerprint: FileFingerprint, content: &str) {
-    let mut cache = global_context_cache()
-        .lock()
-        .expect("context cache mutex poisoned");
-
-    if let Some(existing) = cache.entries.remove(&path) {
-        cache.total_bytes = cache.total_bytes.saturating_sub(existing.content.len());
-    }
-
-    let access_tick = cache.next_access_tick();
-    let owned = content.to_string();
-    cache.total_bytes = cache.total_bytes.saturating_add(owned.len());
-    cache.entries.insert(
-        path,
-        CacheEntry {
-            content: owned,
-            fingerprint,
-            last_access: access_tick,
-        },
-    );
-    cache.evict_to_fit();
+        Err(_) => bail!("Failed to read file: it is not UTF-8 text"),
+    };
+    let (text, cut) = crate::runtime::text_util::truncate_head_bytes(text, max_bytes);
+    Ok((text, cut || !whole))
 }
 
 #[cfg(test)]
@@ -189,12 +181,107 @@ pub(crate) fn lock_context_cache_for_tests() -> std::sync::MutexGuard<'static, (
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_CACHE_ENTRIES, lock_context_cache_for_tests, read_cached_file,
+        MAX_CACHE_ENTRIES, MAX_CACHE_FILE_BYTES, lock_context_cache_for_tests,
         reset_context_cache_for_tests,
     };
     use crate::tools::ToolOperator;
     use filetime::{FileTime, set_file_mtime};
     use std::fs;
+
+    const MOST: usize = 32_768;
+
+    fn read_cached_file(files: &ToolOperator, path: &str) -> anyhow::Result<super::CachedFileRead> {
+        super::read_cached_file(files, path, MOST)
+    }
+
+    /// The old length and the old time do not make a new text the old one.
+    #[test]
+    fn a_file_with_the_old_length_and_time_is_read_as_it_is_now() {
+        let _lock = lock_context_cache_for_tests();
+        reset_context_cache_for_tests();
+        let workspace = tempfile::tempdir().unwrap();
+        let path = workspace.path().join("a.rs");
+        let operator = ToolOperator::new(workspace.path().to_path_buf());
+        let time = FileTime::from_unix_time(1, 0);
+        for (text, replace) in [("alpha\n", false), ("bravo\n", false), ("delta\n", true)] {
+            if replace {
+                fs::write(workspace.path().join("new"), text).unwrap();
+                fs::rename(workspace.path().join("new"), &path).unwrap();
+            } else {
+                fs::write(&path, text).unwrap();
+            }
+            set_file_mtime(&path, time).unwrap();
+            let read = read_cached_file(&operator, "a.rs").unwrap();
+            assert_eq!((read.content.as_str(), read.cache_hit), (text, false));
+            assert!(read_cached_file(&operator, "a.rs").unwrap().cache_hit);
+        }
+        fs::rename(&path, workspace.path().join("b.rs")).unwrap();
+        assert!(read_cached_file(&operator, "a.rs").is_err());
+        let moved = read_cached_file(&operator, "b.rs").unwrap();
+        assert_eq!(
+            (moved.content.as_str(), moved.cache_hit),
+            ("delta\n", false)
+        );
+        fs::remove_file(workspace.path().join("b.rs")).unwrap();
+        assert!(read_cached_file(&operator, "b.rs").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_followed_to_where_it_leads_now() {
+        let _lock = lock_context_cache_for_tests();
+        reset_context_cache_for_tests();
+        let workspace = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let link = workspace.path().join("link.txt");
+        for name in ["one.txt", "two.txt"] {
+            fs::write(workspace.path().join(name), name).unwrap();
+        }
+        fs::write(outside.path().join("secret.txt"), "secret").unwrap();
+        let operator = ToolOperator::new(workspace.path().to_path_buf());
+        let lead = |to: std::path::PathBuf| {
+            let _ = fs::remove_file(&link);
+            std::os::unix::fs::symlink(to, &link).unwrap();
+            read_cached_file(&operator, "link.txt").map(|read| read.content)
+        };
+        assert_eq!(lead(workspace.path().join("one.txt")).unwrap(), "one.txt");
+        assert_eq!(lead(workspace.path().join("two.txt")).unwrap(), "two.txt");
+        assert!(lead(outside.path().join("secret.txt")).is_err());
+    }
+
+    #[test]
+    fn only_the_start_of_a_long_file_is_read() {
+        let _lock = lock_context_cache_for_tests();
+        reset_context_cache_for_tests();
+        let workspace = tempfile::tempdir().unwrap();
+        let path = workspace.path().join("long.txt");
+        let operator = ToolOperator::new(workspace.path().to_path_buf());
+        // The limit is in the middle of a character, and what is far behind it is no text.
+        let mut bytes = "é".repeat(MAX_CACHE_FILE_BYTES).into_bytes();
+        bytes.insert(0, b'a');
+        bytes.push(0xff);
+        fs::write(&path, bytes).unwrap();
+        for _ in 0..2 {
+            let read = read_cached_file(&operator, "long.txt").unwrap();
+            assert_eq!((read.content.len(), read.limited), (MOST - 1, true));
+            assert!(!read.cache_hit);
+        }
+    }
+
+    #[test]
+    fn another_limit_makes_another_excerpt() {
+        let _lock = lock_context_cache_for_tests();
+        reset_context_cache_for_tests();
+        let workspace = tempfile::tempdir().unwrap();
+        fs::write(workspace.path().join("a.txt"), "alpha").unwrap();
+        let operator = ToolOperator::new(workspace.path().to_path_buf());
+        let read = |most| super::read_cached_file(&operator, "a.txt", most).unwrap();
+        assert_eq!(
+            (read(5).content.as_str(), read(5).limited),
+            ("alpha", false)
+        );
+        assert_eq!((read(2).content.as_str(), read(2).limited), ("al", true));
+    }
 
     #[test]
     fn test_read_cached_file_hits_after_first_read() {

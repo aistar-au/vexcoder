@@ -17,15 +17,17 @@ use crate::tools::search;
 use crate::tools::semantic;
 use anyhow::{Context, Result, bail};
 use reqwest;
-#[cfg(all(test, not(windows)))]
+#[cfg(test)]
 use std::sync::LazyLock;
+#[cfg(all(test, not(windows)))]
+#[cfg(test)]
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
 use self::config::{append_capped, max_command_output_bytes};
-use self::index::{CODEBASE_INDEX, build_codebase_index, refresh_codebase_index};
+use self::index::{refresh_codebase_index, search_index, stale};
 use self::program_call::ProgramCall;
 
 #[cfg(all(test, not(windows)))]
@@ -381,32 +383,36 @@ async fn execute_codebase_search_tool(
         .get("max_results")
         .and_then(|value| value.as_u64())
         .map(|value| value as usize);
-    let idx_mutex = CODEBASE_INDEX.get_or_init(|| {
-        let chunks = build_codebase_index(tool_operator.working_dir(), search_config);
-        Mutex::new(chunks)
-    });
-    let idx = idx_mutex
-        .lock()
-        .map_err(|_| anyhow::anyhow!("codebase index lock poisoned"))?
-        .clone();
-
-    let structural_results = search::codebase_search(query, &idx, max_results);
+    let (idx, structural_results) = search_index(tool_operator, search_config, query, max_results);
     let merged_results = match EmbeddingConfig::from_env()? {
         Some(config) => {
-            let semantic_scores = semantic::semantic_search(
-                tool_operator.working_dir(),
+            let root = tool_operator.working_dir();
+            let semantic_scores =
+                semantic::semantic_search(root, &idx, query, &config, max_results).await?;
+            let mut merged = search::merge_search_results(
                 &idx,
-                query,
-                &config,
+                structural_results,
+                semantic_scores,
                 max_results,
-            )
-            .await?;
-            search::merge_search_results(&idx, structural_results, semantic_scores, max_results)
+            );
+            // The scores took a while, and they name chunks that the first hits did not have.
+            let changed = stale(root, search_config, &idx, &merged);
+            merged.retain(|hit| !changed.contains(&hit.path));
+            merged
         }
         None => structural_results,
     };
 
     Ok(search::format_search_results(query, &merged_results))
+}
+
+#[cfg(test)]
+pub(crate) async fn codebase_search_for_tests(
+    files: &ToolOperator,
+    settings: &SearchConfig,
+    input: &serde_json::Value,
+) -> Result<String> {
+    execute_codebase_search_tool(files, settings, input).await
 }
 
 async fn execute_mcp_tool(

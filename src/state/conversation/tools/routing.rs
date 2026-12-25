@@ -1,10 +1,9 @@
 use super::config::{
     read_file_max_lines, write_file_diff_preferred_above_lines, write_file_max_lines,
 };
-use super::index::{CODEBASE_INDEX, build_codebase_index};
+use super::index::search_index;
 use super::*;
 use crate::config::SearchConfig;
-use crate::tools::pulse_ledger::file_fingerprint;
 use crate::tools::search;
 use crate::tools::{ToolOperator, glob_files, list_dir};
 use anyhow::{Result, bail};
@@ -12,6 +11,7 @@ use anyhow::{Result, bail};
 use std::collections::HashMap;
 #[cfg(test)]
 use std::sync::Arc;
+#[cfg(test)]
 use std::sync::Mutex;
 
 #[cfg(test)]
@@ -96,11 +96,9 @@ pub(crate) fn call_tool_routing_with_config(
             let part = tool_operator.read_file_range(path, offset, limit, max_read_chars)?;
             if let Some((first, last)) = part.lines
                 && let Ok(Some(resolved)) = tool_operator.existing_path(path)
-                && !resolved.is_dir()
-                && let Ok(fingerprint) = file_fingerprint(&resolved)
             {
                 let mut reads = tool_operator.reads();
-                reads.record(resolved, first, last, fingerprint);
+                reads.record(resolved, first, last, part.version);
             }
             Ok(part.text)
         }
@@ -248,14 +246,7 @@ pub(crate) fn call_tool_routing_with_config(
             }
             let query = required_tool_string(input, name, "query")?;
             let max_results = number("max_results");
-            let idx_mutex = CODEBASE_INDEX.get_or_init(|| {
-                let chunks = build_codebase_index(tool_operator.working_dir(), search_config);
-                Mutex::new(chunks)
-            });
-            let idx = idx_mutex
-                .lock()
-                .map_err(|_| anyhow::anyhow!("codebase index lock poisoned"))?;
-            let results = search::codebase_search(query, &idx, max_results);
+            let (_, results) = search_index(tool_operator, search_config, query, max_results);
             Ok(search::format_search_results(query, &results))
         }
 

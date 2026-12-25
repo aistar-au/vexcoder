@@ -105,8 +105,7 @@ impl ContextAssembler {
             }
             let (snapshot, cache_hit) = rollup_from_read(
                 path,
-                read_cached_file(operator, &candidate),
-                self.max_file_bytes,
+                read_cached_file(operator, &candidate, self.max_file_bytes),
             );
             if cache_hit {
                 cache_hits += 1;
@@ -135,11 +134,10 @@ impl ContextAssembler {
                     continue;
                 }
                 let candidate = inferred.to_string_lossy().replace('\\', "/");
-                let Ok(read) = read_cached_file(operator, &candidate) else {
+                let Ok(read) = read_cached_file(operator, &candidate, self.max_file_bytes) else {
                     continue;
                 };
-                let (snapshot, cache_hit) =
-                    rollup_from_read(inferred.clone(), Ok(read), self.max_file_bytes);
+                let (snapshot, cache_hit) = rollup_from_read(inferred.clone(), Ok(read));
                 if cache_hit {
                     cache_hits += 1;
                 } else if snapshot.content.is_some() {

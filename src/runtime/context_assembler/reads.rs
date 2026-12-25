@@ -3,7 +3,6 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::runtime::context_cache::CachedFileRead;
-use crate::runtime::text_util::truncate_head_bytes;
 
 use super::FileRollup;
 
@@ -64,20 +63,16 @@ pub(super) fn extract_candidate_paths(instruction: &str) -> Vec<String> {
 pub(super) fn rollup_from_read(
     path: PathBuf,
     result: Result<CachedFileRead>,
-    max_file_bytes: usize,
 ) -> (FileRollup, bool) {
     match result {
-        Ok(read) => {
-            let (content, content_limited) = truncate_head_bytes(&read.content, max_file_bytes);
-            (
-                FileRollup {
-                    path,
-                    content: Some(content),
-                    content_limited,
-                },
-                read.cache_hit,
-            )
-        }
+        Ok(read) => (
+            FileRollup {
+                path,
+                content: Some(read.content),
+                content_limited: read.limited,
+            },
+            read.cache_hit,
+        ),
         Err(_) => (
             FileRollup {
                 path,

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -37,7 +38,7 @@ impl ItemKind {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexChunk {
     pub path: String,
 
@@ -80,37 +81,50 @@ pub fn build_index_filtered(
     exclude: &[String],
     max_file_size: usize,
 ) -> Vec<IndexChunk> {
+    let mut chunks = Vec::new();
+    for path in indexed_files(workspace_root, exclude, max_file_size).keys() {
+        add_file(&mut chunks, path, workspace_root);
+    }
+    chunks
+}
+
+/// Length and time of a file. A difference tells of a change, but none does not rule one out.
+pub(crate) type Stamp = (u64, Option<std::time::SystemTime>);
+
+/// The files that belong in the index, by their path in the workspace.
+pub(crate) fn indexed_files(
+    workspace_root: &Path,
+    exclude: &[String],
+    max_file_size: usize,
+) -> BTreeMap<String, Stamp> {
     let operator = ToolOperator::new(workspace_root.to_path_buf());
     let ignore = WorkspaceIgnore::load(workspace_root);
-    let Ok(paths) = operator.walk_workspace_files_ignoring(workspace_root, &ignore) else {
-        return Vec::new();
-    };
-
-    let mut chunks = Vec::new();
-    for path in paths {
+    let paths = operator.walk_workspace_files_ignoring(workspace_root, &ignore);
+    let mut files = BTreeMap::new();
+    for path in paths.unwrap_or_default() {
         let rel = workspace_relative(&path, workspace_root);
-        if exclude.iter().any(|ex| rel.starts_with(ex.as_str())) {
+        if exclude.iter().any(|ex| rel.starts_with(ex.as_str()))
+            || detect_source_language(&path).is_none()
+        {
             continue;
         }
-
-        let Some(language) = detect_source_language(&path) else {
-            continue;
-        };
-
-        let size = path
+        let stamp = path
             .metadata()
-            .map(|metadata| metadata.len() as usize)
-            .unwrap_or(0);
-        if size > max_file_size {
-            continue;
-        }
-
-        if let Ok(source) = fs::read_to_string(&path) {
-            parse_source_file(&rel, &source, language, &mut chunks);
+            .map_or((0, None), |data| (data.len(), data.modified().ok()));
+        if stamp.0 as usize <= max_file_size {
+            files.insert(rel, stamp);
         }
     }
+    files
+}
 
-    chunks
+fn add_file(chunks: &mut Vec<IndexChunk>, rel: &str, workspace_root: &Path) {
+    let path = workspace_root.join(rel);
+    if let Some(language) = detect_source_language(&path)
+        && let Ok(source) = fs::read_to_string(&path)
+    {
+        parse_source_file(rel, &source, language, chunks);
+    }
 }
 
 pub fn update_index(index: &mut Vec<IndexChunk>, changed_path: &Path, workspace_root: &Path) {

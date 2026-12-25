@@ -4,6 +4,7 @@ pub(crate) mod operator;
 pub(crate) mod pulse_ledger;
 pub mod search;
 pub mod semantic;
+pub(crate) mod source;
 pub(crate) mod workspace_explore;
 mod workspace_ignore;
 

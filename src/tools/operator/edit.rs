@@ -3,6 +3,7 @@ use anyhow::{Context, Result, bail};
 use std::fs;
 
 use super::super::pulse_ledger::LocatedRead;
+use super::super::source::Version;
 use super::ToolOperator;
 
 const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
@@ -46,6 +47,7 @@ impl ToolOperator {
             );
         }
 
+        let version = Version::read(&mut content.as_bytes(), &|| Ok(()))?;
         let places = places(&content, &old);
         let at = match places[..] {
             [] => bail!(
@@ -53,7 +55,7 @@ impl ToolOperator {
                 nearest(&content, old_str)
             ),
             [at] => at,
-            _ => match shown_once(&self.reads().reads(&resolved), &content, &places) {
+            _ => match shown_once(&self.reads().reads(&resolved, &version), &content, &places) {
                 Some(at) => at,
                 None => bail!(
                     "String '{old_str}' appears {} times; must be unique. It is at {}. Add the lines around the one you mean.",

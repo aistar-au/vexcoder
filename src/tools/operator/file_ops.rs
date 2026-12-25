@@ -6,6 +6,7 @@ use std::path::Path;
 use super::edit::named;
 use super::patch::patched;
 use super::{FilePart, PendingPatch, ToolOperator};
+use crate::tools::source::Version;
 
 impl ToolOperator {
     pub fn read_file(&self, path: &str) -> Result<String> {
@@ -30,6 +31,7 @@ impl ToolOperator {
             bail!("read_file expected a file path, got a directory: {path}");
         }
         let content = fs::read_to_string(&resolved).context("Failed to read file")?;
+        let version = Version::read(&mut content.as_bytes(), &|| Ok(()))?;
         let total = content.lines().count();
         let first = offset.unwrap_or(1).max(1);
         if first > total {
@@ -38,7 +40,11 @@ impl ToolOperator {
                 0 => "(file exists and is empty)".into(),
                 _ => format!("(file has {total} lines, offset {first} is past end)"),
             };
-            return Ok(FilePart { text, lines: None });
+            return Ok(FilePart {
+                text,
+                lines: None,
+                version,
+            });
         }
 
         // No number in the first line of a part is higher than `total`.
@@ -69,6 +75,7 @@ impl ToolOperator {
         Ok(FilePart {
             text: shown.join("\n"),
             lines: Some((first, last)),
+            version,
         })
     }
 
