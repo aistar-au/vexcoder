@@ -174,3 +174,38 @@ fn a_new_text_for_a_file_keeps_its_rights_and_the_files_beside_it() {
     let beside = fs::read_to_string(path("run.tmp")).unwrap_or("gone".into());
     assert_eq!((mode, beside.as_str()), (0o755, "mine"));
 }
+
+#[test]
+fn an_empty_search_leads_to_the_words_of_its_text() {
+    let source = "fn default_rules() {\n    rules.insert(\n        Capability::Network,\n    );\n}\n// a task\n";
+    let space = Space::with("rules.rs", source);
+    fs::write(
+        space.dir.path().join("other.md"),
+        "default".to_string() + &"\n".repeat(20) + "rule\n",
+    )
+    .unwrap();
+    let ask = |tool, query| space.call(tool, json!({ "query": query })).unwrap();
+    for tool in ["search_files", "search_content"] {
+        // A name has both words. Words with many lines between them are not together.
+        let told = ask(tool, "default rule");
+        assert!(told.contains("\nrules.rs:1:fn default_rules() {"), "{told}");
+        assert!(!told.contains("other.md"), "{told}");
+        // Two of the three words are on two lines.
+        let told = ask(tool, "network access rules");
+        assert!(told.contains("2 of its 3 words"), "{told}");
+        assert!(told.ends_with("\nrules.rs:2-3"), "{told}");
+        // "ask" is in "task", but it is no word there.
+        let told = ask(tool, "asks default");
+        assert!(told.contains("Search for one word"), "{told}");
+        assert_eq!(ask(tool, "nowhere"), "No matches found.");
+        // The text itself still comes first and alone.
+        let told = ask(tool, "a task");
+        assert!(told.starts_with("rules.rs:6:"), "{told}");
+        assert_eq!(told.lines().count(), 1, "{told}");
+    }
+    let many = "default rules\n".replace(' ', "_").repeat(12);
+    fs::write(space.dir.path().join("rules.rs"), many).unwrap();
+    let told = ask("search_files", "default rule");
+    assert_eq!(told.lines().count(), 12, "{told}");
+    assert!(told.ends_with("there are more)"), "{told}");
+}

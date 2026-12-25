@@ -206,7 +206,7 @@ pub(crate) fn call_tool_routing_with_config(
             let path_glob = input.get("path_glob").and_then(|v| v.as_str());
             let matches = tool_operator.search_content(query, path_glob)?;
             if matches.is_empty() {
-                return Ok("No matches found.".to_string());
+                return tool_operator.no_content(query, path_glob);
             }
             Ok(matches
                 .iter()

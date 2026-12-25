@@ -29,8 +29,9 @@ impl ToolOperator {
     ) -> Result<String> {
         let mut results = Vec::new();
         let (matcher, unicode_case_folded_query) = build_line_matcher(query)?;
-        for path in self.walk_workspace_files(root)? {
-            let Ok(content) = fs::read_to_string(&path) else {
+        let files = self.walk_workspace_files(root)?;
+        for path in &files {
+            let Ok(content) = fs::read_to_string(path) else {
                 continue;
             };
 
@@ -38,7 +39,7 @@ impl ToolOperator {
                 if line_matches_literal_query(line, &matcher, &unicode_case_folded_query) {
                     results.push(format!(
                         "{}:{}:{}",
-                        self.to_workspace_relative_display(&path),
+                        self.to_workspace_relative_display(path),
                         index + 1,
                         line
                     ));
@@ -58,15 +59,23 @@ impl ToolOperator {
         }
 
         if results.is_empty() {
-            Ok("No matches found.".to_string())
+            self.nothing_found(query, &files)
         } else {
             Ok(results.join("\n"))
         }
     }
 
-    pub fn search_content(&self, query: &str, path_glob: Option<&str>) -> Result<Vec<SearchMatch>> {
-        let query = non_empty_trimmed(query)
-            .context("search_content requires a non-empty 'query' field")?;
+    fn nothing_found(&self, query: &str, files: &[PathBuf]) -> Result<String> {
+        let words = self.words_instead(query, files)?;
+        Ok(words.unwrap_or_else(|| "No matches found.".to_string()))
+    }
+
+    /// What `search_content` answers when it finds nothing.
+    pub fn no_content(&self, query: &str, path_glob: Option<&str>) -> Result<String> {
+        self.nothing_found(query.trim(), &self.files_for(path_glob)?)
+    }
+
+    fn files_for(&self, path_glob: Option<&str>) -> Result<Vec<PathBuf>> {
         let glob_pattern = path_glob.and_then(non_empty_trimmed);
         let glob_matcher = match glob_pattern {
             Some(pattern) => match compile_workspace_glob(pattern) {
@@ -89,7 +98,13 @@ impl ToolOperator {
             }
             candidates.push(path);
         }
+        Ok(candidates)
+    }
 
+    pub fn search_content(&self, query: &str, path_glob: Option<&str>) -> Result<Vec<SearchMatch>> {
+        let query = non_empty_trimmed(query)
+            .context("search_content requires a non-empty 'query' field")?;
+        let candidates = self.files_for(path_glob)?;
         let raw = parallel_search_files(&candidates, query);
 
         let mut matches: Vec<SearchMatch> = raw

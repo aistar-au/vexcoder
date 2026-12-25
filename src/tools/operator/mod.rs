@@ -4,6 +4,7 @@ mod file_ops;
 mod git_ops;
 pub(crate) mod policy;
 mod search;
+mod search_words;
 
 use std::path::{Path, PathBuf};
 

@@ -116,7 +116,10 @@ fn both_searches_find_exactly_the_lines_with_the_text() {
             .collect();
         let found: Vec<_> = found.split('\n').collect();
         match wanted.len() {
-            0 => assert_eq!(found, ["No matches found."], "{text:?}"),
+            0 => {
+                let told = ["No matches found.", "No line has the text "];
+                assert!(told.iter().any(|t| found[0].starts_with(t)), "{found:?}");
+            }
             n if n <= 200 => {
                 let found: BTreeSet<_> = found.into_iter().map(String::from).collect();
                 assert_eq!(found, wanted, "search_files {text:?}");
