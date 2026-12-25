@@ -77,7 +77,7 @@ That would be 120 trials. Eight are left out because they cannot be: `claims` fo
 | :--- | :--- | :--- |
 | C1 | a cache of the context that compares the content, and an index for each workspace | `context_assembler`, `tools/index.rs`, `two_workspaces.rs` |
 | C2 | the ordered projection of a request, a log row for each attempt, declared rewrites | `projection.rs`, `attempt.rs`, `prompt_log.rs` |
-| C3 | `VEX_TOOLS`, with the profile `targeted`; what stays the same comes first | `selection.rs`, `a_review_of_files_begins_with_the_block_of_the_workspace` |
+| C3 | `VEX_TOOLS`, with the profile `targeted`; what stays the same comes first | `selection.rs`, `a_review_begins_with_the_block_of_the_workspace` |
 | C4 | a ledger of what a request delivered; an edit needs the whole text in one shown range | `read_evidence.rs`, `tests/source_edits.rs` |
 | C5 | one rendered page for the model and every surface | `results.rs`, `excerpt.rs` |
 | C6 | `read_file({ "cursor": ... })` | `read_cursor.rs`, `pages_tests.rs`, `pages_ends_tests.rs` |
@@ -117,7 +117,8 @@ nothing, none wrong. In the scripted runs `middle` takes 20 turns and sends 470,
   requests, never on a surface. An edit is judged by what was delivered.
 - A result that is in the history when a request fails is sent with the next request. Its cursor is
   good after that and not before. A result that did not get there leaves no cursor.
-- `/review --base` has only the diff and no block of the workspace, as before.
+- `/review` of a diff begins with the block of the workspace too. The state of Git is left out of it,
+  because the diff itself follows.
 - Six crates that nothing used any more were removed. None was added.
 - Two faults of the work on C8 were found and closed before it was pushed. A cancel could lose the
   result of a change that had already begun, so now it waits for that result. And a cancel could wait

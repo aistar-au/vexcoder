@@ -216,7 +216,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 205 | `src/api/stream_ingress/tests/local_retry.rs` | 110 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/local_retry.rs> |
 | 206 | `src/api/stream_ingress/tests/stream_lifecycle.rs` | 93 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/stream_lifecycle.rs> |
 | 207 | `src/app.rs` | 508 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app.rs> |
-| 208 | `src/app/commands/code.rs` | 313 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/code.rs> |
+| 208 | `src/app/commands/code.rs` | 322 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/code.rs> |
 | 209 | `src/app/commands/info.rs` | 461 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/info.rs> |
 | 210 | `src/app/commands/memory.rs` | 200 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/memory.rs> |
 | 211 | `src/app/commands/mod.rs` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/mod.rs> |
@@ -267,7 +267,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 256 | `src/app/tests/session/permissions.rs` | 74 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/permissions.rs> |
 | 257 | `src/app/tests/session/runtime.rs` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/runtime.rs> |
 | 258 | `src/app/tests/setup.rs` | 153 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/setup.rs> |
-| 259 | `src/app/tests/slash_commands.rs` | 166 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/slash_commands.rs> |
+| 259 | `src/app/tests/slash_commands.rs` | 178 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/slash_commands.rs> |
 | 260 | `src/app/tests/task_layout.rs` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/task_layout.rs> |
 | 261 | `src/app/tests/transcript.rs` | 73 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/transcript.rs> |
 | 262 | `src/app/transcript_projection.rs` | 485 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/transcript_projection.rs> |
@@ -570,7 +570,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 559 | `tests/fixtures/runtime_contract/inference/exec-chat-p05a.log` | 439 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/exec-chat-p05a.log> |
 | 560 | `tests/fixtures/runtime_contract/inference/exec-messages-p05a.json` | 1 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/exec-messages-p05a.json> |
 | 561 | `tests/fixtures/runtime_contract/inference/exec-messages-p05a.log` | 359 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/exec-messages-p05a.log> |
-| 562 | `tests/fixtures/runtime_contract/inference/issue500/README.md` | 136 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/README.md> |
+| 562 | `tests/fixtures/runtime_contract/inference/issue500/README.md` | 137 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/README.md> |
 | 563 | `tests/fixtures/runtime_contract/inference/issue500/matrix.py` | 190 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/matrix.py> |
 | 564 | `tests/fixtures/runtime_contract/inference/issue500/real_edits.py` | 542 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/real_edits.py> |
 | 565 | `tests/fixtures/runtime_contract/inference/issue500/scripted_model.py` | 151 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/scripted_model.py> |

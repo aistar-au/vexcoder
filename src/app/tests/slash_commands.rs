@@ -126,7 +126,7 @@ async fn tools_command_lists_the_tools_of_the_next_request() {
 
 /// The real command, with a change that Git reports: what changes with Git comes after the files.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_review_of_files_begins_with_the_block_of_the_workspace() {
+async fn a_review_begins_with_the_block_of_the_workspace() {
     let dir = tempfile::tempdir().unwrap();
     let git = |args: &[&str]| {
         let mut run = std::process::Command::new("git");
@@ -163,4 +163,16 @@ async fn a_review_of_files_begins_with_the_block_of_the_workspace() {
         assert!(prompt.contains("[review files] matched: a.rs"));
     }
     assert!(changed.contains(" M b.txt") && !calm.contains("b.txt"));
+    // The plain command reviews the diff, and the diff is in the prompt once.
+    let (first, block) = review("/review look at a.rs closely");
+    std::fs::write(dir.path().join("b.txt"), "newer\n").unwrap();
+    let (second, same) = review("/review look at a.rs closely");
+    assert_eq!(block, same);
+    let block = block.unwrap();
+    assert!(block.starts_with("## Context\n") && block.contains("fn one() {}"));
+    for (prompt, line) in [(&first, "+new\n"), (&second, "+newer\n")] {
+        assert!(prompt.starts_with(&block), "{prompt}");
+        assert_eq!(prompt.matches(line).count(), 1, "{prompt}");
+        assert!(prompt.ends_with("look at a.rs closely\n"), "{prompt}");
+    }
 }

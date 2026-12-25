@@ -219,13 +219,22 @@ impl TuiMode {
                     return;
                 }
 
-                let prompt = render_review_prompt(instruction, "", &diff_context);
+                let assembled = match self.try_assemble_context(instruction) {
+                    Ok(assembled) => assembled,
+                    Err(error) => {
+                        self.push_history_line(format!("[review] error: {error}"));
+                        return;
+                    }
+                };
+                // The state of Git is left out here, because the diff follows.
+                let context = self.context_assembler.render_shared_prefix(&assembled);
+                let prompt = render_review_prompt(instruction, &context, &diff_context);
                 self.start_single_turn(
                     prompt,
                     ctx,
                     true,
                     Some(self.selected_system_prompt()),
-                    None,
+                    Some(context),
                 );
             }
             Err(error) => {
