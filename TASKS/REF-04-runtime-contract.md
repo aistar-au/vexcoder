@@ -1,6 +1,6 @@
 # Runtime contract for local inference
 
-**Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Patch plan](REF-03-runtime-implementation.md) · [Upstream decisions](REF-03-upstream.md) · [Receipts and prototype](../tests/fixtures/runtime_contract/README.md) · [ADR-055](../adr/ADR-055-runtime-result-ownership.md)
+[Current implementation order](REF-03-runtime-implementation.md#current-implementation-order) | [Revision ledger](REF-03-upstream.md#revision-ledger) | **Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Patch plan](REF-03-runtime-implementation.md) · [Upstream decisions](REF-03-upstream.md) · [Receipts and prototype](../tests/fixtures/runtime_contract/README.md) · [ADR-055](../adr/ADR-055-runtime-result-ownership.md)
 
 Every source link is pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). This file settles the design questions that [REF-03](REF-03-runtime-implementation.md) left to the implementer. Where the two differ, this file wins. REF-03 keeps the patch numbers, the acceptance tests and everything not named here.
 
@@ -623,19 +623,19 @@ Only the points REF-03 left open.
 | Patch | Closed decision |
 | --- | --- |
 | P00 | [Pulse worker patch](https://github.com/aistar-au/vexcoder/commit/7e90e02ab3af3d242d9cc39484b76e88329d3c41) · §7.5 · [eight regressions and reference replay](../tests/fixtures/runtime_contract/P00.md) |
-| P01 | `ToolOperator::for_pulse()` returns a clone with an empty ledger. Entries hold the selected bytes and compare them with the file. The length and time fingerprint is removed. A poisoned lock is a miss |
+| P01 | Preserve the conversation-owned PulseLedger. Only the current pulse can use its accepted deliveries as edit proof. Test revocation and concurrent isolation under #500. |
 | P02 | Obsolete once P04 lands, because results have one path. Land it only if P04 is delayed. Its test `plan_02_single_result` lands with P04 in either case |
 | P06 | `build_task_context(config, task_id, profile)` replaces three constructors: [build_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79), [build_batch_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L457-L504) and the copy inside [run_batch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L511-L630). Headless keeps HTTP hooks and undo off. All three discover the window |
 | P05 | Also carries the boundary of 5.1 with both guards and the control, and 5.2, 5.3 and 5.4. The guards, the parser, `RoundFacts` and the evidence text are in the prototype |
 | P08b | The disk part of 4.5: `<task>.run/evidence/`, 1 MiB per result and 16 MiB per task. The prompt-size rule in REF-03 P08 is replaced by section 4. An unknown window is assumed and never refused |
-| P13 | Three reviews in the order REF-03 lists. The first covers the six existing operations with the argument lists in [git_ops.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/git_ops.rs#L8-L91). Its results obey `result`. At or below 8,192 tokens the Git tools stay unadvertised, and `run_command` covers Git there. Every admitted name still works when called, and `/tools` lists all of them (#467 D5) |
+| P13 | Three reviews in the order REF-03 lists. The first covers the six existing operations with the argument lists in [git_ops.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/git_ops.rs#L8-L91). Its results obey `result`. Use the selected registry and policy for every window, including `git_output` for paging (#467 D5). |
 | P14 | Release keeps the task branch. [verify_released](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/worktree_lease/lifecycle.rs#L176-L202) and its tests require it, so REF-03's compare-and-delete step is withdrawn. Two items of #464 are added. `prune_owned(task)` removes a stale registration only when lease file, owner, path and common directory all match, and a test keeps an unrelated, a locked and an offline one. The lease stores `result_oid` and `integration_oid`, and the working set names both |
 | P15 | Both stdio branches clear the environment and pass `PATH`, `HOME`, `USERPROFILE`, `SYSTEMROOT`, `TMPDIR`, `TEMP`, `TMP`, `LANG`, `LC_ALL` and the names configured for that server. At most 1 MiB per result |
 | P16 | Only the refusing `admit` lands. No new sandbox dependency. Parallel tasks stay off, which also suits one model slot |
 | P17 | As REF-03. Lookup order: environment, CLI account, then the old launcher account on macOS |
 | P18 | Job name `tool-evidence-contract`. It runs the tests named for #455 E1 to E7 and E11 to E15 (section 16) and `run.sh prototype` until P04 lands. The Python validator moves to a requirements file with hashes: `jsonschema==4.26.0` and `rfc3339-validator==0.1.4`, as #455 asks. The job runs `dependency_direction_tests`, which finds forbidden imports in server tests that `make check-arch` misses (#465). Main already guards the all-zero base SHA and counts `*_tests.rs`. Making the job required needs a repository administrator |
 | P19 | As REF-03, after P18, with the row key in 6.3. The upstream resize fix was not in a release when #449 was written, so test the locked version first. Needs a physical host |
-| P20 | `tests/runtime_integration.rs` is a new file. Add the two-protocol parity run, the ten-file budget run and the acceptance case of #495: one model request read by all three surfaces, two calls with equal output and different IDs, and a synthetic credential in an MCP diagnostic that reaches no output |
+| P20 | Extend the existing `tests/runtime_integration.rs` with child modules on the candidate. Add the two-protocol parity run, the ten-file budget run and the acceptance case of #495: one model request read by all three surfaces, two calls with equal output and different IDs, and a synthetic credential in an MCP diagnostic that reaches no output |
 | P21 | Deferred. Discovery for the other three local servers, section 13 |
 
 ## 13. Deferred design: other local servers (P21)
@@ -687,7 +687,7 @@ The naming gate excludes two project names and their links. For those, this tabl
 
 ## 15. Landing order
 
-The owner confirmed this order on December 23, 2026. Each row is one pull request. The gate is REF-03's acceptance block plus the named tests.
+The owner confirmed this order on December 23, 2026. Apply the [current source corrections](REF-03-runtime-implementation.md#current-implementation-order) to each step. Each row is one pull request. The gate is REF-03's acceptance block plus the named tests.
 
 | Step | Patches | Why here |
 | --- | --- | --- |
@@ -704,7 +704,7 @@ The owner confirmed this order on December 23, 2026. Each row is one pull reques
 
 Steps 1 to 4 can be reviewed in any order. `prototype.patch` is a reference, not a merge candidate: its `task_run/tests.rs` exceeds the 300-line limit, Clippy reports code that is not called yet, and the worker, modes and API still use the old paths.
 
-State of the open pull requests on December 23, 2026. #490 to #493 are based on the pinned commit. #494 is stacked on an earlier head of #493.
+Historical PR state on December 23, 2026. See [current heads and CI](REF-03-upstream.md#revision-ledger). #490 to #493 are based on the pinned commit. #494 is stacked on an earlier head of #493.
 
 | PR | State | Use |
 | --- | --- | --- |
@@ -716,37 +716,40 @@ State of the open pull requests on December 23, 2026. #490 to #493 are based on 
 
 ## 16. Open issues
 
-Every open issue was read in full on December 23, 2026, with its comments. "Left open" names what this plan does not close.
+[Issue snapshot](REF-03-upstream.md#issue-fingerprints) on December 25, 2026 UTC. All rows are open except #462. Checked subitems and successful branch tests do not close an issue. The [implementation amendment](REF-03-runtime-implementation.md#current-implementation-order) applies to this table.
 
-| Issue | Patches and sections | Left open |
+| Issue | Scope | Recorded evidence and remaining gate |
 | --- | --- | --- |
-| #449 Inline display and scrollback | P19 after P18, row key in 6.3 | Receipts from physical hosts. A release with the upstream resize fix |
-| #450 Parent of #451 to #460 | The ten rows below | Closes with #455 |
-| #451 Published schema | Done on main. P03 and P18 keep it | Its last item is the job of #455 |
-| #452 Typed tool evidence | P05, 5.4 with the ten cases. #490 | None |
-| #453 One result for each call | P04, 6 and 6.3 | None |
-| #454 Evidence after a cut | P08a, 4.2 and 4.5. P08b for restart. P09 for D8 to D10 | V1 has no route that returns a full result |
-| #455 Contract job | P18, table below | An administrator must require the job (E9) |
-| #456 Strict input envelope | Done on main except F7, which is P18 | None |
-| #457 SSE delivery | P10, 8 | No replay in v1. It is refused and not hidden |
-| #458 Screen delivery | P07 and P10, 7.6 and 8 | None |
-| #459 Approval delivery | P11, 9. The receipt I8 comes from P18 | None |
-| #460 Working-set writes | P09, 11 | None |
-| #463 Parent of the Git work | #464 to #469 below | Closes last |
-| #464 Worktree leases | P14, 12 | A5 needs an admitted sandbox (#472) |
-| #465 One Git executor | P13. P18 for the import check | B6 needs #472. The handle warning on macOS has no known cause |
-| #466 Credentials and admission | #493, P11, P15, P17 | The trust boundary of the staging folder needs #472. Release notes are compared before a tag |
-| #467 Native Git operations | P13 | Bisect, submodules, sparse and partial checkout and LFS (D2) have no design here |
-| #468 GitHub CLI and MCP tools | P15 | The toolset inventory (E2) and hosted receipts |
-| #469 Parallel integration | None. P16 keeps parallel tasks off | All of it, until #472 |
-| #472 Sandbox | P16 refuses what is not admitted | All admission work. ADR-054 stays proposed |
-| #474 Tracking list | None | Follows the others |
-| #484 Generated file map | P20 checks the map locally | The public copy, a separate documents proposal |
-| #485 PTY for agents on Windows | None. Pipes only | All of it |
-| #489 Test files over 300 lines | P20 splits the four files | Checker coverage for inline tests |
-| #495 Shared result logic | P04, P07, and P20 for its acceptance case | None |
+| [#449](https://github.com/aistar-au/vexcoder/issues/449) | P19 after P18 | Scripted screen exists. Verify partial writes, resize, cursor, restore and physical scrollback against the locked implementation. |
+| [#450](https://github.com/aistar-au/vexcoder/issues/450) | P03 to P11 and P18 | Track A-J below. Require all child evidence on the same integrated tree before closing. |
+| [#451](https://github.com/aistar-au/vexcoder/issues/451) | P03 and P18 | A1-A10 recorded on #475 [5787642d](https://github.com/aistar-au/vexcoder/commit/5787642dd1903e504260276bb0e51ad56cd40455). Retest served v1 against both readers after the 19 to 20 variant change. |
+| [#452](https://github.com/aistar-au/vexcoder/issues/452) | P03, P05 and P18 | #490 covers B10 on its branch. Complete B1-B9, including the ten B5 cases, resource authorization, explicit omissions, original timing and provider versus local identity. |
+| [#453](https://github.com/aistar-au/vexcoder/issues/453) | P02 with P04 | Deduplicate by identity in both result arms. Two distinct calls with equal output survive. Reject conflicting replay. |
+| [#454](https://github.com/aistar-au/vexcoder/issues/454) | P08 and P09 | #500 pages and #502 clearing cannot supply restart evidence. Retrieve line 39 by authorized reference or return an explicit denial without dispatch. |
+| [#455](https://github.com/aistar-au/vexcoder/issues/455) | P18 | [Ruleset 29350156](https://github.com/aistar-au/vexcoder/rules/29350156) has ten baseline checks per the issue. E8-E10 need a failing control, passing PR and main runs, and proof the exact new check is required. |
+| [#456](https://github.com/aistar-au/vexcoder/issues/456) | P03 and P18 | #477 [4caf9491](https://github.com/aistar-au/vexcoder/commit/4caf9491b651f835eda8d40228f8c55ff9e86bd2) covers F1-F6 and F8-F12. Keep F7 open for E11. Reject malformed envelopes, including gaps, before provider fallback. |
+| [#457](https://github.com/aistar-au/vexcoder/issues/457) | P10 and E12 | Force queue saturation, stream error, passive disconnect and watch lag. Record delivery separately and never resubmit a pulse. |
+| [#458](https://github.com/aistar-au/vexcoder/issues/458) | P07, P10 and E13 | Close the frontend before and after publication. Detect loss without changing the task result. |
+| [#459](https://github.com/aistar-au/vexcoder/issues/459) | P11 and E14 | #476 [367ccaeb](https://github.com/aistar-au/vexcoder/commit/367ccaeb49aa549b27af9d42f89ee8cce82d93e7) covers I1-I7. HTTP 200 acknowledges submission only. Require 409 on closed receiver, zero execution and I8 CI evidence. |
+| [#460](https://github.com/aistar-au/vexcoder/issues/460) | P09 and E15 | Retain #461 compaction coverage. Inject normal completion and restart failures, preserve the previous generation and disclose degraded recovery. |
+| [#462](https://github.com/aistar-au/vexcoder/issues/462) | Closed, outside P18 | First-party Jiff work landed via #478 [21eb7415](https://github.com/aistar-au/vexcoder/commit/21eb7415f55937011a276b11de6e9d230c981f69) and OAuth removal via #482 [c643b6e3](https://github.com/aistar-au/vexcoder/commit/c643b6e3b6dda21c071d86c5cb4b14c3b90541a9). Check a future SDK graph under #472 separately. |
+| [#463](https://github.com/aistar-au/vexcoder/issues/463) | P11 to P17 | Keep A-F independent. Require #469 verification last. The seven-tool registry covers only part of D. |
+| [#464](https://github.com/aistar-au/vexcoder/issues/464) | P14 | A1-A4, A6 and A7 have receipts including #492. Verify stale ownership, result and integration OIDs and A5 isolation after #472. |
+| [#465](https://github.com/aistar-au/vexcoder/issues/465) | P12, P13 and P18 | B1-B5 recorded. Reproduce the macOS handle warning with a named owner, enforce server-test imports and run B6 after #472. |
+| [#466](https://github.com/aistar-au/vexcoder/issues/466) | P11, P15 and P17 | Require C2/C4 through the production registry with counted effects. Recheck C9 on the combined SHA. #493 preflight alone cannot grant authority. |
+| [#467](https://github.com/aistar-au/vexcoder/issues/467) | P13 | D1-D5 require the operation inventory, permission classes, disposable bare remotes and failure readbacks. Enumerate remaining D2 operations including sparse checkout, submodules, bisect and LFS before closure. |
+| [#468](https://github.com/aistar-au/vexcoder/issues/468) | P15 and P07 | Require E1-E5, authenticated discovery, explicit capability inventory, pagination and error fixtures, then one captured projection under #495. A gap in CLI support needs a separate dependency review. |
+| [#469](https://github.com/aistar-au/vexcoder/issues/469) | P14 to P16 | Hold F1-F6 until #472 and A5. Require two isolated tasks, conflicting and disjoint changes, orchestrator-only integration and authorized disposable-host receipts. |
+| [#472](https://github.com/aistar-au/vexcoder/issues/472) | P16 | No backend admitted here. Verify SDK graph, musl linking, compiler, telemetry, platform enforcement and the S5 owner decision. Linux and macOS may qualify independently. |
+| [#474](https://github.com/aistar-au/vexcoder/issues/474) | P20 | Refresh the tracker from child receipts on the actual integration SHA. Preserve unresolved platform, provider and runtime gates. |
+| [#484](https://github.com/aistar-au/vexcoder/issues/484) | P20 | Generator and portable publication remain proposals. Preserve exact tracked membership and line counts in the current map. |
+| [#485](https://github.com/aistar-au/vexcoder/issues/485) | P16 | W1-W3 establish restricted pipes. Keep agent PTY disabled until W4-W11 verify host identity, byte fidelity, containment and platform policy. |
+| [#489](https://github.com/aistar-au/vexcoder/issues/489) | P20 | The checker recognizes 97 test files on main and 185 on [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Four still exceed 300 lines. Preserve discovery, count inline tests separately and require zero oversized files before tightening. |
+| [#495](https://github.com/aistar-au/vexcoder/issues/495) | P04, P07 and P20 | One counted request, one ordered capture, SSE, TUI and JSONL equivalence, no replay effects. Separate executions remain diagnostic. |
+| [#500](https://github.com/aistar-au/vexcoder/issues/500) | P01 and P08 | [Targeted reads](REF-03-runtime-implementation.md#targeted-reads-and-memory). Prove gap-free serialized bytes, concurrent pulse isolation, verified edits and the repeatable 16 GB comparison. |
+| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Require paired control, both protocols and valid counters. Step 4 remains inconclusive. |
 
-The contract job of #455 runs these tests:
+The proposed contract job of #455 runs these tests:
 
 | Check | Test |
 | --- | --- |

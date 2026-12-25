@@ -1,5 +1,7 @@
 # Runtime decisions and upstream evidence
 
+[Revision ledger](#revision-ledger) | [Wire control](#wire-control) | [Recorded trials](#recorded-trials) | [Benchmark protocol](#benchmark-protocol)
+
 Sources for local servers, context size and delivery were added in [REF-04 section 14](REF-04-runtime-contract.md#14-upstream-grounding).
 
 [Patch checklist](REF-03-runtime-implementation.md) · [Baseline](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) · [Candidate revisions and experiments](../tests/fixtures/runtime_audit/README.md)
@@ -91,3 +93,207 @@ Source links for crates use the revision and relative path in each downloaded cr
 
 - [ ] **P19**. Keep the locked Ratatui 0.30.2 and [core 0.1.2 source tree](https://github.com/ratatui/ratatui/tree/e665c36cb14752a61cd777fbd06dbef8474f2add/ratatui-core). Inspect `inline.rs:109 insert_before`, `resize.rs:23 resize` and `render.rs:189 try_draw`. Track insertion separately from drawing. [Horizontal shrink report](https://github.com/ratatui/ratatui/issues/2666), [maintainer review](https://github.com/ratatui/ratatui/pull/2670#pullrequestreview-5003121855) and [resize change](https://github.com/ratatui/ratatui/commit/b45e20c16291a9369affb7d963cda7f2ed97d701) supply the width-only regression case. Compare the pinned code with a candidate containing that change before a separate dependency update. A custom rendering engine would require another lifecycle and cursor owner.
 - [ ] **P19**. Use [extended graphemes · 1.13.2](https://github.com/unicode-rs/unicode-segmentation/blob/d446fa8f0089b10fb1f971a452e7ccd995646f7a/src/lib.rs#L89-L107) and the locked width implementation. [UAX #29](https://www.unicode.org/reports/tr29/) defines segmentation and [UAX #11](https://www.unicode.org/reports/tr11/) describes width ambiguity. Keep grapheme fixtures and host measurements distinct. A buffer test cannot establish native scrollback behavior.
+
+## Experimental evidence
+
+[Back to implementation](REF-03-runtime-implementation.md#current-implementation-order) | [Frozen heads](#revision-ledger)
+
+### Wire control
+
+[39b36c73](https://github.com/aistar-au/vexcoder/commit/39b36c7340a946066ae8c0c3dc3e68e9fdd381b7) widens the call ID grammar, [215e203f](https://github.com/aistar-au/vexcoder/commit/215e203f8f5ef0ef69fbb9374dabdb6ea786e3f3) describes whole-prompt input and [fa8a577f](https://github.com/aistar-au/vexcoder/commit/fa8a577fb75c959d1aaa441d9f78e1982648fb19) adds a twentieth variant. The [candidate serializer fixture](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/src/server/tests/schema.rs#L110-L134) and [main v1](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/schemas/runtime_envelope_v1.json#L478-L486) disagree. The schema-only probe reproduced the four results per row with Python jsonschema 4.26.0. A parser accepting its own output cannot establish compatibility with existing readers.
+
+| Reader | Legacy start | 32-hex start | History removal | Bad date without format enforcement |
+| --- | --- | --- | --- | --- |
+| main | accept | reject | reject | accept |
+| #502 candidate | accept | accept | accept | accept |
+
+Run in the REF-04 P18 validator environment. The final assertion is a required negative control. It stopped this audit environment on both schemas because the optional RFC 3339 package was absent. Strict Python validation remains unverified here. It fails when the RFC 3339 checker is unavailable. Keep historical `verify.py formats` in its separate pinned environment.
+
+```python
+import json, subprocess
+from jsonschema import Draft202012Validator, FormatChecker
+base = "0b43a89fb604ffddbc7fa9fc10e69b5102245383"
+head = "6414cc1194f31d6464b50bcb67a6ff6a33c1f215"
+time = "2026-04-25T02:20:30Z"
+frame = dict(version=1, task_id="schema-task", pulse=1, seq=2,
+             frame_id="evt:schema-task:1:2", emitted_at=time, source="runtime")
+start = dict(type="tool_call_started", tool_call_id="tx_1_9a2f",
+             tool_name="read_file", arguments={}, status="pending", started_at=time)
+new = dict(start, tool_call_id="tx_0123456789ab4def8123456789abcdef")
+cut = dict(type="history_removed", messages_before=13, messages_after=7, reason="window")
+for pin, extended in [(base, False), (head, True)]:
+    schema = json.loads(subprocess.check_output(
+        ["git", "show", pin + ":schemas/runtime_envelope_v1.json"]))
+    check = Draft202012Validator(schema)
+    bad = dict(frame, signal=start, emitted_at="not-a-date")
+    assert [check.is_valid(dict(frame, signal=s)) for s in [start, new, cut]] == [True, extended, extended]
+    assert check.is_valid(bad)
+    strict = Draft202012Validator(schema, format_checker=FormatChecker())
+    assert strict.is_valid(dict(frame, signal=start))
+    assert any(e.json_path == "$.emitted_at" and e.validator == "format"
+               for e in strict.iter_errors(bad)), "RFC 3339 check inactive"
+```
+
+### Independent source checks
+
+- The props server at `b73db588ec6e54fec6a08850c596d951e0731901`, `tools/server/server.cpp` lines 235-240 registers `/v1/chat/completions/input_tokens` and `/v1/messages/count_tokens`. Its `tools/server/server-task.cpp` lines 1640-1648 populate `n_prompt_tokens` and `n_ctx` on context refusal. Use [the captured body](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/tests/fixtures/runtime_contract/inference/issue500/real_edits.py#L450-L462) on the corresponding route. A count does not prove identical token IDs or prefix reuse. See [the server references in #496](https://github.com/aistar-au/vexcoder/pull/496).
+- [Tokio JoinHandle](https://github.com/tokio-rs/tokio/blob/b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8/tokio/src/runtime/task/join.rs#L188-L193) distinguishes queued and running blocking tasks. Test cancellation both before a worker starts and after a write starts. Require the actual joined result for the latter. [Bounded sender permits](https://github.com/tokio-rs/tokio/blob/b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8/tokio/src/sync/mpsc/bounded.rs#L1087-L1109) reserve item capacity. P10 must test its separate byte limit.
+- [JSON Schema 2020-12 format vocabulary](https://json-schema.org/draft/2020-12/json-schema-validation#section-7.2) permits annotation without assertion. Require the malformed date control above and a real served-schema round trip. [Event stream processing](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) defines event boundaries. Task ordering, replay and backpressure are repository requirements.
+
+### Recorded trials
+
+These are counts from published verdicts after checking record SHA-256 and verdict key sets across **469 records in 15 selected directories**. No new inference or model-quality claim follows. The rows overlap in tasks and use different builds. Do not pool the scores. Paths below are under [live/results](https://github.com/aistar-au/vexcoder/tree/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/tests/fixtures/runtime_contract/inference/live/results). Read each path from its **archive** revision.
+
+| Program | Archive revision and directories | Published outcome |
+| --- | --- | --- |
+| [3d71415a](https://github.com/aistar-au/vexcoder/commit/3d71415a0dd6a586bc938219c346d0391699c4d2) | [6414cc11](https://github.com/aistar-au/vexcoder/commit/6414cc1194f31d6464b50bcb67a6ff6a33c1f215) `3d71415`, its `pairs-12`, `pairs-24`, `rounds-24` and [6ff29f99](https://github.com/aistar-au/vexcoder/commit/6ff29f99dc81635f646f7f3587294f5828e18efb) `3d71415-machine-3`, `3d71415-rounds-24-machine-3` | 68/73 at 12 rounds and 10/10 at 24. Five failed tasks were paired. In those pairs request 2 already differs in generated IDs. Compare the first 12 message sequences only after a consistent bijection of call IDs across the run. |
+| [88105d68](https://github.com/aistar-au/vexcoder/commit/88105d68584d7eed5f00d6803524a37cb75b27a9) and [99e0caf9](https://github.com/aistar-au/vexcoder/commit/99e0caf9a22ad1ceb4f3e474a57fce89e1985ee1) | [6414cc11](https://github.com/aistar-au/vexcoder/commit/6414cc1194f31d6464b50bcb67a6ff6a33c1f215) `88105d6`, `99e0caf` and [6ff29f99](https://github.com/aistar-au/vexcoder/commit/6ff29f99dc81635f646f7f3587294f5828e18efb) `99e0caf-machine-3` | CPU 30/32. Retain cut seed 2 Chat and seed 1 Messages as failing controls. |
+| [88105d68](https://github.com/aistar-au/vexcoder/commit/88105d68584d7eed5f00d6803524a37cb75b27a9) | [b4b7256b](https://github.com/aistar-au/vexcoder/commit/b4b7256b460b5c31f1cb92d9be460cfb1e2b278b) `88105d6-mac-cpu`, `88105d6-mac-metal-2` | M4 CPU 6/6 and two accelerated layers 6/6. The older statement that no Mac was measured has limited scope. |
+| [ee695a9a](https://github.com/aistar-au/vexcoder/commit/ee695a9a127adcf5e477648cba642b60e9599071) | [b4b7256b](https://github.com/aistar-au/vexcoder/commit/b4b7256b460b5c31f1cb92d9be460cfb1e2b278b) `ee695a9-t4` and [6414cc11](https://github.com/aistar-au/vexcoder/commit/6414cc1194f31d6464b50bcb67a6ff6a33c1f215) `ee695a9-l4`, `ee695a9-l4-seeds` | T4 30/32, L4 31/32, L4 new seeds 266/274 with 46 of 320 unrun. These runs predate #500. |
+| [6c7cdb43](https://github.com/aistar-au/vexcoder/commit/6c7cdb439d4adff882090d6d4e900a87589af763) | [9d755f9f](https://github.com/aistar-au/vexcoder/commit/9d755f9f430e83194be768e96b21a8c884cd3d03) `6c7cdb4` | 4/4 surveys without local final-request tools, seeds 4 and 5 on both protocols. This patch is absent from [6414cc11](https://github.com/aistar-au/vexcoder/commit/6414cc1194f31d6464b50bcb67a6ff6a33c1f215). Before porting, test seeds 3, 5 and 114 plus both cut failures. Count and serialize the same selection. No final dispatch or change to remote requests. |
+
+For each directory use its own `records.sha256`. Hash decompressed record bytes and require exact filename membership. Strip `.record.json` from each key. Compare with `verdicts-compressed.json` or `verdicts-archive.json` for the tar archive. Count an empty error list as a pass. For a judge rerun place verified files flat in a fresh directory with the matching verdicts named `verdicts.json`. Run `VEX_LIVE_RESULTS="$DIR" cargo test --locked --test runtime_integration every_record_has_the_verdict_that_is_published` and require one selected and passed test. [The reader](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/tests/runtime_integration/live.rs#L42-L68) skips compressed files. The directory may otherwise pass with zero records.
+
+### Benchmark protocol
+
+Use the candidate's [matrix driver](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/tests/fixtures/runtime_contract/inference/issue500/matrix.py#L117-L145) separately from #502. Set VEX to the reviewed binary, PREVIEW to its compiled `source_edits` test executable, SOURCE to a full clone containing [c7041a7b](https://github.com/aistar-au/vexcoder/commit/c7041a7b3fbf13b4b43589b52ca6fcbb88046717), SERVER and MODEL to absolute paths, OUT to a new directory path and THREADS to the same fixed CPU thread count in both arms. Log their hashes, build options, template, OS, sampling settings and effective placement. Reject a reused output directory because the driver reuses old `pair.json` files.
+
+```bash
+set -eu
+: "${VEX:?}" "${PREVIEW:?}" "${SOURCE:?}" "${SERVER:?}" "${MODEL:?}" "${OUT:?}" "${THREADS:?}"
+test ! -e "$OUT"
+export VEX PREVIEW SOURCE SERVER MODEL
+export ARGS="-ngl 0 --no-op-offload -t $THREADS" CONTEXT=4096 COUNT=1 REPEATS=2 TOOLS=targeted
+python3 tests/fixtures/runtime_contract/inference/issue500/matrix.py "$OUT" \
+  locate hint patch guided hunks supplied control rust repeated tabs crlf \
+  no_final_newline cancel middle compare
+```
+
+1. Expect 240 rows (15 kinds x 2 protocols x 2 worker bounds x 2 cache states x 2 repeats). Reject missing or duplicate keys. Validate each raw request, emitted result, exact file bytes, native index and HEAD. The `middle` answer is `KX-4711-Q`. It is separate from the Unicode fixture. Require one end per call on cancellation too. Score all failed and interrupted trials separately. Report paired latency only for two correct rows.
+2. The matrix runs separate tasks. Add a distinct combined locate, range read and comparison with a dependent lookup and an unchanged repeat. Report cold server versus warm server explicitly. Do not assume a cold OS disk cache. Pin the same seed, project, model, thread count and host. On 16 GB total reserve 4 GB for other applications, one slot and a 64 MiB aggregate retained-result ceiling. Measure CPU-only first and shared graphics separately. Under pressure reduce workers then context, change the model in a new arm or refuse. Never hide missing bytes or swap pressure.
+3. Record wall time and time to first useful result from submission, model turns, calls, fresh and cached input, output, request bytes, recovered evidence, bytes scanned, OS reads, retained bytes, peak process-tree RSS, minimum available memory and swap deltas. The current driver leaves three byte counters null, totals attempts without exclusion filtering and includes harness work in elapsed time. Instrument missing counters and record an independent monotonic interval before drawing speed conclusions. Preserve null for unavailable data. Report first-request tokens against 2,048 as a target. Count-route failures and server startup errors cannot become performance wins.
+
+## Revision ledger
+
+[Current implementation order](REF-03-runtime-implementation.md#current-implementation-order) | [Issue decisions](REF-04-runtime-contract.md#16-open-issues) | [Issue fingerprints](#issue-fingerprints)
+
+Snapshot on 2026-12-25 at 23:14 UTC, before the documentation update to #496. All 39 heads from the GitHub branch listing and remote refs. Each link targets a full commit ID. For the 15 names beginning with the review namespace excluded by the naming check, the table prints the suffix after the first slash. Recover the exact name from the ref at the pin. The PR column records the open review and its base at capture. A dash means no open PR for that head.
+
+Counts are **unique to head / unique to main**, from `git rev-list --left-right --count HEAD_SHA...MAIN_SHA`. The last column tests reachability from the #502 candidate. A tip on a separate line of history can contain equivalent changes. Only ancestry counts here.
+
+| Ref or suffix | Frozen commit | Commits | Open PR and target | In candidate |
+| --- | --- | ---: | --- | --- |
+| `main` | [0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) | 0 / 0 | - | yes |
+| `modest-cerf-bemnvp` | [20ca177f](https://github.com/aistar-au/vexcoder/commit/20ca177fc70c67c6ac5365946675dbce7795bb53) | 40 / 0 | [#498](https://github.com/aistar-au/vexcoder/pull/498) to #496 (draft) | yes |
+| `ref05-bounded-arguments` | [50961d16](https://github.com/aistar-au/vexcoder/commit/50961d1631fe24d235957fcfd6d877ba65c918a7) | 36 / 0 | - | yes |
+| `ref05-equal-events` | [91c8c976](https://github.com/aistar-au/vexcoder/commit/91c8c976200ca15c407a2f981f9d24b1b5fc9b7b) | 54 / 0 | - | no |
+| `ref05-one-path` | [ee695a9a](https://github.com/aistar-au/vexcoder/commit/ee695a9a127adcf5e477648cba642b60e9599071) | 133 / 0 | - | yes |
+| `ref05-stack-1-bounded-arguments` | [8aab6ea5](https://github.com/aistar-au/vexcoder/commit/8aab6ea5384924c771efa303d7aa97a71c1a3857) | 52 / 0 | [#499](https://github.com/aistar-au/vexcoder/pull/499) to #498 | yes |
+| `ref05-stack-2-cancel-order` | [4f7ad355](https://github.com/aistar-au/vexcoder/commit/4f7ad355140d1a80e22c22d7348079c3bcee45c5) | 64 / 0 | - | yes |
+| `ref05-stack-2-equal-events` | [cf25281c](https://github.com/aistar-au/vexcoder/commit/cf25281c9c3e7b6cf566c433ac0cf9a1356a0e86) | 61 / 0 | - | yes |
+| `ref05-stack-2-readbacks` | [3d71415a](https://github.com/aistar-au/vexcoder/commit/3d71415a0dd6a586bc938219c346d0391699c4d2) | 72 / 0 | - | yes |
+| `ref05-stack-3-recovery` | [b4b7256b](https://github.com/aistar-au/vexcoder/commit/b4b7256b460b5c31f1cb92d9be460cfb1e2b278b) | 95 / 0 | - | no |
+| `ref05-stack-3-window-tests` | [ff2cab19](https://github.com/aistar-au/vexcoder/commit/ff2cab194e476c61dcedf07a41467ffb5e826ab1) | 65 / 0 | - | yes |
+| `ref05-stack-4-final-request` | [9d755f9f](https://github.com/aistar-au/vexcoder/commit/9d755f9f430e83194be768e96b21a8c884cd3d03) | 94 / 0 | - | no |
+| `ref05-stack-5-patches` | [5a06a316](https://github.com/aistar-au/vexcoder/commit/5a06a316d1d0e9f7e2cde84ee43cf0960cad6b5d) | 151 / 0 | - | yes |
+| `ref05-stack-6-git-tools` | [5d56344b](https://github.com/aistar-au/vexcoder/commit/5d56344b92b70b3a45a651770359ea5e987d924c) | 161 / 0 | - | yes |
+| `ref05-stack-checkpoint` | [7c241688](https://github.com/aistar-au/vexcoder/commit/7c241688376dd456e1b368bc65426510f96f1ad2) | 67 / 1751 | - | no |
+| `vexcoder-gpu-run-prep-ud9bca` | [3f6d2391](https://github.com/aistar-au/vexcoder/commit/3f6d2391db1e9ae2189b17d8d5f471cdd0205b67) | 149 / 0 | - | yes |
+| `work/adr-051-design-doc-drift` | [bf9e0cc6](https://github.com/aistar-au/vexcoder/commit/bf9e0cc6eb9c5db897bac4610ffeaef371b65bba) | 21 / 82 | - | no |
+| `work/protocol-research-kb` | [87ffc79d](https://github.com/aistar-au/vexcoder/commit/87ffc79d273278e4cda7f7bcb4fafae7b0d0ca9c) | 1 / 0 | [#501](https://github.com/aistar-au/vexcoder/pull/501) to main (draft) | no |
+| `work/vexcoder-admission-regressions` | [57bb514e](https://github.com/aistar-au/vexcoder/commit/57bb514eaa8082db57e4f6e7d466f9d84d2aa36a) | 8 / 0 | [#493](https://github.com/aistar-au/vexcoder/pull/493) to main (draft) | no |
+| `work/vexcoder-adr-051-batch1` | [a05b3622](https://github.com/aistar-au/vexcoder/commit/a05b3622c9aace23ac2ddcacabed46cfb91b17ef) | 0 / 162 | - | yes |
+| `work/vexcoder-batch-replay` | [b7e064fb](https://github.com/aistar-au/vexcoder/commit/b7e064fbbc2f69955452a7251d1be09372cd609a) | 9 / 0 | [#494](https://github.com/aistar-au/vexcoder/pull/494) to #493 (draft) | no |
+| `work/vexcoder-cancel-fix` | [7e90e02a](https://github.com/aistar-au/vexcoder/commit/7e90e02ab3af3d242d9cc39484b76e88329d3c41) | 4 / 0 | [#497](https://github.com/aistar-au/vexcoder/pull/497) to main (draft) | yes |
+| `work/vexcoder-clear-old-reads` | [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176) | 182 / 0 | - | yes |
+| `work/vexcoder-codebase-search-query-filters` | [861e5b42](https://github.com/aistar-au/vexcoder/commit/861e5b42332771460f9b47e4f9f0f4279954132b) | 0 / 209 | - | yes |
+| `work/vexcoder-edit-location-cache` | [196a0acc](https://github.com/aistar-au/vexcoder/commit/196a0accbcffe6334141e9bd31a888bbe53349cb) | 0 / 192 | - | yes |
+| `work/vexcoder-evidence-boundaries` | [b306b044](https://github.com/aistar-au/vexcoder/commit/b306b044f4f43d5282f685cd3f582a1523497ee8) | 2 / 0 | [#490](https://github.com/aistar-au/vexcoder/pull/490) to main | no |
+| `work/vexcoder-fix-headless-render-consistency` | [01d265aa](https://github.com/aistar-au/vexcoder/commit/01d265aa59389a198f2a77402e8c6c31a7fa1ac0) | 1 / 191 | - | no |
+| `work/vexcoder-fix-history-prune-undo-leak` | [e3e105c2](https://github.com/aistar-au/vexcoder/commit/e3e105c22ba10fd0e9f39fbad68b5b7a213fc5e4) | 1 / 249 | - | no |
+| `work/vexcoder-fix-tool-call-history-markup` | [6f432da9](https://github.com/aistar-au/vexcoder/commit/6f432da954a6032cf89891f188904bc47d38748f) | 1 / 202 | - | no |
+| `work/vexcoder-git-roadmap-status` | [a009b876](https://github.com/aistar-au/vexcoder/commit/a009b8764a8a01f1e511b83cacaf7a6235714fdd) | 2 / 0 | [#491](https://github.com/aistar-au/vexcoder/pull/491) to main (draft) | no |
+| `work/vexcoder-ingress-fidelity` | [4caf9491](https://github.com/aistar-au/vexcoder/commit/4caf9491b651f835eda8d40228f8c55ff9e86bd2) | 0 / 40 | - | yes |
+| `work/vexcoder-lease-verification` | [6d861898](https://github.com/aistar-au/vexcoder/commit/6d8618981ec37544873bf753089c49143fcfd9fc) | 2 / 0 | [#492](https://github.com/aistar-au/vexcoder/pull/492) to main (draft) | no |
+| `work/vexcoder-native-git-invocation` | [0515b864](https://github.com/aistar-au/vexcoder/commit/0515b864133609683a63aa6991fe554b29c3debf) | 0 / 35 | - | yes |
+| `work/vexcoder-pr430-compaction-followup` | [2355a040](https://github.com/aistar-au/vexcoder/commit/2355a040a0f78f1b8fd94b4d3920dacc30600752) | 0 / 216 | - | yes |
+| `work/vexcoder-ratatui-api-followup` | [0386d26b](https://github.com/aistar-au/vexcoder/commit/0386d26bc8114288b87fb3ca6d608a642276a017) | 1 / 179 | - | no |
+| `work/vexcoder-ratatui-api-top10` | [08f06b83](https://github.com/aistar-au/vexcoder/commit/08f06b830f752d842a9be9f97910220528757a50) | 0 / 180 | - | yes |
+| `work/vexcoder-runtime-direction` | [34653600](https://github.com/aistar-au/vexcoder/commit/34653600674ab74b950e0e006300710dc1881bac) | 9 / 0 | [#496](https://github.com/aistar-au/vexcoder/pull/496) to main (draft) | yes |
+| `work/vexcoder-targeted-reads` | [7477698c](https://github.com/aistar-au/vexcoder/commit/7477698cb6e5e58dfd227676161bc488dcb15594) | 178 / 0 | - | yes |
+| `work/vexcoder-transcript-ansi-overstrike` | [a5797191](https://github.com/aistar-au/vexcoder/commit/a5797191252fc95d69272abe4eeb03afe1c6f3c2) | 0 / 203 | - | yes |
+
+### Review evidence
+
+The runs below belong to the original heads above. They cover only workflows returned for the pull request event. Checks on a new head must be read again. #494 diverges from #493 at [1882d12c](https://github.com/aistar-au/vexcoder/commit/1882d12cf531dece2f10419f690a72bae4ca9567). #498 includes #497 via [40e29cc3](https://github.com/aistar-au/vexcoder/commit/40e29cc3e5c3d9166f33d74c40a902b1ae581ef1). #499 has #498 as its base. Applying all three as independent patches repeats changes.
+
+| PR | Successful / returned | Failed runs or representative success |
+| --- | ---: | --- |
+| #490 | 3 / 3 | [ci 48946903997](https://github.com/aistar-au/vexcoder/actions/runs/48946903997) |
+| #491 | 3 / 3 | [ci 48949208650](https://github.com/aistar-au/vexcoder/actions/runs/48949208650) |
+| #492 | 3 / 3 | [ci 48948902986](https://github.com/aistar-au/vexcoder/actions/runs/48948902986) |
+| #493 | 3 / 4 | [ci 48962035860](https://github.com/aistar-au/vexcoder/actions/runs/48962035860) |
+| #494 | 2 / 3 | [Architecture Contracts 48961319290](https://github.com/aistar-au/vexcoder/actions/runs/48961319290) |
+| #496 | 4 / 4 | [ci 51448264970](https://github.com/aistar-au/vexcoder/actions/runs/51448264970) |
+| #497 | 3 / 3 | [ci 51447185091](https://github.com/aistar-au/vexcoder/actions/runs/51447185091) |
+| #498 | 5 / 5 | [ci 51532182176](https://github.com/aistar-au/vexcoder/actions/runs/51532182176) |
+| #499 | 5 / 5 | [ci 51540122232](https://github.com/aistar-au/vexcoder/actions/runs/51540122232) |
+| #501 | 1 / 4 | [doc-ref-check 51797387720](https://github.com/aistar-au/vexcoder/actions/runs/51797387720), [Architecture Contracts 51797387616](https://github.com/aistar-au/vexcoder/actions/runs/51797387616), [ci 51797387614](https://github.com/aistar-au/vexcoder/actions/runs/51797387614) |
+
+### Tree and artifact locks
+
+Use the commit to obtain the tree. Check the SHA-256 of the bytes returned by `git show COMMIT:PATH`. Lockfiles vary across the stack. In particular [4e6b6844](https://github.com/aistar-au/vexcoder/commit/4e6b68444b5de8252f05bb6d86d0c59e5dc555dd) changes uuid and [3f6d2391](https://github.com/aistar-au/vexcoder/commit/3f6d2391db1e9ae2189b17d8d5f471cdd0205b67) adds a dev dependency on vt100. Keep each checkout locked. Do not transplant a lockfile or count a test dependency as production code.
+
+| Role | Git tree | Cargo.lock SHA-256 | schemas/runtime_envelope_v1.json SHA-256 |
+| --- | --- | --- | --- |
+| main [0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) | `06fc230435eabe0b0bca9cc8e1215ced13f65c93` | `e9abd9732e77765736e563354932dae1cb6bc6a7c1ee112d21467f9cd1c44652` | `72c29c2213cace01a4e4d256b68d6ffd1ca40361d48cc659aaa742c8de46deee` |
+| plan [34653600](https://github.com/aistar-au/vexcoder/commit/34653600674ab74b950e0e006300710dc1881bac) | `6606f638fb29eb130abc87b12eb634b89b8da8df` | `e9abd9732e77765736e563354932dae1cb6bc6a7c1ee112d21467f9cd1c44652` | `72c29c2213cace01a4e4d256b68d6ffd1ca40361d48cc659aaa742c8de46deee` |
+| Git tools [5d56344b](https://github.com/aistar-au/vexcoder/commit/5d56344b92b70b3a45a651770359ea5e987d924c) | `fd6cea32aee3d443617bbc1defc3add481c51b38` | `75000f89ccdbc664c600dc1a7bfff6c38e8db11f327e40ba43a820285960ad47` | `dacf04395b5b918b10f76a3e035314a72d61c54ca126700a8bde6dbad0fcc4bd` |
+| control [7477698c](https://github.com/aistar-au/vexcoder/commit/7477698cb6e5e58dfd227676161bc488dcb15594) | `472ecc960a41059262cf479d2f13c8260539ebc9` | `1dc44300b2ec2ed031346549129e330c4cfcd51f6a98880ef5dbb32eb2d3edcd` | `dacf04395b5b918b10f76a3e035314a72d61c54ca126700a8bde6dbad0fcc4bd` |
+| diagnostic [6414cc11](https://github.com/aistar-au/vexcoder/commit/6414cc1194f31d6464b50bcb67a6ff6a33c1f215) | `ce05d7ca2e5d2c7c15d5f0ad2ea5591146224865` | `1dc44300b2ec2ed031346549129e330c4cfcd51f6a98880ef5dbb32eb2d3edcd` | `dacf04395b5b918b10f76a3e035314a72d61c54ca126700a8bde6dbad0fcc4bd` |
+| candidate [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176) | `4a6125c97185835bc99522299a643cfba99e8c5a` | `1dc44300b2ec2ed031346549129e330c4cfcd51f6a98880ef5dbb32eb2d3edcd` | `dacf04395b5b918b10f76a3e035314a72d61c54ca126700a8bde6dbad0fcc4bd` |
+
+### Issue fingerprints
+
+Git commits cannot freeze a mutable issue. The following snapshot covers all 28 issues including closed #462, and 48 discussion comments. Each digest covers the state, body and ordered comment IDs and bodies returned by GitHub, excluding rendered HTML, reactions and author details. Recompute from the REST issue and all pages of comments. On mismatch inspect the edit, update the affected decision and repeat its checks. Preserve this snapshot as historical evidence.
+
+```python
+import hashlib, json
+def fingerprint(issue, comments):
+    def clean(s):
+        return (s or "").replace("\r\n", "\n").rstrip()
+    rows = sorted([[int(c["id"]), clean(c["body"])] for c in comments])
+    data = [issue["state"], clean(issue["body"]), rows]
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+```
+
+| Issue | State | Updated UTC | Comments | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| [#449](https://github.com/aistar-au/vexcoder/issues/449) | open | 2026-12-11T05:41:16Z | 2 | `e4df5e7ac6bde3e433c2b67a9738ed9eb4958317ac0b0c83b07fb14c5c5705f8` |
+| [#450](https://github.com/aistar-au/vexcoder/issues/450) | open | 2026-12-12T09:29:51Z | 1 | `97e7b9eca79cfa503b53f777e0b516d96e962f3ec5df7d85ba384c2113817e4b` |
+| [#451](https://github.com/aistar-au/vexcoder/issues/451) | open | 2026-12-12T00:26:58Z | 4 | `7cd823fc34daad3fc032b559c9f6b576004ece2388c5fca60927cbc5485fd9db` |
+| [#452](https://github.com/aistar-au/vexcoder/issues/452) | open | 2026-12-12T10:02:30Z | 1 | `04477c13cf1c7a6a6b0072c78ab7e2698c2123753f18c5fcedca8640d3537373` |
+| [#453](https://github.com/aistar-au/vexcoder/issues/453) | open | 2026-12-12T10:02:11Z | 1 | `924c657cb8997837a7304a859e4d306b91ae05575e5289df3bc1f0bbc725a36f` |
+| [#454](https://github.com/aistar-au/vexcoder/issues/454) | open | 2026-12-11T05:41:15Z | 1 | `8b8401fc9d33603b85d68c2f2d8d1bbab74e82723344c882ea9bb50e333ecad3` |
+| [#455](https://github.com/aistar-au/vexcoder/issues/455) | open | 2026-12-12T10:02:33Z | 1 | `fb88fd443abeb373190982190f166ee2e29a2c13c9de14139a914af952b9d850` |
+| [#456](https://github.com/aistar-au/vexcoder/issues/456) | open | 2026-12-12T01:29:55Z | 4 | `b199cc3c47e6cf9d472e7591d304bd27ba49d9eee0c9c0250d2b6156c5b177d1` |
+| [#457](https://github.com/aistar-au/vexcoder/issues/457) | open | 2026-12-11T05:41:43Z | 1 | `d1f10545952efbe3a3f992170917ecefba5286ad65880c998bd63ade19132c92` |
+| [#458](https://github.com/aistar-au/vexcoder/issues/458) | open | 2026-12-12T10:02:35Z | 1 | `35b35b1b01293a9339b7bb7e4d62d16cc91e2ea6031cc27423956a99aba5f6f3` |
+| [#459](https://github.com/aistar-au/vexcoder/issues/459) | open | 2026-12-12T10:02:38Z | 2 | `5e03154e5f0007b6f517ac49ac8eab49f6624006fcc06ea855978294ec997948` |
+| [#460](https://github.com/aistar-au/vexcoder/issues/460) | open | 2026-12-11T09:23:04Z | 1 | `2c906f3a62697edcffa38d4a5f202209595f597f02694c6992d899625b17795e` |
+| [#462](https://github.com/aistar-au/vexcoder/issues/462) | closed | 2026-12-12T06:33:53Z | 7 | `b5336415f6001161ee76106414188e34791ac49f7f726f97df88f13d0e7a42ab` |
+| [#463](https://github.com/aistar-au/vexcoder/issues/463) | open | 2026-12-12T10:02:21Z | 1 | `c87178097b9a0224eefdd18319e1d28b9cc0c30fa50d8daba41acb6b3127dd52` |
+| [#464](https://github.com/aistar-au/vexcoder/issues/464) | open | 2026-12-12T10:02:23Z | 2 | `3cfe52a2af713bcf6ac95c4b4f632f351dab58bf374b9cd2a186b9b087b2ad18` |
+| [#465](https://github.com/aistar-au/vexcoder/issues/465) | open | 2026-12-12T10:02:18Z | 8 | `62f4d11ec6e487a25e3d7c3640b67723135b154d3e01d5a029f6f8d3a72ff576` |
+| [#466](https://github.com/aistar-au/vexcoder/issues/466) | open | 2026-12-12T10:14:45Z | 3 | `366c731674279f8dc7b77cc5e864d7c0eda18fb7eafb12aaefc994e503058620` |
+| [#467](https://github.com/aistar-au/vexcoder/issues/467) | open | 2026-12-12T10:02:25Z | 0 | `a0d84d979d8566e03356a1431f966f6d7c5a4c2decbf138f1610130f9d7ccca5` |
+| [#468](https://github.com/aistar-au/vexcoder/issues/468) | open | 2026-12-12T10:02:14Z | 0 | `c41b8e7c6f144f1fd775ac158ff77ab20ed0073579ac1c12e61063c2f5d2b5e3` |
+| [#469](https://github.com/aistar-au/vexcoder/issues/469) | open | 2026-12-12T10:02:27Z | 0 | `df238123667e4c5d8cd5e1096eea92c59662896359fa4a6af42a0bd7bad55053` |
+| [#472](https://github.com/aistar-au/vexcoder/issues/472) | open | 2026-12-12T06:56:40Z | 2 | `a714ffa992215dd6669884965e940c1ba63c4e75c95480792b658f66eed94964` |
+| [#474](https://github.com/aistar-au/vexcoder/issues/474) | open | 2026-12-12T09:29:48Z | 0 | `26974dbde2e6f28a197fa06657082562646cc13e3bd3f219ff72d4a7e1699c4f` |
+| [#484](https://github.com/aistar-au/vexcoder/issues/484) | open | 2026-12-12T05:27:40Z | 0 | `b30a80eec8c710a63c13c2173a3954c1c077f57c4de991223f28440fb1204230` |
+| [#485](https://github.com/aistar-au/vexcoder/issues/485) | open | 2026-12-12T06:32:29Z | 0 | `9e87d2071d28a13679a464ff4b82117489f426f1dccd8ad6a9123507b5959bcd` |
+| [#489](https://github.com/aistar-au/vexcoder/issues/489) | open | 2026-12-12T07:13:43Z | 0 | `3bc74cd0dc717b521f9f7c9de8f05a6815bfdc1b6746412dcf15a90b3756d23c` |
+| [#495](https://github.com/aistar-au/vexcoder/issues/495) | open | 2026-12-12T10:01:06Z | 0 | `c511ba7f433070baa2c5d1559fd96a87286887ef6304df2561a188aceb0939e8` |
+| [#500](https://github.com/aistar-au/vexcoder/issues/500) | open | 2026-12-25T09:15:40Z | 1 | `27e3c41b5767a6a6a821950a6f40c09ccb4c3ca6846b5959f207bfe684a1b969` |
+| [#502](https://github.com/aistar-au/vexcoder/issues/502) | open | 2026-12-25T23:13:44Z | 4 | `e0300f6922c37dd553228b7e59c28124697aa03c03a07463f6e321a5bc5932ec` |

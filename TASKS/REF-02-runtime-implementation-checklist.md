@@ -2,9 +2,11 @@
 
 [ADR-055](../adr/ADR-055-runtime-result-ownership.md) · [Audit and sources](REF-02-runtime-direction-audit.md) · [Review receipts](../tests/fixtures/runtime_audit/README.md) · [Patch specification](REF-03-runtime-implementation.md)
 
+Start with the [commit-locked amendment](REF-03-runtime-implementation.md#current-implementation-order). The tasks below require integrated evidence. Keep branch observations and release decisions separate.
+
 ## 1. Reproduce the failures on one revision
 
-- [ ] Record the base, PR heads, merge bases and locked versions. Recheck the [five candidate diffs](REF-02-runtime-direction-audit.md#pull-requests-and-integration-evidence) and refresh [#494](https://github.com/aistar-au/vexcoder/pull/494) against [#493](https://github.com/aistar-au/vexcoder/pull/493) if still stacked.
+- [ ] Verify the [frozen inputs](REF-03-upstream.md#revision-ledger) and record the new integration tree and locked versions. Recheck the [five candidate diffs](REF-02-runtime-direction-audit.md#pull-requests-and-integration-evidence) and port only the #494 projection delta. Preserve the #493 and #494 failure controls.
 - [ ] Build one integration tree. Resolve generated inventory changes once. Record the tree ID and run `cargo check --locked --workspace --all-targets`.
 - [ ] Turn the [six probes](REF-02-runtime-direction-audit.md#results-measured-in-isolated-test-copies) into regression tests. Count model requests, tool invocations and document entries independently.
 - [ ] Record the failing assertion for each reproduced defect. Keep the passing Rust test for malformed timestamps.
@@ -32,6 +34,8 @@
 - [ ] Compare decoded SSE, document and batch results for answer, ordered calls, usage, changes, validation and outcome. Repeat for denial, cancellation, failure and limits. Block cutover on any mismatch. ([#495](https://github.com/aistar-au/vexcoder/issues/495))
 
 ## 5. Preserve evidence across compaction and restart
+
+- [ ] Pass the [#500 serialized page and CPU checks](REF-03-runtime-implementation.md#targeted-reads-and-memory) and the separate [#502 paired study](REF-03-runtime-implementation.md#old-read-clearing). Neither establishes restart durability.
 
 - [ ] Filter private data before storage. Save permitted evidence by task, pulse and call before [bounding excerpts](../src/tool_evidence.rs). Enforce disk limits and check access on retrieval.
 - [ ] Budget instructions, schemas, history, tool output and response reserve per request. Compact a 40-line result. Restart and retrieve line 39 without invoking the tool. Deny expired and cross-task reads.
