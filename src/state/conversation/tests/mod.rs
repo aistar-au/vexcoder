@@ -27,6 +27,7 @@ mod history;
 mod hooks;
 mod large_files;
 mod model_switch;
+mod old_reads;
 mod patch_commands;
 mod patches;
 mod read_cursor;

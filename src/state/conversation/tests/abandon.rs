@@ -133,42 +133,6 @@ fn plan_00_text_recovery_uses_only_current_round_starts() {
     );
 }
 
-fn round(manager: &mut ConversationManager, id: &str, name: &str, input: &str, output: &str) {
-    manager.advance_round_start();
-    let entries = &mut manager
-        .task_doc
-        .as_mut()
-        .unwrap()
-        .active_pulse
-        .as_mut()
-        .unwrap()
-        .entries;
-    entries.push(PulseEntry::ToolCall {
-        step_id: 0,
-        id: id.into(),
-        name: name.into(),
-        input: json!({ "value": input }),
-        status: ToolStatus::Complete,
-    });
-    entries.push(PulseEntry::ToolResult {
-        step_id: 0,
-        tool_call_id: id.into(),
-        tool_name: None,
-        output: output.into(),
-        is_error: false,
-    });
-}
-
-fn manager_in_pulse() -> ConversationManager {
-    let mut manager = ConversationManager::new_mock(
-        ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
-        HashMap::new(),
-    );
-    manager.ensure_task_doc();
-    manager.begin_turn_doc("question".into(), PulseToolPolicy::Default);
-    manager
-}
-
 #[test]
 fn plan_05_progress_is_a_new_result_for_a_call() {
     let mut manager = manager_in_pulse();

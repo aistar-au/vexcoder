@@ -7,6 +7,7 @@ use super::prompt_log::RewriteCause::BudgetPrune;
 use super::tools::tool_input_preview;
 use crate::api::client::is_readonly_tool;
 use crate::runtime::PulseError;
+use crate::runtime::policy::is_runtime_instruction;
 use crate::runtime::token_budget::ContextExceeded;
 use crate::runtime::token_count::token_count;
 use crate::types::{ApiMessage, Content, ContentBlock};
@@ -192,18 +193,21 @@ impl ConversationManager {
         (question, changed)
     }
 
-    /// Results that the model has not read yet. Shortening them costs no reuse. A read that is done
-    /// again still counts as a repeat, so it cannot go on for ever.
+    /// Results that the model has not read yet: those after its newest answer. Shortening them costs
+    /// no reuse. A read that is done again still counts as a repeat, so it cannot go on for ever.
     pub(super) fn shorten_new_results(&mut self, question: usize, chars: usize) {
-        let new = question + 1..self.api_messages.len();
+        let is_reply = |message: &ApiMessage| message.role == "assistant";
+        let newest = self.api_messages.iter().rposition(is_reply);
+        let start = newest.unwrap_or(question).max(question) + 1;
+        let new = start..self.api_messages.len();
         self.rewrite_history(BudgetPrune, new, |this| {
-            this.make_results_shorter(question, chars);
+            this.make_results_shorter(start, chars);
         });
     }
 
-    fn make_results_shorter(&mut self, question: usize, chars: usize) {
+    fn make_results_shorter(&mut self, start: usize, chars: usize) {
         let mut messages = std::mem::take(&mut self.api_messages);
-        for message in messages.iter_mut().skip(question + 1) {
+        for message in messages.iter_mut().skip(start) {
             let results = match &message.content {
                 Content::Blocks(_) => true,
                 Content::Text(text) => is_result_text(text),
@@ -256,6 +260,7 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                     entries.extend(call_entry(&call, failed));
                 }
             }
+            Content::Text(text) if is_runtime_instruction(text) => {}
             Content::Text(text) => {
                 let (asked, note) = text.split_once(NOTE).unwrap_or((text, ""));
                 // What an earlier pulse has read does not matter any more.
@@ -457,6 +462,9 @@ fn forget_earlier_requests(question: &mut ApiMessage) {
     }
 }
 
+#[cfg(test)]
+#[path = "admission_contract_tests.rs"]
+mod contract_tests;
 #[cfg(test)]
 #[path = "admission_note_tests.rs"]
 mod note_tests;
