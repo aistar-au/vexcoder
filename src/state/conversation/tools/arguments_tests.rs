@@ -109,6 +109,11 @@ fn schema_domain_regression() {
             "apply_patch",
             json!({"path":"a","patch":"@@ -1 +1 @@\nsame\n"}),
         ),
+        // The three hunks of a live run were like this one.
+        (
+            "apply_patch",
+            json!({"path":"a","patch":"@@ -1,2 +1,2 @@\n x\n-}\n+}\n"}),
+        ),
         ("search", json!({"query":"   "})),
         ("find_files", json!({"name_glob":""})),
     ] {
@@ -120,6 +125,9 @@ fn schema_domain_regression() {
         json!({"path":"a","patch":"@@ -1 +1 @@\n-x\n+y\n"}),
     )
     .unwrap();
+    // Only the end of the last line is new.
+    let end = "@@ -1 +1 @@\n-x\n\\ No newline at end of file\n+x\n";
+    native("apply_patch", json!({"path":"a","patch":end})).unwrap();
     native("edit_file", json!({"path":"a","old_str":" ","new_str":""})).unwrap();
     let d = tempfile::tempdir().unwrap();
     std::fs::write(d.path().join("x"), "alpha\nbeta\ngamma\n").unwrap();

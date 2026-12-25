@@ -165,4 +165,12 @@ fn an_empty_file_is_there_and_empty() {
             .seen(&id)
             .contains("has 3 lines, and the offset is past its end")
     );
+    // A model that wants the rest of one long line counts on in letters. An offset counts lines.
+    let mut reader = Reader::new("long.txt", &"word ".repeat(9_000));
+    let id = reader.read(1_070, 9);
+    assert!(
+        reader
+            .seen(&id)
+            .contains("the rest of a long line needs its \"next cursor\"")
+    );
 }

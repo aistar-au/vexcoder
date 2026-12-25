@@ -214,5 +214,19 @@ fn read(path: &str, patch: &str) -> Result<Vec<Hunk>> {
     {
         bail!("The patch has no line with \"-\" or \"+\", so it changes nothing.");
     }
+    let without = |hunk: &Hunk, not: Kind| -> Vec<String> {
+        let lines = hunk.lines.iter().filter(|(kind, _)| *kind != not);
+        lines.map(|(_, line)| line.clone()).collect()
+    };
+    // A line with "\\" may say that only the end of the file is new.
+    if !lines.iter().any(|line| line.starts_with('\\'))
+        && hunks
+            .iter()
+            .all(|hunk| without(hunk, Kind::In) == without(hunk, Kind::Out))
+    {
+        bail!(
+            "The patch changes nothing: its \"+\" lines are the same as its \"-\" lines. Write the old line with \"-\" and the new one with \"+\"."
+        );
+    }
     Ok(hunks)
 }

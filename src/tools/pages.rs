@@ -9,6 +9,9 @@ use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+/// Bytes. A page may end inside a line of this length.
+const LONG_LINE: u64 = 1_000;
+
 /// Where a part begins.
 #[derive(Debug, Clone)]
 pub(crate) enum Start {
@@ -347,10 +350,19 @@ impl FilePage {
         let Some(first) = self.first else {
             let text = match self.total {
                 0 => format!("({}: the file exists and is empty)", self.path),
-                total => format!(
-                    "({}: the file has {total} lines, and the offset is past its end)",
-                    self.path
-                ),
+                total => {
+                    // Whoever counts on in letters does so because a page ended inside a line.
+                    let cursor = match self.len / total as u64 >= LONG_LINE {
+                        true => {
+                            ". An offset counts lines; the rest of a long line needs its \"next cursor\""
+                        }
+                        false => "",
+                    };
+                    format!(
+                        "({}: the file has {total} lines, and the offset is past its end{cursor})",
+                        self.path
+                    )
+                }
             };
             let next = Next::End;
             return Some(Shown { text, end: 0, next });
