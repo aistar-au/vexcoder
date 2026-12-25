@@ -439,10 +439,33 @@ impl RuntimeEnvelopeNormalizer {
     }
 
     fn close_block(&mut self, index: usize) -> Vec<RuntimeEnvelope> {
-        let call = self.streaming_tool_call_blocks.remove(&index);
-        let mut envelopes = call
-            .map(|runtime_id| self.close_tool_arguments(&runtime_id))
-            .unwrap_or_default();
+        let mut envelopes = Vec::new();
+        if let Some(runtime_id) = self.streaming_tool_call_blocks.remove(&index) {
+            let (last, broken) = self.close_tool_arguments(&runtime_id);
+            envelopes.extend(last);
+            if broken {
+                envelopes.push(self.emit_protocol_ingress_error(
+                    "incomplete_tool_arguments".into(),
+                    "Tool arguments did not form an object".into(),
+                ));
+            }
+        }
+        envelopes.push(self.emit_signal(RuntimeSignal::TranscriptBlockComplete { index }));
+        envelopes
+    }
+
+    /// Closes a block that the provider left open. Nothing says that its call was complete,
+    /// whatever its arguments look like, so the error comes before them.
+    fn close_abandoned_block(&mut self, index: usize) -> Vec<RuntimeEnvelope> {
+        let mut envelopes = Vec::new();
+        if let Some(runtime_id) = self.streaming_tool_call_blocks.remove(&index) {
+            envelopes.push(self.emit_signal(RuntimeSignal::Error {
+                code: "incomplete_tool_arguments".into(),
+                message: "The block of a tool call did not close".into(),
+                recoverable: false,
+            }));
+            envelopes.extend(self.close_tool_arguments(&runtime_id).0);
+        }
         envelopes.push(self.emit_signal(RuntimeSignal::TranscriptBlockComplete { index }));
         envelopes
     }

@@ -3,6 +3,8 @@ use crate::runtime::json_handoff::RuntimeEnvelopeNormalizer;
 use crate::runtime::{RuntimeEnvelope, RuntimeSignal};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+const INCOMPLETE_FRAME: (&str, &str) = ("incomplete_sse_frame", "Stream ended inside an SSE frame");
+
 static NEXT_STREAM_TASK_ID: AtomicU64 = AtomicU64::new(1);
 
 pub(super) struct IngressProtocolAdapter {
@@ -18,6 +20,18 @@ impl IngressProtocolAdapter {
 
     fn finish_stream_turn(&mut self) -> Vec<RuntimeEnvelope> {
         self.normalizer.finish_protocol_ingress_turn()
+    }
+
+    /// The bytes stopped inside a frame. The answer still ends like any other: its blocks close,
+    /// its counts stay, and its events keep one name and one order.
+    fn finish_inside_frame(&mut self) -> Vec<RuntimeEnvelope> {
+        let mut envelopes = vec![self.emit_protocol_error(
+            INCOMPLETE_FRAME.0.to_string(),
+            INCOMPLETE_FRAME.1.to_string(),
+        )];
+        self.normalizer.early_end_is_reported();
+        envelopes.extend(self.finish_stream_turn());
+        envelopes
     }
 
     fn adapt_payload(&mut self, payload: IngressPayload) -> Vec<RuntimeEnvelope> {
@@ -42,11 +56,12 @@ impl StreamParser {
     pub fn finish(&mut self) -> Vec<RuntimeEnvelope> {
         if self.buffer.iter().any(|b| !b.is_ascii_whitespace()) {
             self.buffer.clear();
-            self.protocol_adapter = None;
-            return vec![self.protocol_stream_error_envelope(
-                "incomplete_sse_frame",
-                "Stream ended inside an SSE frame".into(),
-            )];
+            if self.output_mode == StreamOutputMode::ProtocolAdapter {
+                return self.protocol_adapter_mut().finish_inside_frame();
+            }
+            return vec![
+                self.protocol_stream_error_envelope(INCOMPLETE_FRAME.0, INCOMPLETE_FRAME.1.into()),
+            ];
         }
         if self.output_mode != StreamOutputMode::ProtocolAdapter {
             return Vec::new();

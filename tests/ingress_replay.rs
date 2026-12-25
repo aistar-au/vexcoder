@@ -13,6 +13,8 @@ mod limit;
 mod made;
 #[path = "ingress_replay/reader.rs"]
 mod reader;
+#[path = "ingress_replay/whole.rs"]
+mod whole;
 
 use async_compression::tokio::bufread::GzipDecoder;
 use made::Dice;

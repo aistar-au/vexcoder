@@ -23,13 +23,18 @@ fn an_answer_that_is_cut_never_passes_for_a_whole_one() {
         cuts += places.len();
         for at in places {
             let cut = events([&raw.as_bytes()[..at]]);
-            if cut.is_empty() {
-                assert!(
-                    reader::data(&raw[..at]).is_empty(),
-                    "{name}, byte {at}: silent"
-                );
+            if reader::data(&raw[..at]).is_empty() {
+                // No event is whole, so there is no answer. A part of a frame is an error.
+                let only: Vec<_> = cut.iter().map(|event| &event["signal"]["code"]).collect();
+                let part = raw[..at].rsplit("\n\n").next().unwrap().trim();
+                let error = ["incomplete_sse_frame"; 1];
+                let error = &error[..usize::from(!part.is_empty())];
+                assert!(only == error, "{name}, byte {at}: {only:?}");
                 continue;
             }
+            // It ends like any other answer: one start, one end, no gap, and no open block.
+            let wrong = judge::told(&cut).1;
+            assert!(wrong.is_empty(), "{name}, byte {at}: {wrong:?}");
             let (text, calls) = consumer(&cut);
             let (all, known) = (whole.text.concat(), &whole.calls);
             assert!(all.starts_with(&text), "{name}, byte {at}: other text");

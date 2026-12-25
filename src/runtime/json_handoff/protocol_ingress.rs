@@ -197,18 +197,7 @@ impl RuntimeEnvelopeNormalizer {
         }
         let open_blocks = std::mem::take(&mut self.protocol_ingress.open_blocks);
         for index in open_blocks {
-            let is_call = self.streaming_tool_call_blocks.contains_key(&index);
-            let mut closed = self.close_block(index);
-            if is_call {
-                // Nothing says that the call was complete, whatever its arguments look like.
-                closed.retain(|item| !matches!(item.signal, RuntimeSignal::Error { .. }));
-                envelopes.push(self.emit_signal(RuntimeSignal::Error {
-                    code: "incomplete_tool_arguments".into(),
-                    message: "The block of a tool call did not close".into(),
-                    recoverable: false,
-                }));
-            }
-            envelopes.extend(closed);
+            envelopes.extend(self.close_abandoned_block(index));
         }
         for (_, (id, sent)) in std::mem::take(&mut self.protocol_ingress.repeated_calls) {
             let first = self.pending_tool_calls.get(&id);
@@ -369,6 +358,11 @@ impl RuntimeEnvelopeNormalizer {
             }
             ChatCompatPayload::Chunk(chunk) => self.normalize_chat_compat_chunk(*chunk),
         }
+    }
+
+    /// An error said already that the answer is not whole, so its end needs no second one.
+    pub(crate) fn early_end_is_reported(&mut self) {
+        self.protocol_ingress.answer_ended = true;
     }
 
     pub(crate) fn emit_protocol_ingress_error(

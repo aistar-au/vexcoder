@@ -193,19 +193,20 @@ impl RuntimeEnvelopeNormalizer {
     }
 
     /// Parses the arguments of a call that closed. Without fragments an object from its start stays.
+    /// Says whether they are broken.
     pub(super) fn close_tool_arguments(
         &mut self,
         tool_call_id: &ToolCallId,
-    ) -> Vec<RuntimeEnvelope> {
+    ) -> (Option<RuntimeEnvelope>, bool) {
         let Some(pending) = self.pending_call(tool_call_id) else {
-            return Vec::new();
+            return (None, false);
         };
         let mut text = std::mem::take(&mut pending.text);
         if text.is_empty() && !pending.arguments.is_object() {
             text = ArgumentText::from_start(&pending.arguments);
         }
         if text.is_empty() || matches!(text, ArgumentText::TooLarge) {
-            return Vec::new();
+            return (None, false);
         }
         let arguments = text.parse();
         if let Some(arguments) = &arguments {
@@ -213,14 +214,7 @@ impl RuntimeEnvelopeNormalizer {
         }
         let broken = arguments.is_none();
         let last = self.arguments_delta(tool_call_id, String::new(), arguments, broken);
-        let mut envelopes = vec![last];
-        if broken {
-            envelopes.push(self.emit_protocol_ingress_error(
-                "incomplete_tool_arguments".into(),
-                "Tool arguments did not form an object".into(),
-            ));
-        }
-        envelopes
+        (Some(last), broken)
     }
 
     pub(super) fn arguments_too_large(&mut self) -> RuntimeEnvelope {

@@ -208,6 +208,13 @@ fn normalize_non_stream_response(
                         "content_block": block,
                     }),
                 )?;
+                // A block of a whole answer is complete.
+                inject_synthetic_signal(
+                    &mut parser,
+                    &mut envelopes,
+                    "content_block_stop",
+                    json!({ "type": "content_block_stop", "index": index }),
+                )?;
             }
 
             inject_synthetic_signal(
