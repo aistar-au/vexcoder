@@ -1,6 +1,7 @@
 //! `compare_records`: which results a call names, and the pages of what the comparison found. The
 //! comparison runs once. A page is made from what it found, and it ends with a whole line.
 use super::ConversationManager;
+use super::admission::is_result_text;
 use super::git_output;
 use crate::runtime::task_document::PulseEntry;
 use crate::tools::cursor::{self, Cursor};
@@ -62,12 +63,18 @@ impl Comparisons {
     /// A page that is not in the prompt never gets to the model, nor does its cursor.
     pub(super) fn follow(&mut self, messages: &[ApiMessage]) {
         for Kept { id, offered, .. } in &mut self.kept {
-            offered.retain(|_, at| {
-                let cursor = format!("next cursor {id}:{at})");
+            offered.retain(|call, at| {
+                let next = format!("next cursor {id}:{at})");
                 messages.iter().any(|message| match &message.content {
-                    Content::Text(text) => message.role == "user" && text.contains(&cursor),
+                    Content::Text(text) => {
+                        message.role == "user" && is_result_text(text) && text.contains(&next)
+                    }
                     Content::Blocks(blocks) => blocks.iter().any(|block| match block {
-                        ContentBlock::ToolResult { content, .. } => content.contains(&cursor),
+                        ContentBlock::ToolResult {
+                            tool_use_id,
+                            content,
+                            ..
+                        } => cursor::id_of(tool_use_id) == *call && content.contains(&next),
                         _ => false,
                     }),
                 })

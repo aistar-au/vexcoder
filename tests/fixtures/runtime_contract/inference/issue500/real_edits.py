@@ -6,7 +6,8 @@
 
 PREVIEW is the built test `source_edits`: it asks the program itself what a patch would write.
 SOURCE is a repository that has the pinned commit. Without MODEL_URL the server of `git_tools.py`
-is started, with its variables. LANES runs so many trials at once. `mock` plays a right, a wrong and
+is started, with its variables. LANES runs so many trials at once. COUNT asks the
+server for the tokens of every request, by the count of its protocol. `mock` plays a right, a wrong and
 a lazy model against every task, and checks that the grades tell them apart.
 """
 import concurrent.futures as cf, contextlib, difflib, hashlib, http.server, json, os, re, secrets, socket
@@ -264,31 +265,60 @@ def ask(url, key, body=None, stream=False, timeout=10):
     return reply if stream else reply.read()
 
 
-def pulse(project, trial, url):
+def on_a_free_port(launch, ready, limit):
+    """Another program can take the free port before the child has it. A child that ended is then
+    started again with another port, at most five times. `ready` asks for what only the own child has."""
+    until, ended = time.monotonic() + limit, []
+    while len(ended) < 5:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        child = launch(port)
+        try:
+            while child.poll() is None:
+                need(time.monotonic() < until, f"no server after {limit} s, ended before: {ended}")
+                with contextlib.suppress(OSError):
+                    ready(port)
+                    if child.poll() is None:
+                        return child, port
+                time.sleep(0.08)
+        except BaseException:
+            stop(child)
+            raise
+        ended.append((port, child.returncode))
+    raise RuntimeError(f"every server ended, see its log: {ended}")
+
+
+def stop(child):
+    child.terminate()
+    try:
+        child.wait(15)
+    except sp.TimeoutExpired:
+        child.kill()
+        child.wait()
+
+
+def pulse(project, trial, url, extra, started):
     """One task over the local API. Only the change that was asked for is allowed, and only once."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    key, base = secrets.token_hex(24), f"http://127.0.0.1:{port}/v1/"
+    key = secrets.token_hex(24)
     (project.root / ".vex").mkdir(exist_ok=True)
     (project.root / ".vex/config.toml").write_text(f'model_url = "{url}"\nmodel_name = "local/default"\n')
-    env = dict(project.env, VEX_API_KEY=key, VEX_API_PORT=str(port), VEX_API_HOST="127.0.0.1")
+    env = dict(project.env, VEX_API_KEY=key, VEX_API_HOST="127.0.0.1")
     if project.kind == "middle":
         env["VEX_MAX_TOOL_RESULT_HISTORY_CHARS"] = "1200"
+    # The program's own record of every request, with counts and digests and no text.
+    env.update(VEX_DEBUG_PAYLOAD="1", VEX_API_LOG_PATH=str(trial / "requests.jsonl"), **extra)
     if project.kind == "compare":
-        env["VEX_TOOLS"] = "targeted,compare_records"
+        env["VEX_TOOLS"] = env.get("VEX_TOOLS", "targeted") + ",compare_records"
     signals, proposals, pending = [], [], None
     with (trial / "vex.log").open("w") as log, (trial / "pulse.jsonl").open("w") as out:
-        child = sp.Popen([os.environ["VEX"], "serve"], cwd=project.root, env=env, stdin=sp.DEVNULL, stdout=log, stderr=sp.STDOUT)
+        launch = lambda port: sp.Popen([os.environ["VEX"], "serve"], cwd=project.root, env=dict(env, VEX_API_PORT=str(port)), stdin=sp.DEVNULL, stdout=log, stderr=sp.STDOUT)
+        # The list of tasks needs the key, and only the own program knows it.
+        child, port = on_a_free_port(launch, lambda port: ask(f"http://127.0.0.1:{port}/v1/tasks", key, timeout=1), 25)
+        base = f"http://127.0.0.1:{port}/v1/"
         try:
+            started(child.pid)
             start = time.monotonic()
-            while True:
-                need(time.monotonic() - start < 25 and child.poll() is None, "the program did not start")
-                try:
-                    ask(base + "health", key, timeout=1)
-                    break
-                except OSError:
-                    time.sleep(0.08)
             task = dict(type="submit_input", task_id="task-edit", request_id="r1", input=project.words)
             for line in ask(base + "pulses", key, task, stream=True, timeout=LIMIT):
                 need(time.monotonic() - start < 5 * LIMIT, "the pulse takes too long")
@@ -417,7 +447,22 @@ def numbers(rounds, signals):
     return dict(turns=len(rounds), request_bytes=sent, usage=signals[-1].get("usage") if signals else None, server=sums)
 
 
-def trial(out, base, model, kind, task, protocol):
+def count(model, endpoint, folder):
+    """The tokens of the very request that was sent, by the server's own count for that protocol."""
+    routes = {"/v1/chat/completions": "/v1/chat/completions/input_tokens", "/v1/messages": "/v1/messages/count_tokens"}
+    body = (folder / "request.json").read_bytes()
+    try:
+        request = urllib.request.Request(model + routes[endpoint], body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=30) as reply:
+            counted = json.loads(reply.read())
+        put(folder / "counted.json", counted)
+        return counted.get("input_tokens")
+    except OSError as error:
+        (folder / "counted-error.txt").write_text(str(error))
+        return None
+
+
+def trial(out, base, model, kind, task, protocol, extra={}, started=lambda pid: None):
     folder = out / f"{task[0]}-{kind}" / protocol
     if (folder / "result.json").exists():
         return json.loads((folder / "result.json").read_text())
@@ -427,11 +472,15 @@ def trial(out, base, model, kind, task, protocol):
     with tempfile.TemporaryDirectory() as tmp:
         try:
             project = Project(Path(tmp).resolve(), base, kind, task)
+            changed = [line[1:].strip() for line in unified(project.path, project.old.decode(), project.new).splitlines() if line.startswith("-") and not line.startswith("---")]
+            put(folder / "changed.json", changed or [project.old.decode().rstrip().splitlines()[-1]])
             put(folder / "task.json", dict(words=project.words, tool=project.tool, path=project.path, before=project.before))
             with relay(folder, ENDPOINTS[protocol], model, task[0]) as (url, rounds):
-                signals, proposals = pulse(project, folder, url)
+                signals, proposals = pulse(project, folder, url, extra, started)
             grades, facts, fulfilled = grade(project, folder, Path(tmp), signals, proposals)
             result.update(fulfilled=fulfilled, grades=grades, **facts, **numbers(rounds, signals))
+            if os.environ.get("COUNT"):
+                result["counted"] = [count(model, ENDPOINTS[protocol], round) for round in rounds]
         except Exception as error:
             (folder / "error.txt").write_text(traceback.format_exc())
             result.update(fulfilled=False, error=str(error))
@@ -464,8 +513,9 @@ def run(out, kinds, model):
     all_tasks = tasks(base)
     kinds = kinds or list(all_tasks)
     jobs = [(kind, protocol) for kind in kinds for protocol in ENDPOINTS]
+    extra = {name: os.environ[name] for name in ("VEX_CONTEXT_TOKENS", "VEX_TOOLS", "VEX_READ_WORKERS") if name in os.environ}
     with cf.ThreadPoolExecutor(int(os.environ.get("LANES", "1"))) as lanes:
-        results = list(lanes.map(lambda job: trial(out, base, model, job[0], all_tasks[job[0]], job[1]), jobs))
+        results = list(lanes.map(lambda job: trial(out, base, model, job[0], all_tasks[job[0]], job[1], extra), jobs))
     summary = dict(program=hashlib.sha256(Path(os.environ["VEX"]).read_bytes()).hexdigest(), pin=PIN, results=results)
     put(out / "summary.json", summary)
     for protocol in ENDPOINTS:

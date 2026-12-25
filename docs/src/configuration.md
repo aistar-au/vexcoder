@@ -481,6 +481,13 @@ when it is named: `full,compare_records` or `targeted,compare_records`.
 A tool that is not offered is refused when the model names it anyway.
 `/tools add <name>` offers one more from the next request on.
 
+### `VEX_READ_WORKERS`
+
+How many reads run at the same time, in all conversations of the process
+together. The default is `2`, and that is also the most. `1` runs them one
+after the other, for a machine with little memory. When there is no room for
+a second read, there is only one without this setting too.
+
 ### `VEX_CONTEXT_TOKENS`
 
 Upper limit for the model's window, in tokens. Not needed in normal use: a local

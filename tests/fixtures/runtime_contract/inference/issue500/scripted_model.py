@@ -2,6 +2,7 @@
 
 right  reads, makes the change that was asked for, reads again and says DONE
 wrong  asks for another change, is refused, and says DONE all the same
+claims reads, changes nothing, and says DONE
 lazy   says DONE and calls nothing, which the program does not take for an answer
 """
 import contextlib, http.server, json, sys, threading
@@ -9,6 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ingress"))
 import cases as wire
+
+
+# A question has no change to claim, and a pulse that is stopped has no answer.
+PLAYED = {"middle": ("right", "wrong", "lazy"), "compare": ("right", "wrong", "lazy"), "cancel": ("right", "lazy")}
 
 
 def block(old, new):
@@ -59,6 +64,8 @@ def next_step(edits, kind, task, old, how, turn, last):
         new = old.replace("-O1", "-O2")
     before, after, line = block(old, new) if tool == "edit_file" or kind != "supplied" else ("", "", old.count("\n") - 10)
     read = {"path": path, "offset": max(1, line - 2), "limit": 400 if tool == "apply_patch" else 60}
+    if how == "claims" and turn == 1:
+        return None, "DONE"
     if turn in (0, 2) and not (how == "wrong" and turn == 2):
         return "read_file", read
     if turn == 1:
@@ -117,12 +124,12 @@ def served(edits, kind, task, old, how):
 
 
 def check(edits, out, kinds):
-    """Every task with the three models. A grade that cannot tell them apart is an error."""
+    """Every task with every model. A grade that cannot tell them apart is an error."""
     out.mkdir(parents=True, exist_ok=True)
     base, bad = edits.prepare(out), []
     all_tasks = edits.tasks(base)
     pinned = lambda task: task[2] if task[2] is not None else edits.sp.check_output(["git", "show", f"{edits.PIN}:{task[1]}"], cwd=base).decode()
-    jobs = [(kind, protocol, how) for kind in kinds or all_tasks for protocol in edits.ENDPOINTS for how in ("right", "wrong", "lazy") if not (kind == "cancel" and how == "wrong")]
+    jobs = [(kind, protocol, how) for kind in kinds or all_tasks for protocol in edits.ENDPOINTS for how in ("right", "wrong", "claims", "lazy") if how in PLAYED.get(kind, (how,))]
 
     def play(job):
         kind, protocol, how = job
@@ -132,7 +139,7 @@ def check(edits, out, kinds):
         missed = [name for name, ok in result.get("grades", {}).items() if not ok]
         good = "error" not in result and result["fulfilled"] == (how == "right") and (how != "right" or not missed)
         # The program itself does not take an answer without any call.
-        if how == "wrong" and kind not in edits.ANSWERS and kind != "cancel":
+        if how == "claims" or how == "wrong" and kind not in edits.ANSWERS:
             good = good and result["false_success"] and "exact_bytes" in missed
         return None if good else (job, result.get("error"), missed)
 

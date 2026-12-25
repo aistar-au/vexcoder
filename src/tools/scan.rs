@@ -213,14 +213,16 @@ impl Literal {
                         let (began, found) = (lines.began, window.at + start as u64);
                         places.push(Place { line, began, found });
                     }
-                    if places.len() == most {
+                    if places.len() > most {
                         return Ok(false);
                     }
                 }
                 lines.at(&window, window.text.len());
                 Ok(true)
             })?;
-            let mut more = places.len() == most;
+            // One more than was asked for tells that there is more.
+            let mut more = places.len() > most;
+            places.truncate(most);
             let (mut hits, mut bytes) = (Vec::new(), 0);
             for Place { line, began, found } in places {
                 if bytes >= most_bytes {

@@ -64,8 +64,11 @@ impl ToolOperator {
         limit: Option<usize>,
         room: usize,
     ) -> Result<FilePage> {
+        if offset == Some(0) || limit == Some(0) {
+            bail!("read_file: offset and limit begin at 1");
+        }
         let start = Start::Line {
-            first: offset.unwrap_or(1).max(1),
+            first: offset.unwrap_or(1),
             most: limit.unwrap_or(usize::MAX),
         };
         self.read_page(path, &start, room)

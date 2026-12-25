@@ -65,5 +65,72 @@ The grades are separate: `git_takes_the_raw_diff`, `proposed_exactly`, `asked_an
 (on a fresh tree, with the index), `read_before`, `read_after`, `says_done` and `one_end_per_call`.
 A task is fulfilled by its effect. `false_success` is a DONE without the expected bytes.
 
-`real_edits.py mock OUT` plays a right, a wrong and a lazy model against every task on both
-protocols. All 88 trials get the grades that they should.
+`real_edits.py mock OUT` plays four models against the tasks on both protocols: `right`, `wrong`
+(asks for another change), `claims` (reads, changes nothing, says DONE) and `lazy` (calls nothing).
+That would be 120 trials. Eight are left out because they cannot be: `claims` for `middle`,
+`compare` and `cancel`, and `wrong` for `cancel`. All 112 get the grades that they should, and only
+`right` is fulfilled.
+
+## What proves each stage
+
+| Stage | What was built | Tests |
+| :--- | :--- | :--- |
+| C1 | a cache of the context that compares the content, and an index for each workspace | `context_assembler`, `tools/index.rs`, `two_workspaces.rs` |
+| C2 | the ordered projection of a request, a log row for each attempt, declared rewrites | `projection.rs`, `attempt.rs`, `prompt_log.rs` |
+| C3 | `VEX_TOOLS`, with the profile `targeted`; what stays the same comes first | `selection.rs`, `a_review_of_files_begins_with_the_block_of_the_workspace` |
+| C4 | a ledger of what a request delivered; an edit needs the whole text in one shown range | `read_evidence.rs`, `tests/source_edits.rs` |
+| C5 | one rendered page for the model and every surface | `results.rs`, `excerpt.rs` |
+| C6 | `read_file({ "cursor": ... })` | `read_cursor.rs`, `pages_tests.rs`, `pages_ends_tests.rs` |
+| C7 | readers of 64 KiB, searches of long lines, changes of long files | `scan_tests.rs`, `file_ops.rs`, `tests/peak_memory.rs` |
+| C8 | at most two readers and 64 MiB in the process | `two_readers.rs`, `two_workspaces.rs`, `memory.rs` |
+| C9 | the second judge, and `compare_records` | `real_edits.py mock`, `comparisons.rs` |
+| C10 | `matrix.py` | run against a stand-in server only, see below |
+
+## Measured, in this program and without a model
+
+A file of 24 MiB in one line, most bytes held at one time:
+
+| Work | Bytes |
+| :--- | ---: |
+| read the line after it | 141,748 |
+| read inside it | 251,748 |
+| `search_files`, match at the end | 67,048 |
+| `search_content`, match at the end | 66,989 |
+| no match | 73,590 |
+| a change that is refused before it is read | 456 |
+| a change of the line itself, of 52,800,320 reserved | 25,989,145 |
+
+A file with one line of 2,147,483,648 bytes is read in the release build in 0.48 s. A page of a
+cursor reads the whole file again to know its version, so all pages together read pages times size.
+A search hashes the files that it looks at again, for the same reason. A pipe cannot be read that
+way and is refused.
+
+Eight recorded diffs of a live model, played again: seven exact, one refused because it changes
+nothing, none wrong. In the scripted runs `middle` takes 20 turns and sends 470,389 bytes (chat) or
+456,209 (messages), and `compare` takes 4 turns with 26,731 or 25,613.
+
+## Decisions
+
+- A page is shown on a surface when its call ends. If the history has to be cut before the request,
+  the model gets a shorter one. The surface keeps what it showed. The specification keeps the types
+  of the signals, so there is no event for this. Bytes that were sent are counted in the recorded
+  requests, never on a surface. An edit is judged by what was delivered.
+- A result that is in the history when a request fails is sent with the next request. Its cursor is
+  good after that and not before. A result that did not get there leaves no cursor.
+- `/review --base` has only the diff and no block of the workspace, as before.
+- Six crates that nothing used any more were removed. None was added.
+- Two faults of the work on C8 were found and closed before it was pushed. A cancel could lose the
+  result of a change that had already begun, so now it waits for that result. And a cancel could wait
+  for ever for a worker that never ran, so now it does not wait for one.
+
+## The matrix, and what is not measured
+
+`matrix.py OUT KIND ...` starts a server of its own for each pair, with one slot, 4,096 tokens and
+no cache in memory. It runs cold and warm, one and two readers, both protocols, in turned order, and
+everything twice. `VEX_READ_WORKERS=1` gives one reader. `COUNT=1` asks the server for the tokens of
+each request by the count of its protocol.
+
+Not measured here, and null in the rows: bytes read by the operating system, bytes that a reader
+looked at, and bytes that are kept for each task. Not run yet: the matrix with a real model on a
+machine with 16 GB, the shortfall of the first request against 2,048 tokens, and the token IDs of
+the template. Nothing in this record says that a build is faster, or that a model answers better.

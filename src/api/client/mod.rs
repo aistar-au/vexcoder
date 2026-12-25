@@ -781,7 +781,8 @@ impl ApiClient {
             emit_debug_payload(&request_url, &payload);
         }
         if cfg!(test) || debug_payload_enabled() {
-            attempts.prompt(Projection::of(dialect(api_protocol), &payload));
+            let prompt = Projection::of(dialect(api_protocol), &payload);
+            attempts.prompt(prompt, delivered_calls(messages));
         }
 
         if self.tls_verification_disabled {
@@ -1365,6 +1366,21 @@ pub(crate) use tools::{
     ToolKind, builtin_tool_schemas, builtin_tool_summaries, canonical_tool_name, is_readonly_tool,
     tool_capability, tool_kind,
 };
+
+/// The calls whose results are in these messages. Results of the text protocol have no call.
+fn delivered_calls(messages: &[ApiMessage]) -> Vec<String> {
+    let blocks = messages
+        .iter()
+        .filter_map(|message| match &message.content {
+            Content::Blocks(blocks) => Some(blocks),
+            Content::Text(_) => None,
+        });
+    let call = |block: &ContentBlock| match block {
+        ContentBlock::ToolResult { tool_use_id, .. } => Some(tool_use_id.clone()),
+        _ => None,
+    };
+    blocks.flatten().filter_map(call).collect()
+}
 
 /// Only the fields that the protocol has. The hint is for this program.
 fn wire_messages(messages: &[ApiMessage]) -> Value {

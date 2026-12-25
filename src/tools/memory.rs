@@ -24,7 +24,18 @@ pub(crate) struct Memory {
     pub(crate) most_workers: u32,
 }
 
-static PROCESS: LazyLock<Memory> = LazyLock::new(|| Memory::new(MOST_BYTES, MOST_WORKERS));
+static PROCESS: LazyLock<Memory> = LazyLock::new(|| {
+    let wanted = std::env::var("VEX_READ_WORKERS").ok();
+    Memory::new(MOST_BYTES, workers(wanted.as_deref()))
+});
+
+/// Never more than two, and one for a machine that has little room.
+fn workers(wanted: Option<&str>) -> u32 {
+    match wanted.map(str::trim) {
+        Some("1") => 1,
+        _ => MOST_WORKERS,
+    }
+}
 
 impl Default for Memory {
     /// That of the process. The tests of this library run in one process and must not wait for each
@@ -125,6 +136,21 @@ impl Drop for Room {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn there_are_one_or_two_readers() {
+        for (wanted, count) in [
+            (None, 2),
+            (Some("1"), 1),
+            (Some(" 1 "), 1),
+            (Some("2"), 2),
+            (Some("9"), 2),
+            (Some("0"), 2),
+            (Some("x"), 2),
+        ] {
+            assert_eq!(workers(wanted), count, "{wanted:?}");
+        }
+    }
 
     #[test]
     fn room_is_taken_before_it_is_used_and_given_back_once() {

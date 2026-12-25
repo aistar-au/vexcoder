@@ -123,3 +123,44 @@ async fn tools_command_lists_the_tools_of_the_next_request() {
     assert!(after.contains("  compare_records "), "{after}");
     assert!(!after.contains("/tools add:"), "{after}");
 }
+
+/// The real command, with a change that Git reports: what changes with Git comes after the files.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_review_of_files_begins_with_the_block_of_the_workspace() {
+    let dir = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let mut run = std::process::Command::new("git");
+        let run = run.args(args).current_dir(dir.path()).output().unwrap();
+        assert!(run.status.success(), "{args:?}");
+    };
+    let file = dir.path().join("a.rs");
+    std::fs::write(&file, "fn one() {}\n").unwrap();
+    std::fs::write(dir.path().join("b.txt"), "old\n").unwrap();
+    git(&["init", "-q"]);
+    git(&["add", "."]);
+    let name = ["-c", "user.name=T", "-c", "user.email=t@example.invalid"];
+    git(&[&name[..], &["commit", "-qm", "one"]].concat());
+    let review = |input: &str| {
+        let mut mode = TuiMode::new();
+        mode.working_dir = dir.path().to_path_buf();
+        mode.context_assembler.include_git_context = true;
+        mode.on_user_input(input.to_string(), &mut setup_ctx());
+        let block = mode.last_assembled_context.as_ref();
+        let block = block.map(|all| mode.context_assembler.render_shared_prefix(all));
+        (mode.last_turn_input.clone().unwrap(), block)
+    };
+    let input = "/review --files *.rs look closely";
+    let (calm, block) = review(input);
+    std::fs::write(dir.path().join("b.txt"), "new\n").unwrap();
+    let (changed, same) = review(input);
+    assert_eq!(block, same);
+    let block = block.unwrap();
+    assert!(block.contains("fn one() {}"));
+    for prompt in [&calm, &changed] {
+        assert!(prompt.starts_with(&block), "{prompt}");
+        assert_eq!(prompt.matches("fn one() {}").count(), 1);
+        assert_eq!(prompt.matches("### Git status").count(), 1);
+        assert!(prompt.contains("[review files] matched: a.rs"));
+    }
+    assert!(changed.contains(" M b.txt") && !calm.contains("b.txt"));
+}

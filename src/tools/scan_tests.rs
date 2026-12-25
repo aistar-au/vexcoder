@@ -132,3 +132,16 @@ fn a_part_at_the_end_of_a_line_has_no_carriage_return() {
         hits[0].text
     );
 }
+
+#[test]
+fn there_is_more_only_when_there_is_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.txt");
+    std::fs::write(&path, "needle\n".repeat(3)).unwrap();
+    let literal = Literal::new("needle").unwrap();
+    for (most, count, more) in [(2, 2, true), (3, 3, false), (4, 3, false)] {
+        let found = literal.hits_within(&path, (most, usize::MAX), ALWAYS);
+        let (hits, cut) = found.unwrap();
+        assert_eq!((hits.len(), cut), (count, more), "{most}");
+    }
+}

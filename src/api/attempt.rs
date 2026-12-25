@@ -16,6 +16,8 @@ pub(crate) struct Attempt {
     /// What was sent, and every change of the history since the request before it.
     pub(crate) prompt: Option<Arc<Projection>>,
     pub(crate) rewrites: Value,
+    /// The calls whose results the request had.
+    pub(crate) delivered: Vec<String>,
 }
 
 impl Attempt {
@@ -52,6 +54,7 @@ struct Record {
     earlier: Option<Arc<Projection>>,
     /// Of the attempt that begins next.
     prompt: Option<Arc<Projection>>,
+    delivered: Vec<String>,
     rewrites: Value,
     attempts: Vec<Attempt>,
 }
@@ -63,6 +66,7 @@ impl Record {
             let mut row = attempt.row();
             row["attempt"] = json!(at + 1);
             row["rewrites"] = attempt.rewrites.clone();
+            row["delivered_call_ids"] = json!(attempt.delivered);
             if let Some(prompt) = &attempt.prompt {
                 row["projected_prompt_xxh3"] = json!(prompt.digest());
                 row["projected_prompt_bytes"] = json!(prompt.len());
@@ -102,6 +106,7 @@ impl Attempts {
             place,
             earlier,
             prompt: None,
+            delivered: Vec::new(),
             rewrites: json!([]),
             attempts: Vec::new(),
         })))
@@ -112,8 +117,11 @@ impl Attempts {
         self.with(|record| record.rewrites = rewrites);
     }
 
-    pub(crate) fn prompt(&self, prompt: Projection) {
-        self.with(|record| record.prompt = Some(Arc::new(prompt)));
+    pub(crate) fn prompt(&self, prompt: Projection, delivered: Vec<String>) {
+        self.with(|record| {
+            record.prompt = Some(Arc::new(prompt));
+            record.delivered = delivered;
+        });
     }
 
     pub(crate) fn sent(&self) -> Option<Arc<Projection>> {
@@ -127,6 +135,7 @@ impl Attempts {
             record.attempts.push(Attempt {
                 prompt,
                 rewrites,
+                delivered: record.delivered.clone(),
                 ..attempt
             });
         });
@@ -170,7 +179,7 @@ mod tests {
         let attempts = Attempts::default();
         for (text, rewrites) in [("a long text", json!(["one"])), ("short", json!(["two"]))] {
             attempts.rewrites(rewrites);
-            attempts.prompt(prompt(text));
+            attempts.prompt(prompt(text), vec![text.to_string()]);
             attempts.begin(Attempt::default());
         }
         // The same prompt once more, without streaming.
@@ -180,6 +189,10 @@ mod tests {
         assert_eq!(
             field("rewrites"),
             [json!(["one"]), json!(["two"]), json!([])]
+        );
+        assert_eq!(
+            field("delivered_call_ids"),
+            [json!(["a long text"]), json!(["short"]), json!(["short"])]
         );
         let sent = field("projected_prompt_xxh3");
         assert!(sent[0] != sent[1] && sent[1] == sent[2], "{sent:?}");

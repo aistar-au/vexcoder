@@ -265,21 +265,15 @@ impl TuiMode {
             }
         };
         let render_assembler = self.context_assembler.clone();
-        let diff_context = render_assembler.render(&assembled);
+        // The state of Git is in the context too, behind the files.
+        let context = render_assembler.render(&assembled);
         let shared_prefix_context = Some(render_assembler.render_shared_prefix(&assembled));
-        let mut context_lines = vec![
-            format!("[review files] pattern: {files_glob}"),
-            format!("[review files] matched: {}", matched_paths.join(", ")),
-        ];
-        if let Some(status_summary) = assembled
-            .git_status_summary
-            .as_ref()
-            .filter(|summary| !summary.trim().is_empty())
-        {
-            context_lines.push(status_summary.clone());
-        }
+        let files = format!(
+            "[review files] pattern: {files_glob}\n[review files] matched: {}",
+            matched_paths.join(", ")
+        );
 
-        let prompt = render_review_prompt(instruction, &context_lines.join("\n"), &diff_context);
+        let prompt = render_review_prompt(instruction, &context, &files);
         self.start_single_turn(
             prompt,
             ctx,

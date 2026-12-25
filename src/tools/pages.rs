@@ -418,3 +418,7 @@ impl FilePage {
 #[cfg(test)]
 #[path = "pages_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "pages_ends_tests.rs"]
+mod ends_tests;

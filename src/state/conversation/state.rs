@@ -412,6 +412,9 @@ impl ConversationManager {
         }
         // Only an accepted answer proves that the model got a part, and there is none to come.
         self.tool_operator.reads().drop_offered();
+        // A result that did not get into the history leaves no cursor. One that did is sent with the
+        // next request, and its cursor is good after that.
+        self.follow_history();
         self.tool_call_started_at.clear();
     }
 
@@ -602,7 +605,6 @@ impl ConversationManager {
                 });
             }
         }
-        self.follow_history();
         if matches!(outcome, PulseOutcome::Cancelled) {
             for id in open_calls {
                 self.set_tool_call_status(&id, ToolStatus::Cancelled, updates);

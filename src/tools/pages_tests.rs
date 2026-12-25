@@ -1,9 +1,9 @@
 //! Parts are put together again from what the model gets, by a reader that knows only the text.
 use super::*;
 
-const ID: &str = "tx_0123456789abcdef0123456789abcdef";
+pub(super) const ID: &str = "tx_0123456789abcdef0123456789abcdef";
 
-fn whole() -> Start {
+pub(super) fn whole() -> Start {
     Start::Line {
         first: 1,
         most: usize::MAX,
@@ -23,7 +23,7 @@ fn read_text(text: &str, start: &Start, room: usize) -> Result<FilePage> {
 }
 
 /// The bytes that a result carries, found by the number in its first line and nothing else.
-fn payload(text: &str) -> &str {
+pub(super) fn payload(text: &str) -> &str {
     let (head, rest) = text.split_once('\n').unwrap();
     let words: Vec<&str> = head.split([' ', ',']).collect();
     let at = words.iter().position(|word| *word == "bytes").unwrap();
@@ -95,7 +95,7 @@ fn every_byte_arrives_once_at_every_size() {
         }
     }
     let (_, parts) = follow(&long, 300);
-    assert!((67..200).contains(&parts), "{parts}");
+    assert!((105..=135).contains(&parts), "{parts}");
     // The live task with a hidden middle has to end within the 24 rounds of a pulse.
     let (_, parts) = follow(&long, 1_200);
     assert!((17..=20).contains(&parts), "{parts}");
@@ -260,41 +260,5 @@ fn a_part_of_a_long_line_uses_all_its_room() {
         let shown = shown.shown(ID, room, false).unwrap().text.chars().count();
         // The numbers in the first line can have fewer digits than the most that they can have.
         assert!(room - shown <= 12, "{shown} of {room}");
-    }
-}
-
-/// Letters and line ends of several bytes at every place around the end of a piece, in a real file.
-#[test]
-fn a_piece_can_end_inside_a_letter_or_a_line_end() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("a.rs");
-    let files = crate::tools::ToolOperator::new(dir.path().to_path_buf());
-    for unit in ["🦀", "é", "\r\n", "\r\n\r\n", "e\u{301}\r\n"] {
-        for before in PIECE - unit.len()..=PIECE {
-            let source = format!("{}{unit}tail\r\n🦀 last", "x".repeat(before));
-            std::fs::write(&path, &source).unwrap();
-            let (mut start, mut got) = (whole(), String::new());
-            loop {
-                let page = files.read_page("a.rs", &start, 30_000).unwrap();
-                let shown = page.shown(ID, 30_000, false).unwrap();
-                got.push_str(payload(&shown.text));
-                start = match shown.next {
-                    Next::End => break,
-                    Next::Line(first) => Start::Line {
-                        first,
-                        most: usize::MAX,
-                    },
-                    Next::Inside => page.after(shown.end).unwrap(),
-                };
-            }
-            assert!(got == source, "{unit:?} after {before} bytes");
-            let last = source.lines().count();
-            let start = Start::Line {
-                first: last,
-                most: 1,
-            };
-            let page = files.read_page("a.rs", &start, 2_000).unwrap();
-            assert_eq!((page.text.as_str(), page.total), ("🦀 last", last));
-        }
     }
 }

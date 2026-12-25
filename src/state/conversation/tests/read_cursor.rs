@@ -124,18 +124,74 @@ fn git_output_takes_no_cursor_of_a_file() {
 
 /// The pulse ended before a request had the result, and the result is nowhere in the prompt.
 #[test]
-fn a_cursor_of_an_abandoned_pulse_leads_nowhere() {
+fn a_cursor_of_a_pulse_without_an_end_leads_nowhere() {
+    for failed in [true, false] {
+        let mut reader = Reader::new("wide.rs", &"é".repeat(20_000));
+        reader.manager.ensure_task_doc();
+        let id = reader.read(1, 1);
+        let cursor = next_cursor(&reader.seen(&id)).unwrap();
+        let manager = &mut reader.manager;
+        manager.begin_turn_doc("question".into(), PulseToolPolicy::Default);
+        // The round was not put into the history yet.
+        manager.api_messages.pop();
+        match failed {
+            true => drop(manager.fail(anyhow::anyhow!("lost"), Default::default())),
+            false => manager.abandon_pulse(crate::runtime::PulseOutcome::Cancelled),
+        }
+        assert_eq!(manager.text_of_read(&id), None, "{failed}");
+        reader.answered();
+        assert!(reader.call(json!({ "cursor": cursor })).is_err());
+    }
+}
+
+/// The request failed, and the next pulse sends the same result. Then its cursor is good.
+#[test]
+fn a_cursor_that_the_next_request_brings_is_good() {
     let mut reader = Reader::new("wide.rs", &"é".repeat(20_000));
+    reader.manager.ensure_task_doc();
     let id = reader.read(1, 1);
     let cursor = next_cursor(&reader.seen(&id)).unwrap();
-    reader.manager.ensure_task_doc();
-    let policy = PulseToolPolicy::Default;
-    reader.manager.begin_turn_doc("question".into(), policy);
-    reader.manager.api_messages.clear();
-    reader
-        .manager
-        .abandon_pulse(crate::runtime::PulseOutcome::Cancelled);
-    assert_eq!(reader.manager.text_of_read(&id), None);
+    let manager = &mut reader.manager;
+    manager.begin_turn_doc("question".into(), PulseToolPolicy::Default);
+    drop(manager.fail(anyhow::anyhow!("lost"), Default::default()));
+    assert!(on(&mut reader, &cursor).is_err(), "nobody has it yet");
     reader.answered();
-    assert!(reader.call(json!({ "cursor": cursor })).is_err());
+    assert!(on(&mut reader, &cursor).is_ok());
+}
+
+/// A kept text has another kind of version than a long file, on both sides of the limit.
+#[test]
+fn a_file_that_grows_or_shrinks_past_the_kept_size_ends_its_cursor() {
+    const KEPT: usize = 64 * 1024;
+    for (before, after) in [(KEPT, KEPT + 1), (KEPT + 1, KEPT), (KEPT - 1, KEPT + 9)] {
+        let mut reader = Reader::new("wide.rs", &"x".repeat(before));
+        let id = reader.read(1, 1);
+        let cursor = next_cursor(&reader.seen(&id)).unwrap();
+        reader.answered();
+        std::fs::write(reader.dir.path().join("wide.rs"), "x".repeat(after)).unwrap();
+        let error = on(&mut reader, &cursor).unwrap_err().to_string();
+        assert!(
+            error.starts_with("file_changed"),
+            "{before} {after}: {error}"
+        );
+    }
+}
+
+/// 64 parts are kept, and the oldest one goes first.
+#[test]
+fn the_part_that_had_to_go_leaves_no_cursor() {
+    let long = "é".repeat(20_000);
+    let mut reader = Reader::new("wide.rs", &format!("{long}\n{long}\n{}", "a\n".repeat(70)));
+    reader.manager.ensure_task_doc();
+    let mut cursors = Vec::new();
+    for line in [1, 2] {
+        let id = reader.read(line, 1);
+        cursors.push(next_cursor(&reader.seen(&id)).unwrap());
+    }
+    for line in 3..=65 {
+        reader.read(line, 1);
+    }
+    reader.answered();
+    refused(&mut reader, &cursors[0], "cursor_unknown");
+    assert!(on(&mut reader, &cursors[1]).is_ok());
 }

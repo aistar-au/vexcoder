@@ -2,6 +2,7 @@
 //! no room, and what the conversation keeps of the files that were read. A shorter form is always
 //! made from what the call returned, never from a text that was shortened before.
 use super::ConversationManager;
+use super::admission::is_result_text;
 use super::comparisons::{COMPARE, Comparisons};
 use super::core::CompletedToolCall;
 use super::excerpt::Excerpt;
@@ -451,7 +452,9 @@ impl ConversationManager {
             let has = |message: &ApiMessage| match (&message.content, &text) {
                 (_, None) => false,
                 (Content::Text(all), Some(text)) => {
-                    message.role == "user" && all.contains(&format!("{READ_IN_TEXT}{text}"))
+                    message.role == "user"
+                        && is_result_text(all)
+                        && all.contains(&format!("{READ_IN_TEXT}{text}"))
                 }
                 (Content::Blocks(blocks), Some(text)) => blocks.iter().any(|block| match block {
                     ContentBlock::ToolResult {
