@@ -38,6 +38,12 @@ impl<'a> ProgramCall<'a> {
         // Only a path of a program may have a space, and only with its arguments apart.
         let is_path = args.is_some() && program.contains(std::path::is_separator);
         if !shell && !is_path && program.contains(char::is_whitespace) {
+            if let Some(tool) = git_tool_that_reads(program) {
+                bail!(
+                    "\"{}\" is not a program name. Use {tool} for this. It needs no command.",
+                    start_of(program)
+                );
+            }
             bail!(
                 "\"{}\" is not a program name. Send the program as \"command\" and the rest as \"args\", or set \"shell\" to true{}",
                 start_of(program),
@@ -49,6 +55,21 @@ impl<'a> ProgramCall<'a> {
             args: args.unwrap_or_default(),
             shell,
         })
+    }
+}
+
+/// The tool with the same result as a Git line. The written form would need an approval.
+fn git_tool_that_reads(line: &str) -> Option<&'static str> {
+    let mut words = line.split_whitespace();
+    if words.next()? != "git" || line.contains(['|', '&', ';', '<', '>', '$', '`']) {
+        return None;
+    }
+    match words.next()? {
+        "status" => Some("git_status"),
+        "diff" => Some("git_diff"),
+        "log" => Some("git_log"),
+        "show" => Some("git_show"),
+        _ => None,
     }
 }
 
@@ -144,6 +165,38 @@ mod tests {
             ),
         ] {
             assert_eq!(shown(sent.clone()), Some(form), "{sent}");
+        }
+    }
+
+    /// The written form needs an approval. In 16 recorded sessions the model sent it at once,
+    /// for a result that a Git tool gives without one.
+    #[test]
+    fn a_git_line_that_only_reads_leads_to_the_git_tool() {
+        for (sent, tool) in [
+            (json!({"command": "git log --oneline -n 2"}), "git_log"),
+            (json!({"command": "git log", "args": []}), "git_log"),
+            (
+                json!({"command": "git show", "args": ["HEAD:a.txt"]}),
+                "git_show",
+            ),
+            (json!({"command": "git status"}), "git_status"),
+            (json!({"command": "git diff --cached"}), "git_diff"),
+        ] {
+            let text = refusal(sent);
+            let wanted =
+                format!("is not a program name. Use {tool} for this. It needs no command.");
+            assert!(text.ends_with(&wanted), "{text}");
+        }
+        for line in [
+            "git logs",
+            "git log | head",
+            "git restore a.txt",
+            "gitk log",
+        ] {
+            assert!(
+                !refusal(json!({ "command": line })).contains("Use git_"),
+                "{line}"
+            );
         }
     }
 

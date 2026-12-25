@@ -139,3 +139,22 @@ fn a_whole_number_with_a_fraction_of_zero_is_that_number() {
     }
     assert!(native("git_log", json!({ "max_count": 2.5 })).is_err());
 }
+
+#[test]
+fn a_line_number_that_no_file_has_is_refused_and_not_dropped() {
+    for name in ["offset", "limit"] {
+        for bad in [
+            json!(0),
+            json!(0.0),
+            json!(-1),
+            json!(2_147_483_648_u64),
+            json!(1e300),
+        ] {
+            let error = native("read_file", json!({ "path": "a", (name): bad })).unwrap_err();
+            assert!(error.contains(&format!("\"{name}\" must")), "{error}");
+        }
+        for good in [1, 2_147_483_647] {
+            assert!(native("read_file", json!({ "path": "a", (name): good })).is_ok());
+        }
+    }
+}

@@ -173,6 +173,15 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
         if value.as_f64().is_some_and(|number| number < 0.0) {
             return Err(format!("\"{name}\" must not be negative"));
         }
+        // The reader would take the default instead, and show other lines than were asked for.
+        let line = tool == "read_file" && (name == "offset" || name == "limit");
+        if line
+            && value
+                .as_f64()
+                .is_some_and(|n| !(1.0..=2147483647.0).contains(&n))
+        {
+            return Err(format!("\"{name}\" must be from 1 to 2147483647"));
+        }
         let Some(text) = value.as_str() else {
             continue;
         };
