@@ -1,4 +1,5 @@
 //! The note about what was removed from the prompt.
+use super::super::old_reads::CLEARED;
 use super::tests::{QUESTION, manager, message, round};
 use super::*;
 
@@ -60,6 +61,14 @@ fn plan_08_note_names_the_reads_of_this_pulse_whose_results_are_gone() {
     messages.extend(round(2, "write_file", "written", false));
     messages.extend(round(3, "read_file", "newest", false));
     let mut manager = manager(8_192, messages);
+    manager.admit_request(0, 0).unwrap();
+    // First only the result goes and the call says what was read. The next cut takes the call.
+    let sent = serde_json::to_string(&manager.api_messages).unwrap();
+    assert!(sent.contains("src/1.rs") && sent.contains(CLEARED));
+    let big = round(4, "read_file", &"word ".repeat(9_000), false);
+    manager.api_messages.extend(big);
+    let newest = round(5, "read_file", "newest", false);
+    manager.api_messages.extend(newest);
     manager.admit_request(0, 0).unwrap();
     let Content::Text(text) = &manager.api_messages[0].content else {
         panic!("text");
@@ -182,4 +191,37 @@ fn plan_08_note_says_what_an_edit_changed() {
         long.ends_with("é` -> done") && long.chars().count() < 160,
         "{long}"
     );
+}
+
+/// A small model that lost its earlier calls began the task again, whatever the note said.
+#[test]
+fn plan_08_old_reads_are_cleared_before_any_call_is_removed() {
+    let long = "word ".repeat(1_500);
+    let mut messages = vec![message("user", QUESTION)];
+    messages.extend(round(1, "read_file", &long, false));
+    messages.extend(round(2, "edit_file", "Updated snippet", false));
+    messages.extend(round(3, "read_file", "No such file", true));
+    messages.extend(round(4, "read_file", &long, false));
+    messages.extend(round(5, "read_file", &long, false));
+    let mut manager = manager(8_192, messages);
+    let admitted = manager.admit_request(0, 0).unwrap();
+    assert_eq!(
+        admitted.cut,
+        Some((11, 11)),
+        "it is told, and no call is gone"
+    );
+    let result = |at: usize| match &manager.api_messages[at].content {
+        Content::Blocks(blocks) => match &blocks[0] {
+            ContentBlock::ToolResult { content, .. } => content.clone(),
+            _ => panic!("a result"),
+        },
+        Content::Text(text) => text.clone(),
+    };
+    assert_eq!(result(0), QUESTION, "the start of the prompt stays");
+    assert_eq!(result(2), CLEARED);
+    assert_eq!(
+        (result(4), result(6)),
+        ("Updated snippet".into(), "No such file".into())
+    );
+    assert_eq!(result(10), long, "the newest result stays");
 }

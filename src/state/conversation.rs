@@ -6,6 +6,7 @@ mod cut_call;
 mod excerpt;
 mod git_output;
 mod history;
+mod old_reads;
 mod prompt_log;
 mod refused_call;
 mod results;

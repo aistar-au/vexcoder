@@ -2,6 +2,7 @@
 //! only when the prompt would not fit: an unchanged start of the prompt is read once.
 use super::ConversationManager;
 use super::history::message_contains_tool_result;
+use super::old_reads::{clear_old_reads, remove_old_reads};
 use super::prompt_log::RewriteCause::BudgetPrune;
 use super::tools::tool_input_preview;
 use crate::api::client::is_readonly_tool;
@@ -32,7 +33,7 @@ pub(super) struct Admitted {
     pub counted: usize,
     /// The same in tokens of the model.
     pub prompt: usize,
-    /// Messages before and after a cut.
+    /// Messages before and after a cut. The same number when only old results were cleared.
     pub cut: Option<(usize, usize)>,
 }
 
@@ -47,18 +48,20 @@ impl ConversationManager {
             limit = limit.min(refused.saturating_sub(1));
         }
         let before = self.api_messages.len();
-        let mut question = question;
+        let (mut question, mut cleared) = (question, false);
         let mut history = self.counted_history();
         let more = wanted.min(budget.window / 2).saturating_sub(budget.output);
         let roomy = self
             .token_ratio
             .counted_tokens(budget.prompt.saturating_sub(more));
         if more > 0 && fixed + history > roomy {
-            question = self.cut_history(question, roomy.saturating_sub(fixed));
+            (question, cleared) = self.cut_history(question, roomy.saturating_sub(fixed));
             history = self.counted_history();
         }
         if fixed + history > limit {
-            question = self.cut_history(question, limit.saturating_sub(fixed));
+            let also;
+            (question, also) = self.cut_history(question, limit.saturating_sub(fixed));
+            cleared |= also;
             history = self.counted_history();
             if fixed + history > limit {
                 self.rewrite_history(BudgetPrune, question..question + 1, |this| {
@@ -99,7 +102,7 @@ impl ConversationManager {
             question,
             counted: fixed + history,
             prompt: self.token_ratio.model_tokens(fixed + history),
-            cut: (after != before).then_some((before, after)),
+            cut: (cleared || after != before).then_some((before, after)),
         })
     }
 
@@ -116,9 +119,10 @@ impl ConversationManager {
         self.api_messages.iter().map(counted_message).sum()
     }
 
-    /// Removes whole exchanges, the oldest first, until half of the free room is free again.
-    /// So the next cut is far away. The question and the newest exchange stay.
-    fn cut_history(&mut self, question: usize, room: usize) -> usize {
+    /// Old reads go first, and whole exchanges, the oldest first, when that gives too little. Half
+    /// of the free room is free again then, so the next cut is far away. The question and the
+    /// newest exchange stay. Returns where the question is, and whether anything was removed.
+    fn cut_history(&mut self, question: usize, room: usize) -> (usize, bool) {
         let messages = &self.api_messages;
         let is_reply = |index: &usize| messages[*index].role == "assistant";
         let newest = (question + 1..messages.len())
@@ -139,28 +143,53 @@ impl ConversationManager {
             .find(|end| total - count(&messages[..*end]) <= target)
             .unwrap_or(question);
         let total = total - count(&messages[..earlier]);
-        // Finished exchanges of this pulse.
+        // This pulse without its newest exchange.
         let first = question + 1;
-        let finished = (first..newest)
-            .filter(is_reply)
-            .chain([newest.max(first)])
-            .find(|end| total - count(&messages[first..*end]) <= target)
-            .unwrap_or(newest.max(first));
+        let newest = newest.max(first);
+        let mut part = messages[first..newest].to_vec();
+        let surplus = total.saturating_sub(target);
+        let (mut won, mut removed) = match surplus {
+            0 => (0, Vec::new()),
+            _ => remove_old_reads(&mut part, 0),
+        };
+        let (more, start) = clear_old_reads(&mut part, surplus.saturating_sub(won));
+        won += more;
+        if won < surplus {
+            let (more, reads) = remove_old_reads(&mut part, surplus - won);
+            won += more;
+            removed.extend(reads);
+        }
+        if won < surplus {
+            // Whole exchanges as they were, also those that changed something.
+            let finished = (first..newest)
+                .filter(is_reply)
+                .chain([newest])
+                .find(|end| total - count(&messages[first..*end]) <= target)
+                .unwrap_or(newest);
+            removed = messages[first..finished].to_vec();
+            part = messages[finished..newest].to_vec();
+        }
 
-        let mut entries = Vec::new();
-        entries.extend(removed_entries(&messages[..earlier]));
-        entries.extend(removed_entries(&messages[first..finished]));
-        entries.extend(removed_reads(&messages[first..finished]));
-        self.rewrite_history(BudgetPrune, 0..finished, |this| {
-            this.api_messages.drain(first..finished);
-            this.api_messages.drain(..earlier);
-            if finished > first || earlier > 0 {
+        let mut entries = removed_entries(&messages[..earlier]);
+        entries.extend(removed_entries(&removed));
+        entries.extend(removed_reads(&removed));
+        let changed = earlier > 0 || !removed.is_empty() || start.is_some();
+        // The start of the prompt stays when only results are cleared.
+        let from = match (entries.is_empty() && earlier == 0, start) {
+            (true, Some(start)) => first + start,
+            _ => 0,
+        };
+        let question = self.rewrite_history(BudgetPrune, from..newest, |this| {
+            if changed {
+                this.api_messages.splice(first..newest, part);
+                this.api_messages.drain(..earlier);
                 this.results_left_the_prompt();
             }
             let question = question - earlier;
             add_note(&mut this.api_messages[question], entries);
             question
-        })
+        });
+        (question, changed)
     }
 
     /// Results that the model has not read yet. Shortening them costs no reuse. A read that is done
@@ -187,7 +216,7 @@ impl ConversationManager {
     }
 }
 
-fn counted_message(message: &ApiMessage) -> usize {
+pub(super) fn counted_message(message: &ApiMessage) -> usize {
     let block = |block: &ContentBlock| match block {
         ContentBlock::Text { text, .. } => token_count(text),
         ContentBlock::ToolUse { name, input, .. } => {
