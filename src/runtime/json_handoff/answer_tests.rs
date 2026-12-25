@@ -10,7 +10,7 @@ const TAGGED: &str =
 /// Has the form of a runtime name.
 const NAMED: &str = "tx_0123456789abcdef0123456789abcdef";
 
-fn normalizer() -> RuntimeEnvelopeNormalizer {
+pub(super) fn normalizer() -> RuntimeEnvelopeNormalizer {
     let mut normalizer = RuntimeEnvelopeNormalizer::new("task");
     let _ = normalizer.start_pulse(1, None);
     normalizer
@@ -39,7 +39,7 @@ fn chat(deltas: &[Value], reason: Option<&str>) -> Vec<RuntimeSignal> {
 }
 
 /// Runs one messages answer from its raw events.
-fn messages(items: &[Value]) -> Vec<RuntimeSignal> {
+pub(super) fn messages(items: &[Value]) -> Vec<RuntimeSignal> {
     let mut normalizer = normalizer();
     let mut out = Vec::new();
     for item in items {

@@ -18,6 +18,8 @@ mod compare;
 mod corrections;
 #[path = "runtime_integration/effects.rs"]
 mod effects;
+#[path = "runtime_integration/egress.rs"]
+mod egress;
 #[path = "runtime_integration/envelopes.rs"]
 mod envelopes;
 #[path = "runtime_integration/error_codes.rs"]
@@ -121,10 +123,23 @@ async fn row(script: Script, mut expect: impl FnMut(&mut Runs)) {
         expect(&mut runs);
         runs.agree();
         let Tui { run, mut saved, .. } = runs.tui;
-        // The two scripts differ in the tokens that the server reports.
-        saved.pulses[0].tokens = Default::default();
+        let sent: Vec<_> = run.requests.iter().map(egress::said).collect();
+        // Chat gives its counts at the end, so an answer that was lost has none there.
+        if saved.pulses[0].tokens.output == 0 {
+            saved.pulses[0].tokens = Default::default();
+        }
         saved.id = String::new();
-        seen.push((named(&saved), run.file));
+        seen.push((named(&sent), named(&saved), run.file));
+    }
+    let [(chat, ..), (messages, ..)] = &seen[..] else {
+        panic!("not two protocols");
+    };
+    let requests = |sent: &serde_json::Value| sent.as_array().unwrap().clone();
+    assert_eq!(requests(chat).len(), requests(messages).len());
+    for (chat, messages) in requests(chat).iter().zip(&requests(messages)) {
+        for part in ["system", "turns", "tools", "rest"] {
+            assert_eq!(chat[part], messages[part], "what goes out: {part}");
+        }
     }
     assert_eq!(seen[0], seen[1], "the two protocols");
 }

@@ -1,7 +1,8 @@
 //! The model decides on its next step by what the next request says. So that request is what counts
 //! here, not the event with the result.
 
-use super::provider::{End, Protocol, Step, prompt_tokens};
+use super::egress::prompt_tokens;
+use super::provider::{End, Protocol, Step};
 use super::surfaces::{headless, headless_with};
 use super::{Call, calls, read, script, write};
 use serde_json::{Value, json};

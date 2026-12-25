@@ -144,6 +144,24 @@ fn recorded_answers_mean_what_a_second_reader_says() {
     );
 }
 
+/// Ten answers of one pulse on each protocol. The sums were taken from the raw counts by hand: the
+/// messages pulse has 7,907 new tokens and 38,655 cached ones.
+#[test]
+fn a_pulse_counts_its_whole_prompts_on_both_protocols() {
+    let answers = recorded();
+    for (run, prompts, cached) in [
+        ("ee695a9-l4/fix-1-chat.", 46_709, 38_753),
+        ("ee695a9-l4/fix-1-messages.", 46_562, 38_655),
+    ] {
+        let pulse = answers.iter().filter(|(name, _)| name.contains(run));
+        let told = pulse.map(|(_, raw)| judge::told(&events([raw.as_bytes()])).0.tokens.unwrap());
+        let told: Vec<_> = told.collect();
+        assert_eq!(told.len(), 10, "{run}");
+        assert_eq!(told.iter().map(|sum| sum.0).sum::<u64>(), prompts, "{run}");
+        assert_eq!(told.iter().map(|sum| sum.1).sum::<u64>(), cached, "{run}");
+    }
+}
+
 #[test]
 fn the_way_bytes_arrive_changes_nothing() {
     let answers = recorded();

@@ -2,6 +2,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PulseTokens {
+    /// All tokens of the prompts. The two cache counters are parts of it. In a session that was
+    /// saved before this was so, a pulse on the messages protocol has its cached tokens only in
+    /// those counters. Such a pulse stays as it was saved, because it does not say its protocol.
     pub input: u64,
     pub output: u64,
     #[serde(default)]

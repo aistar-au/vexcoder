@@ -393,8 +393,7 @@ impl ConversationManager {
 
             accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
             if let Some(usage) = stream_usage.as_ref().filter(|usage| !usage.estimated) {
-                let read = usage.input + usage.cache_read_input + usage.cache_creation_input;
-                self.token_ratio.observe(read, counted_prompt);
+                self.token_ratio.observe(usage.input, counted_prompt);
             }
             tool_use_blocks.retain(|block| {
                 if let ContentBlock::ToolUse { id, .. } = block {

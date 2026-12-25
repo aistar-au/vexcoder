@@ -11,7 +11,7 @@ pub struct Told {
     pub calls: Vec<(String, String, Option<Value>)>,
     pub ended: Option<&'static str>,
     pub errors: Vec<String>,
-    pub tokens: Option<(u64, u64)>,
+    pub tokens: Option<(u64, u64, u64)>,
 }
 
 /// Reads the events as a consumer does. Every broken rule of the event stream is a finding.
@@ -108,9 +108,14 @@ pub fn told(events: &[Value]) -> (Told, Vec<String>) {
             "pulse_end" => {
                 let usage = &signal["usage"];
                 let count = |name: &str| usage[name].as_u64().unwrap_or_default();
-                let read =
-                    count("input") + count("cache_read_input") + count("cache_creation_input");
-                told.tokens = usage.is_object().then(|| (read, count("output")));
+                let cached = count("cache_read_input") + count("cache_creation_input");
+                rule(
+                    cached <= count("input"),
+                    "cached tokens are a part of the prompt",
+                );
+                told.tokens = usage
+                    .is_object()
+                    .then(|| (count("input"), count("cache_read_input"), count("output")));
             }
             _ => {}
         }

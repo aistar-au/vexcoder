@@ -1,5 +1,6 @@
 //! A model server that plays one script. Each step is written once and sent in either protocol.
 
+use super::egress::{cached, prompt_tokens};
 use axum::{
     Json, Router,
     body::{Body, Bytes},
@@ -145,13 +146,6 @@ async fn probe() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/event-stream")], ": probe\n\n")
 }
 
-/// What the server says that a prompt had, on both protocols: one token for four bytes. A count
-/// of real tokens would change with the name of the temporary folder.
-pub fn prompt_tokens(request: &Value) -> usize {
-    let parts = ["system", "tools", "messages"].map(|part| request[part].to_string().len());
-    parts.iter().sum::<usize>() / 4
-}
-
 /// After the last step every answer is the text "finished".
 async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> Response {
     let prompt = prompt_tokens(&body);
@@ -167,7 +161,7 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
             let silent = Body::from_stream(first.chain(futures::stream::pending()));
             return (StatusCode::OK, head, silent).into_response();
         }
-        Some(Step::Ran(call, result_for)) => message_start(prompt) + &ran(call, result_for),
+        Some(Step::Ran(call, result_for)) => message_start(prompt) + &ran(prompt, call, result_for),
         Some(Step::Answer(calls, end)) => match script.protocol {
             Protocol::ChatCompat => chat_calls(prompt, &calls, end),
             Protocol::MessagesV1 => messages_calls(prompt, &calls, end),
@@ -186,7 +180,9 @@ fn last(protocol: Protocol, prompt: usize, text: &str) -> String {
         Protocol::MessagesV1 => {
             let block = json!({"type": "text", "text": ""});
             let delta = json!({"type": "text_delta", "text": text});
-            message_start(prompt) + &message_block(0, block, delta) + &message_end("end_turn")
+            message_start(prompt)
+                + &message_block(0, block, delta)
+                + &message_end(prompt, "end_turn")
         }
     }
 }
@@ -198,8 +194,10 @@ fn chat(delta: Value, finish: Option<&str>) -> String {
 }
 
 fn chat_end(prompt: usize, reason: &str) -> String {
-    let usage =
-        json!({"prompt_tokens": prompt, "completion_tokens": 9, "total_tokens": prompt + 9});
+    let usage = json!({
+        "prompt_tokens": prompt, "completion_tokens": 9, "total_tokens": prompt + 9,
+        "prompt_tokens_details": {"cached_tokens": cached(prompt)}
+    });
     let chunk = json!({"id": "m", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [], "usage": usage});
     chat(json!({}), Some(reason)) + &format!("data: {chunk}\n\ndata: [DONE]\n\n")
 }
@@ -228,11 +226,20 @@ fn event(body: Value) -> String {
     )
 }
 
+/// This protocol counts the cached tokens beside the others.
+fn message_usage(prompt: usize, output: usize) -> Value {
+    json!({
+        "input_tokens": prompt - cached(prompt),
+        "cache_read_input_tokens": cached(prompt),
+        "output_tokens": output
+    })
+}
+
 fn message_start(prompt: usize) -> String {
     event(json!({"type": "message_start", "message": {
         "id": "m", "type": "message", "role": "assistant", "content": [], "model": "m",
         "stop_reason": null, "stop_sequence": null,
-        "usage": {"input_tokens": prompt, "output_tokens": 0}
+        "usage": message_usage(prompt, 0)
     }}))
 }
 
@@ -242,9 +249,10 @@ fn message_block(index: usize, block: Value, delta: Value) -> String {
         + &event(json!({"type": "content_block_stop", "index": index}))
 }
 
-fn message_end(reason: &str) -> String {
+/// The counts come once more at the end. They are the same counts and no new ones.
+fn message_end(prompt: usize, reason: &str) -> String {
     event(json!({
-        "type": "message_delta", "usage": {"output_tokens": 9},
+        "type": "message_delta", "usage": message_usage(prompt, 9),
         "delta": {"stop_reason": reason, "stop_sequence": null}
     })) + &event(json!({"type": "message_stop"}))
 }
@@ -264,13 +272,13 @@ fn messages_calls(prompt: usize, calls: &[(&str, &str, String)], end: End) -> St
         out += &event(json!({"type": "content_block_stop", "index": index}));
     }
     match end {
-        End::Calls => out + &message_end("tool_use"),
-        End::Limit => out + &message_end("max_tokens"),
+        End::Calls => out + &message_end(prompt, "tool_use"),
+        End::Limit => out + &message_end(prompt, "max_tokens"),
         End::Lost => out,
     }
 }
 
-fn ran(call: &str, result_for: &str) -> String {
+fn ran(prompt: usize, call: &str, result_for: &str) -> String {
     let (tool, start) = ("tool_use", "content_block_start");
     let input = json!({"path": "in.txt"});
     let blocks = [
@@ -283,5 +291,5 @@ fn ran(call: &str, result_for: &str) -> String {
             + &event(json!({"type": "content_block_stop", "index": index}))
     };
     let blocks: String = blocks.into_iter().enumerate().map(block).collect();
-    blocks + &message_end("end_turn")
+    blocks + &message_end(prompt, "end_turn")
 }

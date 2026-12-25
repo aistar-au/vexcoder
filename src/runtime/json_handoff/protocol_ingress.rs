@@ -22,6 +22,8 @@ pub(super) struct ProtocolIngressState {
 
     open_blocks: BTreeSet<usize>,
     usage: Option<TokenUsageEnvelope>,
+    /// The last count of the prompt as this protocol counts it.
+    prompt_count: Option<PromptCount>,
     chat_compat_message_started: bool,
     tagged_text_normalisers: BTreeMap<usize, StreamTextNormaliser>,
     next_tagged_tool_block_index: usize,
@@ -43,6 +45,15 @@ pub(crate) const WRITTEN_CALL_ID: &str = "toolu_tagged_";
 pub(crate) const UNTYPED_CALL_ID: &str = "toolu_tagged_text_";
 const TAGGED_TOOL_BLOCK_START_INDEX: usize = 1;
 
+/// What a protocol means by its count of the prompt.
+#[derive(Clone, Copy)]
+enum PromptCount {
+    /// Chat: all tokens, and the cached ones are among them.
+    Whole(u64),
+    /// Messages: only the tokens that are in neither of the two cache counters.
+    WithoutCache(u64),
+}
+
 impl Default for ProtocolIngressState {
     fn default() -> Self {
         Self {
@@ -51,6 +62,7 @@ impl Default for ProtocolIngressState {
             turn_started: false,
             open_blocks: BTreeSet::new(),
             usage: None,
+            prompt_count: None,
             chat_compat_message_started: false,
             tagged_text_normalisers: BTreeMap::new(),
             next_tagged_tool_block_index: TAGGED_TOOL_BLOCK_START_INDEX,
@@ -642,8 +654,20 @@ impl RuntimeEnvelopeNormalizer {
     }
 
     fn emit_provider_usage(&mut self, usage: ApiUsage) -> Vec<RuntimeEnvelope> {
+        self.emit_usage(usage, PromptCount::WithoutCache)
+    }
+
+    fn emit_usage(
+        &mut self,
+        usage: ApiUsage,
+        count: impl Fn(u64) -> PromptCount,
+    ) -> Vec<RuntimeEnvelope> {
         let mut envelopes = self.ensure_protocol_ingress_turn_started();
-        let Some(snapshot) = update_usage(&mut self.protocol_ingress.usage, usage) else {
+        let ingress = &mut self.protocol_ingress;
+        if let Some(prompt) = usage.input_tokens {
+            ingress.prompt_count = Some(count(prompt));
+        }
+        let Some(snapshot) = update_usage(&mut ingress.usage, usage, ingress.prompt_count) else {
             return envelopes;
         };
         envelopes.push(self.emit_signal(RuntimeSignal::UsageUpdated { usage: snapshot }));
@@ -660,7 +684,7 @@ impl RuntimeEnvelopeNormalizer {
             if let Some(metadata) = chat_compat_metadata(&chunk, None, None) {
                 envelopes.extend(self.emit_provider_metadata(metadata));
             }
-            envelopes.extend(self.emit_provider_usage(usage));
+            envelopes.extend(self.emit_usage(usage, PromptCount::Whole));
         }
 
         if chunk.choices.is_empty() {
@@ -1178,10 +1202,12 @@ fn chat_compat_metadata(
     .then_some(metadata)
 }
 
-// Streaming counters are cumulative snapshots. Missing fields retain the last observed value.
+/// Streaming counters are cumulative snapshots. Missing fields retain the last observed value.
+/// `input` is the whole prompt on both protocols, and the two cache counters are parts of it.
 fn update_usage(
     previous: &mut Option<TokenUsageEnvelope>,
     usage: ApiUsage,
+    prompt: Option<PromptCount>,
 ) -> Option<TokenUsageEnvelope> {
     let searches = usage
         .server_tool_use
@@ -1199,9 +1225,6 @@ fn update_usage(
         return None;
     }
     let current = previous.get_or_insert_with(Default::default);
-    if let Some(n) = usage.input_tokens {
-        current.input = n;
-    }
     if let Some(n) = usage.output_tokens {
         current.output = n;
     }
@@ -1212,8 +1235,18 @@ fn update_usage(
         current.cache_read_input = n;
     }
     if let Some(details) = usage.prompt_tokens_details {
+        if let (None, Some(n)) = (usage.cache_read_input_tokens, details.cached_tokens) {
+            current.cache_read_input = n;
+        }
         current.prompt_tokens_details = Some(details);
     }
+    current.input = match prompt {
+        Some(PromptCount::Whole(n)) => n,
+        Some(PromptCount::WithoutCache(n)) => n
+            .saturating_add(current.cache_creation_input)
+            .saturating_add(current.cache_read_input),
+        None => current.input,
+    };
     if let Some(details) = usage.completion_tokens_details {
         current.completion_tokens_details = Some(details);
     }

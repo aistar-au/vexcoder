@@ -272,12 +272,15 @@ pub struct TokenUsageEnvelope {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix_cache: Option<crate::types::PrefixCacheStats>,
 
+    /// All tokens of the prompt, on every protocol.
     pub input: u64,
     pub output: u64,
     #[serde(default)]
     pub estimated: bool,
+    /// The part of `input` that was written to the cache of the server.
     #[serde(default)]
     pub cache_creation_input: u64,
+    /// The part of `input` that came from the cache of the server.
     #[serde(default)]
     pub cache_read_input: u64,
 }
@@ -614,6 +617,9 @@ mod evidence_tests;
 
 #[cfg(test)]
 mod answer_tests;
+
+#[cfg(test)]
+mod usage_tests;
 
 #[cfg(test)]
 mod argument_tests;

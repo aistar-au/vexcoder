@@ -28,8 +28,8 @@ pub struct Answer {
     /// `call`, `end` or `limit`, whatever the protocol calls it.
     pub ended: Option<&'static str>,
     pub closed: bool,
-    /// Tokens read, with those from the cache, and tokens written.
-    pub tokens: Option<(u64, u64)>,
+    /// Tokens of the whole prompt, those of them that came from the cache, and tokens written.
+    pub tokens: Option<(u64, u64, u64)>,
 }
 
 /// The data of every event of a stream.
@@ -69,20 +69,30 @@ pub fn read(raw: &str) -> Answer {
             usage.extend(source.as_object().cloned().unwrap_or_default());
         }
     }
-    let count = |names: &[&str]| -> u64 {
-        names
-            .iter()
-            .filter_map(|name| usage.get(*name)?.as_u64())
-            .sum()
-    };
-    answer.tokens = (!usage.is_empty()).then(|| {
-        let read = [
-            "prompt_tokens",
-            "input_tokens",
-            "cache_read_input_tokens",
-            "cache_creation_input_tokens",
-        ];
-        (count(&read), count(&["completion_tokens", "output_tokens"]))
+    let count = |name: &str| usage.get(name).and_then(Value::as_u64);
+    let sum = |names: &[&str]| names.iter().filter_map(|name| count(name)).sum::<u64>();
+    answer.tokens = (!usage.is_empty()).then(|| match count("prompt_tokens") {
+        // Chat counts the cached tokens as a part of the prompt.
+        Some(prompt) => {
+            let cached = usage
+                .get("prompt_tokens_details")
+                .and_then(|part| part["cached_tokens"].as_u64());
+            (
+                prompt,
+                cached.unwrap_or_default(),
+                sum(&["completion_tokens"]),
+            )
+        }
+        // Messages counts them beside it.
+        None => (
+            sum(&[
+                "input_tokens",
+                "cache_read_input_tokens",
+                "cache_creation_input_tokens",
+            ]),
+            sum(&["cache_read_input_tokens"]),
+            sum(&["output_tokens"]),
+        ),
     });
     answer
 }

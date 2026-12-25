@@ -1270,12 +1270,14 @@
       "type": "object",
       "properties": {
         "cache_creation_input": {
+          "description": "The part of `input` that was written to the cache of the server.",
           "type": "integer",
           "format": "uint64",
           "default": 0,
           "minimum": 0
         },
         "cache_read_input": {
+          "description": "The part of `input` that came from the cache of the server.",
           "type": "integer",
           "format": "uint64",
           "default": 0,
@@ -1296,6 +1298,7 @@
           "default": false
         },
         "input": {
+          "description": "All tokens of the prompt, on every protocol.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0
