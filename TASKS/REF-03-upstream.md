@@ -107,7 +107,7 @@ Source links for crates use the revision and relative path in each downloaded cr
 | main | accept | reject | reject | accept |
 | #502 candidate | accept | accept | accept | accept |
 
-Run in the REF-04 P18 validator environment. The final assertion is a required negative control. It stopped this audit environment on both schemas because the optional RFC 3339 package was absent. Strict Python validation remains unverified here. It fails when the RFC 3339 checker is unavailable. Keep historical `verify.py formats` in its separate pinned environment.
+Run in the REF-04 P18 validator environment. The final assertion is a required negative control. The negative control failed on both schemas without the optional date checker. In an isolated environment with `jsonschema==4.26.0`, `rfc3339-validator==0.1.4` and `six==1.17.0`, the probe passed on both. This verifies the schema examples only. CI must activate the checker explicitly. Keep historical `verify.py formats` in its separate pinned environment.
 
 ```python
 import json, subprocess
@@ -152,7 +152,67 @@ These are counts from published verdicts after checking record SHA-256 and verdi
 | [ee695a9a](https://github.com/aistar-au/vexcoder/commit/ee695a9a127adcf5e477648cba642b60e9599071) | [b4b7256b](https://github.com/aistar-au/vexcoder/commit/b4b7256b460b5c31f1cb92d9be460cfb1e2b278b) `ee695a9-t4` and [6414cc11](https://github.com/aistar-au/vexcoder/commit/6414cc1194f31d6464b50bcb67a6ff6a33c1f215) `ee695a9-l4`, `ee695a9-l4-seeds` | T4 30/32, L4 31/32, L4 new seeds 266/274 with 46 of 320 unrun. These runs predate #500. |
 | [6c7cdb43](https://github.com/aistar-au/vexcoder/commit/6c7cdb439d4adff882090d6d4e900a87589af763) | [9d755f9f](https://github.com/aistar-au/vexcoder/commit/9d755f9f430e83194be768e96b21a8c884cd3d03) `6c7cdb4` | 4/4 surveys without local final-request tools, seeds 4 and 5 on both protocols. This patch is absent from [6414cc11](https://github.com/aistar-au/vexcoder/commit/6414cc1194f31d6464b50bcb67a6ff6a33c1f215). Before porting, test seeds 3, 5 and 114 plus both cut failures. Count and serialize the same selection. No final dispatch or change to remote requests. |
 
-For each directory use its own `records.sha256`. Hash decompressed record bytes and require exact filename membership. Strip `.record.json` from each key. Compare with `verdicts-compressed.json` or `verdicts-archive.json` for the tar archive. Count an empty error list as a pass. For a judge rerun place verified files flat in a fresh directory with the matching verdicts named `verdicts.json`. Run `VEX_LIVE_RESULTS="$DIR" cargo test --locked --test runtime_integration every_record_has_the_verdict_that_is_published` and require one selected and passed test. [The reader](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/tests/runtime_integration/live.rs#L42-L68) skips compressed files. The directory may otherwise pass with zero records.
+For each directory use its own `records.sha256`. The machine-3 manifests list each file twice, once as recorded and once as published. Use the published digest and count the record once. The [archive notes](https://github.com/aistar-au/vexcoder/blob/6ff29f99dc81635f646f7f3587294f5828e18efb/tests/fixtures/runtime_contract/inference/live/results/README.md#L5-L11) describe replacing work paths with `WORK`. Of 71 machine-3 records, 16 have different original and published digests. Only the published bytes are verifiable here. Combine plain and compressed verdicts within each directory. For example, `3d71415` contains two plain records and eleven compressed ones. Use Python 3.11 or later from the root of a full checkout, with assertions enabled.
+
+```python
+import gzip, hashlib, io, json, subprocess, tarfile
+root = "tests/fixtures/runtime_contract/inference/live/results/"
+groups = {
+    "6414cc1194f31d6464b50bcb67a6ff6a33c1f215": [
+        "3d71415", "3d71415/pairs-12", "3d71415/pairs-24", "3d71415/rounds-24",
+        "88105d6", "99e0caf", "ee695a9-l4", "ee695a9-l4-seeds"],
+    "6ff29f99dc81635f646f7f3587294f5828e18efb": ["99e0caf-machine-3", "3d71415-machine-3", "3d71415-rounds-24-machine-3"],
+    "9d755f9f430e83194be768e96b21a8c884cd3d03": ["6c7cdb4"],
+    "b4b7256b460b5c31f1cb92d9be460cfb1e2b278b": ["88105d6-mac-cpu", "88105d6-mac-metal-2", "ee695a9-t4"],
+}
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+def check(pin, folder):
+    path = pin + ":" + root + folder + "/"
+    names = git("ls-tree", "--name-only", path).decode().splitlines()
+    def read(name):
+        return git("show", path + name)
+    hashes, verdicts = {}, {}
+    def record(name, body):
+        assert name.endswith(".record.json") and name not in hashes, name
+        hashes[name] = hashlib.sha256(body).hexdigest()
+    for name in names:
+        if name.endswith(".record.json.gz"):
+            record(name[:-3], gzip.decompress(read(name)))
+        elif name.endswith(".record.json"):
+            record(name, read(name))
+        elif name == "records.tar.xz":
+            with tarfile.open(fileobj=io.BytesIO(read(name)), mode="r:xz") as archive:
+                for item in archive:
+                    if item.isfile():
+                        record(item.name, archive.extractfile(item).read())
+        elif name in ("verdicts.json", "verdicts-compressed.json", "verdicts-archive.json"):
+            part = json.loads(read(name))
+            assert not verdicts.keys() & part.keys()
+            verdicts.update(part)
+    listed = set()
+    changed = 0
+    for line in read("records.sha256").decode().splitlines():
+        digest, name, *label = line.split()
+        if label == ["as", "recorded"]:
+            changed += hashes[name] != digest
+        else:
+            assert hashes[name] == digest, (folder, name)
+        key = (name, " ".join(label))
+        assert key not in listed
+        listed.add(key)
+    labels = ["as recorded", "as published, unpacked"] if folder.endswith("machine-3") else [""]
+    assert listed == {(k, label) for k in hashes for label in labels}
+    assert changed == {"3d71415-machine-3": 14, "3d71415-rounds-24-machine-3": 2}.get(folder, 0)
+    assert hashes and {k.removesuffix(".record.json") for k in hashes} == verdicts.keys()
+    print(folder, sum(v == [] for v in verdicts.values()), "of", len(hashes))
+    return len(hashes)
+
+assert sum(check(pin, folder) for pin in groups for folder in groups[pin]) == 469
+```
+
+For a judge rerun place verified files flat in a fresh directory with the combined verdicts named `verdicts.json`. Run `VEX_LIVE_RESULTS="$DIR" cargo test --locked --test runtime_integration every_record_has_the_verdict_that_is_published` and require one selected and passed test. [The reader](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/tests/runtime_integration/live.rs#L42-L68) skips compressed files. The directory may otherwise pass with zero records.
 
 ### Benchmark protocol
 
