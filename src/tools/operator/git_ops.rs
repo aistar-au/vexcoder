@@ -77,7 +77,7 @@ impl ToolOperator {
         // A line that starts with the ID is the line of a commit and not the text of a file.
         let id = told.split_whitespace().next().unwrap_or_default();
         if !told.contains('\n') && !id.is_empty() && oid.starts_with(id) {
-            told.push_str("\nThis commit changed no files.");
+            told.push_str("\n 0 files changed");
         }
         Ok(told)
     }

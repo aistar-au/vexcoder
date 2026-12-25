@@ -168,10 +168,10 @@ fn log_show_and_refusals() {
             r.git(&["log", "--oneline", &format!("-n{n}")])
         );
     }
-    // One bare line was taken for a result that lacks its files.
+    // One bare line was taken for a result that lacks its files, and a sentence for the answer.
     let bare = r.git(&["show", "--stat", "--oneline", "HEAD", "--"]);
     let told = r.call("git_show", json!({"revision":"HEAD"})).unwrap();
-    assert_eq!(told, bare + "\nThis commit changed no files.");
+    assert_eq!(told, bare + "\n 0 files changed");
     let file = r.git(&["rev-parse", "HEAD:a.txt"]);
     for rev in ["HEAD~11", file.as_str()] {
         assert_eq!(
