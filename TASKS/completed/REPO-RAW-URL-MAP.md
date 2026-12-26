@@ -428,7 +428,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 417 | `src/state.rs` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state.rs> |
 | 418 | `src/state/conversation.rs` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation.rs> |
 | 419 | `src/state/conversation/admission.rs` | 474 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission.rs> |
-| 420 | `src/state/conversation/admission_contract_tests.rs` | 214 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_contract_tests.rs> |
+| 420 | `src/state/conversation/admission_contract_tests.rs` | 224 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_contract_tests.rs> |
 | 421 | `src/state/conversation/admission_note_tests.rs` | 227 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
 | 422 | `src/state/conversation/admission_tests.rs` | 248 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_tests.rs> |
 | 423 | `src/state/conversation/admit.rs` | 99 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admit.rs> |

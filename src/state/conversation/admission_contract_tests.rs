@@ -154,19 +154,22 @@ fn mixed_rounds_keep_tool_pairs_and_role_order() {
     let [_, repeated, _] = instructions();
     let (mut question, mut cuts, mut mixed) = (0, 0, false);
     for n in 0..60 {
-        let (read, edit) = (format!("read_{n}"), format!("edit_{n}"));
+        let (read, also) = (format!("read_{n}"), format!("read_{n}_b"));
+        let edit = format!("edit_{n}");
         let long = "let value = 1;\n".repeat(80);
         let calls = [
-            (read.as_str(), "read_file", long),
+            (read.as_str(), "read_file", long.clone()),
+            (also.as_str(), "read_file", long),
             (edit.as_str(), "edit_file", "done".into()),
         ];
         // Reads, changes, and both in one answer.
         let calls = match n % 3 {
-            0 => &calls[..1],
-            1 => &calls[1..],
+            0 => &calls[..2],
+            1 => &calls[2..],
             _ => &calls[..],
         };
-        manager.api_messages.extend(exchange(true, calls));
+        let newest = exchange(true, calls);
+        manager.api_messages.extend(newest.clone());
         if n % 6 == 3 {
             manager.api_messages.push(message("user", repeated));
         }
@@ -174,6 +177,13 @@ fn mixed_rounds_keep_tool_pairs_and_role_order() {
         question = admitted.question;
         cuts += usize::from(admitted.cut.is_some());
         check_pairs(&manager.api_messages);
+        let has = |one: &ApiMessage| {
+            manager
+                .api_messages
+                .iter()
+                .any(|m| text_of(m) == text_of(one))
+        };
+        assert!(newest.iter().all(has), "a cut changed the newest exchange");
         manager.rewrites_before_sending();
         mixed |= manager.api_messages.iter().any(|message| {
             let text = text_of(message);
