@@ -26,6 +26,22 @@ pub(crate) fn builtin_tool_summaries() -> Vec<ToolSummary> {
     summaries
 }
 
+pub(crate) fn builtin_tool_schemas() -> impl Iterator<Item = (String, Value)> {
+    tool_definitions()
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|tool| {
+            (
+                tool["name"]
+                    .as_str()
+                    .expect("built-in tool name")
+                    .to_owned(),
+                tool["input_schema"].clone(),
+            )
+        })
+}
+
 pub(super) fn tool_definitions() -> &'static Value {
     static TOOL_DEFINITIONS: OnceLock<Value> = OnceLock::new();
 
@@ -271,7 +287,8 @@ pub(super) fn tool_definitions() -> &'static Value {
                     "input_schema": {
                         "type": "object",
                         "properties": {
-                            "command": { "type": "string", "description": "Shell command to call" }
+                            "command": { "type": "string", "description": "Program to call" },
+                            "args": { "type": "array", "items": { "type": "string" } }
                         },
                         "required": ["command"]
                     }

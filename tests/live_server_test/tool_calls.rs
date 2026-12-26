@@ -1,6 +1,9 @@
 use super::*;
 use rstest::rstest;
 
+#[path = "argument_limit.rs"]
+mod argument_limit;
+
 #[rstest]
 #[case::chat_compat(true)]
 #[case::messages_v1(false)]

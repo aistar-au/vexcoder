@@ -94,6 +94,16 @@ struct PendingToolCall {
 }
 
 impl BatchMode {
+    fn finish_model_error(&mut self, msg: String) {
+        self.current_response.push_str(&msg);
+        self.finish_turn(PulseTokens::default());
+        if !self.done {
+            self.status = TaskStatus::Failed;
+            self.append_summary();
+            self.done = true;
+        }
+    }
+
     pub fn new(
         task_id: TaskId,
         opts: BatchRunOpts,
@@ -324,14 +334,9 @@ impl RuntimeMode for BatchMode {
                     self.done = true;
                 }
             }
-            UiUpdate::Error(msg) => {
-                self.current_response.push_str(&msg);
-                self.finish_turn(PulseTokens::default());
-                if !self.done {
-                    self.status = TaskStatus::Failed;
-                    self.append_summary();
-                    self.done = true;
-                }
+            UiUpdate::Error(msg) => self.finish_model_error(msg),
+            UiUpdate::StreamError { code, message } => {
+                self.finish_model_error(crate::state::StreamFailure { code, message }.to_string());
             }
             UiUpdate::StreamBlockStart { index, block } => match block {
                 StreamBlock::Thinking { content, .. } | StreamBlock::FinalText { content } => {

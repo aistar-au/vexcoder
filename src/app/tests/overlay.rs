@@ -7,6 +7,7 @@ async fn overlay_blocks_input_and_clears_after_decision() {
     let (response_tx, _rx) = tokio::sync::oneshot::channel::<bool>();
     mode.on_model_update(
         UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            call_id: None,
             tool_name: "read_file".to_string(),
             input_preview: "{}".to_string(),
             response_tx,
@@ -61,6 +62,7 @@ fn approval_overlay_shows_correct_tool_name_and_input_preview() {
     let (response_tx, _rx) = tokio::sync::oneshot::channel::<bool>();
     mode.on_model_update(
         UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            call_id: None,
             tool_name: "write_file".to_string(),
             input_preview: r#"{"path":"src/new.rs"}"#.to_string(),
             response_tx,

@@ -193,3 +193,38 @@ mod tests {
         assert!(std::env::var("VEX_TEST_SUPPORT_LOCK_REQUIRED").is_err());
     }
 }
+
+/// Count actual range reads only while a fixture owns the canonical path.
+/// Other tests can read files concurrently without sharing a global count.
+pub(crate) mod reads {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{LazyLock, Mutex};
+
+    static ACTIVE: LazyLock<Mutex<HashMap<PathBuf, usize>>> = LazyLock::new(Default::default);
+
+    pub(crate) fn observe(path: &Path) {
+        let Ok(path) = path.canonicalize() else {
+            return;
+        };
+        if let Some(count) = ACTIVE.lock().unwrap().get_mut(&path) {
+            *count += 1;
+        }
+    }
+    pub(crate) struct Count(PathBuf);
+    impl Count {
+        pub(crate) fn start(path: &Path) -> Self {
+            let path = path.canonicalize().unwrap();
+            ACTIVE.lock().unwrap().insert(path.clone(), 0);
+            Self(path)
+        }
+        pub(crate) fn get(&self) -> usize {
+            ACTIVE.lock().unwrap()[&self.0]
+        }
+    }
+    impl Drop for Count {
+        fn drop(&mut self) {
+            ACTIVE.lock().unwrap().remove(&self.0);
+        }
+    }
+}

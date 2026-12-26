@@ -202,7 +202,7 @@ async fn stalled_chat_handler(Json(payload): Json<Value>) -> Response {
     if stream_requested(&payload) {
         return no_initial_sse_response();
     }
-    Json(json!({"id":"chatcmpl-stalled-fallback","object":"chat.completion","created":1,"model":"stalled-test-model","choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_stalled_1","type":"function","function":{"name":"read_file","arguments":{"path":"src/lib.rs"}}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":9,"completion_tokens":3,"total_tokens":12}})).into_response()
+    Json(json!({"id":"chatcmpl-stalled-fallback","object":"chat.completion","created":1,"model":"stalled-test-model","choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_stalled_1","type":"function","function":{"name":"read_file","arguments":json!({"path":"src/lib.rs"}).to_string()}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":9,"completion_tokens":3,"total_tokens":12}})).into_response()
 }
 
 async fn stalled_messages_handler(Json(payload): Json<Value>) -> Response {
@@ -428,7 +428,7 @@ async fn tool_calls_json_args_chat_handler(Json(payload): Json<Value>) -> Respon
     if stream_requested(&payload) {
         return no_initial_sse_response();
     }
-    Json(json!({"id":"chatcmpl-json-args","object":"chat.completion","created":1,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_json_args_1","type":"function","function":{"name":"read_file","arguments":{"path":"src/main.rs","offset":1,"limit":50}}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}})).into_response()
+    Json(json!({"id":"chatcmpl-json-args","object":"chat.completion","created":1,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_json_args_1","type":"function","function":{"name":"read_file","arguments":json!({"path":"src/main.rs","offset":1,"limit":50}).to_string()}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}})).into_response()
 }
 
 async fn tool_calls_messages_v1_handler(Json(payload): Json<Value>) -> Response {

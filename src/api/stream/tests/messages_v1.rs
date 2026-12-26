@@ -1,37 +1,63 @@
 use super::*;
 use serde_json::json;
 
-#[test]
-fn materialized_tool_use_emits_block_start_not_delta() {
-    let frame = br#"event: content_block_start
-data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call_1","name":"read_file","input":{"path":"main.rs"}}}
+fn assert_closed_read(mut parser: StreamParser) {
+    parser
+        .process(
+            br#"data: {"type":"content_block_stop","index":1}
 
-"# as &[u8];
-    let name = "read_file";
-    let input = json!({"path": "main.rs"});
-    let mut parser = StreamParser::new();
-    let frames = parser.process(frame).unwrap();
-    assert!(frames.iter().any(|e| matches!(&e.signal, RuntimeSignal::TranscriptBlockStart { index: 1, block: crate::state::StreamBlock::ToolCall { id, name: n, input: i, .. } } if id == "call_1" && n == name && i == &input)), "must emit materialized tool-call block");
+data: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}
+
+data: {"type":"message_stop"}
+
+"#,
+        )
+        .unwrap();
+    let frames = parser.finish().unwrap();
+    let calls = frames.iter().filter(|e| {
+        matches!(&e.signal,
+        RuntimeSignal::ToolCallStarted { tool_name, arguments, .. }
+        if tool_name == "read_file" && arguments == &json!({"path":"main.rs"}))
+    });
+    assert_eq!(calls.count(), 1);
     assert!(
         !frames
             .iter()
-            .any(|e| matches!(&e.signal, RuntimeSignal::ToolCallArgumentsDelta { .. })),
-        "must not emit ToolCallArgumentsDelta for materialized input"
+            .any(|e| matches!(e.signal, RuntimeSignal::ToolCallArgumentsDelta { .. }))
     );
 }
 
 #[test]
-fn streaming_tool_use_delta_emits_arguments_delta() {
+fn materialized_tool_use_waits_for_round_close() {
     let mut parser = StreamParser::new();
-    parser.process(br#"event: content_block_start
-data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call_1","name":"read_file","input":{}}}
+    let frames = parser.process(br#"event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call_1","name":"read_file","input":{"path":"main.rs"}}}
 
 "#).unwrap();
-    let delta = parser.process(br#"event: content_block_delta
+    assert!(
+        !frames
+            .iter()
+            .any(|e| matches!(e.signal, RuntimeSignal::ToolCallStarted { .. }))
+    );
+    assert_closed_read(parser);
+}
+
+#[test]
+fn streaming_tool_use_assembles_one_object_at_close() {
+    let mut parser = StreamParser::new();
+    let frames = parser.process(br#"event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"call_1","name":"read_file","input":{}}}
+
+event: content_block_delta
 data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"path\":\"main.rs\"}"}}
 
 "#).unwrap();
-    assert!(delta.iter().any(|e| matches!(&e.signal, RuntimeSignal::ToolCallArgumentsDelta { tool_name, delta, .. } if tool_name.as_deref() == Some("read_file") && delta == "{\"path\":\"main.rs\"}")));
+    assert!(
+        !frames
+            .iter()
+            .any(|e| matches!(e.signal, RuntimeSignal::ToolCallStarted { .. }))
+    );
+    assert_closed_read(parser);
 }
 
 #[test]

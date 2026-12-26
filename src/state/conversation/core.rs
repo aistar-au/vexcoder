@@ -3,7 +3,7 @@ use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, UndoCheckpoint, streaming::*,
     tools::*,
 };
-use crate::types::{ContentBlock, StreamChunkMetadata};
+use crate::types::StreamChunkMetadata;
 use anyhow::{Result, anyhow};
 use futures::future::join_all;
 use tokio::sync::mpsc;
@@ -34,74 +34,47 @@ pub(super) fn emit_server_metadata_update(
 impl ConversationManager {
     pub(super) async fn execute_parallel_tool_round(
         &mut self,
-        blocks: &[ContentBlock],
+        calls: &[&CheckedCall],
         original_user_input: &str,
         tool_timeout: std::time::Duration,
         use_structured_blocks: bool,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Vec<CompletedToolCall> {
         if use_structured_blocks {
-            for block in blocks {
-                if let ContentBlock::ToolUse { id, .. } = block {
-                    self.set_tool_call_status(id, ToolStatus::Executing, stream_delta_tx);
-                }
+            for call in calls {
+                self.set_tool_call_status(call.id(), ToolStatus::Executing, stream_delta_tx);
             }
         }
 
         let mut undo_snapshots: std::collections::HashMap<String, UndoCheckpoint> =
             std::collections::HashMap::new();
         if self.undo_enabled {
-            for block in blocks {
-                if let ContentBlock::ToolUse {
-                    id, name, input, ..
-                } = block
-                    && let Some(checkpoint) = self.capture_undo_snapshot(name, input)
-                {
-                    undo_snapshots.insert(id.clone(), checkpoint);
+            for call in calls {
+                if let Some(checkpoint) = self.capture_undo_snapshot(call.name(), call.input()) {
+                    undo_snapshots.insert(call.id().to_owned(), checkpoint);
                 }
             }
         }
 
         let manager = &*self;
-        let executions = blocks
-            .iter()
-            .filter_map(|block| {
-                let ContentBlock::ToolUse {
-                    id, name, input, ..
-                } = block
-                else {
-                    return None;
-                };
-                let original_user_input = original_user_input.to_string();
-                Some(async move {
-                    CompletedToolCall {
-                        id: id.clone(),
-                        name: name.clone(),
-                        input: input.clone(),
-                        result: if let Some(message) =
-                            missing_read_only_location_prompt(name, input)
-                                .or_else(|| missing_mutating_location_prompt(name, input))
-                                .or_else(|| {
-                                    mutating_tool_read_only_conflict_prompt(
-                                        &original_user_input,
-                                        name,
-                                    )
-                                }) {
-                            Err(anyhow!(message))
-                        } else {
-                            manager
-                                .execute_tool_with_timeout_with_updates(
-                                    name,
-                                    input,
-                                    tool_timeout,
-                                    stream_delta_tx,
-                                )
-                                .await
-                        },
-                    }
-                })
-            })
-            .collect::<Vec<_>>();
+        let executions = calls.iter().map(|&call| async move {
+            let (name, input) = (call.name(), call.input());
+            CompletedToolCall {
+                id: call.id().to_owned(),
+                name: name.to_owned(),
+                input: input.clone(),
+                result: if let Some(message) = missing_read_only_location_prompt(name, input)
+                    .or_else(|| missing_mutating_location_prompt(name, input))
+                    .or_else(|| mutating_tool_read_only_conflict_prompt(original_user_input, name))
+                {
+                    Err(anyhow!(message))
+                } else {
+                    manager
+                        .execute_with_evidence(&mut None, call, tool_timeout, stream_delta_tx)
+                        .await
+                },
+            }
+        });
 
         let completed = join_all(executions).await;
 

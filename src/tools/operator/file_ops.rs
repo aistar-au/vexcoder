@@ -30,6 +30,8 @@ impl ToolOperator {
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
         }
+        #[cfg(test)]
+        crate::test_support::reads::observe(&resolved);
         let content = fs::read_to_string(&resolved).context("Failed to read file")?;
         let user_offset = offset.unwrap_or(1);
         let start = user_offset.saturating_sub(1);

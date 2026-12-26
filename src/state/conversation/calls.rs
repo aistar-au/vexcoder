@@ -1,0 +1,232 @@
+//! One set of bindings per model round. The worker and UI use runtime IDs.
+//! Only the copy destined for the next model request receives provider IDs.
+use super::ConversationManager;
+use super::tools::{
+    CheckedCall, missing_mutating_location_prompt, missing_read_only_location_prompt,
+};
+use crate::api::stream::text_normaliser::ArgumentSource;
+use crate::runtime::json_handoff::{CallOrigin, RuntimeSignal};
+use crate::types::ContentBlock;
+use anyhow::{Result, anyhow, ensure};
+use std::collections::{HashMap, HashSet};
+
+/// Retain only siblings of a refused call while the correction is outstanding.
+#[derive(Default)]
+pub(super) struct CorrectionBudget {
+    refused: HashSet<String>,
+    admitted: Vec<(String, serde_json::Value)>,
+}
+
+#[derive(Default)]
+pub(super) struct RoundCalls {
+    native_ids: HashMap<String, String>,
+    ingress_ids: HashMap<String, String>,
+    provider_ids: HashSet<String>,
+    written: String,
+    checked: HashMap<String, CheckedCall>,
+    refused: HashMap<String, String>,
+}
+
+impl RoundCalls {
+    pub(super) fn bind(
+        &mut self,
+        signal: &mut RuntimeSignal,
+        origin: Option<CallOrigin>,
+        manager: &ConversationManager,
+    ) -> Result<()> {
+        let RuntimeSignal::ToolCallStarted {
+            tool_call_id: id,
+            tool_name: name,
+            arguments: input,
+            ..
+        } = signal
+        else {
+            ensure!(origin.is_none(), "misplaced call identity");
+            match signal {
+                RuntimeSignal::ToolCallCompleted { tool_call_id, .. }
+                | RuntimeSignal::ToolCallFailed { tool_call_id, .. }
+                | RuntimeSignal::ToolCallStatusUpdated { tool_call_id, .. }
+                | RuntimeSignal::ToolCallArgumentsDelta { tool_call_id, .. } => {
+                    if let Some(id) = self.ingress_ids.get(tool_call_id) {
+                        tool_call_id.clone_from(id);
+                    }
+                }
+                _ => {}
+            }
+            return Ok(());
+        };
+        ensure!(
+            !id.trim().is_empty() && !self.ingress_ids.contains_key(id),
+            "ambiguous runtime call identity"
+        );
+        let origin = origin.ok_or_else(|| anyhow!("missing provider call binding"))?;
+        let client = &manager.client;
+        let pulse = manager
+            .task_doc
+            .as_ref()
+            .map_or(1, |doc| (doc.completed_turns.len() as u16).wrapping_add(1));
+        let dispatch_id =
+            crate::runtime::json_handoff::generate_tool_call_id(&manager.dispatch_counter, pulse)?;
+        self.ingress_ids
+            .insert(std::mem::replace(id, dispatch_id.clone()), dispatch_id);
+        let malformed = matches!(origin, CallOrigin::RejectedNative { .. });
+        let source = match origin {
+            CallOrigin::Native { id: provider } | CallOrigin::RejectedNative { id: provider } => {
+                ensure!(
+                    self.written.is_empty()
+                        && !provider.trim().is_empty()
+                        && self.provider_ids.insert(provider.clone()),
+                    "ambiguous provider call identity"
+                );
+                self.native_ids.insert(id.clone(), provider);
+                ArgumentSource::Json
+            }
+            CallOrigin::Written { text, source } => {
+                ensure!(
+                    self.native_ids.is_empty() && !text.is_empty(),
+                    "ambiguous written call identity"
+                );
+                self.written.push_str(&text);
+                source
+            }
+        };
+        if malformed {
+            self.refused.insert(
+                id.clone(),
+                format!("{name} did not run: incomplete_tool_arguments: expected one JSON object"),
+            );
+            return Ok(());
+        }
+        match CheckedCall::new(
+            id,
+            name,
+            input.clone(),
+            source,
+            client.tool_policy(),
+            client.extra_tool_definitions(),
+        ) {
+            Ok(call) => {
+                *name = call.name().to_owned();
+                *input = call.input().clone();
+                self.checked.insert(id.clone(), call);
+            }
+            Err(reason) => {
+                let prompt = missing_read_only_location_prompt(name, input)
+                    .or_else(|| missing_mutating_location_prompt(name, input));
+                let reason = match prompt {
+                    Some(prompt) => format!("{prompt} {reason}"),
+                    None => reason,
+                };
+                self.refused.insert(id.clone(), reason);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn written(&self) -> &str {
+        &self.written
+    }
+
+    pub(super) fn checked(&self, id: &str) -> Result<&CheckedCall, &str> {
+        self.checked.get(id).ok_or_else(|| {
+            self.refused
+                .get(id)
+                .map_or("missing checked call", String::as_str)
+        })
+    }
+
+    pub(super) fn parallel<'a>(&'a self, calls: &[ContentBlock]) -> Option<Vec<&'a CheckedCall>> {
+        calls
+            .iter()
+            .map(|block| {
+                let ContentBlock::ToolUse { id, .. } = block else {
+                    return None;
+                };
+                self.checked.get(id)
+            })
+            .collect()
+    }
+
+    /// A second refused call of the same tool ends the round before any effect.
+    /// Only a complete accepted round restores that opportunity.
+    pub(super) fn correction_failed(
+        &mut self,
+        calls: &[ContentBlock],
+        previous: &mut CorrectionBudget,
+    ) -> Option<String> {
+        let mut refused = HashSet::new();
+        for block in calls {
+            if let ContentBlock::ToolUse { id, name, .. } = block
+                && let Some(reason) = self.refused.get(id)
+            {
+                if previous.refused.contains(name) {
+                    return Some(format!("Wrong tool arguments twice. {reason}"));
+                }
+                refused.insert(name.clone());
+            }
+        }
+        if calls.is_empty() {
+            return None;
+        }
+        // A corrected response can repeat the entire batch. Match each
+        // previously admitted sibling at most once. Equal calls within
+        // a new batch still have independent identities and outcomes.
+        let mut matched = HashSet::new();
+        for block in calls {
+            let ContentBlock::ToolUse {
+                id, name, input, ..
+            } = block
+            else {
+                continue;
+            };
+            if self.checked.contains_key(id)
+                && let Some((ordinal, _)) = previous
+                    .admitted
+                    .iter()
+                    .enumerate()
+                    .find(|(n, (tool, args))| !matched.contains(n) && tool == name && args == input)
+            {
+                matched.insert(ordinal);
+                self.checked.remove(id);
+                self.refused.insert(
+                    id.clone(),
+                    "Not run. The same call was already answered.".into(),
+                );
+            }
+        }
+        if refused.is_empty() {
+            previous.refused.clear();
+            previous.admitted.clear();
+        } else {
+            previous.refused.extend(refused);
+            previous.admitted.extend(
+                self.checked
+                    .values()
+                    .map(|call| (call.name().to_owned(), call.input().clone())),
+            );
+        }
+        None
+    }
+
+    pub(super) fn model_ids(&self, blocks: &mut [ContentBlock]) -> Result<()> {
+        let mut seen = HashSet::new();
+        for block in blocks {
+            let id = match block {
+                ContentBlock::ToolUse { id, .. } => id,
+                ContentBlock::ToolResult { tool_use_id, .. } => tool_use_id,
+                _ => continue,
+            };
+            let original = self
+                .native_ids
+                .get(id)
+                .ok_or_else(|| anyhow!("missing native call identity"))?;
+            ensure!(seen.insert(original), "ambiguous native call identity");
+            id.clone_from(original);
+        }
+        ensure!(
+            seen.len() == self.native_ids.len(),
+            "missing native call or result"
+        );
+        Ok(())
+    }
+}

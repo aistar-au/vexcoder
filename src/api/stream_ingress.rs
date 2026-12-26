@@ -74,6 +74,7 @@ pub(crate) async fn open_signal_stream(
         // A local endpoint may close after only the message header. Keep the
         // original fallback in that case without losing identity on a live stream.
         if matches!(protocol, ModelProtocol::MessagesV1)
+            && state.parser.provider_mode()
             && matches!(
                 first_frame.as_ref().map(|e| &e.signal),
                 Some(RuntimeSignal::PulseStart { .. })
@@ -82,15 +83,21 @@ pub(crate) async fn open_signal_stream(
             && matches!(&state.pending[0].signal,RuntimeSignal::ServerMetadata{metadata} if metadata.response_id.is_some())
         {
             let header = state.pending.pop_front().expect("checked header");
-            match read_unobserved_item(&mut state).await? {
-                None
-                | Some(RuntimeEnvelope {
-                    signal: RuntimeSignal::PulseEnd { .. },
-                    ..
-                }) if state.terminal_outcome == Some("stream_closed") => first_frame = None,
+            match read_unobserved_item(&mut state).await {
+                Ok(
+                    None
+                    | Some(RuntimeEnvelope {
+                        signal: RuntimeSignal::PulseEnd { .. },
+                        ..
+                    }),
+                ) if state.terminal_outcome == Some("stream_closed") => first_frame = None,
                 next => {
-                    if let Some(frame) = next {
-                        state.pending.push_front(frame);
+                    // Looking past a header cannot discard accepted output or
+                    // turn a rejected record into a non-streaming retry.
+                    match next {
+                        Ok(Some(frame)) => state.pending.push_front(frame),
+                        Ok(None) => {}
+                        Err(error) => state.parser.defer_error(error),
                     }
                     state.pending.push_front(header);
                 }
@@ -198,19 +205,17 @@ fn build_signal_stream_state(
         summary_emitted: false,
     }
 }
-fn finalize_pending_signals(state: &mut SignalStreamState) -> Option<RuntimeEnvelope> {
-    state.pending.extend(state.parser.finish());
-    state.pending.pop_front()
-}
 
-fn finish_stream(state: &mut SignalStreamState, outcome: &'static str) -> Option<RuntimeEnvelope> {
+fn finish_stream(
+    state: &mut SignalStreamState,
+    outcome: &'static str,
+) -> Result<Option<RuntimeEnvelope>> {
     state.terminal_outcome = Some(outcome);
-    if let Some(envelope) = finalize_pending_signals(state) {
-        return Some(envelope);
+    state.pending.extend(state.parser.finish()?);
+    if state.pending.is_empty() {
+        emit_stream_summary(state, outcome);
     }
-
-    emit_stream_summary(state, outcome);
-    None
+    Ok(state.pending.pop_front())
 }
 
 fn observe_envelope(state: &mut SignalStreamState, envelope: &RuntimeEnvelope) {
@@ -280,26 +285,26 @@ async fn read_unobserved_item(state: &mut SignalStreamState) -> Result<Option<Ru
             return Ok(Some(envelope));
         }
 
+        if let Some(error) = state.parser.take_error() {
+            state.terminal_outcome = Some("protocol_error");
+            emit_stream_summary(state, "protocol_error");
+            return Err(error);
+        }
         if let Some(outcome) = state.terminal_outcome {
             emit_stream_summary(state, outcome);
             return Ok(None);
         }
 
+        if state.parser.protocol_stream_terminated() {
+            return finish_stream(state, "protocol_done");
+        }
         let Some(item) = state.upstream.next().await else {
-            return Ok(finish_stream(state, "stream_closed"));
+            return finish_stream(state, "stream_closed");
         };
 
         match item {
             Ok(chunk) => {
-                if chunk.is_empty() {
-                    continue;
-                }
-                let parsed = state.parser.process(&chunk)?;
-                state.pending.extend(parsed);
-                if state.parser.protocol_stream_terminated() {
-                    state.pending.extend(state.parser.finish());
-                    state.terminal_outcome = Some("protocol_done");
-                }
+                state.parser.process_into(&chunk, &mut state.pending);
             }
             Err(error) => {
                 tracing::warn!(
@@ -309,6 +314,7 @@ async fn read_unobserved_item(state: &mut SignalStreamState) -> Result<Option<Ru
                     error = %error,
                     "streaming transport error"
                 );
+                state.terminal_outcome = Some("transport_error");
                 emit_stream_summary(state, "transport_error");
                 return Err(error);
             }

@@ -56,6 +56,7 @@ fn tool_approval_lifecycle_transitions_from_pending_to_approved() {
     let (response_tx, _rx) = tokio::sync::oneshot::channel::<bool>();
     mode.on_model_update(
         UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            call_id: None,
             tool_name: "read_file".to_string(),
             input_preview: "{\"path\":\"src/main.rs\"}".to_string(),
             response_tx,

@@ -1,0 +1,96 @@
+use super::*;
+use ArgumentSource::{Json, TaggedText};
+use serde_json::json;
+
+fn checked(name: &str, input: Value, source: ArgumentSource) -> Result<Value, String> {
+    CheckedCall::new("runtime-id", name, input, source, ToolPolicy::Full, &[])
+        .map(|call| call.input)
+}
+
+#[test]
+fn tag_text_only_takes_types_from_the_schema() {
+    let raw = json!({"path":"002","limit":"2"});
+    assert!(checked("read_file", raw.clone(), Json).is_err());
+    assert_eq!(
+        checked("read_file", raw, TaggedText).unwrap(),
+        json!({"path":"002","limit":2})
+    );
+    let command = json!({"command":"cargo","args":"[\"test\",\"--locked\"]"});
+    assert!(checked("run_command", command.clone(), Json).is_err());
+    assert_eq!(
+        checked("run_command", command, TaggedText).unwrap(),
+        json!({"command":"cargo","args":["test","--locked"]})
+    );
+}
+
+#[test]
+fn reject_invalid_aliases_types_and_disabled_tools() {
+    for (name, input) in [
+        ("read_file", json!({"path":"a","file_path":"a"})),
+        ("read_file", json!({"file":"a","filename":"a"})),
+        ("read_file", json!({"path":"a","offset":0})),
+        ("read_file", json!({"path":"a","offset":null})),
+        ("read_file", json!({"path":"a","limit":-1})),
+        ("read_file", json!({"path":"a","wrong":1})),
+        ("read_file", json!({})),
+        ("list_files", Value::Null),
+        ("run_command", json!({"command":"cargo","args":["test",1]})),
+        ("edit_file", json!({"path":"a","old_str":"a","new_str":"a"})),
+        ("unknown", json!({})),
+        ("mcp.unknown.tool", json!({})),
+    ] {
+        assert!(
+            checked(name, input.clone(), Json).is_err(),
+            "{name}: {input}"
+        );
+    }
+    assert_eq!(
+        checked("read_file", json!({"file_path":"x","limit":2.0}), Json).unwrap(),
+        json!({"path":"x","limit":2})
+    );
+    assert!(checked("list_files", json!({}), Json).is_ok());
+    assert!(
+        CheckedCall::new(
+            "id",
+            "write_file",
+            json!({"path":"a","content":"b"}),
+            Json,
+            ToolPolicy::Plan,
+            &[]
+        )
+        .is_err()
+    );
+    assert!(
+        CheckedCall::new(
+            "id",
+            "read_file",
+            json!({"path":"a"}),
+            Json,
+            ToolPolicy::Chat,
+            &[]
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn extension_preserves_string_alternatives_and_rejects_nested_duplicates() {
+    let schema = json!({"name":"mcp.local.test","input_schema":{"type":"object","properties":{
+        "text":{"type":["string","integer"]},"object":{"type":"object"}
+    },"additionalProperties":false}});
+    let call = |object| {
+        CheckedCall::new(
+            "id",
+            "mcp.local.test",
+            json!({"text":"002","object":object}),
+            TaggedText,
+            ToolPolicy::Full,
+            std::slice::from_ref(&schema),
+        )
+    };
+    assert_eq!(
+        call(r#"{"a":1}"#).unwrap().input,
+        json!({"text":"002","object":{"a":1}})
+    );
+    assert!(call(r#"{"a":1,"\u0061":2}"#).is_err());
+}

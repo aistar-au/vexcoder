@@ -24,7 +24,7 @@ impl Fixture {
         let mut task =
             LocalApiTaskShared::new(task_id.into(), tx, Arc::new(AtomicBool::new(false)), 1024);
         task.turn_in_progress = true;
-        task.normalizer.start_pulse(1, None);
+        task.normalizer.start_pulse(1, None).unwrap();
         let shared = Arc::new(Mutex::new(task));
         state.tasks.lock().await.insert(
             task_id.into(),
@@ -52,6 +52,7 @@ impl Fixture {
         LocalApiMode::request_approval(
             &mut self.shared.lock().unwrap(),
             ToolApprovalRequest {
+                call_id: None,
                 tool_name: "run_command".into(),
                 input_preview: "{}".into(),
                 response_tx,
