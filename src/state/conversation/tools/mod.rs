@@ -193,13 +193,13 @@ impl ConversationManager {
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
-            // The worker and the call both hold the turn. So a cancel, and a call that changes
-            // something, wait for a worker that nobody listens to any more, and a cancel also
-            // waits until the result of a worker that ended has arrived here.
+            // The caller holds the turn through delivery. On timeout the worker still holds
+            // it until its buffers and permit are released, including on early return.
             let turn = self.alone_or_with_readers(name, tool_timeout).await?;
             let running = Arc::clone(&turn);
             let mut task = tokio::task::spawn_blocking(move || {
-                let _running = running;
+                // Locals drop in reverse order. Release admission before waking a writer.
+                let (_running, admitted) = (running, admitted);
                 #[cfg(test)]
                 if task_mock_responses.is_some() && task_name == "read_file" {
                     let text = call_tool_blocking_with_operator(
