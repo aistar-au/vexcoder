@@ -378,6 +378,13 @@ impl ConversationManager {
                 .as_ref()
                 .err()
                 .map_or_else(|| "Unknown tool error".to_string(), ToString::to_string);
+            if self.client.targeted_reads() && matches!(name, "edit_file" | "apply_patch") {
+                // The paired call already carries the proposal. Keep the failure visible after a cut.
+                return format!(
+                    "Tool {name} failed. {}\nCheck the affected lines with read_file before retrying.",
+                    preview_tool_output(&error)
+                );
+            }
             return format_tool_error_for_model_context(name, input, &error);
         };
 

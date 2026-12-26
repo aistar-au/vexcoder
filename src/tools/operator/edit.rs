@@ -68,7 +68,7 @@ impl ToolOperator {
                     line.told("old_str")
                 ),
                 None => bail!(
-                    "String '{old_str}' not found in file. Find the place with search_files and read it before the edit."
+                    "old_str was not found in {path}. Find the place with search_files and read it before the edit."
                 ),
             },
             [at] => at,
@@ -80,7 +80,7 @@ impl ToolOperator {
             ) {
                 Some(at) => at,
                 None => bail!(
-                    "String '{old_str}' appears {} times; must be unique. It is at {}. Add the lines around the one you mean.",
+                    "old_str appears {} times in {path} and must be unique. It is at {}. Add the lines around the one you mean.",
                     places.len(),
                     named(places.iter().map(|at| line_of(&content, *at)))
                 ),

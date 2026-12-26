@@ -196,3 +196,67 @@ fn restoring_original_bytes_after_an_edit_does_not_restore_proof() {
     fs::write(path, old).unwrap();
     reader.refuses("let value = 1;");
 }
+
+/// Both protocols must retain the reason for refusing an edit, even after admission shortens it.
+#[tokio::test]
+async fn edit_mismatch_survives_the_next_request() {
+    use super::super::results::RoundResults;
+    use super::known_reads::sent;
+    use super::{ApiMessage, Content, ContentBlock, json};
+
+    let path = "src/tools/operator/patch.rs";
+    let twice = "same\r\n".repeat(9);
+    let source = format!(
+        "first\r\n{}\r\nlast\r\n{twice}gap\r\n{twice}",
+        "é".repeat(300)
+    );
+    let missing = "not here\n".repeat(11);
+    let patch = "@@ -1,2 +1,2 @@\n first\n-last\n+changed";
+    for (name, old, cue) in [
+        ("edit_file", missing.as_str(), "not found"),
+        ("edit_file", twice.as_str(), "lines 4, 14"),
+        ("edit_file", "first\r\nlast", "Line 2"),
+        ("apply_patch", patch, "Line 2"),
+    ] {
+        let mut reader = Reader::new(path, &source);
+        reader.ask(1);
+        let files = &reader.manager.tool_operator;
+        let (input, error) = if name == "apply_patch" {
+            (
+                json!({"path": path, "patch": old}),
+                files.propose_unified_patch(path, old).err().unwrap(),
+            )
+        } else {
+            let new = "changed();\n".repeat(40);
+            (
+                json!({"path": path, "old_str": old, "new_str": new}),
+                files.edit_file(path, old, &new).unwrap_err(),
+            )
+        };
+        assert_eq!(reader.text(), source);
+        assert!(reads(&reader).is_empty());
+        let mut round = RoundResults::new(true, 2_500);
+        let manager = &mut reader.manager;
+        manager.add_result("call".into(), name, &input, &Err(error), None, &mut round);
+        manager.api_messages.push(ApiMessage {
+            role: "assistant".into(),
+            content: Content::Blocks(vec![ContentBlock::ToolUse {
+                id: "call".into(),
+                name: name.into(),
+                input,
+                metadata: None,
+            }]),
+            cache_hint: None,
+        });
+        manager.api_messages.push(round.message());
+        manager.round = round;
+        for cap in [1_200, 600, 300] {
+            reader.manager.shorten_new_results(0, cap);
+            let text = sent(&reader, "call").await;
+            assert!(text.chars().count() <= cap);
+            for part in [path, cue, "read_file"] {
+                assert!(text.contains(part), "{name} at {cap} lost {part}: {text}");
+            }
+        }
+    }
+}

@@ -29,7 +29,7 @@ fn cut(manager: &mut ConversationManager) {
 }
 
 // Each native turn in this fixture has one tool. Inspect both wire shapes by call ID.
-async fn sent(reader: &Reader, id: &str) -> String {
+pub(super) async fn sent(reader: &Reader, id: &str) -> String {
     let [messages, chat] = ApiClient::sent_messages(&reader.manager.api_messages).await;
     let blocks: Vec<_> = messages
         .iter()
