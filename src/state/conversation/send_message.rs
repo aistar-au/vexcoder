@@ -1,9 +1,11 @@
 use super::super::stream_block::{StreamBlock, ToolStatus};
+use super::calls::{CorrectionBudget, RoundCalls};
 use super::core::{CompletedToolCall, emit_server_metadata_update};
 use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
     tools::*,
 };
+use crate::runtime::json_handoff::CallRecovery;
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
@@ -44,7 +46,9 @@ impl ConversationManager {
         let mut turn_user_anchor_index = self.api_messages.len().saturating_sub(1);
 
         let core_policy = default_runtime_policy();
-        let use_structured_tool_protocol = self.client.supports_structured_tool_protocol();
+        let mut correction_budget = CorrectionBudget::default();
+        let mut broken_written = false;
+        let mut cut_call = false;
         let requires_tool_evidence =
             core_policy.request_requires_tool_evidence(&original_user_input);
         let limits = resolve_history_limits(self.client.is_local_endpoint());
@@ -61,7 +65,6 @@ impl ConversationManager {
         let mut repeated_mutating_rounds = 0usize;
         let mut repeated_round_nudge_used = false;
         let mut final_answer_attempted = false;
-        let mut last_read_file_anchor: Option<(String, Option<u64>)> = None;
         let mut last_assistant_text_for_history = String::new();
         let mut turn_tokens = PulseTokens::default();
         let mut overflow_retry_count = 0usize;
@@ -85,7 +88,6 @@ impl ConversationManager {
         }
 
         loop {
-            self.advance_round_start();
             turn_user_anchor_index = self
                 .prune_message_history_preserving(limits.max_api_messages, turn_user_anchor_index);
             rounds += 1;
@@ -168,17 +170,16 @@ impl ConversationManager {
             };
             let mut assistant_text = String::new();
             let mut tool_use_blocks = Vec::new();
-            let mut tool_use_positions: HashMap<String, usize> = HashMap::new();
+            let mut calls = RoundCalls::default();
             let mut pending_tool_block_indices = VecDeque::new();
-            let mut tool_block_indices: HashMap<String, usize> = HashMap::new();
+            let mut visible_blocks = HashSet::new();
             let mut block_tool_call_ids: HashMap<usize, String> = HashMap::new();
             let mut completed_tool_call_ids = HashSet::new();
             let mut stream_usage = None;
-            let mut incomplete_response = false;
-            let mut saw_native_tool_call_block = false;
+            let mut recovery = None;
             while let Some(signal_outcome) = stream.next().await {
-                let signal = match signal_outcome {
-                    Ok(envelope) => envelope.signal,
+                let mut envelope = match signal_outcome {
+                    Ok(envelope) => envelope,
                     Err(error) => {
                         self.finish_turn_doc(
                             PulseOutcome::Failed {
@@ -190,6 +191,16 @@ impl ConversationManager {
                     }
                 };
 
+                if let Err(error) = calls.bind(&mut envelope.signal, envelope.call_origin, self) {
+                    self.finish_turn_doc(
+                        PulseOutcome::Failed {
+                            message: error.to_string(),
+                        },
+                        turn_tokens,
+                    );
+                    return Err(error);
+                }
+                let signal = envelope.signal;
                 match signal.clone() {
                     RuntimeSignal::PulseStart { .. } => {}
                     RuntimeSignal::TranscriptLine { line } => {
@@ -200,13 +211,14 @@ impl ConversationManager {
                         );
                     }
                     RuntimeSignal::TranscriptBlockStart { index, block } => match &block {
-                        StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. } => {
-                            self.upsert_turn_block(index, block, stream_delta_tx);
+                        StreamBlock::Thinking { .. } => {}
+                        StreamBlock::FinalText { content } => {
+                            visible_blocks.insert(index);
+                            assistant_text.push_str(content);
+                            self.apply_doc_delta(signal);
+                            self.emit_stream_block_start_update(index, block, stream_delta_tx);
                         }
-                        StreamBlock::ToolCall { id, .. } => {
-                            if !id.starts_with("toolu_tagged_") {
-                                saw_native_tool_call_block = true;
-                            }
+                        StreamBlock::ToolCall { .. } => {
                             pending_tool_block_indices.push_back(index);
                         }
                         StreamBlock::ToolResult { .. } => {
@@ -214,25 +226,25 @@ impl ConversationManager {
                         }
                     },
                     RuntimeSignal::TranscriptBlockDelta { index, delta } => {
-                        if block_tool_call_ids.contains_key(&index) {
-                            continue;
-                        }
-                        let appended = self.append_text_delta(index, &delta, stream_delta_tx);
-                        assistant_text.push_str(&appended);
-                    }
-                    RuntimeSignal::TranscriptBlockComplete { index } => {
-                        if block_tool_call_ids.contains_key(&index) {
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::BlockComplete { index },
-                            );
-                        } else {
+                        if visible_blocks.contains(&index) {
+                            assistant_text.push_str(&delta);
                             self.apply_doc_delta(signal);
                             emit_stream_update(
                                 stream_delta_tx,
-                                ConversationStreamUpdate::BlockComplete { index },
+                                ConversationStreamUpdate::BlockDelta { index, delta },
                             );
                         }
+                    }
+                    RuntimeSignal::TranscriptBlockComplete { index } => {
+                        if visible_blocks.remove(&index) {
+                            self.apply_doc_delta(signal);
+                        } else if !block_tool_call_ids.contains_key(&index) {
+                            continue;
+                        }
+                        emit_stream_update(
+                            stream_delta_tx,
+                            ConversationStreamUpdate::BlockComplete { index },
+                        );
                     }
                     RuntimeSignal::TranscriptBlockPhaseUpdated { .. }
                     | RuntimeSignal::ToolCallStatusUpdated { .. }
@@ -254,7 +266,6 @@ impl ConversationManager {
                         }
 
                         if let Some(index) = pending_tool_block_indices.pop_front() {
-                            tool_block_indices.insert(tool_call_id.clone(), index);
                             block_tool_call_ids.insert(index, tool_call_id.clone());
                             self.emit_stream_block_start_update(
                                 index,
@@ -268,68 +279,16 @@ impl ConversationManager {
                             );
                         }
 
-                        let position = *tool_use_positions
-                            .entry(tool_call_id.clone())
-                            .or_insert_with(|| {
-                                tool_use_blocks.push(ContentBlock::ToolUse {
-                                    id: tool_call_id.clone(),
-                                    name: tool_name.clone(),
-                                    input: arguments.clone(),
-                                    metadata: None,
-                                });
-                                tool_use_blocks.len().saturating_sub(1)
-                            });
-                        tool_use_blocks[position] = ContentBlock::ToolUse {
+                        tool_use_blocks.push(ContentBlock::ToolUse {
                             id: tool_call_id,
                             name: tool_name,
                             input: arguments,
                             metadata: None,
-                        };
+                        });
                         self.apply_doc_delta(signal);
                     }
-                    RuntimeSignal::ToolCallArgumentsDelta {
-                        tool_call_id,
-                        tool_name,
-                        delta,
-                        arguments,
-                        ..
-                    } => {
-                        let tool_name_for_ui = tool_name.clone();
-
-                        if let Some(position) = tool_use_positions.get(&tool_call_id).copied()
-                            && let Some(ContentBlock::ToolUse { name, .. }) =
-                                tool_use_blocks.get_mut(position)
-                            && let Some(tool_name) = tool_name
-                        {
-                            *name = tool_name;
-                        }
-
-                        if let Some(arguments) = arguments.as_ref()
-                            && let Some(position) = tool_use_positions.get(&tool_call_id).copied()
-                            && let Some(ContentBlock::ToolUse { input, .. }) =
-                                tool_use_blocks.get_mut(position)
-                        {
-                            *input = arguments.clone();
-                        }
-
-                        if let Some(index) = tool_block_indices.get(&tool_call_id).copied() {
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::BlockDelta { index, delta },
-                            );
-                        }
-                        if let Some(arguments) = arguments {
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::ToolCallArgumentsUpdated {
-                                    tool_call_id,
-                                    tool_name: tool_name_for_ui,
-                                    arguments,
-                                },
-                            );
-                        }
-                        self.apply_doc_delta(signal);
-                    }
+                    // Only the completed, bound call can authorize an effect.
+                    RuntimeSignal::ToolCallArgumentsDelta { .. } => {}
                     RuntimeSignal::ToolCallCompleted {
                         evidence,
                         tool_call_id,
@@ -367,13 +326,6 @@ impl ConversationManager {
                         );
                     }
                     RuntimeSignal::ServerMetadata { metadata } => {
-                        incomplete_response |= metadata.refusal.is_some()
-                            || metadata.finish_reason.as_deref().is_some_and(|reason| {
-                                !matches!(reason, "tool_calls" | "function_call" | "stop")
-                            })
-                            || metadata.stop_reason.as_deref().is_some_and(|reason| {
-                                !matches!(reason, "tool_use" | "end_turn" | "stop_sequence")
-                            });
                         emit_server_metadata_update(Some(metadata.as_ref()), stream_delta_tx);
                         self.apply_doc_delta(signal);
                     }
@@ -384,13 +336,44 @@ impl ConversationManager {
                         stream_usage = usage.or(stream_usage);
                     }
                     RuntimeSignal::Error { code, message, .. } => {
-                        incomplete_response = true;
-                        emit_stream_update(
-                            stream_delta_tx,
-                            ConversationStreamUpdate::StreamError(format!(
-                                "stream error ({code}): {message}"
-                            )),
+                        let correction = match envelope.recovery {
+                            Some(CallRecovery::BrokenWritten) if !broken_written => {
+                                broken_written = true;
+                                Some(
+                                    "That tool call was incomplete or not valid, so it did not run. Send it again.",
+                                )
+                            }
+                            Some(CallRecovery::Cut) if !cut_call => {
+                                cut_call = true;
+                                Some(
+                                    "The output limit cut the tool call before it ran. Send a complete, smaller call.",
+                                )
+                            }
+                            _ => None,
+                        };
+                        if let Some(prompt) = correction
+                            && tool_use_blocks.is_empty()
+                            && !final_answer_attempted
+                        {
+                            recovery = Some(prompt);
+                            break;
+                        }
+                        let failure = match envelope.recovery {
+                            Some(CallRecovery::BrokenWritten) => super::StreamFailure {
+                               code, message:"The written tool call was invalid again. Check the server's chat template for this model.".into(),
+                            },
+                            Some(CallRecovery::Cut) => super::StreamFailure {
+                               code:"incomplete_tool_call".into(), message:"The output limit interrupted another call. No call ran.".into(),
+                            },
+                            _ => super::StreamFailure {code,message},
+                        };
+                        self.finish_turn_doc(
+                            PulseOutcome::Failed {
+                                message: failure.to_string(),
+                            },
+                            turn_tokens,
                         );
+                        return Err(failure.into());
                     }
                 }
             }
@@ -404,19 +387,50 @@ impl ConversationManager {
                 }
             });
 
-            if incomplete_response && !tool_use_blocks.is_empty() {
-                let message = "Incomplete provider response cannot authorize a tool call";
+            if let Some(prompt) = recovery {
+                self.api_messages.push(ApiMessage {
+                    role: "assistant".into(),
+                    content: Content::Text(assistant_text),
+                    cache_hint: None,
+                });
+                self.api_messages.push(ApiMessage {
+                    role: "user".into(),
+                    content: Content::Text(prompt.into()),
+                    cache_hint: None,
+                });
+                continue;
+            }
+            if let Some(message) = calls.correction_failed(&tool_use_blocks, &mut correction_budget)
+            {
+                for block in &tool_use_blocks {
+                    if let ContentBlock::ToolUse { id, .. } = block {
+                        self.set_tool_call_status(id, ToolStatus::Cancelled, stream_delta_tx);
+                        self.push_tool_result_block(
+                            StreamBlock::ToolResult {
+                                evidence: None,
+                                tool_call_id: id.clone(),
+                                output: calls
+                                    .checked(id)
+                                    .err()
+                                    .unwrap_or("The correction failed before dispatch")
+                                    .to_owned(),
+                                is_error: true,
+                            },
+                            stream_delta_tx,
+                        );
+                    }
+                }
                 self.finish_turn_doc(
                     PulseOutcome::Failed {
-                        message: message.into(),
+                        message: message.clone(),
                     },
                     turn_tokens,
                 );
                 anyhow::bail!(message);
             }
-            let assistant_text_for_history = assistant_text.clone();
-            let use_structured_round = use_structured_tool_protocol
-                && (!self.client.is_local_endpoint() || saw_native_tool_call_block);
+            let assistant_text_for_history = assistant_text;
+            let use_structured_round =
+                self.client.supports_structured_tool_protocol() && calls.written().is_empty();
 
             let mut inject_repeated_round_nudge = false;
             if !tool_use_blocks.is_empty() {
@@ -496,23 +510,6 @@ impl ConversationManager {
                 repeated_mutating_rounds = 0;
             }
 
-            let assistant_history_source = if !tool_use_blocks.is_empty() && !use_structured_round {
-                let rendered_tool_calls = render_tool_calls_for_history(&tool_use_blocks);
-                if assistant_text_for_history.is_empty() {
-                    rendered_tool_calls
-                } else {
-                    format!("{assistant_text_for_history}\n{rendered_tool_calls}")
-                }
-            } else if assistant_text_for_history.is_empty() && !tool_use_blocks.is_empty() {
-                render_tool_calls_for_text_protocol(&tool_use_blocks)
-            } else {
-                assistant_text_for_history.clone()
-            };
-            let assistant_history_text = truncate_for_history(
-                &assistant_history_source,
-                limits.max_assistant_history_chars,
-            );
-
             if use_structured_round {
                 let mut assistant_content_blocks = Vec::new();
                 if !assistant_text_for_history.is_empty() {
@@ -525,6 +522,7 @@ impl ConversationManager {
                     });
                 }
                 assistant_content_blocks.extend(tool_use_blocks.clone());
+                calls.model_ids(&mut assistant_content_blocks)?;
 
                 self.api_messages.push(ApiMessage {
                     role: "assistant".to_string(),
@@ -534,13 +532,39 @@ impl ConversationManager {
             } else {
                 self.api_messages.push(ApiMessage {
                     role: "assistant".to_string(),
-                    content: Content::Text(assistant_history_text),
+                    content: Content::Text(if calls.written().is_empty() {
+                        truncate_for_history(
+                            &assistant_text_for_history,
+                            limits.max_assistant_history_chars,
+                        )
+                    } else {
+                        calls.written().to_owned()
+                    }),
                     cache_hint: None,
                 });
             }
             last_assistant_text_for_history = assistant_text_for_history.clone();
 
             if inject_repeated_round_nudge {
+                if use_structured_round {
+                    let mut skipped = tool_use_blocks
+                        .iter()
+                        .filter_map(|block| match block {
+                            ContentBlock::ToolUse { id, .. } => Some(ContentBlock::ToolResult {
+                                tool_use_id: id.clone(),
+                                content: "Not run. The same call was already answered.".into(),
+                                is_error: true,
+                            }),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    calls.model_ids(&mut skipped)?;
+                    self.api_messages.push(ApiMessage {
+                        role: "user".into(),
+                        content: Content::Blocks(skipped),
+                        cache_hint: None,
+                    });
+                }
                 self.api_messages.push(ApiMessage {
                     role: "user".to_string(),
                     content: Content::Text(
@@ -579,7 +603,6 @@ impl ConversationManager {
                     self.finish_turn_doc(PulseOutcome::Completed, self.last_turn_tokens);
                     return Ok(msg);
                 }
-                self.promote_thinking_blocks_to_final_text(stream_delta_tx);
                 self.last_turn_tokens = turn_tokens;
                 self.finish_turn_doc(PulseOutcome::Completed, turn_tokens);
                 return Ok(assistant_text_for_history);
@@ -587,10 +610,12 @@ impl ConversationManager {
 
             let mut tool_result_blocks = Vec::new();
             let mut text_protocol_tool_results = Vec::new();
-            if should_parallelize_tool_round(&tool_use_blocks, require_tool_approval) {
+            if should_parallelize_tool_round(&tool_use_blocks, require_tool_approval)
+                && let Some(checked) = calls.parallel(&tool_use_blocks)
+            {
                 let completed_calls = self
                     .execute_parallel_tool_round(
-                        &tool_use_blocks,
+                        &checked,
                         &original_user_input,
                         tool_timeout,
                         true,
@@ -612,14 +637,6 @@ impl ConversationManager {
                         ToolStatus::Complete
                     };
                     self.set_tool_call_status(&id, final_status, stream_delta_tx);
-
-                    if name == "read_file"
-                        && result.is_ok()
-                        && let Some(path) = input.get("path").and_then(|v| v.as_str())
-                    {
-                        let offset = input.get("offset").and_then(serde_json::Value::as_u64);
-                        last_read_file_anchor = Some((path.to_string(), offset));
-                    }
 
                     let output_for_stream = result
                         .as_ref()
@@ -661,65 +678,36 @@ impl ConversationManager {
                         id, name, input, ..
                     } = block
                     {
-                        if let Some(mut clarification) =
-                            missing_read_only_location_prompt(&name, &input)
-                        {
-                            if name == "read_file"
-                                && let Some((ref last_path, last_offset)) = last_read_file_anchor
-                            {
-                                let offset_hint = last_offset
-                                    .map_or_else(String::new, |off| format!(" at offset {off}"));
-                                clarification.push_str(&format!(
-                                    " You were most recently reading '{last_path}'{offset_hint} — specify that path to continue."
-                                ));
+                        let call = match calls.checked(&id) {
+                            Ok(call) => call,
+                            Err(reason) => {
+                                self.set_tool_call_status(
+                                    &id,
+                                    ToolStatus::Cancelled,
+                                    stream_delta_tx,
+                                );
+                                self.push_tool_result_block(
+                                    StreamBlock::ToolResult {
+                                        evidence: None,
+                                        tool_call_id: id.clone(),
+                                        output: reason.to_owned(),
+                                        is_error: true,
+                                    },
+                                    stream_delta_tx,
+                                );
+                                emit_tool_error(
+                                    stream_delta_tx,
+                                    &name,
+                                    reason,
+                                    id,
+                                    use_structured_round,
+                                    limits.max_tool_result_history_chars,
+                                    &mut tool_result_blocks,
+                                    &mut text_protocol_tool_results,
+                                );
+                                continue;
                             }
-                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
-                            self.push_tool_result_block(
-                                StreamBlock::ToolResult {
-                                    evidence: None,
-                                    tool_call_id: id.clone(),
-                                    output: clarification.clone(),
-                                    is_error: true,
-                                },
-                                stream_delta_tx,
-                            );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &clarification,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
-                            continue;
-                        }
-
-                        if let Some(clarification) = missing_mutating_location_prompt(&name, &input)
-                        {
-                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
-                            self.push_tool_result_block(
-                                StreamBlock::ToolResult {
-                                    evidence: None,
-                                    tool_call_id: id.clone(),
-                                    output: clarification.clone(),
-                                    is_error: true,
-                                },
-                                stream_delta_tx,
-                            );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &clarification,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
-                            continue;
-                        }
+                        };
 
                         if let Some(read_only_guard) =
                             mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
@@ -784,8 +772,7 @@ impl ConversationManager {
                             );
                         }
                         let approved = if tool_requires_approval {
-                            self.request_tool_approval(&name, &input, stream_delta_tx)
-                                .await
+                            self.request_tool_approval(call, stream_delta_tx).await
                         } else {
                             true
                         };
@@ -826,8 +813,7 @@ impl ConversationManager {
                         let result = self
                             .execute_with_evidence(
                                 &mut evidence,
-                                &name,
-                                &input,
+                                call,
                                 tool_timeout,
                                 stream_delta_tx,
                             )
@@ -837,14 +823,6 @@ impl ConversationManager {
                             && let Some(cp) = undo_snapshot
                         {
                             self.push_undo_checkpoint(cp);
-                        }
-
-                        if result.is_ok()
-                            && name == "read_file"
-                            && let Some(path) = input.get("path").and_then(|v| v.as_str())
-                        {
-                            let offset = input.get("offset").and_then(serde_json::Value::as_u64);
-                            last_read_file_anchor = Some((path.to_string(), offset));
                         }
 
                         let final_status = if result.is_err() {
@@ -892,6 +870,7 @@ impl ConversationManager {
             }
 
             if use_structured_round {
+                calls.model_ids(&mut tool_result_blocks)?;
                 self.api_messages.push(ApiMessage {
                     role: "user".to_string(),
                     content: Content::Blocks(tool_result_blocks),

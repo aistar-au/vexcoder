@@ -1,15 +1,43 @@
+use super::strict_json;
+use serde_json::{Map, Value};
+
+pub(crate) const MAX_ARGUMENT_BYTES: usize = 1 << 20;
+// Allow escaped JSON and markup independently of the compact argument budget.
+const MAX_WRITTEN_BYTES: usize = 8 * MAX_ARGUMENT_BYTES;
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum ArgumentSource {
+    Json,
+    TaggedText,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum NormalisedChunk {
     Text(String),
+    Reasoning,
+    BrokenCall,
+    TooLarge,
     TaggedToolCall {
         name: String,
-        input: serde_json::Value,
+        input: Value,
+        source: ArgumentSource,
+        text: String,
     },
 }
 
+const TOOL_CALL: &str = "<tool_call>";
+const TOOL_CALL_END: &str = "</tool_call>";
+const FUNCTION: &str = "<function=";
+const FUNCTION_END: &str = "</function>";
+const PARAMETER: &str = "<parameter=";
+const PARAMETER_END: &str = "</parameter>";
+
+/// A template may omit the opening reasoning tag. Until the block closes even
+/// apparently visible text and complete calls can belong to a private prefix.
 #[derive(Default)]
 pub struct StreamTextNormaliser {
     pending: String,
+    overflow: bool,
 }
 
 impl StreamTextNormaliser {
@@ -18,413 +46,274 @@ impl StreamTextNormaliser {
     }
 
     pub fn normalise(&mut self, text: &str) -> Vec<NormalisedChunk> {
-        if text.is_empty() {
-            return Vec::new();
-        }
-
-        self.pending.push_str(text);
-        let mut chunks = Vec::new();
-
-        loop {
-            let function_start = self.pending.find("<function=");
-            let hermes_start = find_hermes_json_tool_call(&self.pending);
-
-            let take_hermes = match (function_start, hermes_start) {
-                (_, None) => false,
-                (None, Some(_)) => true,
-                (Some(fs), Some(hs)) => hs < fs,
-            };
-
-            if take_hermes {
-                let hs = hermes_start.unwrap();
-                let prefix = self.pending[..hs].to_string();
-                push_text_chunk(&mut chunks, strip_tool_call_wrappers(&prefix));
-
-                let remaining = self.pending[hs..].to_string();
-                let content_start = "<tool_call>".len();
-                let Some(close_rel) = remaining.find("</tool_call>") else {
-                    self.pending = remaining;
-                    break;
-                };
-
-                let content = remaining[content_start..close_rel].trim();
-                if let Some((name, input)) = parse_hermes_json_tool_call(content) {
-                    chunks.push(NormalisedChunk::TaggedToolCall { name, input });
-                }
-
-                let close_end = close_rel + "</tool_call>".len();
-                self.pending = remaining[close_end..].to_string();
-                continue;
-            }
-
-            let Some(function_start) = function_start else {
-                let (text_prefix, pending_suffix) = split_incomplete_tool_tag_suffix(&self.pending);
-                push_text_chunk(&mut chunks, strip_tool_call_wrappers(text_prefix));
-                self.pending = pending_suffix.to_string();
-                break;
-            };
-
-            let prefix = self.pending[..function_start].to_string();
-            push_text_chunk(&mut chunks, strip_tool_call_wrappers(&prefix));
-
-            let remaining = self.pending[function_start..].to_string();
-            let Some(function_close_rel) = remaining.find("</function>") else {
-                self.pending = remaining;
-                break;
-            };
-
-            let function_end = function_close_rel + "</function>".len();
-            let raw_function = &remaining[..function_end];
-            if let Some((name, input)) = parse_single_tagged_tool_call(raw_function) {
-                chunks.push(NormalisedChunk::TaggedToolCall { name, input });
+        if !self.overflow {
+            if text.len() > MAX_WRITTEN_BYTES - self.pending.len() {
+                self.overflow = true;
+                self.pending.clear();
             } else {
-                push_text_chunk(&mut chunks, strip_tool_call_wrappers(raw_function));
+                self.pending.push_str(text);
             }
-
-            let mut next_cursor = function_end;
-            while remaining[next_cursor..].starts_with("</tool_call>") {
-                next_cursor += "</tool_call>".len();
-            }
-            self.pending = remaining[next_cursor..].to_string();
         }
-
-        chunks
+        Vec::new()
     }
 
     pub fn finish(&mut self) -> Vec<NormalisedChunk> {
-        let text = strip_tool_call_wrappers(strip_incomplete_tool_tag_suffix(&self.pending));
-        self.pending.clear();
-        if text.is_empty() {
-            Vec::new()
-        } else {
-            vec![NormalisedChunk::Text(text)]
+        if std::mem::take(&mut self.overflow) {
+            return vec![NormalisedChunk::TooLarge];
         }
+        read_block(&std::mem::take(&mut self.pending))
     }
 }
 
-fn push_text_chunk(chunks: &mut Vec<NormalisedChunk>, text: String) {
-    if !text.is_empty() {
-        chunks.push(NormalisedChunk::Text(text));
-    }
-}
-
-fn strip_tool_call_wrappers(text: &str) -> String {
-    text.replace("<tool_call>", "").replace("</tool_call>", "")
-}
-
-fn find_hermes_json_tool_call(text: &str) -> Option<usize> {
-    let tag = "<tool_call>";
-    let mut search_from = 0;
-    loop {
-        let rel = text[search_from..].find(tag)?;
-        let abs = search_from + rel;
-        let after_tag = &text[abs + tag.len()..];
-        if after_tag.trim_start().starts_with('{') {
-            return Some(abs);
+fn read_block(block: &str) -> Vec<NormalisedChunk> {
+    let mut code = CodeMarks::default();
+    let mut chunks = Vec::new();
+    let mut rest = block;
+    let mut text_start = rest;
+    let mut private = block.trim_start().starts_with("<think>");
+    let mut classified = false;
+    while let Some(ch) = rest.chars().next() {
+        if ch == '<' && !code.is_open() {
+            if !classified && let Some(after) = rest.strip_prefix("</think>") {
+                chunks.clear();
+                chunks.push(NormalisedChunk::Reasoning);
+                classified = true;
+                private = false;
+                rest = after;
+                text_start = after;
+                continue;
+            }
+            if !private && is_mark(rest) {
+                let text = &text_start[..text_start.len() - rest.len()];
+                if !text.is_empty() {
+                    chunks.push(NormalisedChunk::Text(text.into()));
+                }
+                match read_mark(rest) {
+                    Some((calls, after)) => {
+                        chunks.extend(calls);
+                        rest = after;
+                        text_start = rest;
+                        continue;
+                    }
+                    None => return vec![NormalisedChunk::BrokenCall],
+                }
+            }
         }
-        search_from = abs + 1;
+        code.step(ch);
+        rest = &rest[ch.len_utf8()..];
     }
+    if private {
+        return vec![NormalisedChunk::Reasoning];
+    }
+    if !text_start.is_empty() {
+        chunks.push(NormalisedChunk::Text(text_start.into()));
+    }
+    chunks
 }
 
-fn parse_hermes_json_tool_call(content: &str) -> Option<(String, serde_json::Value)> {
-    let obj = serde_json::from_str::<serde_json::Value>(content).ok()?;
-    let name = obj.get("name")?.as_str()?.trim().to_string();
-    if name.is_empty() {
-        return None;
-    }
-    let input = match obj.get("arguments") {
-        Some(serde_json::Value::String(s)) => serde_json::from_str(s)
-            .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new())),
-        Some(v) => v.clone(),
-        None => serde_json::Value::Object(serde_json::Map::new()),
-    };
-    Some((name, input))
-}
-
-fn split_incomplete_tool_tag_suffix(text: &str) -> (&str, &str) {
-    let Some(last_open) = text.rfind('<') else {
-        return (text, "");
-    };
-
-    let suffix = &text[last_open..];
-    if looks_like_partial_tool_tag(suffix) {
-        (&text[..last_open], suffix)
-    } else {
-        (text, "")
-    }
-}
-
-fn strip_incomplete_tool_tag_suffix(text: &str) -> &str {
-    let Some(last_open) = text.rfind('<') else {
-        return text;
-    };
-
-    let suffix = &text[last_open..];
-    if looks_like_partial_tool_tag(suffix) {
-        &text[..last_open]
-    } else {
-        text
-    }
-}
-
-fn looks_like_partial_tool_tag(suffix: &str) -> bool {
-    let suffix = suffix.to_ascii_lowercase();
+fn is_mark(text: &str) -> bool {
     [
-        "<function=",
-        "<function",
-        "</function>",
-        "</function",
-        "<parameter=",
-        "<parameter",
-        "</parameter>",
-        "</parameter",
-        "<tool_call>",
-        "<tool_call",
-        "</tool_call>",
-        "</tool_call",
+        TOOL_CALL,
+        TOOL_CALL_END,
+        FUNCTION,
+        FUNCTION_END,
+        PARAMETER,
+        PARAMETER_END,
     ]
     .iter()
-    .any(|candidate| candidate.starts_with(&suffix))
+    .any(|tag| text.starts_with(tag) || (text.len() >= 3 && tag.starts_with(text)))
 }
 
-fn parse_single_tagged_tool_call(raw: &str) -> Option<(String, serde_json::Value)> {
-    let name_start = "<function=".len();
-    let name_end_rel = raw[name_start..].find('>')?;
-    let name_end = name_start + name_end_rel;
-    let name = raw[name_start..name_end]
-        .trim()
-        .trim_matches('"')
-        .trim_matches('\'')
-        .to_string();
-    if name.is_empty() {
-        return None;
-    }
-
-    let body = &raw[name_end + 1..raw.len() - "</function>".len()];
-
-    let params = parse_tagged_parameters(body);
-    if !params.is_empty() {
-        return Some((name, serde_json::Value::Object(params)));
-    }
-
-    let trimmed_body = body.trim();
-    if trimmed_body.starts_with('{')
-        && let Ok(serde_json::Value::Object(map)) = serde_json::from_str(trimmed_body)
-    {
-        return Some((name, serde_json::Value::Object(map)));
-    }
-
-    Some((name, serde_json::Value::Object(params)))
-}
-
-fn parse_tagged_parameters(body: &str) -> serde_json::Map<String, serde_json::Value> {
-    let mut input = serde_json::Map::new();
-    let mut parameter_cursor = 0usize;
-
-    while let Some(parameter_rel) = body[parameter_cursor..].find("<parameter=") {
-        let parameter_start = parameter_cursor + parameter_rel;
-        let key_start = parameter_start + "<parameter=".len();
-        let Some(key_end_rel) = body[key_start..].find('>') else {
-            break;
+/// A wrapper is an atomic group. Keep its original bytes exactly once even if
+/// it contains more than one function.
+fn read_mark(text: &str) -> Option<(Vec<NormalisedChunk>, &str)> {
+    let wrapped = text.starts_with(TOOL_CALL);
+    let mut body = text.strip_prefix(TOOL_CALL).unwrap_or(text).trim_start();
+    let mut calls = Vec::new();
+    let mut start = text;
+    loop {
+        let (name, input, source, tail) = if wrapped && calls.is_empty() && body.starts_with('{') {
+            let (json, after) = json_before(body, TOOL_CALL_END)?;
+            let mut call = strict_json::parse(json).ok()?;
+            let fields = call.as_object_mut()?;
+            let name = fields.remove("name")?.as_str()?.to_owned();
+            if name.trim().is_empty() || fields.len() != 1 {
+                return None;
+            }
+            let input = fields
+                .remove("arguments")
+                .or_else(|| fields.remove("parameters"))?;
+            let input = match input {
+                Value::String(encoded) => strict_json::parse(&encoded).ok()?,
+                value => value,
+            };
+            (name, input, ArgumentSource::Json, after)
+        } else {
+            read_function(body)?
         };
-        let key_end = key_start + key_end_rel;
-        let key = body[key_start..key_end]
-            .trim()
-            .trim_matches('"')
-            .trim_matches('\'')
-            .to_string();
-
-        let value_start = key_end + 1;
-        let parameter_close = body[value_start..]
-            .find("</parameter>")
-            .map(|rel| value_start + rel);
-        let next_parameter = body[value_start..]
-            .find("<parameter=")
-            .map(|rel| value_start + rel);
-
-        let (value_end, next_cursor) = match (parameter_close, next_parameter) {
-            (Some(close), Some(next)) if next < close => (next, next),
-            (Some(close), _) => (close, close + "</parameter>".len()),
-            (None, Some(next)) => (next, next),
-            (None, None) => (body.len(), body.len()),
-        };
-
-        if !key.is_empty() {
-            input.insert(
-                key,
-                tagged_parameter_json_value(&body[value_start..value_end]),
-            );
+        if !input.is_object() {
+            return None;
         }
-
-        parameter_cursor = next_cursor.max(parameter_start + 1);
+        if serde_json::to_vec(&input).ok()?.len() > MAX_ARGUMENT_BYTES {
+            return Some((vec![NormalisedChunk::TooLarge], ""));
+        }
+        let more = wrapped && tail.trim_start().starts_with(FUNCTION);
+        let after = if wrapped && !more {
+            tail.trim_start().strip_prefix(TOOL_CALL_END)?
+        } else {
+            tail
+        };
+        calls.push(NormalisedChunk::TaggedToolCall {
+            name,
+            input,
+            source,
+            text: start[..start.len() - after.len()].to_owned(),
+        });
+        if !more {
+            return Some((calls, after));
+        }
+        start = after;
+        body = after.trim_start();
     }
-
-    input
 }
 
-fn tagged_parameter_json_value(raw: &str) -> serde_json::Value {
-    let value = normalize_tagged_parameter_value(raw);
-    let trimmed = value.trim();
-
-    if trimmed.is_empty() {
-        return serde_json::Value::String(value);
+/// Return the JSON and the tail starting at the delimiter. Only delimiters
+/// outside JSON strings can end a body. Strict JSON decoding happens once.
+fn json_before<'a>(body: &'a str, delimiter: &str) -> Option<(&'a str, &'a str)> {
+    let (mut quoted, mut escaped) = (false, false);
+    for (index, byte) in body.bytes().enumerate() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' if quoted => escaped = true,
+            b'"' => quoted = !quoted,
+            b'<' if !quoted && body[index..].starts_with(delimiter) => {
+                return Some(body.split_at(index));
+            }
+            _ => {}
+        }
     }
-
-    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(trimmed)
-        && !matches!(parsed, serde_json::Value::String(_))
-    {
-        return parsed;
-    }
-
-    if let Ok(parsed) = trimmed.parse::<u64>() {
-        return serde_json::Value::Number(parsed.into());
-    }
-
-    if let Ok(parsed) = trimmed.parse::<i64>() {
-        return serde_json::Value::Number(parsed.into());
-    }
-
-    if let Ok(parsed) = trimmed.parse::<f64>()
-        && let Some(number) = serde_json::Number::from_f64(parsed)
-    {
-        return serde_json::Value::Number(number);
-    }
-
-    serde_json::Value::String(value)
+    None
 }
 
-fn normalize_tagged_parameter_value(raw: &str) -> String {
-    let mut value = raw.replace("\r\n", "\n");
-    if value.starts_with('\n') {
-        value.remove(0);
+fn named_tag<'a>(body: &'a str, prefix: &str) -> Option<(&'a str, &'a str)> {
+    let (raw, tail) = body.strip_prefix(prefix)?.split_once('>')?;
+    let name = raw.trim();
+    let name = match name.chars().next()? {
+        quote @ ('"' | '\'') => name.strip_prefix(quote)?.strip_suffix(quote)?,
+        _ => name,
+    };
+    (!name.is_empty() && !name.contains(['<', '"', '\''])).then_some((name, tail))
+}
+
+fn read_function(body: &str) -> Option<(String, Value, ArgumentSource, &str)> {
+    let (name, tail) = named_tag(body, FUNCTION)?;
+    let mut body = tail.trim_start();
+    let (input, source) = if body.starts_with('{') {
+        let (json, tail) = json_before(body, FUNCTION_END)?;
+        body = tail;
+        (strict_json::parse(json).ok()?, ArgumentSource::Json)
+    } else {
+        let mut fields = Map::new();
+        while body.starts_with(PARAMETER) {
+            let (key, tail) = named_tag(body, PARAMETER)?;
+            let (value, tail) = tail.split_once(PARAMETER_END)?;
+            if fields.contains_key(key) {
+                return None;
+            }
+            fields.insert(key.to_owned(), without_template_breaks(value).into());
+            body = tail.trim_start();
+        }
+        (Value::Object(fields), ArgumentSource::TaggedText)
+    };
+    Some((
+        name.to_owned(),
+        input,
+        source,
+        body.strip_prefix(FUNCTION_END)?,
+    ))
+}
+/// Markdown code around the current place.
+#[derive(Clone, Default)]
+struct CodeMarks {
+    /// Character and length of the fence of an open block.
+    block: Option<(char, usize)>,
+    /// Length of the marks around open inline code. It ends with the line.
+    inline: usize,
+    /// Marks read so far: character, count, and whether they lead their line.
+    run: Option<(char, usize, bool)>,
+    /// Only spaces and list or quote signs so far.
+    line_has_text: bool,
+    /// The line holds a fence that closes the block if nothing follows.
+    closing: bool,
+    /// Inside the line that opened the block.
+    opening: bool,
+}
+
+impl CodeMarks {
+    fn is_open(&self) -> bool {
+        let mut now = self.clone();
+        now.end_run();
+        now.block.is_some() || now.inline > 0
     }
-    if value.ends_with('\n') {
-        value.pop();
+
+    fn step(&mut self, next: char) {
+        match &mut self.run {
+            Some((mark, count, _)) if *mark == next => {
+                *count += 1;
+                return;
+            }
+            Some(_) => self.end_run(),
+            None => {}
+        }
+        match next {
+            '\n' => {
+                if self.closing {
+                    self.block = None;
+                }
+                (self.closing, self.opening) = (false, false);
+                self.line_has_text = false;
+                self.inline = 0;
+            }
+            '`' | '~' => {
+                self.run = Some((next, 1, !self.line_has_text));
+                self.line_has_text = true;
+                self.closing = false;
+            }
+            '>' | '-' | '*' | '+' | '.' | ')' | '0'..='9' if !self.closing => {}
+            _ if next.is_whitespace() => {}
+            _ => (self.line_has_text, self.closing) = (true, false),
+        }
     }
+
+    fn end_run(&mut self) {
+        let Some((mark, count, leads)) = self.run.take() else {
+            return;
+        };
+        match self.block {
+            // Marks later in the opening line: it was inline code after all.
+            Some(_) if self.opening && mark == '`' => (self.block, self.opening) = (None, false),
+            Some((open, length)) => self.closing = leads && mark == open && count >= length,
+            None if leads && count >= 3 => {
+                (self.block, self.opening) = (Some((mark, count)), true);
+            }
+            None if mark == '`' && self.inline == 0 => self.inline = count,
+            None if mark == '`' && self.inline == count => self.inline = 0,
+            None => {}
+        }
+    }
+}
+
+/// The template puts one line break after the opening tag and one before the closing tag.
+fn without_template_breaks(value: &str) -> &str {
+    let value = value
+        .strip_prefix("\r\n")
+        .or_else(|| value.strip_prefix('\n'))
+        .unwrap_or(value);
     value
+        .strip_suffix("\r\n")
+        .or_else(|| value.strip_suffix('\n'))
+        .unwrap_or(value)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{NormalisedChunk, StreamTextNormaliser};
-    use serde_json::json;
-
-    #[test]
-    fn normalise_splits_text_and_tagged_tool_call() {
-        let mut normaliser = StreamTextNormaliser::new();
-        let chunks = normaliser.normalise(
-            "Let me inspect that.\n<function=read_file>\n<parameter=path>file.txt</parameter>\n<parameter=offset>3</parameter>\n</function>\nAfter the read.",
-        );
-
-        assert_eq!(
-            chunks,
-            vec![
-                NormalisedChunk::Text("Let me inspect that.\n".to_string()),
-                NormalisedChunk::TaggedToolCall {
-                    name: "read_file".to_string(),
-                    input: json!({"path": "file.txt", "offset": 3}),
-                },
-                NormalisedChunk::Text("\nAfter the read.".to_string()),
-            ]
-        );
-    }
-
-    #[test]
-    fn normalise_buffers_incomplete_function_until_closed() {
-        let mut normaliser = StreamTextNormaliser::new();
-        let first = normaliser.normalise("preface\n<function=read_file>\n<parameter=path>");
-        assert_eq!(first, vec![NormalisedChunk::Text("preface\n".to_string())]);
-
-        let second = normaliser.normalise("file.txt</parameter>\n</function>");
-        assert_eq!(
-            second,
-            vec![NormalisedChunk::TaggedToolCall {
-                name: "read_file".to_string(),
-                input: json!({"path": "file.txt"}),
-            }]
-        );
-    }
-
-    #[test]
-    fn normalise_qwen3_coder_tool_call_with_outer_wrapper() {
-        let mut normaliser = StreamTextNormaliser::new();
-        let chunks = normaliser.normalise(
-            "<tool_call>\n<function=read_file>\n<parameter=path>src/lib.rs</parameter>\n</function>\n</tool_call>",
-        );
-        assert_eq!(
-            chunks,
-            vec![
-                NormalisedChunk::Text("\n".to_string()),
-                NormalisedChunk::TaggedToolCall {
-                    name: "read_file".to_string(),
-                    input: json!({"path": "src/lib.rs"}),
-                },
-                NormalisedChunk::Text("\n".to_string()),
-            ]
-        );
-    }
-
-    #[test]
-    fn normalise_hermes_json_tool_call() {
-        let mut normaliser = StreamTextNormaliser::new();
-        let chunks = normaliser.normalise(
-            "Let me read it.\n<tool_call>\n{\"name\": \"read_file\", \"arguments\": {\"path\": \"Cargo.toml\"}}\n</tool_call>",
-        );
-        assert_eq!(
-            chunks,
-            vec![
-                NormalisedChunk::Text("Let me read it.\n".to_string()),
-                NormalisedChunk::TaggedToolCall {
-                    name: "read_file".to_string(),
-                    input: json!({"path": "Cargo.toml"}),
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn normalise_hermes_json_tool_call_string_arguments() {
-        let mut normaliser = StreamTextNormaliser::new();
-        let chunks = normaliser.normalise(
-            "<tool_call>{\"name\": \"search_files\", \"arguments\": \"{\\\"pattern\\\": \\\"*.rs\\\"}\"}</tool_call>",
-        );
-        assert_eq!(
-            chunks,
-            vec![NormalisedChunk::TaggedToolCall {
-                name: "search_files".to_string(),
-                input: json!({"pattern": "*.rs"}),
-            }]
-        );
-    }
-
-    #[test]
-    fn normalise_buffers_incomplete_hermes_tool_call() {
-        let mut normaliser = StreamTextNormaliser::new();
-        let first = normaliser
-            .normalise("<tool_call>\n{\"name\": \"read_file\", \"arguments\": {\"path\":");
-        assert_eq!(first, vec![]);
-
-        let second = normaliser.normalise(" \"README.md\"}}\n</tool_call>");
-        assert_eq!(
-            second,
-            vec![NormalisedChunk::TaggedToolCall {
-                name: "read_file".to_string(),
-                input: json!({"path": "README.md"}),
-            }]
-        );
-    }
-
-    #[test]
-    fn normalise_function_with_json_body_fallback() {
-        let mut normaliser = StreamTextNormaliser::new();
-        let chunks =
-            normaliser.normalise("<function=read_file>\n{\"path\": \"src/main.rs\"}\n</function>");
-        assert_eq!(
-            chunks,
-            vec![NormalisedChunk::TaggedToolCall {
-                name: "read_file".to_string(),
-                input: json!({"path": "src/main.rs"}),
-            }]
-        );
-    }
-}
+mod tests;

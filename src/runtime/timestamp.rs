@@ -86,7 +86,9 @@ mod tests {
         use crate::runtime::{
             json_handoff::RuntimeEnvelopeNormalizer, task_state::WorkingSetRecord,
         };
-        let envelope = RuntimeEnvelopeNormalizer::new("fixture").start_pulse(1, None);
+        let envelope = RuntimeEnvelopeNormalizer::new("fixture")
+            .start_pulse(1, None)
+            .unwrap();
         let stamp = envelope.emitted_at.parse::<UtcTimestamp>().unwrap();
         assert_eq!(stamp.wire_millis(), envelope.emitted_at);
         let mut record = WorkingSetRecord::new("fixture");

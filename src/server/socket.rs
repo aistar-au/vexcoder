@@ -31,7 +31,7 @@ pub async fn run_unix_surface(
 }
 
 #[cfg(unix)]
-fn bind_unix_listener(path: &Path) -> Result<tokio::net::UnixListener> {
+pub(super) fn bind_unix_listener(path: &Path) -> Result<tokio::net::UnixListener> {
     if path.exists() {
         let metadata = std::fs::symlink_metadata(path)
             .with_context(|| format!("failed to inspect unix socket '{}'", path.display()))?;

@@ -29,6 +29,13 @@ pub struct UndoCheckpoint {
 
 use super::super::stream_block::StreamBlock;
 
+#[derive(Debug, thiserror::Error)]
+#[error("stream error ({code}): {message}")]
+pub(crate) struct StreamFailure {
+    pub(crate) code: String,
+    pub(crate) message: String,
+}
+
 pub enum ConversationStreamUpdate {
     Delta(String),
     BlockStart {
@@ -70,6 +77,8 @@ pub enum ConversationStreamUpdate {
 }
 
 pub struct ToolApprovalRequest {
+    /// Private runtime call binding. Hook confirmations have no model call.
+    pub(crate) call_id: Option<String>,
     pub tool_name: String,
     pub input_preview: String,
     pub response_tx: oneshot::Sender<bool>,
@@ -84,6 +93,7 @@ pub enum PulseToolPolicy {
 
 pub struct ConversationManager {
     pub(super) client: Arc<ApiClient>,
+    pub(super) dispatch_counter: std::sync::atomic::AtomicU32,
     pub(super) tool_operator: ToolOperator,
     pub(super) mcp_registry: Option<Arc<McpRegistry>>,
     pub(super) sandbox: ConfiguredSandbox,
@@ -93,8 +103,6 @@ pub struct ConversationManager {
     pub(super) api_messages: Vec<ApiMessage>,
     pub(super) task_doc: Option<TaskDocument>,
     pub(super) condenser: TaskDocumentCondenser,
-    pub(super) current_round_entry_start: usize,
-    pub(super) current_round_stream_block_count: usize,
     pub(super) tool_call_started_at: HashMap<String, UtcTimestamp>,
     pub(super) last_turn_tokens: PulseTokens,
     pub(super) read_file_history_cache: ReadFileRollupCache,
@@ -128,6 +136,7 @@ impl ConversationManager {
     ) -> Self {
         Self {
             client: Arc::new(client),
+            dispatch_counter: Default::default(),
             tool_operator: operator,
             mcp_registry: None,
             sandbox: ConfiguredSandbox::default(),
@@ -137,8 +146,6 @@ impl ConversationManager {
             api_messages: Vec::new(),
             task_doc: None,
             condenser: TaskDocumentCondenser::new(),
-            current_round_entry_start: 0,
-            current_round_stream_block_count: 0,
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
             read_file_history_cache: ReadFileRollupCache::default(),
@@ -214,6 +221,7 @@ impl ConversationManager {
     pub fn new_mock(client: ApiClient, tool_operator_responses: HashMap<String, String>) -> Self {
         Self {
             client: Arc::new(client),
+            dispatch_counter: Default::default(),
             tool_operator: ToolOperator::new(std::env::temp_dir()),
             mcp_registry: None,
             sandbox: ConfiguredSandbox::default(),
@@ -223,8 +231,6 @@ impl ConversationManager {
             api_messages: Vec::new(),
             task_doc: None,
             condenser: TaskDocumentCondenser::new(),
-            current_round_entry_start: 0,
-            current_round_stream_block_count: 0,
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
             read_file_history_cache: ReadFileRollupCache::default(),
@@ -262,8 +268,6 @@ impl ConversationManager {
     pub fn clear_messages(&mut self) {
         self.api_messages.clear();
         self.task_doc = None;
-        self.current_round_entry_start = 0;
-        self.current_round_stream_block_count = 0;
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
         self.read_file_history_cache = ReadFileRollupCache::default();
@@ -375,7 +379,6 @@ impl ConversationManager {
             let now = now_millis();
             self.condenser.begin_turn(doc, input, now, tool_policy);
         }
-        self.current_round_stream_block_count = 0;
         self.tool_call_started_at.clear();
     }
 
@@ -393,16 +396,6 @@ impl ConversationManager {
         } else {
             TaskMutationSummary::default()
         }
-    }
-
-    pub(super) fn advance_round_start(&mut self) {
-        self.current_round_entry_start = self
-            .task_doc
-            .as_ref()
-            .and_then(|d| d.active_pulse.as_ref())
-            .map(|t| t.entries.len())
-            .unwrap_or(0);
-        self.current_round_stream_block_count = 0;
     }
 
     pub fn push_undo_checkpoint(&mut self, checkpoint: UndoCheckpoint) {

@@ -41,6 +41,7 @@ pub mod types;
 pub mod ui;
 pub mod usage;
 pub mod util;
+pub(crate) mod wire;
 pub(crate) mod workspace;
 
 #[cfg(test)]

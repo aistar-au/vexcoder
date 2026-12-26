@@ -4,6 +4,8 @@ use serde_json::json;
 #[test]
 fn runtime_envelope_serializes_with_required_fields() {
     let envelope = RuntimeEnvelope {
+        call_origin: None,
+        recovery: None,
         version: 1,
         task_id: "task-1741700000000".to_string(),
         pulse: 1,
@@ -65,6 +67,7 @@ fn normalizer_discards_provider_ids_and_tracks_tool_results() {
             input: json!({"path": "src/main.rs"}),
             metadata: None,
         })
+        .unwrap()
         .pop()
         .expect("tool call envelope");
 
@@ -92,6 +95,7 @@ fn normalizer_discards_provider_ids_and_tracks_tool_results() {
             content: "ok".to_string(),
             is_error: false,
         })
+        .unwrap()
         .pop()
         .expect("tool result envelope");
 
@@ -111,4 +115,118 @@ fn normalizer_discards_provider_ids_and_tracks_tool_results() {
         }
         other => panic!("expected ToolCallCompleted, got {other:?}"),
     }
+}
+
+#[test]
+fn invalid_pulse_and_result_leave_the_last_committed_call_intact() {
+    let mut w = RuntimeEnvelopeNormalizer::new_with_delta_accumulator(
+        "task",
+        Arc::new(DeltaAccumulator::new(1 << 20)),
+    );
+    w.start_pulse(1, None).unwrap();
+    let start = w
+        .record_tool_call(
+            "id".into(),
+            "write_file".into(),
+            json!({"path":"a.rs","content":"ok"}),
+        )
+        .unwrap();
+    let seq = w.next_seq;
+    assert_eq!(w.start_pulse(2, None), Err(OrderError::Correlation));
+    assert_eq!(
+        w.record_tool_result("id", "x".repeat(1 << 18), false, None),
+        Err(OrderError::InvalidFrame)
+    );
+    assert_eq!(
+        w.record_tool_result("other", "ok".into(), false, None),
+        Err(OrderError::Correlation)
+    );
+    assert_eq!((w.pulse, w.next_seq), (1, seq));
+    assert!(w.turn_changed_files.is_empty());
+    assert_eq!(w.pending_tool_calls.len(), 1);
+    let result = w
+        .record_tool_result("id", "ok".into(), false, None)
+        .unwrap();
+    assert_eq!(result.seq, seq);
+    assert_eq!(result.parent_frame_id, Some(start.frame_id));
+    assert_eq!(
+        w.record_tool_result("id", "again".into(), false, None),
+        Err(OrderError::Correlation)
+    );
+    w.emit_cancelled(Default::default()).unwrap();
+    assert_eq!(w.start_pulse(2, None).unwrap().seq, 1);
+}
+
+#[test]
+fn writer_keeps_the_last_two_positions_for_failure_and_end() {
+    let mut w = RuntimeEnvelopeNormalizer::new("order");
+    w.start_pulse(1, None).unwrap();
+    w.next_seq = u64::MAX - 2;
+    assert_eq!(
+        w.normalize_ui_update(&UiUpdate::StreamDelta("a".into()), None),
+        Err(OrderError::Exhausted)
+    );
+    assert_eq!(
+        w.record_tool_call("a".into(), "read_file".into(), json!({})),
+        Err(OrderError::Exhausted)
+    );
+    assert!(w.block_sources.is_empty() && w.pending_tool_calls.is_empty());
+    assert_eq!(w.tool_id_counter.load(Ordering::SeqCst), 0);
+    let end = w
+        .emit_error(
+            "runtime_error".into(),
+            "capacity".into(),
+            false,
+            Default::default(),
+        )
+        .unwrap();
+    assert_eq!(
+        end.iter().map(|e| e.seq).collect::<Vec<_>>(),
+        [u64::MAX - 2, u64::MAX - 1]
+    );
+    assert_eq!(
+        w.next_envelope(RuntimeSignal::TranscriptLine { line: "x".into() }),
+        Err(OrderError::Exhausted)
+    );
+}
+
+#[test]
+fn same_name_approvals_follow_the_bound_id_even_in_reverse_order() {
+    let mut w = RuntimeEnvelopeNormalizer::new_with_delta_accumulator(
+        "task",
+        Arc::new(DeltaAccumulator::new(1 << 20)),
+    );
+    w.start_pulse(1, None).unwrap();
+    let start = |w: &mut RuntimeEnvelopeNormalizer, id: &str| {
+        w.record_tool_call(
+            id.into(),
+            "write_file".into(),
+            json!({"path":id,"content":"ok"}),
+        )
+        .unwrap()
+        .frame_id
+    };
+    let first = start(&mut w, "first");
+    let second = start(&mut w, "second");
+    let signal = || RuntimeSignal::ApprovalRequest {
+        tool_name: Some("write_file".into()),
+        capability: "write-file".into(),
+        scope: "once".into(),
+    };
+    assert_eq!(
+        w.approval(signal(), "r".into(), Some("missing")),
+        Err(OrderError::Correlation)
+    );
+    assert_eq!(
+        w.approval(signal(), "r2".into(), Some("second"))
+            .unwrap()
+            .parent_frame_id,
+        Some(second)
+    );
+    assert_eq!(
+        w.approval(signal(), "r1".into(), Some("first"))
+            .unwrap()
+            .parent_frame_id,
+        Some(first)
+    );
 }

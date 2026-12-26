@@ -52,6 +52,33 @@ impl TuiMode {
         }
     }
 
+    fn finish_model_error(&mut self, msg: String, ctx: &mut RuntimeContext) {
+        if let Some(t) = self.task_doc.active_pulse.as_mut() {
+            t.command_sessions.clear();
+        }
+        self.resolve_pending_approval(false, ctx);
+        self.resolve_pending_patch_approval(false);
+        self.last_turn_duration = self.turn_started_at.map(|s| s.elapsed());
+        self.last_error_message = Some(msg.clone());
+        self.push_document_notice(msg.clone(), NoticeSeverity::Error);
+        if let Some(active) = self.task_doc.active_pulse.as_mut() {
+            active.cancel_pending = false;
+        }
+        self.read_only_turn_active = false;
+        self.transcript_scroll_offset = 0;
+        self.inspector_scroll_offset = 0;
+        let tokens = ctx.session_tokens_rollup().last_pulse();
+        self.task_doc_condenser.finish_turn(
+            &mut self.task_doc,
+            PulseOutcome::Failed { message: msg },
+            tokens,
+            crate::runtime::session_task::now_millis(),
+        );
+        self.set_task_status(TaskStatus::Failed);
+        self.turn_completion_pending = false;
+        self.reset_turn_capture();
+    }
+
     pub(super) fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         match update {
             UiUpdate::TranscriptLine(line) => {
@@ -409,6 +436,7 @@ impl TuiMode {
             }
 
             UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+                call_id: _,
                 tool_name,
                 input_preview,
                 response_tx,
@@ -615,31 +643,12 @@ impl TuiMode {
                     });
             }
 
-            UiUpdate::Error(msg) => {
-                if let Some(t) = self.task_doc.active_pulse.as_mut() {
-                    t.command_sessions.clear();
-                }
-                self.resolve_pending_approval(false, ctx);
-                self.resolve_pending_patch_approval(false);
-                self.last_turn_duration = self.turn_started_at.map(|s| s.elapsed());
-                self.last_error_message = Some(msg.clone());
-                self.push_document_notice(msg.clone(), NoticeSeverity::Error);
-                if let Some(active) = self.task_doc.active_pulse.as_mut() {
-                    active.cancel_pending = false;
-                }
-                self.read_only_turn_active = false;
-                self.transcript_scroll_offset = 0;
-                self.inspector_scroll_offset = 0;
-                let tokens = ctx.session_tokens_rollup().last_pulse();
-                self.task_doc_condenser.finish_turn(
-                    &mut self.task_doc,
-                    PulseOutcome::Failed { message: msg },
-                    tokens,
-                    crate::runtime::session_task::now_millis(),
+            UiUpdate::Error(msg) => self.finish_model_error(msg, ctx),
+            UiUpdate::StreamError { code, message } => {
+                self.finish_model_error(
+                    crate::state::StreamFailure { code, message }.to_string(),
+                    ctx,
                 );
-                self.set_task_status(TaskStatus::Failed);
-                self.turn_completion_pending = false;
-                self.reset_turn_capture();
             }
         }
     }

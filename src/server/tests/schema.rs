@@ -1,4 +1,7 @@
+mod plan_03_call_schemas;
+mod plan_03_wire;
 use super::*;
+use crate::app::ModelProtocol;
 use crate::app::runtime_tokio::sync::mpsc;
 use crate::runtime::json_handoff::{RuntimeEnvelope, RuntimeRequest, RuntimeSignal};
 use axum::response::IntoResponse;
@@ -8,33 +11,33 @@ use std::collections::BTreeSet;
 #[tokio::test]
 async fn served_envelope_matches_serialized_signals() {
     use crate::app::runtime_tokio::{net::TcpListener, spawn};
+    let ordered = plan_03_wire::ordered();
+    let decisions = plan_03_wire::decisions(&ordered);
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let workspace = tempfile::tempdir().unwrap();
     let mut config = Config::default_for_tui();
     config.working_dir = workspace.path().into();
     config.model_url = format!("{url}/model");
-    config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
+    config.model_protocol = ModelProtocol::ChatCompat;
+    let client = || {
+        crate::net::http_client::default_client_builder(false)
+            .no_proxy()
+            .timeout(std::time::Duration::from_secs(15))
+    };
+    #[cfg(unix)]
+    let (socket_client, socket_server) = {
+        let path = workspace.path().join("v1.sock");
+        let socket = super::super::socket::bind_unix_listener(&path).unwrap();
+        let app = build_router(config.clone());
+        let server = spawn(async move { axum::serve(socket, app).await.unwrap() });
+        (client().unix_socket(path), server)
+    };
     let router = build_router(config).route("/model/v1/chat/completions", axum::routing::post(|| async {
         ([(CONTENT_TYPE, "text/event-stream")],
          "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
     }));
     let server = spawn(async move { axum::serve(listener, router).await.unwrap() });
-    let client = crate::net::http_client::default_client_builder(false)
-        .no_proxy()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .unwrap();
-    let bundle: Value = client
-        .get(format!("{url}/v1/schema"))
-        .send()
-        .await
-        .unwrap()
-        .error_for_status()
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
     let requests = [
         RuntimeRequest::SubmitInput {
             request_id: "r1".into(),
@@ -57,46 +60,78 @@ async fn served_envelope_matches_serialized_signals() {
             capability: "read-file".into(),
         },
     ];
-    assert_eq!(
-        bundle["request_schema"],
-        serde_json::from_str::<Value>(include_str!("../../../schemas/runtime_request_v1.json"))
+    let mut samples = Vec::new();
+    for (builder, origin) in [
+        (client(), url.as_str()),
+        #[cfg(unix)]
+        (socket_client, "http://localhost"),
+    ] {
+        let client = builder.build().unwrap();
+        let bundle: Value = client
+            .get(format!("{origin}/v1/schema"))
+            .send()
+            .await
             .unwrap()
-    );
-    let response = client
-        .post(format!("{url}/v1/pulses"))
-        .json(&requests[0])
-        .send()
-        .await
-        .unwrap()
-        .error_for_status()
-        .unwrap();
-    assert_eq!(response.headers()[CONTENT_TYPE], "text/event-stream");
-    let live = decode_sse(&response.text().await.unwrap());
-    server.abort();
-    assert_eq!(live[0]["signal"]["type"], "pulse_start");
-    assert_eq!(
-        live.last().unwrap()["signal"]["type"],
-        "pulse_end",
-        "{live:?}"
-    );
-    assert_eq!(
-        live.last().unwrap()["signal"]["status"],
-        "completed",
-        "{live:?}"
-    );
-    for (index, frame) in live.iter().enumerate() {
-        assert_eq!(frame["task_id"], "live-task");
-        assert_eq!(frame["pulse"], 1);
-        assert_eq!(frame["seq"], index + 1);
-        assert_eq!(frame["frame_id"], format!("evt:live-task:1:{}", index + 1));
-        if let Some(parent) = frame.get("parent_frame_id") {
-            assert!(
-                live[..index]
-                    .iter()
-                    .any(|prior| prior["frame_id"] == *parent)
-            );
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(bundle["version"], 1);
+        assert_eq!(
+            bundle["request_schema"],
+            serde_json::from_str::<Value>(include_str!("../../../schemas/runtime_request_v1.json"))
+                .unwrap()
+        );
+        let response = client
+            .post(format!("{origin}/v1/pulses"))
+            .json(&requests[0])
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(response.headers()[CONTENT_TYPE], "text/event-stream");
+        let live = decode_sse(&response.text().await.unwrap());
+
+        assert_eq!(live[0]["signal"]["type"], "pulse_start");
+        let text = live
+            .iter()
+            .filter_map(|v| v["signal"]["delta"].as_str())
+            .collect::<String>();
+        assert_eq!(text, "ok", "{live:?}");
+        assert_eq!(
+            live.last().unwrap()["signal"]["type"],
+            "pulse_end",
+            "{live:?}"
+        );
+        assert_eq!(
+            live.last().unwrap()["signal"]["status"],
+            "completed",
+            "{live:?}"
+        );
+        for (index, frame) in live.iter().enumerate() {
+            crate::wire::validate(frame).unwrap();
+            assert_eq!(frame["task_id"], "live-task");
+            assert_eq!(frame["pulse"], 1);
+            assert_eq!(frame["seq"], index + 1);
+            assert_eq!(frame["frame_id"], format!("evt:live-task:1:{}", index + 1));
+            if let Some(parent) = frame.get("parent_frame_id") {
+                assert!(
+                    live[..index]
+                        .iter()
+                        .any(|prior| prior["frame_id"] == *parent)
+                );
+            }
         }
+        samples.push((bundle, live));
     }
+    server.abort();
+    #[cfg(unix)]
+    socket_server.abort();
+    let (bundle, live) = samples.remove(0);
+    #[cfg(unix)]
+    assert_eq!(samples[0].0, bundle);
     let schema = &bundle["envelope_schema"];
     assert_eq!(
         *schema,
@@ -106,8 +141,11 @@ async fn served_envelope_matches_serialized_signals() {
     use crate::local_api::{LocalApiMode, LocalApiTaskShared};
     let (tx, rx) = mpsc::unbounded_channel();
     let mut task = LocalApiTaskShared::new("schema-task".into(), tx, Arc::default(), 1024);
-    let start = task.normalizer.start_pulse(1, None);
-    LocalApiMode::emit_envelopes(&mut task, vec![start.clone()]);
+    // The full variant inventory contains independent shape examples,
+    // including one result without a start. Ordered streams have their own test.
+    task.normalizer = crate::runtime::json_handoff::RuntimeEnvelopeNormalizer::new("schema-task");
+    let start = task.normalizer.start_pulse(1, None).unwrap();
+    LocalApiMode::emit_envelopes(&mut task, Ok(vec![start.clone()]));
     let id = "tx_1_9a2f";
     let time = "2026-04-25T02:20:30Z";
     let usage = json!({"input":3,"output":2,"estimated":false,"cache_creation_input":1,"cache_read_input":2});
@@ -133,10 +171,10 @@ async fn served_envelope_matches_serialized_signals() {
         json!({"type":"pulse_end","status":"completed","usage":usage,"changed_files":[]}),
     ] {
         let signal: RuntimeSignal = serde_json::from_value(input).unwrap();
-        let mut frame = task.normalizer.emit_signal(signal);
+        let mut frame = task.normalizer.emit_signal(signal).unwrap();
         frame.request_id = Some("request-a".into());
         frame.parent_frame_id = Some(start.frame_id.clone());
-        LocalApiMode::emit_envelopes(&mut task, vec![frame]);
+        LocalApiMode::emit_envelopes(&mut task, Ok(vec![frame]));
     }
     drop(task);
     let sse = super::super::sse::runtime_sse_response(rx, std::time::Duration::from_secs(15))
@@ -144,15 +182,45 @@ async fn served_envelope_matches_serialized_signals() {
     let bytes = to_bytes(sse.into_body(), 1 << 20).await.unwrap();
     let frames = decode_sse(std::str::from_utf8(&bytes).unwrap());
     assert_eq!(frames.len(), 20);
+    let mut invalid = vec![];
+    for (k, v) in [
+        ("version", json!(2)),
+        ("emitted_at", json!("bad-date")),
+        (
+            "signal",
+            json!({"type":"history_removed","before":2,"after":1}),
+        ),
+    ] {
+        let mut row = frames[0].clone();
+        row[k] = v;
+        invalid.push(row);
+    }
+    let mut extended = ordered[4].clone();
+    extended["signal"]["tool_call_id"] = json!(format!("tx_{}", "a".repeat(32)));
+    invalid.push(extended);
+    for row in &invalid {
+        assert!(crate::wire::validate(row).is_err());
+    }
+    for row in &ordered {
+        crate::wire::validate(row).unwrap();
+    }
+    for request in &requests {
+        let mut v = serde_json::to_value(request).unwrap();
+        assert!(crate::wire::REQUEST.is_valid(&v));
+        v["request_id"] = json!("");
+        assert!(!crate::wire::REQUEST.is_valid(&v));
+    }
     if let Some(path) = std::env::var_os("VEX_SCHEMA_SAMPLE") {
         std::fs::write(
             path,
-            serde_json::to_vec(&json!({"schema":schema,"frames":frames,"live":live,"requests":requests,"request_schema":bundle["request_schema"]})).unwrap(),
+            serde_json::to_vec(&json!({
+                "schema":schema,"frames":frames,"ordered":ordered,"decisions":decisions,
+                "invalid":invalid,"live":live,"requests":requests,"request_schema":bundle["request_schema"]
+            })).unwrap(),
         )
         .unwrap();
     }
     let mut names = BTreeSet::new();
-    let mut parser = crate::api::stream::StreamParser::new();
     for (index, frame) in frames.iter().enumerate() {
         assert_eq!(frame["task_id"], "schema-task");
         assert_eq!(frame["pulse"], 1);
@@ -165,8 +233,7 @@ async fn served_envelope_matches_serialized_signals() {
             assert_eq!(frame["parent_frame_id"], start.frame_id);
         }
         assert!(frame["source"].is_string());
-        let parsed = parser.process_sse_frame("", &frame.to_string()).unwrap();
-        assert_eq!(serde_json::to_value(parsed).unwrap(), json!([frame]));
+        crate::wire::validate(frame).unwrap();
         names.insert(frame["signal"]["type"].as_str().unwrap());
     }
     assert_eq!(names.len(), 19);
@@ -208,6 +275,10 @@ fn check_schema<T: schemars::JsonSchema>(filename: &str) {
         .join("schemas")
         .join(filename);
     if std::env::var("UPDATE_RUNTIME_SCHEMA").as_deref() == Ok("1") {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "schema updates disabled in CI"
+        );
         std::fs::write(&path, &generated).unwrap();
     }
     assert_eq!(

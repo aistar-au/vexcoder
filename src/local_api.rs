@@ -7,7 +7,7 @@ use crate::runtime::context::RuntimeContext;
 use crate::runtime::delta_accumulator::{DeltaAccumulator, PeerDelta};
 use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
 use crate::runtime::json_handoff::{
-    PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
+    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
     approval_request_signal,
 };
 use crate::runtime::mode::RuntimeMode;
@@ -92,6 +92,7 @@ impl LocalApiTaskShared {
 }
 
 pub(crate) struct PendingApproval {
+    pub frame_id: String,
     pub capability: String,
     pub scope: String,
     pub response_tx: oneshot::Sender<bool>,
@@ -171,20 +172,50 @@ impl LocalApiMode {
             _ => return,
         };
         let request_id = uuid::Uuid::new_v4().to_string();
+        let envelope =
+            match shared
+                .normalizer
+                .approval(signal, request_id.clone(), request.call_id.as_deref())
+            {
+                Ok(frame) => frame,
+                Err(error) => {
+                    Self::emit_envelopes(shared, Err(error));
+                    return;
+                }
+            };
         shared.pending_approvals.insert(
             request_id.clone(),
             PendingApproval {
+                frame_id: envelope.frame_id.clone(),
                 capability,
                 scope,
                 response_tx: request.response_tx,
             },
         );
-        let mut envelope = shared.normalizer.emit_signal(signal);
-        envelope.request_id = Some(request_id);
-        Self::emit_envelopes(shared, vec![envelope]);
+        Self::emit_envelopes(shared, Ok(vec![envelope]));
     }
 
-    pub fn emit_envelopes(shared: &mut LocalApiTaskShared, envelopes: Vec<RuntimeEnvelope>) {
+    pub fn emit_envelopes(
+        shared: &mut LocalApiTaskShared,
+        envelopes: Result<Vec<RuntimeEnvelope>, OrderError>,
+    ) {
+        let envelopes = match envelopes {
+            Ok(frames) => frames,
+            Err(error) => {
+                shared.pending_approvals.clear();
+                shared.turn_in_progress = false;
+                shared.quit.store(true, Ordering::SeqCst);
+                let Ok(frames) = shared.normalizer.emit_error(
+                    "invalid_runtime_envelope".into(),
+                    error.to_string(),
+                    false,
+                    PulseEndContext::default(),
+                ) else {
+                    return;
+                };
+                frames
+            }
+        };
         shared.drain_peer_updates();
         for envelope in envelopes {
             if let Ok(json) = serde_json::to_string(&envelope) {
@@ -224,7 +255,10 @@ impl RuntimeMode for LocalApiMode {
         shared.turn_completion_pending = false;
         shared.quit.store(false, Ordering::SeqCst);
         let start = shared.normalizer.start_pulse(1, Some(input.clone()));
-        Self::emit_envelopes(&mut shared, vec![start]);
+        Self::emit_envelopes(&mut shared, start.map(|frame| vec![frame]));
+        if shared.quit.load(Ordering::SeqCst) {
+            return;
+        }
         drop(shared);
 
         ctx.start_pulse_with_system_prompt_and_policy(input, None, PulseToolPolicy::Default, None);
@@ -244,34 +278,12 @@ impl RuntimeMode for LocalApiMode {
     fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         match update {
-            UiUpdate::TranscriptLine(line) => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::TranscriptLine(line), None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamDelta(text) => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamDelta(text), None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockStart { index, block } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockStart { index, block }, None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockDelta { index, delta }, None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockComplete { index } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockComplete { index }, None);
+            UiUpdate::TranscriptLine(_)
+            | UiUpdate::StreamDelta(_)
+            | UiUpdate::StreamBlockStart { .. }
+            | UiUpdate::StreamBlockDelta { .. }
+            | UiUpdate::StreamBlockComplete { .. } => {
+                let envelopes = shared.normalizer.publish_update(update);
                 Self::emit_envelopes(&mut shared, envelopes);
             }
             UiUpdate::ToolApprovalRequest(request) => {
@@ -282,13 +294,8 @@ impl RuntimeMode for LocalApiMode {
                 shared.turn_completion_pending = true;
                 Self::complete_turn_if_idle(&mut shared);
             }
-            UiUpdate::Error(message) => {
-                let envelopes = shared.normalizer.emit_error(
-                    "runtime_error".to_string(),
-                    message,
-                    false,
-                    PulseEndContext::default(),
-                );
+            UiUpdate::Error(_) | UiUpdate::StreamError { .. } => {
+                let envelopes = shared.normalizer.normalize_ui_update(&update, None);
                 shared.active_command_sessions.clear();
                 shared.turn_completion_pending = false;
                 shared.pending_approvals.clear();
@@ -410,6 +417,7 @@ mod tests {
         let _ = envelope_rx.recv().await.unwrap();
         mode.on_model_update(
             UiUpdate::ToolApprovalRequest(crate::state::ToolApprovalRequest {
+                call_id: None,
                 tool_name: "run_command".to_string(),
                 input_preview: "{}".to_string(),
                 response_tx,
@@ -566,16 +574,11 @@ mod tests {
 
         let transcript_line: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
-        let transcript_block_start: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
+
         let tool_call: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
-        let transcript_block_delta: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
         let tool_call_arguments_delta: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
-        let transcript_block_complete: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
         assert!(matches!(
@@ -583,18 +586,7 @@ mod tests {
             RuntimeSignal::TranscriptLine { ref line }
                 if line == "[edit loop: running validation]"
         ));
-        assert!(matches!(
-            transcript_block_start.signal,
-            RuntimeSignal::TranscriptBlockStart {
-                index: 0,
-                block: StreamBlock::ToolCall {
-                    ref name,
-                    ref input,
-                    status: crate::state::ToolStatus::Pending,
-                    ..
-                }
-            } if name == "read_file" && input == &json!({})
-        ));
+        assert!(envelope_rx.try_recv().is_err());
         assert!(matches!(
             tool_call.signal,
             RuntimeSignal::ToolCallStarted {
@@ -614,17 +606,7 @@ mod tests {
                 && delta == "{\"path\":\"src/local_api.rs\"}"
                 && arguments["path"] == "src/local_api.rs"
         ));
-        assert!(matches!(
-            transcript_block_delta.signal,
-            RuntimeSignal::TranscriptBlockDelta {
-                index: 0,
-                ref delta,
-            } if delta == "{\"path\":\"src/local_api.rs\"}"
-        ));
-        assert!(matches!(
-            transcript_block_complete.signal,
-            RuntimeSignal::TranscriptBlockComplete { index: 0 }
-        ));
+        assert!(envelope_rx.try_recv().is_err());
 
         {
             let shared = shared.lock().unwrap();
@@ -679,25 +661,10 @@ mod tests {
         );
         mode.on_model_update(UiUpdate::StreamBlockComplete { index: 0 }, &mut ctx);
 
-        let transcript_block_start: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
         let tool_call: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
-        let transcript_block_complete: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
-        assert!(matches!(
-            transcript_block_start.signal,
-            RuntimeSignal::TranscriptBlockStart {
-                index: 0,
-                block: StreamBlock::ToolCall {
-                    ref name,
-                    ref input,
-                    status: crate::state::ToolStatus::Pending,
-                    ..
-                }
-            } if name == "read_file" && input == &json!({"path":"src/local_api.rs"})
-        ));
+        assert!(envelope_rx.try_recv().is_err());
         assert!(matches!(
             tool_call.signal,
             RuntimeSignal::ToolCallStarted {
@@ -706,10 +673,7 @@ mod tests {
                 ..
             } if tool_name == "read_file" && arguments == &json!({"path":"src/local_api.rs"})
         ));
-        assert!(matches!(
-            transcript_block_complete.signal,
-            RuntimeSignal::TranscriptBlockComplete { index: 0 }
-        ));
+        assert!(envelope_rx.try_recv().is_err());
 
         {
             let shared = shared.lock().unwrap();

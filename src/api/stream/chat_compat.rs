@@ -50,7 +50,7 @@ pub(crate) struct ChatCompatDelta {
     #[serde(default)]
     pub(crate) content: Option<String>,
 
-    #[serde(default, alias = "thinking")]
+    #[serde(default, alias = "thinking", alias = "reasoning")]
     pub(crate) reasoning_content: Option<String>,
     #[serde(default)]
     pub(crate) refusal: Option<String>,
@@ -60,38 +60,27 @@ pub(crate) struct ChatCompatDelta {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub(crate) struct ChatCompatToolCallDelta {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     pub(crate) index: Option<usize>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     pub(crate) id: Option<String>,
-    #[serde(rename = "type", default)]
+    #[serde(rename = "type", default, deserialize_with = "present")]
     pub(crate) call_type: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     pub(crate) function: Option<ChatCompatFunctionDelta>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub(crate) struct ChatCompatFunctionDelta {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     pub(crate) name: Option<String>,
-    #[serde(default)]
-    pub(crate) arguments: Option<ChatCompatFunctionArguments>,
+    #[serde(default, deserialize_with = "present")]
+    pub(crate) arguments: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-pub(crate) enum ChatCompatFunctionArguments {
-    String(String),
-    Json(serde_json::Value),
-}
-
-pub(super) fn parse_chat_compat_chunk(json_data: &str) -> Option<ChatCompatPayload> {
-    if json_data == "[DONE]" {
-        return Some(ChatCompatPayload::Done);
-    }
-
-    serde_json::from_str::<ChatCompatChunk>(json_data)
-        .ok()
-        .map(Box::new)
-        .map(ChatCompatPayload::Chunk)
+// Optional on continuations. Explicit null is never an omitted field.
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
 }

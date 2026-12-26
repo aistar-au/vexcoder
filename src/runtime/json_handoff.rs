@@ -21,7 +21,17 @@ pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::ProtocolIngressState;
 use self::tool_calls::{PendingToolCall, PendingToolCallContext};
 
-const SYNTHETIC_FINAL_TEXT_BLOCK_START: usize = 1_000_000;
+mod publication;
+
+#[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrderError {
+    #[error("runtime position exhausted")]
+    Exhausted,
+    #[error("invalid runtime correlation")]
+    Correlation,
+    #[error("invalid runtime envelope")]
+    InvalidFrame,
+}
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[schemars(deny_unknown_fields)]
@@ -47,6 +57,32 @@ pub struct RuntimeEnvelope {
     #[schemars(extend("minLength" = 1))]
     pub parent_frame_id: Option<String>,
     pub signal: RuntimeSignal,
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) call_origin: Option<CallOrigin>,
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) recovery: Option<CallRecovery>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CallRecovery {
+    BrokenWritten,
+    Cut,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum CallOrigin {
+    Native {
+        id: String,
+    },
+    RejectedNative {
+        id: String,
+    },
+    Written {
+        text: String,
+        source: crate::api::stream::text_normaliser::ArgumentSource,
+    },
 }
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -204,8 +240,8 @@ pub enum RuntimeSignal {
 }
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-#[schemars(deny_unknown_fields, extend("$id" = "https://vexcoder.com/schemas/runtime_request_v1.json"))]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(extend("$id" = "https://vexcoder.com/schemas/runtime_request_v1.json"))]
 pub enum RuntimeRequest {
     SubmitInput {
         #[schemars(length(min = 1))]
@@ -299,9 +335,11 @@ pub struct DerivedBatchRecords {
 
 pub type ToolCallId = String;
 
-pub fn generate_tool_call_id(counter: &AtomicU32, entropy: u16) -> ToolCallId {
-    let count = counter.fetch_add(1, Ordering::SeqCst).saturating_add(1);
-    format!("tx_{}_{entropy:04x}", count)
+pub fn generate_tool_call_id(counter: &AtomicU32, entropy: u16) -> Result<ToolCallId, OrderError> {
+    let prev = counter
+        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_add(1))
+        .map_err(|_| OrderError::Exhausted)?;
+    Ok(format!("tx_{}_{entropy:04x}", prev + 1))
 }
 
 pub struct RuntimeEnvelopeNormalizer {
@@ -316,6 +354,9 @@ pub struct RuntimeEnvelopeNormalizer {
     tool_id_counter: AtomicU32,
     open_final_text_block: Option<usize>,
     next_synthetic_block_index: usize,
+    published_blocks: HashMap<usize, Option<usize>>,
+    public_tool_blocks: HashMap<usize, ToolCallId>,
+    publication: Option<crate::api::stream::EnvelopeCursor>,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
     protocol_ingress: ProtocolIngressState,
 }
@@ -348,32 +389,50 @@ impl RuntimeEnvelopeNormalizer {
             turn_changed_files: BTreeSet::new(),
             tool_id_counter: AtomicU32::new(0),
             open_final_text_block: None,
-            next_synthetic_block_index: SYNTHETIC_FINAL_TEXT_BLOCK_START,
+            next_synthetic_block_index: 0,
+            published_blocks: HashMap::new(),
+            public_tool_blocks: HashMap::new(),
+            publication: delta_accumulator.as_ref().map(|_| Default::default()),
             delta_accumulator,
             protocol_ingress: ProtocolIngressState::default(),
         }
     }
 
-    pub fn start_pulse(&mut self, pulse: u32, input: Option<String>) -> RuntimeEnvelope {
+    pub fn start_pulse(
+        &mut self,
+        pulse: u32,
+        input: Option<String>,
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        let previous = (self.pulse, self.next_seq);
+        self.next_seq = 1;
         self.pulse = pulse;
+        let start = match self.next_envelope(RuntimeSignal::PulseStart { input }) {
+            Ok(start) => start,
+            Err(error) => {
+                (self.pulse, self.next_seq) = previous;
+                return Err(error);
+            }
+        };
 
         self.pending_tool_calls.clear();
         self.pending_tool_call_contexts.clear();
         self.streaming_tool_call_blocks.clear();
+        self.public_tool_blocks.clear();
         self.block_sources.clear();
         self.turn_changed_files.clear();
         self.open_final_text_block = None;
-        self.next_synthetic_block_index = SYNTHETIC_FINAL_TEXT_BLOCK_START;
+        self.next_synthetic_block_index = 0;
+        self.published_blocks.clear();
         self.protocol_ingress = ProtocolIngressState::default();
 
-        self.next_envelope(RuntimeSignal::PulseStart { input })
+        Ok(start)
     }
 
     fn provider_annotation(
         &mut self,
         kind: &str,
         value: Option<serde_json::Value>,
-    ) -> RuntimeEnvelope {
+    ) -> Result<RuntimeEnvelope, OrderError> {
         let value =
             value.filter(|v| v.to_string().len() <= 4096 && !crate::tool_evidence::restricted(v));
         let omission_reason = value
@@ -397,7 +456,7 @@ impl RuntimeEnvelopeNormalizer {
         content: serde_json::Value,
         failed: bool,
         web: bool,
-    ) -> RuntimeEnvelope {
+    ) -> Result<RuntimeEnvelope, OrderError> {
         use crate::tool_evidence::{Evidence, Outcome, Part, Source};
         let failed = failed || content["type"] == "web_search_tool_result_error";
         let mut evidence = Evidence::new(
@@ -426,15 +485,49 @@ impl RuntimeEnvelopeNormalizer {
             evidence.structured = Some(content);
         }
         let evidence = evidence.bound();
+        // A remote server result is private provider evidence. It has no
+        // local dispatch and must never authorize an orphan public result.
+        if !self.pending_tool_calls.contains_key(id) && self.publication.is_none() {
+            let tool_call_id = self.generate_tool_call_id()?;
+            let output = evidence.projection();
+            let completed_at = UtcTimestamp::now().wire_millis();
+            let evidence = Some(Box::new(evidence));
+            return self.emit_signal(if failed {
+                RuntimeSignal::ToolCallFailed {
+                    tool_call_id,
+                    tool_name: None,
+                    status: ToolStatus::Error,
+                    started_at: None,
+                    completed_at,
+                    duration_ms: None,
+                    output,
+                    evidence,
+                }
+            } else {
+                RuntimeSignal::ToolCallCompleted {
+                    tool_call_id,
+                    tool_name: None,
+                    status: ToolStatus::Complete,
+                    started_at: None,
+                    completed_at,
+                    duration_ms: None,
+                    output,
+                    evidence,
+                }
+            });
+        }
         self.record_tool_result(id, evidence.projection(), failed, Some(Box::new(evidence)))
     }
 
-    pub fn normalize_content_block(&mut self, block: &ContentBlock) -> Vec<RuntimeEnvelope> {
-        match block {
+    pub fn normalize_content_block(
+        &mut self,
+        block: &ContentBlock,
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        Ok(match block {
             ContentBlock::ToolUse {
                 id, name, input, ..
             } => {
-                let envelope = self.record_tool_call(id.clone(), name.clone(), input.clone());
+                let envelope = self.record_tool_call(id.clone(), name.clone(), input.clone())?;
                 vec![envelope]
             }
             ContentBlock::ServerToolUse { id, name, .. } => {
@@ -452,22 +545,25 @@ impl RuntimeEnvelopeNormalizer {
                 serde_json::Value::String(content.clone()),
                 *is_error,
                 false,
-            )],
+            )?],
             ContentBlock::Text { .. }
             | ContentBlock::Thinking { .. }
             | ContentBlock::ThinkingData { .. } => Vec::new(),
             ContentBlock::WebSearchToolResult {
                 tool_use_id,
                 content,
-            } => vec![self.provider_result(tool_use_id, content.clone(), false, true)],
-        }
+            } => vec![self.provider_result(tool_use_id, content.clone(), false, true)?],
+        })
     }
 
-    pub fn normalize_stream_block(&mut self, block: &StreamBlock) -> Vec<RuntimeEnvelope> {
-        match block {
+    pub fn normalize_stream_block(
+        &mut self,
+        block: &StreamBlock,
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        Ok(match block {
             StreamBlock::ToolCall {
                 id, name, input, ..
-            } => vec![self.record_tool_call(id.clone(), name.clone(), input.clone())],
+            } => vec![self.record_tool_call(id.clone(), name.clone(), input.clone())?],
             StreamBlock::ToolResult {
                 evidence,
                 tool_call_id,
@@ -478,42 +574,78 @@ impl RuntimeEnvelopeNormalizer {
                 output.clone(),
                 *is_error,
                 evidence.clone(),
-            )],
+            )?],
             StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. } => Vec::new(),
-        }
+        })
     }
 
     pub fn normalize_tool_call_array(
         &mut self,
         tool_call_value: &serde_json::Value,
-    ) -> Vec<RuntimeEnvelope> {
-        match tool_call_value {
-            serde_json::Value::Array(items) => items
-                .iter()
-                .filter_map(|item| self.normalize_grammar_tool_call(item))
-                .collect(),
-            serde_json::Value::Object(_) => self
-                .normalize_grammar_tool_call(tool_call_value)
-                .into_iter()
-                .collect(),
-            _ => Vec::new(),
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let items = match tool_call_value {
+            serde_json::Value::Array(items) => items.as_slice(),
+            serde_json::Value::Object(_) => std::slice::from_ref(tool_call_value),
+            _ => return Err(OrderError::Correlation),
+        };
+        self.reserve(items.len().checked_mul(2).ok_or(OrderError::Exhausted)?)?;
+        items
+            .iter()
+            .map(|item| self.normalize_grammar_tool_call(item))
+            .collect()
+    }
+
+    // Each pending call and open block still needs one closing event. Keep
+    // two more usable positions for a terminal error and its pulse end.
+    fn reserve(&self, events: usize) -> Result<(), OrderError> {
+        let mut end = self.next_seq;
+        for n in [
+            events,
+            self.block_sources.len(),
+            self.pending_tool_calls.len(),
+            2,
+        ] {
+            end = end.checked_add(n as u64).ok_or(OrderError::Exhausted)?;
         }
+        Ok(())
     }
 
     pub fn normalize_ui_update(
         &mut self,
         update: &UiUpdate,
         turn_end: Option<PulseEndContext>,
-    ) -> Vec<RuntimeEnvelope> {
-        match update {
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let needed = match update {
+            UiUpdate::StreamBlockStart {
+                block: StreamBlock::ToolCall { .. },
+                ..
+            } => 4,
+            UiUpdate::StreamBlockStart { .. } => 2,
+            UiUpdate::StreamDelta(_) if self.open_final_text_block.is_none() => 3,
+            UiUpdate::StreamBlockDelta { index, .. }
+                if self.streaming_tool_call_blocks.contains_key(index) =>
+            {
+                2
+            }
+            UiUpdate::StreamBlockComplete { .. }
+            | UiUpdate::PulseComplete
+            | UiUpdate::StreamError { .. }
+            | UiUpdate::Error(_) => 0,
+            _ => 1,
+        };
+        if needed > 0 {
+            self.reserve(needed)?;
+        }
+        Ok(match update {
             UiUpdate::TranscriptLine(line) => {
-                let mut envelopes = self.close_open_final_text_block();
-                envelopes
-                    .push(self.next_envelope(RuntimeSignal::TranscriptLine { line: line.clone() }));
+                let mut envelopes = self.close_open_final_text_block()?;
+                envelopes.push(
+                    self.next_envelope(RuntimeSignal::TranscriptLine { line: line.clone() })?,
+                );
                 envelopes
             }
             UiUpdate::StreamDelta(text) => {
-                let (index, block_start) = self.ensure_open_final_text_block();
+                let (index, block_start) = self.ensure_open_final_text_block()?;
                 let mut envelopes = block_start.into_iter().collect::<Vec<_>>();
                 envelopes.push(self.next_envelope_with_source(
                     RuntimeSignal::TranscriptBlockDelta {
@@ -523,13 +655,13 @@ impl RuntimeEnvelopeNormalizer {
                     None,
                     None,
                     self.block_sources.get(&index).cloned(),
-                ));
+                )?);
                 envelopes
             }
             UiUpdate::StreamBlockStart { index, block } => {
-                let mut envelopes = self.close_open_final_text_block();
+                let mut envelopes = self.close_open_final_text_block()?;
                 let source = source_for_stream_block(block);
-                self.block_sources.insert(*index, source.clone());
+                let block_source = source.clone();
                 envelopes.push(self.next_envelope_with_source(
                     RuntimeSignal::TranscriptBlockStart {
                         index: *index,
@@ -538,8 +670,9 @@ impl RuntimeEnvelopeNormalizer {
                     None,
                     None,
                     Some(source),
-                ));
-                envelopes.extend(self.normalize_stream_block(block));
+                )?);
+                self.block_sources.insert(*index, block_source);
+                envelopes.extend(self.normalize_stream_block(block)?);
                 if let StreamBlock::ToolCall { id, .. } = block
                     && let Some(pending) = self.pending_tool_calls.get(id)
                 {
@@ -559,40 +692,51 @@ impl RuntimeEnvelopeNormalizer {
                     None,
                     None,
                     self.block_sources.get(index).cloned(),
-                ));
+                )?);
                 if let Some(runtime_id) = self.streaming_tool_call_blocks.get(index).cloned() {
-                    envelopes.push(self.record_tool_call_arguments_delta(&runtime_id, delta));
+                    envelopes.push(self.record_tool_call_arguments_delta(&runtime_id, delta)?);
                 }
                 envelopes
             }
             UiUpdate::StreamBlockComplete { index } => {
-                if let Some(runtime_id) = self.streaming_tool_call_blocks.remove(index) {
-                    self.finish_tool_accumulator(&runtime_id);
-                }
-                let source = self.block_sources.remove(index);
-                vec![self.next_envelope_with_source(
+                let frame = self.next_envelope_with_source(
                     RuntimeSignal::TranscriptBlockComplete { index: *index },
                     None,
                     None,
-                    source,
-                )]
+                    self.block_sources.get(index).cloned(),
+                )?;
+                if let Some(runtime_id) = self.streaming_tool_call_blocks.remove(index) {
+                    self.finish_tool_accumulator(&runtime_id);
+                }
+                self.block_sources.remove(index);
+                vec![frame]
             }
-            UiUpdate::PulseComplete => self.complete_turn(turn_end.unwrap_or_default()),
-            UiUpdate::Error(message) => self.emit_error(
-                "runtime_error".to_string(),
-                message.clone(),
-                false,
-                turn_end.unwrap_or_default(),
-            ),
+            UiUpdate::PulseComplete => return self.complete_turn(turn_end.unwrap_or_default()),
+            UiUpdate::StreamError { code, message } => {
+                return self.emit_error(
+                    code.clone(),
+                    message.clone(),
+                    false,
+                    turn_end.unwrap_or_default(),
+                );
+            }
+            UiUpdate::Error(message) => {
+                return self.emit_error(
+                    "runtime_error".to_string(),
+                    message.clone(),
+                    false,
+                    turn_end.unwrap_or_default(),
+                );
+            }
             UiUpdate::ToolApprovalRequest(request) => {
-                let mut envelopes = self.close_open_final_text_block();
-                envelopes.push(self.next_envelope(approval_request_signal(request)));
+                let mut envelopes = self.close_open_final_text_block()?;
+                envelopes.push(self.next_envelope(approval_request_signal(request))?);
                 envelopes
             }
             UiUpdate::ServerMetadata(metadata) => {
                 vec![self.next_envelope(RuntimeSignal::ServerMetadata {
                     metadata: Box::new((**metadata).clone()),
-                })]
+                })?]
             }
             UiUpdate::CommandSessionStarted { .. }
             | UiUpdate::CommandSessionAttached { .. }
@@ -600,19 +744,66 @@ impl RuntimeEnvelopeNormalizer {
             | UiUpdate::ToolCallArgumentsUpdated { .. }
             | UiUpdate::EditLoopComplete { .. }
             | UiUpdate::ContextCompacted { .. } => Vec::new(),
-        }
+        })
     }
 
-    pub fn normalize_runtime_request(&mut self, request: &RuntimeRequest) -> Vec<RuntimeEnvelope> {
-        approval_resolution_signal(request)
-            .map(|signal| {
-                vec![self.next_envelope_with_context(
-                    signal,
-                    Some(request.request_id().to_string()),
-                    None,
-                )]
-            })
-            .unwrap_or_default()
+    pub(crate) fn approval(
+        &mut self,
+        signal: RuntimeSignal,
+        request_id: String,
+        call_id: Option<&str>,
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        self.reserve(1)?;
+        let parent = match call_id {
+            None => None,
+            Some(id) => {
+                let call = self
+                    .pending_tool_calls
+                    .get(id)
+                    .ok_or(OrderError::Correlation)?;
+                if !matches!(&signal,RuntimeSignal::ApprovalRequest{tool_name:Some(name),..} if name==&call.name)
+                {
+                    return Err(OrderError::Correlation);
+                }
+                Some(call.start_frame_id.clone())
+            }
+        };
+        self.next_envelope_with_context(signal, Some(request_id), parent)
+    }
+
+    pub fn normalize_runtime_request(
+        &mut self,
+        request: &RuntimeRequest,
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let Some(signal) = approval_resolution_signal(request) else {
+            return Ok(Vec::new());
+        };
+        self.reserve(1)?;
+        Ok(vec![self.next_envelope_with_context(
+            signal,
+            Some(request.request_id().to_owned()),
+            None,
+        )?])
+    }
+
+    pub(crate) fn approval_reply(
+        &self,
+        signal: RuntimeSignal,
+        request_id: &str,
+        parent: &str,
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        self.reserve(1)?;
+        let event = self.preview_at(
+            self.next_seq,
+            signal,
+            Some(request_id.to_owned()),
+            Some(parent.to_owned()),
+            None,
+        )?;
+        if let Some(mut cursor) = self.publication.clone() {
+            cursor.accept(&event).map_err(|_| OrderError::Correlation)?;
+        }
+        Ok(event)
     }
 
     pub fn emit_error(
@@ -621,127 +812,150 @@ impl RuntimeEnvelopeNormalizer {
         message: String,
         recoverable: bool,
         turn_end: PulseEndContext,
-    ) -> Vec<RuntimeEnvelope> {
-        let mut envelopes = self.close_open_final_text_block();
-        envelopes.push(self.next_envelope(RuntimeSignal::Error {
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let mut frames = if recoverable {
+            self.reserve(1)?;
+            self.close_open_final_text_block()?
+        } else {
+            self.close_pending()?
+        };
+        frames.push(self.next_envelope(RuntimeSignal::Error {
             code,
             message,
             recoverable,
-        }));
-
+        })?);
         if !recoverable {
-            let changed_files = self.resolve_changed_files(turn_end.changed_files);
-            self.finish_pending_tool_accumulations();
-            self.pending_tool_calls.clear();
-            self.pending_tool_call_contexts.clear();
-            self.streaming_tool_call_blocks.clear();
-            self.block_sources.clear();
-            envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
-                status: "failed".to_string(),
-                usage: turn_end.usage,
-                changed_files,
-            }));
+            frames.push(self.end("failed", turn_end)?);
         }
-
-        envelopes
+        Ok(frames)
     }
 
     pub fn emit_max_turns_reached(
         &mut self,
         max_turns: u32,
         turn_end: PulseEndContext,
-    ) -> Vec<RuntimeEnvelope> {
-        let mut envelopes = self.close_open_final_text_block();
-        let changed_files = self.resolve_changed_files(turn_end.changed_files);
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let mut frames = self.close_pending()?;
+        frames.push(self.next_envelope(RuntimeSignal::MaxTurnsReached { max_turns })?);
+        frames.push(self.end("failed", turn_end)?);
+        Ok(frames)
+    }
+
+    pub fn emit_cancelled(
+        &mut self,
+        turn_end: PulseEndContext,
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        self.finish_turn_with_status("cancelled", turn_end)
+    }
+
+    pub fn emit_signal(&mut self, signal: RuntimeSignal) -> Result<RuntimeEnvelope, OrderError> {
+        self.reserve(1)?;
+        self.next_envelope(signal)
+    }
+
+    fn complete_turn(
+        &mut self,
+        turn_end: PulseEndContext,
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        self.finish_turn_with_status("completed", turn_end)
+    }
+
+    fn close_pending(&mut self) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        self.reserve(0)?;
+        let mut frames = self.close_open_final_text_block()?;
+        if self.publication.is_some() {
+            let mut indices: Vec<_> = self.block_sources.keys().copied().collect();
+            indices.sort_unstable();
+            for index in indices {
+                frames.extend(
+                    self.normalize_ui_update(&UiUpdate::StreamBlockComplete { index }, None)?,
+                );
+            }
+            while let Some((key, _)) = self.pending_tool_calls.first() {
+                let key = key.clone();
+                frames.push(self.record_tool_result(
+                    &key,
+                    "Call ended without a result".into(),
+                    true,
+                    None,
+                )?);
+            }
+        }
         self.finish_pending_tool_accumulations();
         self.pending_tool_calls.clear();
         self.pending_tool_call_contexts.clear();
         self.streaming_tool_call_blocks.clear();
+        self.public_tool_blocks.clear();
         self.block_sources.clear();
-        envelopes.push(self.next_envelope(RuntimeSignal::MaxTurnsReached { max_turns }));
-        envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
-            status: "failed".to_string(),
+        Ok(frames)
+    }
+
+    fn end(
+        &mut self,
+        status: &str,
+        turn_end: PulseEndContext,
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        let changed_files = self.resolve_changed_files(turn_end.changed_files);
+        self.next_envelope(RuntimeSignal::PulseEnd {
+            status: status.into(),
             usage: turn_end.usage,
             changed_files,
-        }));
-        envelopes
-    }
-
-    pub fn emit_cancelled(&mut self, turn_end: PulseEndContext) -> Vec<RuntimeEnvelope> {
-        self.finish_turn_with_status("cancelled", turn_end)
-    }
-
-    pub fn emit_signal(&mut self, signal: RuntimeSignal) -> RuntimeEnvelope {
-        self.next_envelope(signal)
-    }
-
-    fn complete_turn(&mut self, turn_end: PulseEndContext) -> Vec<RuntimeEnvelope> {
-        self.finish_turn_with_status("completed", turn_end)
+        })
     }
 
     fn finish_turn_with_status(
         &mut self,
         status: &str,
         turn_end: PulseEndContext,
-    ) -> Vec<RuntimeEnvelope> {
-        let changed_files = self.resolve_changed_files(turn_end.changed_files);
-        self.finish_pending_tool_accumulations();
-        let mut envelopes = self.close_open_final_text_block();
-        self.pending_tool_calls.clear();
-        self.pending_tool_call_contexts.clear();
-        self.streaming_tool_call_blocks.clear();
-        self.block_sources.clear();
-        envelopes.push(self.next_envelope(RuntimeSignal::PulseEnd {
-            status: status.to_string(),
-            usage: turn_end.usage,
-            changed_files,
-        }));
-        envelopes
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let mut frames = self.close_pending()?;
+        frames.push(self.end(status, turn_end)?);
+        Ok(frames)
     }
 
-    fn ensure_open_final_text_block(&mut self) -> (usize, Option<RuntimeEnvelope>) {
+    fn ensure_open_final_text_block(
+        &mut self,
+    ) -> Result<(usize, Option<RuntimeEnvelope>), OrderError> {
         if let Some(index) = self.open_final_text_block {
-            return (index, None);
+            return Ok((index, None));
         }
-
         let index = self.next_synthetic_block_index;
-        self.next_synthetic_block_index = self.next_synthetic_block_index.saturating_add(1);
+        let next = index.checked_add(1).ok_or(OrderError::Exhausted)?;
+        let start = self.next_envelope_with_source(
+            RuntimeSignal::TranscriptBlockStart {
+                index,
+                block: StreamBlock::FinalText {
+                    content: String::new(),
+                },
+            },
+            None,
+            None,
+            Some(RuntimeEnvelopeSource::Model),
+        )?;
+        self.next_synthetic_block_index = next;
         self.open_final_text_block = Some(index);
         self.block_sources
             .insert(index, RuntimeEnvelopeSource::Model);
-
-        (
-            index,
-            Some(self.next_envelope_with_source(
-                RuntimeSignal::TranscriptBlockStart {
-                    index,
-                    block: StreamBlock::FinalText {
-                        content: String::new(),
-                    },
-                },
-                None,
-                None,
-                Some(RuntimeEnvelopeSource::Model),
-            )),
-        )
+        Ok((index, Some(start)))
     }
 
-    fn close_open_final_text_block(&mut self) -> Vec<RuntimeEnvelope> {
-        let Some(index) = self.open_final_text_block.take() else {
-            return Vec::new();
+    fn close_open_final_text_block(&mut self) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let Some(index) = self.open_final_text_block else {
+            return Ok(Vec::new());
         };
-
-        let source = self.block_sources.remove(&index);
-
-        vec![self.next_envelope_with_source(
+        let source = self.block_sources.get(&index).cloned();
+        let frame = self.next_envelope_with_source(
             RuntimeSignal::TranscriptBlockComplete { index },
             None,
             None,
             source,
-        )]
+        )?;
+        self.open_final_text_block = None;
+        self.block_sources.remove(&index);
+        Ok(vec![frame])
     }
 
-    fn next_envelope(&mut self, signal: RuntimeSignal) -> RuntimeEnvelope {
+    fn next_envelope(&mut self, signal: RuntimeSignal) -> Result<RuntimeEnvelope, OrderError> {
         self.next_envelope_with_context(signal, None, None)
     }
 
@@ -750,7 +964,7 @@ impl RuntimeEnvelopeNormalizer {
         signal: RuntimeSignal,
         request_id: Option<String>,
         parent_frame_id: Option<String>,
-    ) -> RuntimeEnvelope {
+    ) -> Result<RuntimeEnvelope, OrderError> {
         self.next_envelope_with_source(signal, request_id, parent_frame_id, None)
     }
 
@@ -760,9 +974,42 @@ impl RuntimeEnvelopeNormalizer {
         request_id: Option<String>,
         parent_frame_id: Option<String>,
         source: Option<RuntimeEnvelopeSource>,
-    ) -> RuntimeEnvelope {
+    ) -> Result<RuntimeEnvelope, OrderError> {
         let seq = self.next_seq;
-        let envelope = RuntimeEnvelope {
+        let envelope = self.preview_at(seq, signal, request_id, parent_frame_id, source)?;
+        self.commit_preview(envelope)
+    }
+
+    pub(crate) fn commit_preview(
+        &mut self,
+        mut envelope: RuntimeEnvelope,
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        if envelope.seq != self.next_seq
+            || envelope.pulse != self.pulse
+            || envelope.task_id != self.task_id
+        {
+            return Err(OrderError::Correlation);
+        }
+        let next = self.next_seq.checked_add(1).ok_or(OrderError::Exhausted)?;
+        if let Some(cursor) = self.publication.as_mut() {
+            envelope.emitted_at = UtcTimestamp::now().wire_millis();
+            cursor
+                .accept(&envelope)
+                .map_err(|_| OrderError::Correlation)?;
+        }
+        self.next_seq = next;
+        Ok(envelope)
+    }
+
+    fn preview_at(
+        &self,
+        seq: u64,
+        signal: RuntimeSignal,
+        request_id: Option<String>,
+        parent_frame_id: Option<String>,
+        source: Option<RuntimeEnvelopeSource>,
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        let mut envelope = RuntimeEnvelope {
             version: 1,
             task_id: self.task_id.clone(),
             pulse: self.pulse,
@@ -773,9 +1020,23 @@ impl RuntimeEnvelopeNormalizer {
             request_id,
             parent_frame_id,
             signal,
+            call_origin: None,
+            recovery: None,
         };
-        self.next_seq = seq.saturating_add(1);
-        envelope
+        if self.publication.is_some() {
+            if let RuntimeSignal::PulseStart { input: Some(text) }
+            | RuntimeSignal::Error { message: text, .. } = &mut envelope.signal
+            {
+                publication::shorten(text);
+            }
+            let value = serde_json::to_value(&envelope).map_err(|_| OrderError::InvalidFrame)?;
+            crate::wire::validate(&value).map_err(|_| OrderError::InvalidFrame)?;
+            let bytes = serde_json::to_vec(&value).map_err(|_| OrderError::InvalidFrame)?;
+            if bytes.len() > crate::wire::MAX_FRAME_BYTES {
+                return Err(OrderError::InvalidFrame);
+            }
+        }
+        Ok(envelope)
     }
 }
 

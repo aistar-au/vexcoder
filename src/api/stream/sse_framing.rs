@@ -1,18 +1,60 @@
-use super::chat_compat::parse_chat_compat_chunk;
-use super::provider::{ProviderApiStreamError, ProviderStreamItem};
-use super::{IngressPayload, MAX_SSE_BUFFER_BYTES, StreamParser};
+use super::provider::ProviderStreamItem;
+use super::{
+    ChatCompatPayload, IngressPayload, MAX_SSE_BUFFER_BYTES, StreamError, StreamOutputMode,
+    StreamParser, strict_json,
+};
 use crate::runtime::RuntimeEnvelope;
 use anyhow::Result;
-use std::sync::LazyLock;
+use serde_json::Value;
 
-static ENVELOPE_VALIDATOR: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
-    let schema = serde_json::from_str(include_str!("../../../schemas/runtime_envelope_v1.json"))
-        .expect("committed v1 schema");
-    jsonschema::draft202012::options()
-        .should_validate_formats(true)
-        .build(&schema)
-        .expect("valid v1 schema")
-});
+/// Only the unfinished record is buffered. A single HTTP read may contain
+/// arbitrarily many complete records. Count original bytes before folding CRLF.
+#[derive(Default)]
+pub(super) struct SseRecords {
+    bytes: Vec<u8>,
+    line_end: Option<usize>,
+    after_cr: bool,
+    consumed_record: bool,
+}
+
+impl SseRecords {
+    fn next(&mut self, input: &mut &[u8]) -> Result<Option<Vec<u8>>> {
+        while let Some((&byte, rest)) = input.split_first() {
+            *input = rest;
+            if self.after_cr && byte == b'\n' {
+                self.after_cr = false;
+                if self.line_end.is_some() {
+                    self.bytes.push(byte);
+                }
+                continue;
+            }
+            self.after_cr = byte == b'\r';
+            if matches!(byte, b'\r' | b'\n') {
+                if let Some(end) = self.line_end.take() {
+                    let mut frame = std::mem::take(&mut self.bytes);
+                    frame.truncate(end);
+                    if !self.consumed_record && frame.starts_with(b"\xef\xbb\xbf") {
+                        frame.drain(..3);
+                    }
+                    self.consumed_record = true;
+                    return Ok(Some(frame));
+                }
+                self.line_end = Some(self.bytes.len());
+            } else {
+                self.line_end = None;
+                if self.bytes.len() >= MAX_SSE_BUFFER_BYTES {
+                    return Err(StreamError::Overflow.into());
+                }
+            }
+            self.bytes.push(byte);
+        }
+        Ok(None)
+    }
+
+    pub(super) fn incomplete(&self) -> bool {
+        self.bytes.iter().any(|b| !b.is_ascii_whitespace())
+    }
+}
 
 impl StreamParser {
     pub fn process_sse_frame(
@@ -20,279 +62,168 @@ impl StreamParser {
         frame_kind: &str,
         data: &str,
     ) -> Result<Vec<RuntimeEnvelope>> {
-        self.decode_frame_payload((!frame_kind.is_empty()).then_some(frame_kind), data)
+        if let Some(error) = self.take_error() {
+            return Err(error);
+        }
+        if self.protocol_stream_terminated() {
+            return Ok(Vec::new());
+        }
+        if data.len() > MAX_SSE_BUFFER_BYTES {
+            self.stopped = true;
+            return Err(StreamError::Overflow.into());
+        }
+        self.decode_frame_payload(frame_kind, data)
+            .inspect_err(|_| self.stopped = true)
     }
 
+    /// A rejection after accepted frames is returned on the next call (or
+    /// finish). The production stream drains its pending queue before it.
     pub fn process(&mut self, chunk: &[u8]) -> Result<Vec<RuntimeEnvelope>> {
-        if self.overflowed {
-            return Ok(vec![self.sse_overflow_frame()]);
-        }
-
-        if self.buffer.len().saturating_add(chunk.len()) > MAX_SSE_BUFFER_BYTES {
-            self.overflowed = true;
-            return Ok(vec![self.sse_overflow_frame()]);
-        }
-        self.buffer.extend_from_slice(chunk);
-        self.strip_utf8_bom_once();
-
         let mut frames = Vec::new();
-
-        while let Some((pos, delim_len)) = self.find_sse_frame_delimiter() {
-            let end = pos + delim_len;
-            let frame_bytes = self.buffer[..pos].to_vec();
-            self.buffer.drain(..end);
-            frames.extend(self.parse_sse_frame_bytes(frame_bytes)?);
+        self.process_into(chunk, &mut frames);
+        if frames.is_empty()
+            && let Some(error) = self.take_error()
+        {
+            return Err(error);
         }
-
         Ok(frames)
     }
 
-    fn parse_sse_frame_bytes(&mut self, frame_bytes: Vec<u8>) -> Result<Vec<RuntimeEnvelope>> {
-        let frame_text = String::from_utf8(frame_bytes)?;
-        let normalised_frame = normalise_sse_line_endings(&frame_text);
-        let mut frame_kind = None;
+    pub(crate) fn process_into(
+        &mut self,
+        mut input: &[u8],
+        accepted: &mut impl Extend<RuntimeEnvelope>,
+    ) {
+        while !self.protocol_stream_terminated() {
+            let record = self.records.next(&mut input).and_then(|frame| {
+                frame
+                    .map(|bytes| self.parse_sse_frame_bytes(&bytes))
+                    .transpose()
+            });
+            match record {
+                Ok(Some(frames)) => accepted.extend(frames),
+                Ok(None) => break,
+                Err(error) => self.defer_error(error),
+            }
+        }
+    }
+
+    fn parse_sse_frame_bytes(&mut self, frame: &[u8]) -> Result<Vec<RuntimeEnvelope>> {
+        let text =
+            std::str::from_utf8(frame).map_err(|_| StreamError::InvalidRecord("invalid UTF-8"))?;
+        let normalised = text.replace("\r\n", "\n").replace('\r', "\n");
+        let mut frame_kind = "";
         let mut data_lines = Vec::new();
-
-        for line in normalised_frame.split('\n') {
-            if line.is_empty() || line.starts_with(':') {
-                continue;
-            }
-            if let Some(rest) = line.strip_prefix("event:") {
-                frame_kind = Some(strip_single_leading_space(rest).to_string());
-            } else if let Some(rest) = line.strip_prefix("data:") {
-                data_lines.push(strip_single_leading_space(rest).to_string());
-            } else if let Some(rest) = line.strip_prefix("id:") {
-                let val = strip_single_leading_space(rest);
-                if !val.contains('\0') {
-                    self.last_frame_id = Some(val.to_string());
+        let mut id = None;
+        let mut retry = None;
+        for line in normalised.split('\n') {
+            let (name, value) = line.split_once(':').unwrap_or((line, ""));
+            let value = value.strip_prefix(' ').unwrap_or(value);
+            match name {
+                "event" => frame_kind = value,
+                "data" => data_lines.push(value),
+                "id" if !value.contains('\0') => id = Some(value),
+                "retry" if value.bytes().all(|b| b.is_ascii_digit()) => {
+                    if let Ok(ms) = value.parse::<u64>() {
+                        retry = Some(ms);
+                    }
                 }
-            } else if line == "id" {
-                self.last_frame_id = Some(String::new());
-            } else if let Some(rest) = line.strip_prefix("retry:")
-                && let Ok(ms) = strip_single_leading_space(rest).parse::<u64>()
-            {
-                self.reconnect_delay_ms = Some(ms);
+                _ => {}
             }
         }
-
-        if data_lines.is_empty() {
-            if sse_frame_without_data_should_error(&normalised_frame) {
-                return Ok(vec![self.protocol_stream_error_envelope(
-                    "sse_parse_error",
-                    "received a non-SSE payload without a data field; raw JSON chunk streams are unsupported"
-                        .to_string(),
-                )]);
-            }
-            return Ok(Vec::new());
+        if data_lines.is_empty() && normalised.lines().any(looks_like_raw_json_payload) {
+            return Err(StreamError::InvalidRecord("missing SSE data field").into());
         }
-
-        let json_data = data_lines.join("\n");
-
-        self.decode_frame_payload(frame_kind.as_deref(), &json_data)
+        let frames = self.decode_frame_payload(frame_kind, &data_lines.join("\n"))?;
+        if let Some(id) = id {
+            self.checkpoint.last_frame_id = Some(id.into());
+        }
+        if let Some(ms) = retry {
+            self.checkpoint.reconnect_delay_ms = Some(ms);
+        }
+        Ok(frames)
     }
 
     fn decode_frame_payload(
         &mut self,
-        frame_kind: Option<&str>,
+        frame_kind: &str,
         json_data: &str,
     ) -> Result<Vec<RuntimeEnvelope>> {
         if json_data.is_empty() {
             return Ok(Vec::new());
         }
-
-        let parsed = serde_json::from_str::<serde_json::Value>(json_data);
-        if let Ok(value) = &parsed {
-            // Only top-level markers claim the envelope protocol. Tool content stays opaque.
-            if [
-                "version",
-                "task_id",
-                "pulse",
-                "turn",
-                "seq",
-                "frame_id",
-                "signal",
-                "parent_frame_id",
-                "emitted_at",
-            ]
+        if json_data == "[DONE]" {
+            return self
+                .adapt_protocol_payload(IngressPayload::ChatCompat(ChatCompatPayload::Done));
+        }
+        let value = strict_json::transport(json_data).map_err(|err| {
+            if err.is_data() {
+                StreamError::DuplicateKey(err)
+            } else {
+                StreamError::Json(err)
+            }
+        })?;
+        if strict_json::claims_envelope(&value) {
+            if self.output_mode == StreamOutputMode::ProtocolAdapter {
+                return Err(StreamError::Mixed.into());
+            }
+            if json_data.len() > crate::wire::MAX_FRAME_BYTES {
+                return Err(StreamError::EnvelopeTooLarge.into());
+            }
+            return self.accept_envelope(value);
+        }
+        if self.output_mode == StreamOutputMode::RuntimeEnvelope {
+            return Err(StreamError::Mixed.into());
+        }
+        let payload = if frame_kind == "ping" {
+            IngressPayload::Provider(Box::new(ProviderStreamItem::Ping))
+        } else if value.get("type").is_some() {
+            let item = decode_provider(value, frame_kind, json_data)?;
+            if matches!(item, ProviderStreamItem::Unknown) {
+                return Err(StreamError::UnknownProviderEvent.into());
+            }
+            IngressPayload::Provider(Box::new(item))
+        } else if ["choices", "usage", "prompt_progress", "timings"]
             .iter()
             .any(|key| value.get(key).is_some())
-            {
-                if ENVELOPE_VALIDATOR.is_valid(value)
-                    && let Ok(envelope) = serde_json::from_str::<RuntimeEnvelope>(json_data)
-                    && self
-                        .canonical_cursor
-                        .as_ref()
-                        .is_none_or(|(task, pulse, seq)| {
-                            envelope.task_id == *task
-                                && ((envelope.pulse == *pulse && envelope.seq > *seq)
-                                    || (envelope.pulse > *pulse
-                                        && envelope.seq == 1
-                                        && matches!(
-                                            envelope.signal,
-                                            crate::runtime::RuntimeSignal::PulseStart { .. }
-                                        )))
-                        })
-                {
-                    self.canonical_cursor =
-                        Some((envelope.task_id.clone(), envelope.pulse, envelope.seq));
-                    return Ok(self.enter_runtime_envelope_mode(envelope));
-                }
-                return Ok(vec![self.protocol_stream_error_envelope(
-                    "invalid_runtime_envelope",
-                    "Invalid v1 envelope or stream correlation".into(),
-                )]);
-            }
-            if frame_kind != Some("ping")
-                && value.get("type").is_none()
-                && !["choices", "usage", "prompt_progress", "timings"]
-                    .iter()
-                    .any(|k| value.get(k).is_some())
-            {
-                return Ok(vec![self.protocol_stream_error_envelope(
-                    "sse_parse_error",
-                    "Unrecognized stream payload".into(),
-                )]);
-            }
-        }
-        let payload = self.decode_protocol_frame(
-            frame_kind,
-            json_data,
-            parsed.as_ref().is_ok_and(|v| v.get("type").is_some()),
+        {
+            IngressPayload::ChatCompat(ChatCompatPayload::Chunk(Box::new(decode_provider(
+                value, frame_kind, json_data,
+            )?)))
+        } else {
+            return Err(StreamError::InvalidRecord("unrecognized stream payload").into());
+        };
+        self.adapt_protocol_payload(payload)
+    }
+
+    fn accept_envelope(&mut self, value: Value) -> Result<Vec<RuntimeEnvelope>> {
+        crate::wire::validate(&value).map_err(StreamError::Schema)?;
+        let envelope = serde_json::from_value(value).map_err(StreamError::InvalidValue)?;
+        self.checkpoint
+            .cursor
+            .accept(&envelope)
+            .map_err(StreamError::Order)?;
+        self.output_mode = StreamOutputMode::RuntimeEnvelope;
+        Ok(vec![envelope])
+    }
+}
+
+fn decode_provider<T: serde::de::DeserializeOwned>(
+    value: Value,
+    frame_kind: &str,
+    data: &str,
+) -> Result<T> {
+    serde_json::from_value(value).map_err(|err| {
+        super::super::logging::emit_sse_parse_error(
+            (!frame_kind.is_empty()).then_some(frame_kind),
+            data,
+            &err,
         );
-        Ok(self.adapt_protocol_payload(payload))
-    }
-
-    fn decode_protocol_frame(
-        &mut self,
-        frame_kind: Option<&str>,
-        json_data: &str,
-        typed: bool,
-    ) -> IngressPayload {
-        if frame_kind == Some("ping") {
-            return IngressPayload::Provider(Box::new(ProviderStreamItem::Ping));
-        }
-
-        match serde_json::from_str::<ProviderStreamItem>(json_data) {
-            Ok(ProviderStreamItem::Unknown) => {
-                IngressPayload::Provider(Box::new(ProviderStreamItem::Error {
-                    error: ProviderApiStreamError {
-                        error_type: "unknown_provider_event".into(),
-                        message: "Unsupported provider event".into(),
-                    },
-                }))
-            }
-            Ok(evt) => IngressPayload::Provider(Box::new(evt)),
-            Err(messages_v1_error) => {
-                if !typed && let Some(chat_compat_payload) = parse_chat_compat_chunk(json_data) {
-                    IngressPayload::ChatCompat(chat_compat_payload)
-                } else {
-                    super::super::logging::emit_sse_parse_error(
-                        frame_kind,
-                        json_data,
-                        &messages_v1_error,
-                    );
-                    IngressPayload::Provider(Box::new(ProviderStreamItem::Error {
-                        error: ProviderApiStreamError {
-                            error_type: "sse_parse_error".to_string(),
-                            message: "Malformed provider stream frame".into(),
-                        },
-                    }))
-                }
-            }
-        }
-    }
-
-    fn find_sse_frame_delimiter(&self) -> Option<(usize, usize)> {
-        let mut index = 0;
-        while index < self.buffer.len() {
-            let Some(first_len) = sse_line_terminator_len(&self.buffer, index) else {
-                index += 1;
-                continue;
-            };
-            let next = index + first_len;
-            if let Some(second_len) = sse_line_terminator_len(&self.buffer, next) {
-                return Some((index, first_len + second_len));
-            }
-            index = next;
-        }
-        None
-    }
-
-    fn strip_utf8_bom_once(&mut self) {
-        if self.bom_checked {
-            return;
-        }
-
-        const UTF8_BOM: &[u8; 3] = b"\xEF\xBB\xBF";
-        if self.buffer.starts_with(UTF8_BOM) {
-            self.buffer.drain(..UTF8_BOM.len());
-            self.bom_checked = true;
-            return;
-        }
-
-        if self.buffer.is_empty() {
-            return;
-        }
-
-        let prefix_len = self.buffer.len().min(UTF8_BOM.len());
-        if prefix_len == UTF8_BOM.len() || self.buffer[..prefix_len] != UTF8_BOM[..prefix_len] {
-            self.bom_checked = true;
-        }
-    }
-
-    fn sse_overflow_frame(&mut self) -> RuntimeEnvelope {
-        self.protocol_stream_error_envelope(
-            "sse_buffer_overflow",
-            format!(
-                "SSE intra-frame buffer exceeded {MAX_SSE_BUFFER_BYTES} bytes without a \
-                 frame delimiter; the upstream stream may be malformed"
-            ),
-        )
-    }
-
-    pub fn last_frame_id(&self) -> Option<&str> {
-        self.last_frame_id.as_deref()
-    }
-
-    pub fn reconnect_delay_ms(&self) -> Option<u64> {
-        self.reconnect_delay_ms
-    }
-}
-
-fn strip_single_leading_space(value: &str) -> &str {
-    value.strip_prefix(' ').unwrap_or(value)
-}
-
-fn normalise_sse_line_endings(frame: &str) -> String {
-    frame.replace("\r\n", "\n").replace('\r', "\n")
-}
-
-fn sse_frame_without_data_should_error(frame: &str) -> bool {
-    frame
-        .split('\n')
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with(':'))
-        .any(looks_like_raw_json_payload)
+        StreamError::InvalidRecord("malformed provider stream frame").into()
+    })
 }
 
 fn looks_like_raw_json_payload(text: &str) -> bool {
-    let trimmed = text.trim();
-    !trimmed.is_empty()
-        && (trimmed == "[DONE]"
-            || ((trimmed.starts_with('{') || trimmed.starts_with('['))
-                && serde_json::from_str::<serde_json::Value>(trimmed).is_ok()))
-}
-
-fn sse_line_terminator_len(buffer: &[u8], index: usize) -> Option<usize> {
-    match buffer.get(index) {
-        Some(b'\n') => Some(1),
-        Some(b'\r') => {
-            if buffer.get(index + 1) == Some(&b'\n') {
-                Some(2)
-            } else {
-                Some(1)
-            }
-        }
-        _ => None,
-    }
+    let text = text.trim();
+    text == "[DONE]" || text.starts_with(['{', '['])
 }

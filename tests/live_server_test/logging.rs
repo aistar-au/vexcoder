@@ -8,7 +8,7 @@ async fn fallback_writes_protocol_discovery_and_shape_debug_records_for_both_pro
             "chat-compat",
             "chat",
             "chat-compat",
-            "\"tool_argument_object_count\":1",
+            "\"tool_argument_string_count\":1",
         ),
         (
             "messages-v1",

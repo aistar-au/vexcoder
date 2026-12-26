@@ -42,6 +42,16 @@ pub(super) fn take_hook_warnings() -> Vec<String> {
 impl ConversationManager {
     pub(super) async fn request_tool_approval(
         &self,
+        call: &CheckedCall,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) -> bool {
+        self.request_approval(Some(call.id()), call.name(), call.input(), stream_delta_tx)
+            .await
+    }
+
+    async fn request_approval(
+        &self,
+        call_id: Option<&str>,
         name: &str,
         input: &serde_json::Value,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
@@ -52,6 +62,7 @@ impl ConversationManager {
 
         let (response_tx, response_rx) = oneshot::channel();
         let request = ToolApprovalRequest {
+            call_id: call_id.map(str::to_owned),
             tool_name: name.to_string(),
             input_preview: tool_input_preview(name, input),
             response_tx,
@@ -67,6 +78,7 @@ impl ConversationManager {
         response_rx.await.unwrap_or(false)
     }
 
+    #[cfg(test)]
     pub(super) async fn execute_tool_with_timeout_with_updates(
         &self,
         name: &str,
@@ -74,19 +86,27 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
-        self.execute_with_evidence(&mut None, name, input, tool_timeout, stream_delta_tx)
+        let call = CheckedCall::new(
+            "test",
+            name,
+            input.clone(),
+            crate::api::stream::text_normaliser::ArgumentSource::Json,
+            self.client.tool_policy(),
+            self.client.extra_tool_definitions(),
+        )
+        .map_err(anyhow::Error::msg)?;
+        self.execute_with_evidence(&mut None, &call, tool_timeout, stream_delta_tx)
             .await
     }
 
     pub(super) async fn execute_with_evidence(
         &self,
         evidence: &mut Option<Box<Evidence>>,
-        name: &str,
-        input: &serde_json::Value,
+        call: &CheckedCall,
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
-        let name = normalize_shell_tool_alias(name);
+        let (name, input) = (call.name(), call.input());
 
         let policy = self.client.tool_policy();
         match policy {
@@ -222,7 +242,7 @@ impl ConversationManager {
                 "tool": tool_name,
             });
             let approved = if stream_delta_tx.is_some() {
-                self.request_tool_approval("run_command", &approval_input, stream_delta_tx)
+                self.request_approval(None, "run_command", &approval_input, stream_delta_tx)
                     .await
             } else {
                 false
@@ -419,20 +439,11 @@ async fn execute_run_command_tool(
     tool_timeout: Duration,
     stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
 ) -> Result<String> {
-    let program = required_tool_string_any(
-        input,
-        "run_command",
-        "command",
-        &["command", "program", "cmd"],
-    )?;
-    let args: Vec<String> = input
+    let program = required_tool_string(input, "run_command", "command")?;
+    let args = input
         .get("args")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
+        .map(|value| serde_json::from_value::<Vec<String>>(value.clone()))
+        .transpose()?
         .unwrap_or_default();
     let command = render_command_session_command(program, &args);
     let session_id = RUN_COMMAND_SESSION_IDS.fetch_add(1, Ordering::Relaxed);
@@ -583,6 +594,9 @@ fn render_command_session_command(program: &str, args: &[String]) -> String {
     }
     command
 }
+
+mod arguments;
+pub(super) use arguments::CheckedCall;
 
 pub(crate) mod config;
 pub(crate) mod formatting;

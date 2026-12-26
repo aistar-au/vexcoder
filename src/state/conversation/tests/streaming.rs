@@ -108,7 +108,7 @@ async fn local_endpoint_normalizes_tagged_text_tool_calls() -> Result<()> {
     assert!(matches!(
             &manager.api_messages[1].content,
             Content::Text(text)
-                    if text.contains("read_file") && !text.contains("<function=read_file>")
+                    if text == "<function=read_file>\n<parameter=path>file.txt</parameter>\n</function>"
     ));
     assert!(manager.api_messages.iter().any(|message| {
                 message.role == "user"
@@ -121,5 +121,72 @@ async fn local_endpoint_normalizes_tagged_text_tool_calls() -> Result<()> {
                                         if blocks.iter().any(|block| matches!(block, ContentBlock::ToolResult { .. }))
                         ))
         }));
+    Ok(())
+}
+
+#[tokio::test]
+async fn repeated_deltas_are_data_and_private_reasoning_is_never_visible() -> Result<()> {
+    use crate::state::StreamBlock;
+    use tokio::sync::mpsc;
+    let xml = "<function=read_file><parameter=path>a</parameter></function>";
+    let deltas = [
+        "<thi",
+        "nk>secret ",
+        xml,
+        "</thi",
+        "nk>",
+        "Hello",
+        "Hello",
+        "",
+        "Hello world",
+        "!",
+        "!",
+        "é",
+        "\n",
+    ];
+    let mut frames = deltas
+        .iter()
+        .map(|part| {
+            format!(
+                "data: {}",
+                json!({"choices":[{"index":0,"delta":{"content":part},"finish_reason":null}]})
+            )
+        })
+        .collect::<Vec<_>>();
+    frames.push(r#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"#.into());
+    frames.push("data: [DONE]".into());
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![frames])));
+    let mut manager = ConversationManager::new_mock(client, HashMap::new());
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let answer = manager.send_message("hello".into(), Some(&tx)).await?;
+    assert_eq!(answer, "HelloHelloHello world!!é\n");
+    drop(tx);
+    let mut output = String::new();
+    let mut starts = 0;
+    let mut ends = 0;
+    while let Some(update) = rx.recv().await {
+        match update {
+            ConversationStreamUpdate::BlockStart {
+                block: StreamBlock::FinalText { content },
+                ..
+            } => {
+                starts += 1;
+                output.push_str(&content);
+            }
+            ConversationStreamUpdate::BlockDelta { delta, .. } => output.push_str(&delta),
+            ConversationStreamUpdate::BlockComplete { .. } => ends += 1,
+            ConversationStreamUpdate::BlockStart { .. }
+            | ConversationStreamUpdate::ToolApprovalRequest(_) => {
+                panic!("private or tool block escaped")
+            }
+            _ => {}
+        }
+    }
+    assert_eq!((starts, ends), (1, 1));
+    assert_eq!(output, answer);
+    assert!(
+        matches!(&manager.api_messages[1].content,Content::Blocks(blocks)
+        if matches!(blocks.as_slice(),[ContentBlock::Text{text,..}] if text==&answer))
+    );
     Ok(())
 }

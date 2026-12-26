@@ -41,6 +41,10 @@ pub enum UiUpdate {
     },
     PulseComplete,
     Error(String),
+    StreamError {
+        code: String,
+        message: String,
+    },
 
     ContextCompacted {
         messages_before: usize,

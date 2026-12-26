@@ -1,10 +1,9 @@
-use super::derived::empty_json_object;
+use super::OrderError;
 use super::{RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal, ToolCallId};
 use crate::pulse_evidence::note_changed_files_from_tool_call;
 use crate::runtime::delta_accumulator::AccumulationError;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::state::ToolStatus;
-use std::sync::atomic::Ordering;
 
 pub(super) fn serialize_tool_arguments(arguments: &serde_json::Value) -> String {
     match arguments {
@@ -33,44 +32,16 @@ impl RuntimeEnvelopeNormalizer {
     pub(super) fn normalize_grammar_tool_call(
         &mut self,
         tool_call_value: &serde_json::Value,
-    ) -> Option<RuntimeEnvelope> {
-        let name = tool_call_value.get("name")?.as_str()?.to_string();
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        let name = tool_call_value
+            .get("name")
+            .and_then(|n| n.as_str())
+            .ok_or(OrderError::Correlation)?;
         let arguments = tool_call_value
             .get("arguments")
-            .cloned()
-            .unwrap_or_else(empty_json_object);
-
-        let runtime_id = self.generate_tool_call_id();
-        let started_at = UtcTimestamp::now();
-        let envelope = self.next_envelope(RuntimeSignal::ToolCallStarted {
-            tool_call_id: runtime_id.clone(),
-            tool_name: name.clone(),
-            arguments: arguments.clone(),
-            status: ToolStatus::Pending,
-            started_at: started_at.wire_millis(),
-        });
-        self.pending_tool_calls.insert(
-            runtime_id.clone(),
-            PendingToolCall {
-                runtime_id: runtime_id.clone(),
-                name: name.clone(),
-                arguments: arguments.clone(),
-                raw_arguments: serialize_tool_arguments(&arguments),
-                start_frame_id: envelope.frame_id.clone(),
-                started_at,
-            },
-        );
-        self.pending_tool_call_contexts.insert(
-            runtime_id.clone(),
-            PendingToolCallContext {
-                name: name.clone(),
-                start_frame_id: envelope.frame_id.clone(),
-            },
-        );
-        self.start_tool_accumulator(&runtime_id, &name);
-        self.seed_tool_accumulator(&runtime_id, &arguments);
-
-        Some(envelope)
+            .filter(|a| a.is_object())
+            .ok_or(OrderError::Correlation)?;
+        self.start_call(None, name.to_owned(), arguments.clone())
     }
 
     pub(super) fn record_tool_call(
@@ -78,8 +49,26 @@ impl RuntimeEnvelopeNormalizer {
         source_id: String,
         name: String,
         arguments: serde_json::Value,
-    ) -> RuntimeEnvelope {
-        let runtime_id = self.generate_tool_call_id();
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        self.start_call(Some(source_id), name, arguments)
+    }
+
+    fn start_call(
+        &mut self,
+        source_id: Option<String>,
+        name: String,
+        arguments: serde_json::Value,
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        self.reserve(2)?;
+        if source_id
+            .as_ref()
+            .is_some_and(|id| id.is_empty() || self.pending_tool_calls.contains_key(id))
+            || !arguments.is_object()
+        {
+            return Err(OrderError::Correlation);
+        }
+        let runtime_id = self.upcoming_tool_call_id()?;
+        let source_id = source_id.unwrap_or_else(|| runtime_id.clone());
         let started_at = UtcTimestamp::now();
         let envelope = self.next_envelope(RuntimeSignal::ToolCallStarted {
             tool_call_id: runtime_id.clone(),
@@ -87,7 +76,10 @@ impl RuntimeEnvelopeNormalizer {
             arguments: arguments.clone(),
             status: ToolStatus::Pending,
             started_at: started_at.wire_millis(),
-        });
+        })?;
+        // Only a validated start consumes an ID. Exclusive access to this
+        // normalizer keeps the checked value stable until commit.
+        self.generate_tool_call_id()?;
         self.pending_tool_calls.insert(
             source_id,
             PendingToolCall {
@@ -109,7 +101,7 @@ impl RuntimeEnvelopeNormalizer {
         self.start_tool_accumulator(&runtime_id, &name);
         self.seed_tool_accumulator(&runtime_id, &arguments);
 
-        envelope
+        Ok(envelope)
     }
 
     pub(super) fn record_tool_result(
@@ -118,7 +110,8 @@ impl RuntimeEnvelopeNormalizer {
         output: String,
         is_error: bool,
         evidence: Option<Box<crate::tool_evidence::Evidence>>,
-    ) -> RuntimeEnvelope {
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        self.reserve(0)?;
         let evidence = evidence.or_else(|| {
             Some(Box::new(crate::tool_evidence::Evidence::text(
                 crate::tool_evidence::Source::Builtin,
@@ -128,78 +121,58 @@ impl RuntimeEnvelopeNormalizer {
         });
         let completed_at = UtcTimestamp::now();
         let completed_at_value = completed_at.wire_millis();
-        if let Some(pending) = self.pending_tool_calls.shift_remove(source_id) {
-            self.pending_tool_call_contexts.remove(&pending.runtime_id);
-            self.finish_tool_accumulator(&pending.runtime_id);
-            if !is_error {
-                note_changed_files_from_tool_call(
-                    &mut self.turn_changed_files,
-                    &pending.name,
-                    &pending.arguments,
-                );
-            }
-            let duration_ms = completed_at.elapsed_millis_since(pending.started_at);
-            let signal = if is_error {
-                RuntimeSignal::ToolCallFailed {
-                    evidence,
-                    tool_call_id: pending.runtime_id,
-                    tool_name: Some(pending.name),
-                    status: ToolStatus::Error,
-                    started_at: Some(pending.started_at.wire_millis()),
-                    completed_at: completed_at_value,
-                    duration_ms: Some(duration_ms),
-                    output,
-                }
-            } else {
-                RuntimeSignal::ToolCallCompleted {
-                    evidence,
-                    tool_call_id: pending.runtime_id,
-                    tool_name: Some(pending.name),
-                    status: ToolStatus::Complete,
-                    started_at: Some(pending.started_at.wire_millis()),
-                    completed_at: completed_at_value,
-                    duration_ms: Some(duration_ms),
-                    output,
-                }
-            };
-            return self.next_envelope_with_context(signal, None, Some(pending.start_frame_id));
-        }
-
-        let id = if source_id.starts_with("tx_") {
-            source_id.to_owned()
-        } else {
-            self.generate_tool_call_id()
-        };
-        self.next_envelope(if is_error {
+        let pending = self
+            .pending_tool_calls
+            .get(source_id)
+            .ok_or(OrderError::Correlation)?;
+        let duration_ms = completed_at.elapsed_millis_since(pending.started_at);
+        let signal = if is_error {
             RuntimeSignal::ToolCallFailed {
                 evidence,
-                tool_call_id: id,
-                tool_name: None,
+                tool_call_id: pending.runtime_id.clone(),
+                tool_name: Some(pending.name.clone()),
                 status: ToolStatus::Error,
-                started_at: None,
+                started_at: Some(pending.started_at.wire_millis()),
                 completed_at: completed_at_value,
-                duration_ms: None,
+                duration_ms: Some(duration_ms),
                 output,
             }
         } else {
             RuntimeSignal::ToolCallCompleted {
                 evidence,
-                tool_call_id: id,
-                tool_name: None,
+                tool_call_id: pending.runtime_id.clone(),
+                tool_name: Some(pending.name.clone()),
                 status: ToolStatus::Complete,
-                started_at: None,
+                started_at: Some(pending.started_at.wire_millis()),
                 completed_at: completed_at_value,
-                duration_ms: None,
+                duration_ms: Some(duration_ms),
                 output,
             }
-        })
+        };
+        let frame =
+            self.next_envelope_with_context(signal, None, Some(pending.start_frame_id.clone()))?;
+        let pending = self
+            .pending_tool_calls
+            .shift_remove(source_id)
+            .expect("validated pending result");
+        self.pending_tool_call_contexts.remove(&pending.runtime_id);
+        self.finish_tool_accumulator(&pending.runtime_id);
+        if !is_error {
+            note_changed_files_from_tool_call(
+                &mut self.turn_changed_files,
+                &pending.name,
+                &pending.arguments,
+            );
+        }
+        Ok(frame)
     }
 
     pub(super) fn record_tool_call_arguments_delta(
         &mut self,
         tool_call_id: &ToolCallId,
         delta: &str,
-    ) -> RuntimeEnvelope {
+    ) -> Result<RuntimeEnvelope, OrderError> {
+        self.reserve(1)?;
         let (tool_name, parent_frame_id) = self
             .pending_tool_call_contexts
             .get(tool_call_id)
@@ -209,7 +182,7 @@ impl RuntimeEnvelopeNormalizer {
                     Some(pending.start_frame_id.clone()),
                 )
             })
-            .unwrap_or((None, None));
+            .ok_or(OrderError::Correlation)?;
         let invalid_json = matches!(
             self.accumulate_tool_delta(tool_call_id, delta),
             Some(AccumulationError::MalformedPartial)
@@ -269,7 +242,7 @@ impl RuntimeEnvelopeNormalizer {
         }
     }
 
-    fn accumulate_tool_delta(
+    pub(super) fn accumulate_tool_delta(
         &self,
         tool_call_id: &ToolCallId,
         delta: &str,
@@ -305,9 +278,7 @@ impl RuntimeEnvelopeNormalizer {
             .find(|pending| pending.runtime_id == *tool_call_id)?;
 
         pending.raw_arguments.push_str(delta);
-        let arguments = serde_json::from_str::<serde_json::Value>(&pending.raw_arguments)
-            .or_else(|_| serde_json::from_str(pending.raw_arguments.trim()))
-            .ok()?;
+        let arguments = crate::api::stream::strict_json::parse(&pending.raw_arguments).ok()?;
         pending.arguments = arguments.clone();
         Some(arguments)
     }
@@ -318,13 +289,16 @@ impl RuntimeEnvelopeNormalizer {
         }
     }
 
-    fn generate_tool_call_id(&mut self) -> ToolCallId {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-        let entropy = ((now.subsec_nanos() as u128
-            ^ self.tool_id_counter.load(Ordering::SeqCst) as u128)
-            & 0xffff) as u16;
-        super::generate_tool_call_id(&self.tool_id_counter, entropy)
+    pub(super) fn upcoming_tool_call_id(&self) -> Result<ToolCallId, OrderError> {
+        let next = self
+            .tool_id_counter
+            .load(std::sync::atomic::Ordering::SeqCst)
+            .checked_add(1)
+            .ok_or(OrderError::Exhausted)?;
+        Ok(format!("tx_{next}_{:04x}", self.pulse as u16))
+    }
+
+    pub(super) fn generate_tool_call_id(&self) -> Result<ToolCallId, OrderError> {
+        super::generate_tool_call_id(&self.tool_id_counter, self.pulse as u16)
     }
 }

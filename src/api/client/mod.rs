@@ -388,6 +388,10 @@ impl ApiClient {
         self
     }
 
+    pub(crate) fn extra_tool_definitions(&self) -> &[Value] {
+        &self.extra_tool_definitions
+    }
+
     pub fn with_extra_tool_definitions(mut self, extra_tools: Vec<Value>) -> Self {
         self.extra_tool_definitions = extra_tools;
         self
@@ -1270,7 +1274,7 @@ fn tool_input_to_json_string(value: &Value) -> String {
 pub mod protocol_discovery;
 
 mod tools;
-pub(crate) use tools::{builtin_tool_summaries, is_readonly_tool};
+pub(crate) use tools::{builtin_tool_schemas, builtin_tool_summaries, is_readonly_tool};
 use tools::{tool_definitions_chat_compat_for_policy, tool_definitions_for_policy};
 
 fn apply_local_chat_compat_stream_flags(payload_object: &mut serde_json::Map<String, Value>) {

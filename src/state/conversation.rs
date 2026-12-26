@@ -1,3 +1,4 @@
+mod calls;
 mod core;
 mod history;
 mod send_message;
@@ -8,6 +9,7 @@ mod tools;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use state::StreamFailure;
 pub use state::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, ToolApprovalRequest,
     UndoCheckpoint,
