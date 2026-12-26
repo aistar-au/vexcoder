@@ -336,10 +336,14 @@ pub struct DerivedBatchRecords {
 pub type ToolCallId = String;
 
 pub fn generate_tool_call_id(counter: &AtomicU32, entropy: u16) -> Result<ToolCallId, OrderError> {
-    let prev = counter
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_add(1))
-        .map_err(|_| OrderError::Exhausted)?;
-    Ok(format!("tx_{}_{entropy:04x}", prev + 1))
+    let mut current = counter.load(Ordering::SeqCst);
+    loop {
+        let next = current.checked_add(1).ok_or(OrderError::Exhausted)?;
+        match counter.compare_exchange_weak(current, next, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return Ok(format!("tx_{next}_{entropy:04x}")),
+            Err(observed) => current = observed,
+        }
+    }
 }
 
 pub struct RuntimeEnvelopeNormalizer {

@@ -230,3 +230,17 @@ fn same_name_approvals_follow_the_bound_id_even_in_reverse_order() {
         Some(first)
     );
 }
+
+#[test]
+fn final_tool_id_is_issued_once_without_wrapping() {
+    let counter = AtomicU32::new(u32::MAX - 1);
+    let issue = || generate_tool_call_id(&counter, 0xab);
+    let results = std::thread::scope(|scope| {
+        let other = scope.spawn(issue);
+        [issue(), other.join().unwrap()]
+    });
+    assert!(results.contains(&Ok("tx_4294967295_00ab".to_owned())));
+    assert!(results.contains(&Err(OrderError::Exhausted)));
+    assert_eq!(issue(), Err(OrderError::Exhausted));
+    assert_eq!(counter.load(Ordering::SeqCst), u32::MAX);
+}
