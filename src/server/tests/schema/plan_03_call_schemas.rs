@@ -199,3 +199,21 @@ async fn plan_03_call_schemas() {
         }
     }
 }
+
+#[tokio::test]
+async fn provider_error_with_finish_never_releases_a_pending_call() {
+    let api = ModelProtocol::ChatCompat;
+    let pending = json!({"index":0, "id":ID, "type":"function",
+        "function":{"name":"read_file","arguments":ARGS}});
+    let response = sse(vec![
+        json!({"choices":[{"index":0,"delta":{"tool_calls":[pending]}}]}),
+        json!({"error":{"message":"failed"},"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}),
+    ]) + "data: [DONE]\n\n";
+    let data = capture(api, false, response).await;
+    assert_eq!(data.reads, 0);
+    assert_eq!(data.requests.len(), 1);
+    assert!(data.signals("tool_call_started").is_empty());
+    assert!(data.signals("approval_request").is_empty());
+    assert_eq!(data.signals("error").len(), 1);
+    assert_eq!(data.frames.last().unwrap()["signal"]["status"], "failed");
+}

@@ -175,7 +175,13 @@ impl StreamParser {
         if self.output_mode == StreamOutputMode::RuntimeEnvelope {
             return Err(StreamError::Mixed.into());
         }
-        let payload = if frame_kind == "ping" {
+        // A provider failure takes precedence over any apparent call finish.
+        // Keep typed errors on the existing Messages path.
+        let typed_error = value.get("type").and_then(Value::as_str) == Some("error");
+        if !typed_error && (value.get("error").is_some() || frame_kind == "error") {
+            return Err(StreamError::InvalidRecord("provider reported an error").into());
+        }
+        let payload = if frame_kind == "ping" && !typed_error {
             IngressPayload::Provider(Box::new(ProviderStreamItem::Ping))
         } else if value.get("type").is_some() {
             let item = decode_provider(value, frame_kind, json_data)?;
