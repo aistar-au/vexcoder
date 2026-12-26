@@ -156,12 +156,58 @@ pub(crate) fn stable<T>(path: &Path, read: impl Fn(&mut File) -> Result<T>) -> R
         let result = read(&mut file);
         let after = file.metadata()?;
         // The name can lead to another file by now.
+        #[cfg(windows)]
+        let named = {
+            let Ok(current) = File::open(path) else {
+                continue;
+            };
+            if file_id(&file)? != file_id(&current)? {
+                continue;
+            }
+            current.metadata()
+        };
+        #[cfg(not(windows))]
         let named = std::fs::metadata(path);
         if same(&before, &after) && named.is_ok_and(|named| same(&before, &named)) {
             return result;
         }
     }
     bail!("The file changed while it was read. Read it again.")
+}
+
+// Keep both handles open while comparing the volume and 128-bit file ID.
+// The stable Metadata API here exposes neither part of that identity.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn file_id(file: &File) -> std::io::Result<[u64; 3]> {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+
+    const FILE_ID_INFO_CLASS: i32 = 18;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileInformationByHandleEx(
+            file: RawHandle,
+            class: i32,
+            buffer: *mut std::ffi::c_void,
+            bytes: u32,
+        ) -> i32;
+    }
+
+    let mut id = [0_u64; 3];
+    // SAFETY: The borrowed file keeps the handle valid. FILE_ID_INFO consists of
+    // a u64 and 16 bytes. The aligned buffer is writable for the entire call.
+    let ok = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FILE_ID_INFO_CLASS,
+            id.as_mut_ptr().cast(),
+            std::mem::size_of_val(&id) as u32,
+        )
+    };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(id)
 }
 
 fn same(one: &Metadata, other: &Metadata) -> bool {
@@ -235,18 +281,31 @@ mod tests {
     #[test]
     fn another_file_under_the_name_is_noticed() {
         let dir = tempfile::tempdir().unwrap();
-        let (path, other) = (dir.path().join("a"), dir.path().join("b"));
-        std::fs::write(&path, "one").unwrap();
-        std::fs::write(&other, "two").unwrap();
-        let text = stable(&path, |file| {
-            let mut text = String::new();
-            file.read_to_string(&mut text)?;
-            if other.exists() {
-                std::fs::rename(&other, &path).unwrap();
+        let [path, other, last] = ["a", "b", "c"].map(|name| dir.path().join(name));
+        // Two replacements at one path, with identical lengths and modification times.
+        let time = filetime::FileTime::from_unix_time(1_700_000_000, 0);
+        for (name, bytes) in [(&path, b"one"), (&other, b"two"), (&last, b"end")] {
+            std::fs::write(name, bytes).unwrap();
+            filetime::set_file_mtime(name, time).unwrap();
+        }
+        let reads = Cell::new(0);
+        let bytes = stable(&path, |file| {
+            let mut bytes = Vec::new();
+            file.read_to_end(&mut bytes)?;
+            let index = reads.get();
+            assert_eq!(bytes, [b"one", b"two", b"end"][index].as_slice());
+            reads.set(index + 1);
+            if let Some(next) = [other.as_path(), last.as_path()].get(index) {
+                std::fs::rename(next, &path)?;
+                let named = std::fs::metadata(&path)?;
+                assert_eq!(named.len(), file.metadata()?.len());
+                assert_eq!(named.modified()?, file.metadata()?.modified()?);
             }
-            Ok(text)
+            Ok(bytes)
         });
-        assert_eq!(text.unwrap(), "two");
+        assert_eq!(bytes.unwrap(), b"end");
+        assert_eq!(std::fs::read(path).unwrap(), b"end");
+        assert_eq!(reads.get(), 3);
     }
 
     #[test]

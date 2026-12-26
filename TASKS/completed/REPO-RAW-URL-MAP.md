@@ -527,7 +527,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 516 | `src/tools/scan_tests.rs` | 147 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/scan_tests.rs> |
 | 517 | `src/tools/search.rs` | 867 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/search.rs> |
 | 518 | `src/tools/semantic.rs` | 460 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/semantic.rs> |
-| 519 | `src/tools/source.rs` | 258 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/source.rs> |
+| 519 | `src/tools/source.rs` | 317 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/source.rs> |
 | 520 | `src/tools/workspace_explore.rs` | 383 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_explore.rs> |
 | 521 | `src/tools/workspace_ignore.rs` | 153 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_ignore.rs> |
 | 522 | `src/tui_frontend.rs` | 886 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tui_frontend.rs> |

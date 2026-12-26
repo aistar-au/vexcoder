@@ -3,7 +3,7 @@
 
 use super::provider::Protocol;
 use super::readbacks::told;
-use super::screen::{CTRL_C, ENTER, ESC, Screen};
+use super::screen::{ENTER, ESC, Screen};
 use super::surfaces::Workspace;
 use super::*;
 use std::time::Duration;
@@ -196,7 +196,7 @@ async fn an_interrupted_command_is_gone_but_the_screen_is_not_ready() {
     let started = |_: &Screen| file(&space, "started.txt").is_some_and(|text| !text.is_empty());
     screen.until("the start of the command", started).await;
     let id = file(&space, "started.txt").unwrap();
-    screen.press(CTRL_C);
+    screen.press(super::screen::CTRL_C);
     let gone = |_: &Screen| {
         let check = std::process::Command::new("kill")
             .args(["-0", id.trim()])
