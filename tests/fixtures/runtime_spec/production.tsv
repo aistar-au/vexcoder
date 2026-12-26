@@ -1,0 +1,305 @@
+path	role	lines	functions	calls	boundary signals	dependency identifiers
+build.rs	build	27	1	32	-	-
+crates/vexcoder-api-types/src/lib.rs	API types	440	1	2	wire	schemars,serde,serde_json
+packaging/macos/src/bundle.rs	packaging	63	2	14	-	anyhow
+packaging/macos/src/keychain.rs	packaging	194	9	39	secrets	-
+packaging/macos/src/main.rs	packaging	177	5	31	secrets	-
+src/agents.rs	agents	693	11	77	storage,wire	anyhow,serde,tempfile,toml
+src/api.rs	provider ingress	7	0	0	-	-
+src/api/client/mod.rs	provider ingress	1284	55	465	channel,secrets,state,wire,worker	anyhow,http,opentelemetry,opentelemetry_semantic_conventions,reqwest,serde,serde_json,tracing
+src/api/client/protocol_discovery.rs	provider ingress	270	5	58	channel,secrets,wire,worker	reqwest,serde_json,thiserror,tracing
+src/api/client/tests.rs	test or test support	411	-	-	-	-
+src/api/client/tests/config_fixture.rs	test or test support	15	-	-	-	-
+src/api/client/tests/protocol.rs	test or test support	186	-	-	-	-
+src/api/client/tests/token_budget.rs	test or test support	32	-	-	-	-
+src/api/client/tools.rs	provider ingress	368	7	60	state,wire	serde_json
+src/api/logging.rs	provider ingress	305	12	111	storage,wire	serde_json,tempfile
+src/api/mock_client.rs	test or test support	71	-	-	-	-
+src/api/stream.rs	provider ingress	51	1	1	wire	-
+src/api/stream/chat_compat.rs	provider ingress	97	1	5	storage,wire	serde,serde_json
+src/api/stream/ingress_adapter.rs	provider ingress	125	12	33	wire	-
+src/api/stream/provider.rs	provider ingress	92	0	0	storage,wire	serde,serde_json
+src/api/stream/sse_framing.rs	provider ingress	298	15	142	state,wire	anyhow,jsonschema,serde_json
+src/api/stream/tests.rs	test or test support	68	-	-	-	-
+src/api/stream/tests/messages_v1.rs	test or test support	45	-	-	-	-
+src/api/stream/text_normaliser.rs	provider ingress	430	14	136	storage,wire	serde_json
+src/api/stream_ingress.rs	provider ingress	530	17	170	channel,wire	anyhow,backoff,bytes,futures,reqwest,serde_json,tokio,tracing
+src/api/stream_ingress/non_stream.rs	provider ingress	662	7	268	channel,wire	anyhow,futures,reqwest,serde_json,tracing
+src/api/stream_ingress/tests.rs	test or test support	10	-	-	-	-
+src/api/stream_ingress/tests/local_retry.rs	test or test support	110	-	-	-	-
+src/api/stream_ingress/tests/stream_lifecycle.rs	test or test support	91	-	-	-	-
+src/app.rs	interactive and task facade	509	10	26	-	anyhow,tokio,tokio_util
+src/app/commands/code.rs	interactive and task facade	319	7	182	-	-
+src/app/commands/info.rs	interactive and task facade	442	7	212	-	-
+src/app/commands/memory.rs	interactive and task facade	200	8	116	worker	tokio
+src/app/commands/mod.rs	interactive and task facade	117	3	65	-	-
+src/app/commands/run.rs	interactive and task facade	215	7	133	-	-
+src/app/commands/session.rs	interactive and task facade	463	17	266	storage	-
+src/app/ctor.rs	interactive and task facade	87	3	29	-	-
+src/app/errors.rs	interactive and task facade	31	4	3	-	anyhow
+src/app/facade.rs	interactive and task facade	112	4	49	-	-
+src/app/inline.rs	interactive and task facade	142	4	70	secrets	-
+src/app/input.rs	interactive and task facade	131	2	71	-	-
+src/app/layout.rs	interactive and task facade	556	15	176	wire	serde_json
+src/app/layout/helpers.rs	interactive and task facade	148	1	2	secrets	-
+src/app/model_update.rs	interactive and task facade	646	6	220	channel	-
+src/app/overlay.rs	interactive and task facade	251	11	100	channel	-
+src/app/pulse.rs	interactive and task facade	344	18	134	storage	-
+src/app/pulse_start.rs	interactive and task facade	90	7	33	worker	anyhow,tokio
+src/app/queries.rs	interactive and task facade	496	30	237	secrets	-
+src/app/runtime_build.rs	interactive and task facade	52	2	23	-	-
+src/app/scroll.rs	interactive and task facade	239	14	59	-	-
+src/app/shell.rs	interactive and task facade	127	2	66	channel,worker	tokio
+src/app/slash_commands.rs	interactive and task facade	516	6	6	secrets,storage	-
+src/app/subtask_orchestrator/mod.rs	interactive and task facade	322	10	108	storage	anyhow,tracing
+src/app/subtask_orchestrator/tests.rs	test or test support	299	-	-	-	-
+src/app/task_facade.rs	interactive and task facade	130	5	24	state,storage	anyhow,fs2,thiserror
+src/app/task_facade/agents.rs	interactive and task facade	211	5	95	storage	anyhow,tracing
+src/app/task_facade/envelope.rs	interactive and task facade	17	1	7	-	anyhow,tracing
+src/app/task_facade/peer.rs	interactive and task facade	89	3	26	-	anyhow,tracing
+src/app/task_facade/projection.rs	interactive and task facade	110	3	32	storage,wire	anyhow,serde
+src/app/task_facade/query.rs	interactive and task facade	166	8	72	storage	anyhow,tracing
+src/app/task_facade/schedule.rs	interactive and task facade	106	2	42	-	anyhow,tracing
+src/app/task_facade/tests.rs	test or test support	222	-	-	-	-
+src/app/task_facade/tests/worktree.rs	test or test support	103	-	-	-	-
+src/app/task_facade/types.rs	interactive and task facade	149	0	0	wire	anyhow,serde,thiserror
+src/app/tests/input.rs	test or test support	113	-	-	-	-
+src/app/tests/memory.rs	test or test support	91	-	-	-	-
+src/app/tests/mod.rs	test or test support	20	-	-	-	-
+src/app/tests/model_turn/mod.rs	test or test support	129	-	-	-	-
+src/app/tests/model_turn/permissions.rs	test or test support	57	-	-	-	-
+src/app/tests/model_turn/shell_execution.rs	test or test support	81	-	-	-	-
+src/app/tests/model_turn/slash_commands.rs	test or test support	55	-	-	-	-
+src/app/tests/model_turn/tool_approval.rs	test or test support	59	-	-	-	-
+src/app/tests/model_turn/tool_rendering.rs	test or test support	132	-	-	-	-
+src/app/tests/overlay.rs	test or test support	79	-	-	-	-
+src/app/tests/render.rs	test or test support	55	-	-	-	-
+src/app/tests/session/compact.rs	test or test support	250	-	-	-	-
+src/app/tests/session/fork.rs	test or test support	32	-	-	-	-
+src/app/tests/session/mod.rs	test or test support	175	-	-	-	-
+src/app/tests/session/permissions.rs	test or test support	74	-	-	-	-
+src/app/tests/session/runtime.rs	test or test support	81	-	-	-	-
+src/app/tests/setup.rs	test or test support	85	-	-	-	-
+src/app/tests/slash_commands.rs	test or test support	100	-	-	-	-
+src/app/tests/task_layout.rs	test or test support	132	-	-	-	-
+src/app/tests/transcript.rs	test or test support	71	-	-	-	-
+src/app/transcript_projection.rs	interactive and task facade	450	16	202	secrets,wire	serde_json
+src/app/transcript_row.rs	interactive and task facade	62	3	15	-	-
+src/app/util.rs	interactive and task facade	296	18	143	secrets	anyhow
+src/auto_memory.rs	auto_memory	218	7	89	storage	anyhow,tempfile
+src/batch_mode.rs	batch_mode	764	32	217	channel,wire	anyhow,console,indicatif,opentelemetry,serde_json,tokio,tokio_util,tracing
+src/batch_mode/tests.rs	test or test support	90	-	-	-	-
+src/bin/vex.rs	entry points	592	25	246	secrets,wire	anyhow,clap,clap_complete,color_eyre,dialoguer,human_panic,serde,serde_json,tabled,tokio,tracing
+src/bin/vex/cli.rs	entry points	128	0	0	secrets	clap,clap_complete
+src/bin/vex/tests.rs	test or test support	127	-	-	-	-
+src/bin/vex/tests/picker.rs	test or test support	74	-	-	-	-
+src/clipboard.rs	clipboard	7	1	4	-	anyhow,arboard
+src/config.rs	configuration	553	24	80	secrets,wire	anyhow,reqwest,serde
+src/config/cache.rs	configuration	38	1	7	state	anyhow
+src/config/hooks.rs	configuration	53	2	4	wire	anyhow,serde
+src/config/load/merge.rs	configuration	128	7	59	-	-
+src/config/load/mod.rs	configuration	570	10	356	secrets,storage	anyhow,toml,tracing
+src/config/load/parse.rs	configuration	75	7	48	wire	anyhow,reqwest,serde_json
+src/config/load/paths.rs	configuration	97	11	48	-	anyhow,dirs
+src/config/load/resolve.rs	configuration	402	14	236	secrets,storage	anyhow,toml
+src/config/load/tests.rs	test or test support	77	-	-	-	-
+src/config/startup.rs	configuration	58	1	18	-	-
+src/config/tests.rs	test or test support	203	-	-	-	-
+src/credentials.rs	credentials	157	5	52	secrets	anyhow,keyring,tracing
+src/custom_commands.rs	custom_commands	216	6	58	storage,wire	dirs,serde,tempfile,tokio,toml
+src/disk_policy.rs	disk_policy	231	8	40	state	anyhow
+src/doctor.rs	doctor	411	15	160	channel,secrets,storage,wire,worker	anyhow,reqwest,serde,serde_json,tempfile,tokio
+src/edit_diff.rs	edit_diff	148	2	51	-	imara_diff,similar
+src/exec.rs	exec	83	3	18	storage	anyhow
+src/export.rs	export	233	6	85	storage,wire	anyhow,base64,serde_json,tempfile
+src/git.rs	repository execution	205	16	97	secrets,worker	anyhow,dunce,tokio,which
+src/git/admission.rs	repository execution	219	10	125	secrets,worker	thiserror,tokio,which
+src/git/admission/scope.rs	repository execution	144	3	52	secrets	dunce,tokio
+src/git/admission/tests.rs	test or test support	231	-	-	-	-
+src/git/sandbox.rs	repository execution	58	3	8	worker	anyhow,tokio
+src/git/tests.rs	test or test support	228	-	-	-	-
+src/git_hooks.rs	git_hooks	244	3	29	storage	anyhow,tempfile
+src/http_facade.rs	http_facade	7	0	0	secrets	axum,http
+src/init.rs	init	191	3	39	secrets,storage	anyhow
+src/lib.rs	lib	47	0	0	secrets	-
+src/local_api.rs	local_api	848	18	100	channel,state,wire	serde_json,tokio,tokio_util,uuid
+src/mcp.rs	provider tools	505	18	238	secrets,state,wire,worker	anyhow,rmcp,serde_json,tokio
+src/mcp/evidence.rs	provider tools	73	1	43	wire	jsonschema,serde_json
+src/mcp/evidence_tests.rs	test or test support	96	-	-	-	-
+src/net.rs	transport	5	0	0	-	-
+src/net/compression.rs	transport	220	9	61	secrets	anyhow,async_compression,bytes,futures,tokio,tokio_util
+src/net/dns.rs	transport	117	4	22	worker	anyhow,hickory_resolver
+src/net/http_client.rs	transport	39	3	26	-	anyhow,reqwest
+src/net/jwt.rs	transport	328	6	46	secrets,wire	anyhow,base64,jsonwebtoken,serde,serde_json
+src/net/proxy.rs	transport	123	4	18	-	anyhow,reqwest
+src/observability.rs	observability	351	18	156	storage	anyhow,dirs,opentelemetry,opentelemetry_sdk,reqwest,tracing,tracing_appender,tracing_opentelemetry,tracing_subscriber,uuid
+src/pr_summary.rs	pr_summary	185	7	95	storage	anyhow
+src/privacy.rs	privacy	226	5	48	secrets,storage,wire	serde
+src/prompts.rs	prompts	184	8	20	storage	-
+src/pulse_evidence.rs	pulse_evidence	205	4	29	wire	serde,serde_json
+src/runtime.rs	runtime	144	0	0	wire	-
+src/runtime/approval.rs	runtime	274	8	57	storage,wire	anyhow,serde,tempfile,toml
+src/runtime/backend.rs	runtime	45	5	0	wire	anyhow,futures,serde
+src/runtime/command.rs	runtime	584	25	133	channel,worker	anyhow,portable_pty,tempfile,thiserror,tokio
+src/runtime/context.rs	runtime	684	34	266	channel,state,worker	anyhow,tokio,tokio_util
+src/runtime/context/tests.rs	test or test support	62	-	-	-	-
+src/runtime/context_assembler/mod.rs	runtime	636	9	95	secrets,storage,worker	anyhow,notify,tempfile,tokio
+src/runtime/context_assembler/reads.rs	runtime	205	7	112	secrets	anyhow
+src/runtime/context_cache.rs	runtime	264	7	60	state,storage	anyhow,filetime,tempfile
+src/runtime/delta_accumulator.rs	runtime	475	12	104	channel,state	thiserror,tokio,tracing
+src/runtime/edit_loop.rs	runtime	217	12	75	-	anyhow,tokio,tokio_util
+src/runtime/edit_loop/tests.rs	test or test support	49	-	-	-	-
+src/runtime/frontend.rs	runtime	34	3	0	-	-
+src/runtime/git_parse.rs	runtime	504	16	141	state	regex_lite
+src/runtime/git_rollup.rs	runtime	379	15	139	storage,worker	anyhow,notify,tempfile,tokio
+src/runtime/git_rollup/tests/native_git.rs	test or test support	101	-	-	-	-
+src/runtime/json_handoff.rs	runtime	964	29	245	wire	indexmap,schemars,serde,serde_json,vexcoder_api_types
+src/runtime/json_handoff/derived.rs	runtime	107	10	23	wire	indexmap,serde_json
+src/runtime/json_handoff/evidence_tests.rs	test or test support	38	-	-	-	-
+src/runtime/json_handoff/protocol_ingress.rs	runtime	1154	32	417	wire	opentelemetry,opentelemetry_semantic_conventions,serde,serde_json,tracing
+src/runtime/json_handoff/tests.rs	test or test support	114	-	-	-	-
+src/runtime/json_handoff/tool_calls.rs	runtime	330	13	122	wire	serde_json,tracing
+src/runtime/loop.rs	runtime	260	2	10	-	tokio,tokio_util
+src/runtime/memory_candidates.rs	runtime	477	20	151	secrets,storage,wire	anyhow,schemars,serde,serde_json,tempfile
+src/runtime/mode.rs	runtime	18	5	2	-	-
+src/runtime/multiplex_prefix.rs	runtime	372	13	86	wire	serde_json,xxhash_rust
+src/runtime/policy.rs	runtime	99	9	4	-	-
+src/runtime/project_instructions.rs	runtime	267	9	44	secrets,storage	tempfile
+src/runtime/rate_limit.rs	runtime	233	7	49	state,wire,worker	httpdate,regex_lite,serde,serde_json
+src/runtime/sandbox.rs	runtime	730	23	179	storage,wire	anyhow,dirs,serde,tempfile
+src/runtime/secrets.rs	runtime	252	10	44	secrets,state	regex_lite,reqwest
+src/runtime/session_task.rs	runtime	206	8	36	wire	serde,tracing,uuid
+src/runtime/task_document.rs	runtime	13	0	0	-	-
+src/runtime/task_document/condenser.rs	runtime	446	7	78	-	-
+src/runtime/task_document/model.rs	runtime	209	2	16	wire	schemars,serde,serde_json
+src/runtime/task_document/task_state_bridge.rs	runtime	422	18	187	storage,wire	anyhow,serde_json
+src/runtime/task_document/tests.rs	test or test support	139	-	-	-	-
+src/runtime/task_state/envelope.rs	runtime	113	4	20	storage,wire	anyhow,schemars,serde,tempfile
+src/runtime/task_state/header_cache.rs	runtime	231	5	39	state,storage	filetime,tempfile,tracing
+src/runtime/task_state/join_index.rs	runtime	227	10	52	storage,wire	anyhow,schemars,serde,serde_json,tempfile
+src/runtime/task_state/lazy_task_handle.rs	test or test support	100	-	-	-	-
+src/runtime/task_state/mod.rs	runtime	260	8	32	storage,wire	serde
+src/runtime/task_state/peer_channel.rs	runtime	511	13	118	secrets,state,storage,wire	anyhow,fs2,serde,serde_json,tempfile,thiserror,tracing,uuid
+src/runtime/task_state/persist.rs	runtime	821	19	145	storage,wire	anyhow,filetime,serde_json,tempfile,tracing
+src/runtime/task_state/task_header.rs	runtime	107	1	8	storage,wire	anyhow,serde,serde_json,tempfile
+src/runtime/task_state/working_set.rs	runtime	381	13	101	secrets,storage,wire	anyhow,schemars,serde,serde_json,tempfile
+src/runtime/text_util.rs	runtime	68	2	11	-	-
+src/runtime/timestamp.rs	runtime	106	8	15	wire	jiff,schemars,serde,serde_json
+src/runtime/token_count.rs	runtime	95	4	7	secrets	tiktoken
+src/runtime/tokio.rs	runtime	25	0	0	state,worker	tokio
+src/runtime/update.rs	runtime	50	0	0	wire	serde_json
+src/runtime/validation.rs	runtime	424	12	136	storage,wire,worker	anyhow,futures,serde,tokio,toml
+src/runtime/validation/tests.rs	test or test support	74	-	-	-	-
+src/runtime/worktree_lease.rs	runtime	237	9	100	storage,wire	anyhow,dunce,serde,uuid
+src/runtime/worktree_lease/git.rs	runtime	45	3	27	-	anyhow
+src/runtime/worktree_lease/lifecycle.rs	runtime	249	7	103	storage	anyhow,dunce
+src/runtime/worktree_lease/persistence.rs	runtime	54	6	28	storage,wire	anyhow,fs2,serde_json
+src/runtime/worktree_lease/tests.rs	test or test support	53	-	-	-	-
+src/runtime/worktree_lease/tests/creation.rs	test or test support	153	-	-	-	-
+src/runtime/worktree_lease/tests/disposition.rs	test or test support	102	-	-	-	-
+src/runtime/worktree_lease/tests/recovery.rs	test or test support	117	-	-	-	-
+src/runtime/worktree_lease/tests/workspace.rs	test or test support	96	-	-	-	-
+src/server.rs	local service	145	1	33	wire,worker	anyhow,http,rustls,serde,tokio_util
+src/server/handlers/mod.rs	local service	519	16	194	channel,state,wire,worker	anyhow,axum,serde,serde_json,tracing
+src/server/handlers/session.rs	local service	430	16	158	channel,wire,worker	anyhow,axum,serde,serde_json,tokio_stream,tracing
+src/server/http.rs	local service	417	14	194	secrets,worker	anyhow,axum,axum_tracing_opentelemetry,http,hyper_util,opentelemetry,opentelemetry_semantic_conventions,rustls,tokio_rustls,tokio_util,tower_governor,tower_http,tracing
+src/server/socket.rs	local service	101	3	34	storage	anyhow,axum,tempfile,tokio,tokio_util
+src/server/sse.rs	local service	22	1	10	-	axum,futures,tokio,tokio_stream
+src/server/tests.rs	test or test support	23	-	-	-	-
+src/server/tests/approval.rs	test or test support	291	-	-	-	-
+src/server/tests/core.rs	test or test support	163	-	-	-	-
+src/server/tests/fixtures.rs	test or test support	47	-	-	-	-
+src/server/tests/graph.rs	test or test support	109	-	-	-	-
+src/server/tests/phase_e.rs	test or test support	281	-	-	-	-
+src/server/tests/schema.rs	test or test support	218	-	-	-	-
+src/server/tests/teams.rs	test or test support	85	-	-	-	-
+src/server/tests/watch.rs	test or test support	63	-	-	-	-
+src/server/util.rs	local service	220	13	106	storage,wire	anyhow,axum,http_api_problem,rustls,serde_json
+src/session_notes.rs	session_notes	182	5	61	secrets,storage	anyhow,tempfile
+src/skills.rs	skills	431	16	203	storage,wire	anyhow,serde,tempfile,toml
+src/startup.rs	startup	79	5	32	-	-
+src/state.rs	conversation	12	0	0	-	-
+src/state/conversation.rs	conversation	22	0	0	-	-
+src/state/conversation/core.rs	conversation	137	3	33	wire	anyhow,futures,serde_json,tokio
+src/state/conversation/core_tests.rs	test or test support	34	-	-	-	-
+src/state/conversation/history.rs	conversation	865	33	309	wire	anyhow,serde_json
+src/state/conversation/send_message.rs	conversation	957	4	365	wire	anyhow,futures,serde_json,tokio
+src/state/conversation/state.rs	conversation	467	35	113	state,storage,wire	serde_json,tokio,uuid
+src/state/conversation/streaming.rs	conversation	387	11	101	channel	tokio
+src/state/conversation/tests/approval.rs	test or test support	72	-	-	-	-
+src/state/conversation/tests/edit_location_probe.rs	test or test support	170	-	-	-	-
+src/state/conversation/tests/history.rs	test or test support	242	-	-	-	-
+src/state/conversation/tests/history/compaction.rs	test or test support	117	-	-	-	-
+src/state/conversation/tests/history/local_summary.rs	test or test support	254	-	-	-	-
+src/state/conversation/tests/history/overflow_retry.rs	test or test support	101	-	-	-	-
+src/state/conversation/tests/history/pruning.rs	test or test support	170	-	-	-	-
+src/state/conversation/tests/hooks.rs	test or test support	144	-	-	-	-
+src/state/conversation/tests/mod.rs	test or test support	29	-	-	-	-
+src/state/conversation/tests/read_file_guard.rs	test or test support	71	-	-	-	-
+src/state/conversation/tests/setup.rs	test or test support	85	-	-	-	-
+src/state/conversation/tests/streaming.rs	test or test support	125	-	-	-	-
+src/state/conversation/tests/tool_evidence.rs	test or test support	34	-	-	-	-
+src/state/conversation/tests/tool_execution.rs	test or test support	157	-	-	-	-
+src/state/conversation/tests/undo.rs	test or test support	58	-	-	-	-
+src/state/conversation/tests/write_guards.rs	test or test support	74	-	-	-	-
+src/state/conversation/tools/config.rs	conversation	53	5	42	-	-
+src/state/conversation/tools/formatting.rs	conversation	243	22	89	wire	serde_json
+src/state/conversation/tools/index.rs	conversation	100	5	14	state	-
+src/state/conversation/tools/mod.rs	conversation	598	11	225	channel,state,wire,worker	anyhow,reqwest,serde_json,tokio
+src/state/conversation/tools/routing.rs	conversation	440	9	207	state,wire	anyhow,serde_json
+src/state/conversation/tools/tests.rs	test or test support	82	-	-	-	-
+src/state/conversation/tools/validation.rs	conversation	187	7	92	storage,wire	serde_json
+src/state/stream_block.rs	conversation	61	0	0	wire	schemars,serde,serde_json
+src/state/transcript_delta.rs	conversation	44	1	13	-	-
+src/status_contract.rs	status_contract	107	6	9	-	-
+src/test_support.rs	test or test support	195	-	-	-	-
+src/test_support/git.rs	test or test support	46	-	-	-	-
+src/tool_evidence.rs	tool_evidence	191	7	51	secrets,wire	anyhow,schemars,serde,serde_json
+src/tool_preview.rs	tool_preview	505	12	150	wire	serde_json
+src/tools.rs	tool execution	11	0	0	-	-
+src/tools/embed.rs	tool execution	230	7	87	channel,secrets,wire	anyhow,reqwest,serde,serde_json
+src/tools/index.rs	tool execution	754	15	154	storage	tempfile,tree_sitter,tree_sitter_javascript,tree_sitter_python,tree_sitter_rust,tree_sitter_typescript
+src/tools/operator/core.rs	tool execution	153	10	80	storage	anyhow
+src/tools/operator/file_ops.rs	tool execution	302	12	173	storage	anyhow
+src/tools/operator/git_ops.rs	tool execution	106	9	57	-	anyhow
+src/tools/operator/mod.rs	tool execution	239	2	5	secrets,storage	tempfile
+src/tools/operator/policy.rs	tool execution	52	1	2	-	anyhow
+src/tools/operator/search.rs	tool execution	163	6	79	storage	aho_corasick,anyhow,regex_lite
+src/tools/pulse_ledger.rs	tool execution	172	5	32	state,storage	anyhow,filetime,tempfile
+src/tools/search.rs	tool execution	955	25	278	channel,secrets,storage	bm25,bstr,crossbeam_channel,grep_regex,grep_searcher,memmap2,rayon,tempfile
+src/tools/semantic.rs	tool execution	460	8	150	storage,wire	anyhow,serde,serde_json,tempfile,tokio
+src/tools/workspace_explore.rs	tool execution	383	4	97	storage	anyhow,globset,tempfile
+src/tools/workspace_ignore.rs	tool execution	153	3	10	storage	ignore,tempfile
+src/tui_frontend.rs	tui_frontend	886	24	272	ui	anyhow
+src/tui_frontend/picker.rs	tui_frontend	243	10	142	secrets	-
+src/tui_handle.rs	tui_handle	171	12	60	ui	anyhow
+src/types.rs	model types	4	0	0	-	vexcoder_api_types
+src/types/model_profile.rs	model types	162	7	35	storage,wire	anyhow,serde,toml
+src/ui.rs	presentation	5	0	0	-	-
+src/ui/editor/mod.rs	presentation	414	28	152	secrets	-
+src/ui/editor/tests.rs	test or test support	89	-	-	-	-
+src/ui/input_metrics.rs	presentation	225	17	76	-	unicode_segmentation,unicode_width
+src/ui/layout.rs	presentation	204	4	33	-	-
+src/ui/render/markdown.rs	presentation	278	12	116	state	palette,pulldown_cmark,syntect
+src/ui/render/mod.rs	presentation	603	25	316	-	-
+src/ui/render/tests.rs	test or test support	84	-	-	-	-
+src/ui/render/transcript.rs	presentation	971	38	435	secrets	ansi_to_tui,textwrap
+src/ui/tui.rs	presentation	41	0	0	ui	crossterm,ratatui,ratatui_macros
+src/usage.rs	usage	146	6	8	wire	serde
+src/util.rs	util	213	8	67	storage,wire	anyhow,reqwest,serde,serde_json
+src/workspace.rs	workspace	49	4	17	storage	dunce,pathdiff,tempfile
+tests/adr_cli_contract_tests.rs	test or test support	26	-	-	-	-
+tests/agents_config_tests.rs	test or test support	70	-	-	-	-
+tests/dependency_direction_tests.rs	test or test support	377	-	-	-	-
+tests/disk_policy_tests.rs	test or test support	107	-	-	-	-
+tests/ingress_fidelity.rs	test or test support	300	-	-	-	-
+tests/ingress_fidelity/conditions.rs	test or test support	71	-	-	-	-
+tests/integration_test.rs	test or test support	385	-	-	-	-
+tests/layout_underflow_tests.rs	test or test support	63	-	-	-	-
+tests/live_server_test.rs	test or test support	737	-	-	-	-
+tests/live_server_test/logging.rs	test or test support	70	-	-	-	-
+tests/live_server_test/protocol.rs	test or test support	59	-	-	-	-
+tests/live_server_test/tool_calls.rs	test or test support	143	-	-	-	-
+tests/signal_handling_tests.rs	test or test support	79	-	-	-	-
+tests/stream_parser_tests.rs	test or test support	158	-	-	-	-
+tests/tool_operator_tests.rs	test or test support	185	-	-	-	-

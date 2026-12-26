@@ -1,0 +1,15 @@
+diff --git a/src/batch_mode.rs b/src/batch_mode.rs
+index ac345a8d..901cbbd7 100644
+--- a/src/batch_mode.rs
++++ b/src/batch_mode.rs
+@@ -161,6 +161,10 @@ impl BatchMode {
+         self.current_turn_tokens = tokens;
+ 
+         let response = std::mem::take(&mut self.current_response);
++        let response = match response.split_once(concat!("<func", "tion=")) {
++            Some((before, _)) => before.to_string(),
++            None => response,
++        };
+         let input_text = std::mem::take(&mut self.current_turn_input);
+         let changed_files = self
+             .current_turn_changed_files

@@ -1,0 +1,114 @@
+unit	caller (closures grouped)	callee as printed by rustc	call sites
+vex	main	run_exec	1
+vex	main	run_tui_session::<ManagedTuiFrontend>	2
+vex	run_print	run_batch	1
+vexcoder	anchored_unique_replacement	find_pulse_read	1
+vexcoder	api::client::<impl at src/api/client/mod.rs:315:1: 315:15>::create_stream	open_signal_stream	1
+vexcoder	api::client::<impl at src/api/client/mod.rs:866:1: 866:32>::create_stream	ApiClient::create_stream	1
+vexcoder	app::<impl at src/app.rs:474:1: 474:29>::on_model_update	model_update::<impl app::TuiMode>::on_model_update	1
+vexcoder	app::input::<impl at src/app/input.rs:3:1: 3:13>::on_user_input	runtime::context::RuntimeContext::start_pulse	1
+vexcoder	approve_handler	LocalApiMode::emit_envelopes	2
+vexcoder	batch_mode::<impl at src/batch_mode.rs:290:1: 290:31>::on_user_input	runtime::context::RuntimeContext::start_pulse	1
+vexcoder	build_batch_runtime	McpRegistry::connect_all_blocking	1
+vexcoder	build_batch_runtime	resolve_configured_sandbox	1
+vexcoder	call_tool_routing_with_config	record_pulse_read	1
+vexcoder	commands::session::<impl at src/app/commands/session.rs:3:1: 3:13>::handle_compact_command	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	commands::session::<impl at src/app/commands/session.rs:3:1: 3:13>::handle_compact_command	pulse::<impl app::TuiMode>::write_working_set_sidecar	1
+vexcoder	commands::session::<impl at src/app/commands/session.rs:3:1: 3:13>::handle_fork_command	task_state_bridge::<impl condenser::TaskDocumentCondenser>::persistable_snapshot	1
+vexcoder	commands::session::<impl at src/app/commands/session.rs:3:1: 3:13>::handle_new_command	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	context_assembler::<impl at src/runtime/context_assembler/mod.rs:69:1: 69:22>::assemble	collect_git_rollup	1
+vexcoder	context_assembler::<impl at src/runtime/context_assembler/mod.rs:69:1: 69:22>::assemble	read_cached_file	2
+vexcoder	conversation::core::<impl at src/state/conversation/core.rs:34:1: 34:25>::execute_parallel_tool_round	conversation::tools::<impl conversation::state::ConversationManager>::execute_tool_with_timeout_with_updates	1
+vexcoder	conversation::core::<impl at src/state/conversation/core.rs:34:1: 34:25>::execute_parallel_tool_round	streaming::<impl conversation::state::ConversationManager>::set_tool_call_status	1
+vexcoder	conversation::core::<impl at src/state/conversation/core.rs:34:1: 34:25>::send_message	send_message::<impl conversation::state::ConversationManager>::send_message_with_policy	1
+vexcoder	conversation::state::<impl at src/state/conversation/state.rs:110:1: 110:25>::apply_doc_delta	condenser::TaskDocumentCondenser::apply_runtime_signal	1
+vexcoder	conversation::tools::<impl at src/state/conversation/tools/mod.rs:42:1: 42:25>::execute_tool_with_timeout_with_updates	conversation::tools::<impl conversation::state::ConversationManager>::execute_with_evidence	1
+vexcoder	conversation::tools::<impl at src/state/conversation/tools/mod.rs:42:1: 42:25>::execute_with_evidence	execute_mcp_tool	1
+vexcoder	conversation::tools::<impl at src/state/conversation/tools/mod.rs:42:1: 42:25>::execute_with_evidence	execute_run_command_tool	1
+vexcoder	conversation::tools::<impl at src/state/conversation/tools/mod.rs:42:1: 42:25>::run_hooks	conversation::tools::<impl conversation::state::ConversationManager>::request_tool_approval	1
+vexcoder	conversation::tools::routing::call_tool_blocking_with_operator	call_tool_routing_with_config	1
+vexcoder	delegate_handler	facade_delegate_session_task	1
+vexcoder	edit_loop::<impl at src/runtime/edit_loop.rs:41:1: 41:14>::run	runtime::context::RuntimeContext::drive_edit_turn	1
+vexcoder	execute_facade_runtime	facade::build_facade_runtime::<M>	1
+vexcoder	execute_facade_runtime	runtime::context::RuntimeContext::shutdown_resources	1
+vexcoder	execute_run_command_tool	<command::DefaultCommandRunner as command::CommandRunner>::run_streaming	1
+vexcoder	facade::build_facade_runtime	McpRegistry::connect_all_blocking	1
+vexcoder	facade::build_facade_runtime	resolve_configured_sandbox	1
+vexcoder	facade_release_session_task	verify_worktree_disposition	1
+vexcoder	facade_update_session_task_status	verify_worktree_disposition	1
+vexcoder	facade_working_set	StateEnvelope::load_for_task	1
+vexcoder	info::<impl at src/app/commands/info.rs:3:1: 3:13>::handle_delegate_command	facade_delegate_session_task	1
+vexcoder	ingress_adapter::<impl at src/api/stream/ingress_adapter.rs:41:1: 41:18>::protocol_stream_error_envelope	RuntimeEnvelopeNormalizer::start_pulse	1
+vexcoder	json_handoff::<impl at src/runtime/json_handoff.rs:323:1: 323:31>::normalize_stream_block	tool_calls::<impl RuntimeEnvelopeNormalizer>::record_tool_result	1
+vexcoder	json_handoff::<impl at src/runtime/json_handoff.rs:323:1: 323:31>::provider_result	tool_calls::<impl RuntimeEnvelopeNormalizer>::record_tool_result	1
+vexcoder	lifecycle::<impl at src/runtime/worktree_lease/lifecycle.rs:6:1: 6:26>::release	lifecycle::<impl WorktreeLeaseManager>::finish_release	1
+vexcoder	local_api::<impl at src/local_api.rs:154:1: 154:18>::complete_turn_if_idle	LocalApiMode::emit_envelopes	1
+vexcoder	local_api::<impl at src/local_api.rs:154:1: 154:18>::complete_turn_if_idle	RuntimeEnvelopeNormalizer::normalize_ui_update	1
+vexcoder	local_api::<impl at src/local_api.rs:154:1: 154:18>::request_approval	LocalApiMode::emit_envelopes	1
+vexcoder	local_api::<impl at src/local_api.rs:217:1: 217:34>::on_model_update	LocalApiMode::emit_envelopes	6
+vexcoder	local_api::<impl at src/local_api.rs:217:1: 217:34>::on_model_update	RuntimeEnvelopeNormalizer::normalize_ui_update	5
+vexcoder	local_api::<impl at src/local_api.rs:217:1: 217:34>::on_user_input	LocalApiMode::emit_envelopes	1
+vexcoder	local_api::<impl at src/local_api.rs:217:1: 217:34>::on_user_input	RuntimeEnvelopeNormalizer::start_pulse	1
+vexcoder	local_api::<impl at src/local_api.rs:217:1: 217:34>::on_user_input	runtime::context::RuntimeContext::start_pulse_with_system_prompt_and_policy	1
+vexcoder	mcp::<impl at src/mcp.rs:100:1: 100:17>::connect_all	connect_server	1
+vexcoder	mcp::<impl at src/mcp.rs:100:1: 100:17>::probe_stdio	connect_server	1
+vexcoder	memory::<impl at src/app/commands/memory.rs:3:1: 3:13>::handle_memory_add	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	memory::<impl at src/app/commands/memory.rs:3:1: 3:13>::handle_memory_auto_clear	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	memory::<impl at src/app/commands/memory.rs:3:1: 3:13>::handle_memory_clear_input	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	model_update::<impl at src/app/model_update.rs:27:1: 27:13>::on_model_update	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	project_transcript_rows	project_committed_transcript_rows	1
+vexcoder	protocol_ingress::<impl at src/runtime/json_handoff/protocol_ingress.rs:150:1: 150:31>::apply_provider_stream_delta	RuntimeEnvelopeNormalizer::normalize_ui_update	2
+vexcoder	protocol_ingress::<impl at src/runtime/json_handoff/protocol_ingress.rs:150:1: 150:31>::close_provider_stream_block	RuntimeEnvelopeNormalizer::normalize_ui_update	1
+vexcoder	protocol_ingress::<impl at src/runtime/json_handoff/protocol_ingress.rs:150:1: 150:31>::emit_normalised_provider_chunks	RuntimeEnvelopeNormalizer::normalize_ui_update	1
+vexcoder	protocol_ingress::<impl at src/runtime/json_handoff/protocol_ingress.rs:150:1: 150:31>::emit_provider_metadata	RuntimeEnvelopeNormalizer::normalize_ui_update	1
+vexcoder	protocol_ingress::<impl at src/runtime/json_handoff/protocol_ingress.rs:150:1: 150:31>::ensure_protocol_ingress_turn_started	RuntimeEnvelopeNormalizer::start_pulse	1
+vexcoder	protocol_ingress::<impl at src/runtime/json_handoff/protocol_ingress.rs:150:1: 150:31>::finish_protocol_ingress_turn	RuntimeEnvelopeNormalizer::normalize_ui_update	2
+vexcoder	protocol_ingress::<impl at src/runtime/json_handoff/protocol_ingress.rs:150:1: 150:31>::open_provider_stream_block	RuntimeEnvelopeNormalizer::normalize_ui_update	2
+vexcoder	pulse::<impl at src/app/pulse.rs:4:1: 4:13>::apply_resumed_task	task_state_bridge::<impl condenser::TaskDocumentCondenser>::restore_from_snapshot	1
+vexcoder	pulse::<impl at src/app/pulse.rs:4:1: 4:13>::commit_completed_turn	pulse::<impl app::TuiMode>::persist_task_document	2
+vexcoder	pulse::<impl at src/app/pulse.rs:4:1: 4:13>::commit_completed_turn	pulse::<impl app::TuiMode>::write_working_set_sidecar	1
+vexcoder	pulse::<impl at src/app/pulse.rs:4:1: 4:13>::complete_turn_if_idle	pulse::<impl app::TuiMode>::commit_completed_turn	1
+vexcoder	pulse::<impl at src/app/pulse.rs:4:1: 4:13>::maybe_extract_auto_memory	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	pulse::<impl at src/app/pulse.rs:4:1: 4:13>::persist_task_document	task_state_bridge::<impl condenser::TaskDocumentCondenser>::persistable_snapshot	1
+vexcoder	pulse::<impl at src/app/pulse.rs:4:1: 4:13>::set_task_status	pulse::<impl app::TuiMode>::persist_task_document	1
+vexcoder	pulse_start::<impl at src/app/pulse_start.rs:4:1: 4:13>::start_single_turn_with_policy	runtime::context::RuntimeContext::start_pulse_with_system_prompt_and_policy	1
+vexcoder	run_batch	<BatchMode as mode::RuntimeMode>::on_model_update	1
+vexcoder	run_batch	McpRegistry::connect_all_blocking	1
+vexcoder	run_batch	resolve_configured_sandbox	1
+vexcoder	run_batch	runtime::context::RuntimeContext::shutdown_resources	2
+vexcoder	run_exec	run_batch	1
+vexcoder	run_local_api_task	execute_facade_runtime::<LocalApiMode, LocalApiFrontend>	1
+vexcoder	run_pr_summary	run_batch	1
+vexcoder	run_tui_session	runtime::context::RuntimeContext::shutdown_resources	1
+vexcoder	run_tui_session	runtime_build::build_runtime_with_resume	1
+vexcoder	runtime::context::<impl at src/runtime/context.rs:31:1: 31:20>::drive_edit_turn	forward_conversation_update	1
+vexcoder	runtime::context::<impl at src/runtime/context.rs:31:1: 31:20>::drive_edit_turn	send_message::<impl conversation::state::ConversationManager>::send_message_with_policy	1
+vexcoder	runtime::context::<impl at src/runtime/context.rs:31:1: 31:20>::shutdown_resources	conversation::state::ConversationManager::shutdown_resources	1
+vexcoder	runtime::context::<impl at src/runtime/context.rs:31:1: 31:20>::start_pulse_with_system_prompt_and_policy	forward_conversation_update	1
+vexcoder	runtime::context::<impl at src/runtime/context.rs:31:1: 31:20>::start_pulse_with_system_prompt_and_policy	send_message::<impl conversation::state::ConversationManager>::send_message_with_policy	1
+vexcoder	runtime::context::<impl at src/runtime/context.rs:31:1: 31:20>::start_turn_with_system_prompt	runtime::context::RuntimeContext::start_pulse_with_system_prompt_and_policy	1
+vexcoder	runtime::validation::<impl at src/runtime/validation.rs:52:1: 52:21>::run_in_dir_with_sandbox	run_validation_command_with_sandbox::<R, S>	1
+vexcoder	runtime_build::build_runtime	facade::build_facade_runtime::<app::TuiMode>	1
+vexcoder	runtime_build::build_runtime_with_resume	task_state_bridge::<impl condenser::TaskDocumentCondenser>::restore_from_snapshot	1
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	ApiClient::create_stream	1
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	clear_pulse_ledger	1
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	conversation::core::<impl conversation::state::ConversationManager>::execute_parallel_tool_round	1
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	conversation::state::ConversationManager::apply_doc_delta	8
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	conversation::state::ConversationManager::finish_turn_doc	9
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	conversation::tools::<impl conversation::state::ConversationManager>::execute_with_evidence	1
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	conversation::tools::<impl conversation::state::ConversationManager>::request_tool_approval	1
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	streaming::<impl conversation::state::ConversationManager>::push_tool_result_block	9
+vexcoder	send_message::<impl at src/state/conversation/send_message.rs:19:1: 19:25>::send_message_with_policy	streaming::<impl conversation::state::ConversationManager>::set_tool_call_status	9
+vexcoder	shell::<impl at src/app/shell.rs:3:1: 3:13>::start_command_session	<command::DefaultCommandRunner as command::CommandRunner>::run_streaming	1
+vexcoder	spawn_local_api_task	LocalApiMode::emit_envelopes	1
+vexcoder	spawn_local_api_task	run_local_api_task	1
+vexcoder	sse_framing::<impl at src/api/stream/sse_framing.rs:17:1: 17:18>::process	sse_framing::<impl StreamParser>::parse_sse_frame_bytes	1
+vexcoder	streaming::<impl at src/state/conversation/streaming.rs:10:1: 10:25>::append_text_delta	conversation::state::ConversationManager::apply_doc_delta	1
+vexcoder	streaming::<impl at src/state/conversation/streaming.rs:10:1: 10:25>::emit_stream_block_start_update	conversation::state::ConversationManager::apply_doc_delta	1
+vexcoder	streaming::<impl at src/state/conversation/streaming.rs:10:1: 10:25>::promote_thinking_blocks_to_final_text	conversation::state::ConversationManager::apply_doc_delta	1
+vexcoder	streaming::<impl at src/state/conversation/streaming.rs:10:1: 10:25>::push_tool_result_block	conversation::state::ConversationManager::apply_doc_delta	1
+vexcoder	streaming::<impl at src/state/conversation/streaming.rs:10:1: 10:25>::set_tool_call_status	conversation::state::ConversationManager::apply_doc_delta	1
+vexcoder	streaming::<impl at src/state/conversation/streaming.rs:10:1: 10:25>::upsert_turn_block	conversation::state::ConversationManager::apply_doc_delta	1
+vexcoder	tui_frontend::<impl at src/tui_frontend.rs:488:1: 488:53>::render	ManagedTuiFrontend::maybe_insert_task_scrollback	1
+vexcoder	worktree_lease::<impl at src/runtime/worktree_lease.rs:46:1: 46:26>::reconcile	lifecycle::<impl WorktreeLeaseManager>::finish_release	1
+vexcoder	write_json_safe	write_bytes_safe	1
