@@ -321,7 +321,7 @@ jobs:
         shell: pwsh
         run: |
           $env:VEX_MODEL_TOKEN = ""
-          cargo nextest run
+          cargo nextest run --locked --no-fail-fast
 
   # ── 8. Windows package (build + smoke test) ────────────────────────
   windows-package:

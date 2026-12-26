@@ -98,7 +98,7 @@ async fn a_cut_cannot_keep_a_reference_to_the_cleared_read() {
     check_long_run(f).await;
 }
 
-// The fresh frozen 901 run produced the same 22 calls and byte-identical
+// The second seed 901 run produced the same 22 calls and byte-identical
 // file diff as 902. Use its own raw answers, excluding the cancelled tail.
 #[tokio::test]
 async fn seed_901_stops_after_three_failed_edits() {

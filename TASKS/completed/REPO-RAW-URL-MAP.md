@@ -794,7 +794,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 783 | `tests/fixtures/runtime_contract/inference/stop-text.txt` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/stop-text.txt> |
 | 784 | `tests/fixtures/runtime_contract/inference/stop_text.py` | 22 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/stop_text.py> |
 | 785 | `tests/fixtures/runtime_contract/ingress/README.md` | 97 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/README.md> |
-| 786 | `tests/fixtures/runtime_contract/ingress/SHA256SUMS` | 19 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/SHA256SUMS> |
+| 786 | `tests/fixtures/runtime_contract/ingress/SHA256SUMS` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/SHA256SUMS> |
 | 787 | `tests/fixtures/runtime_contract/ingress/budget.py` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/budget.py> |
 | 788 | `tests/fixtures/runtime_contract/ingress/cases.py` | 138 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/cases.py> |
 | 789 | `tests/fixtures/runtime_contract/ingress/cut_call.py` | 133 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/cut_call.py> |
