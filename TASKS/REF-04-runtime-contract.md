@@ -122,7 +122,7 @@ The rows use `max_tokens = 4096` from `models/local-balanced.toml`. `VEX_MAX_TOK
 
 A local server reuses the longest unchanged start of a prompt. Every rewrite near the front makes it process the rest again.
 
-Use the [admission limit](https://github.com/aistar-au/vexcoder/blob/cd839da648facf1e79650d2aceedc18cb69d1b3b/src/state/conversation/admission.rs#L43-L91) in counted tokens. Reserve fixed costs once. For a requested extra answer allowance, first try the tighter history budget. Recount before applying the hard limit. A fitting request needs no cut.
+Use the [admission limit](https://github.com/aistar-au/vexcoder/blob/98ab55600eaa021c882a62708b9a4264e28dabab/src/state/conversation/admission.rs#L43-L91) in counted tokens. Reserve fixed costs once. For a requested extra answer allowance, first try the tighter history budget. Recount before applying the hard limit. A fitting request needs no cut.
 
 ```text
 R = applicable_counted_limit.saturating_sub(fixed_prompt_tokens)
@@ -130,7 +130,7 @@ K = tokens(current question) + tokens(newest assistant exchange through the tail
 T = K + R.saturating_sub(K) / 2
 ```
 
-Use integer division on unsigned token counts as in [cut_history](https://github.com/aistar-au/vexcoder/blob/cd839da648facf1e79650d2aceedc18cb69d1b3b/src/state/conversation/admission.rs#L123-L161). For `R = 101` and `K = 40`, target 70 tokens. If `K > R`, the target is K and the hard budget still applies. Include parallel calls and in-flight results in K. Count no tail twice.
+Use integer division on unsigned token counts as in [cut_history](https://github.com/aistar-au/vexcoder/blob/98ab55600eaa021c882a62708b9a4264e28dabab/src/state/conversation/admission.rs#L123-L161). For `R = 101` and `K = 40`, target 70 tokens. If `K > R`, the target is K and the hard budget still applies. Include parallel calls and in-flight results in K. Count no tail twice.
 
 1. Drop earlier pulses oldest first at real question boundaries. A runtime instruction cannot start a retained pulse. Preserve a user quoting one.
 2. Keep the current question and newest exchange intact. Remove eligible old read pairs atomically, then clear delivered read results in place where allowed. A cleared result loses edit authority. Repair references to earlier text and preserve the ordered pairs in both serialized protocols.
@@ -245,7 +245,7 @@ A local server has few slots, and two tasks that alternate in one slot remove ea
 | --- | --- |
 | `src/config.rs`, `src/config/load/` | Add `context_tokens` and `VEX_CONTEXT_TOKENS`: 2,048 or more. The reported window still wins when it is smaller. Change the accumulator default |
 | `docs/src/configuration.md` | `VEX_MAX_TOKENS` (three-quarter rule), `VEX_READ_FILE_MAX_LINES` (its table), `VEX_HISTORY_KEEP_TURNS` (non-local only), the instruction and notes limits, the accumulator, and the new setting |
-| `src/api/client/mod.rs` | [context_window_tokens](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L434-L439) uses section 4.1 for local discovery. Keep the [candidate fallback](https://github.com/aistar-au/vexcoder/blob/cd839da648facf1e79650d2aceedc18cb69d1b3b/src/runtime/token_budget.rs#L1-L37) of 8,192 distinct from the 4,096 specification target and an explicit benchmark setting. |
+| `src/api/client/mod.rs` | [context_window_tokens](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L434-L439) uses section 4.1 for local discovery. Keep the [candidate fallback](https://github.com/aistar-au/vexcoder/blob/98ab55600eaa021c882a62708b9a4264e28dabab/src/runtime/token_budget.rs#L1-L37) of 8,192 distinct from the 4,096 specification target and an explicit benchmark setting. |
 
 ### 4.9 Test
 

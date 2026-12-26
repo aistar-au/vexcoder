@@ -4,7 +4,7 @@
 
 ## Required order
 
-The cross-PR merge checklist lives in [PR #496](https://github.com/aistar-au/vexcoder/pull/496). This file defines the tests to run at each boundary. Review the specification independently of implementation. Review #505 against main after #496, including ADR-023, ADR-033, the index and the file inventory.
+The cross-PR merge checklist lives in [PR #496](https://github.com/aistar-au/vexcoder/pull/496). This file defines the tests to run at each boundary. Review the specification independently of implementation. Verify the [commit and tree locks](REF-03-runtime-implementation.md#review-inputs) and the [read control](REF-03-upstream.md#independent-read-check). Review #505 against main after #496, including ADR-023, ADR-033, the index and the file inventory.
 
 - [ ] Use pinned builds before P03, without importing either branch into main. Record independent deterministic results for [#500 serialized reads](REF-03-runtime-implementation.md#targeted-reads-and-memory) and [#502 pruning](REF-03-runtime-implementation.md#old-read-clearing). Check actual outgoing bytes on both APIs, Unicode continuations, simultaneous pulses, exact edited bytes, real question boundaries, the protected suffix, paired calls and the seven recorded-response cases. After either cut, every reference must resolve in the outgoing request.
 - [ ] Track live grades, performance, missing evidence and permission to merge [separately](REF-03-runtime-implementation.md#current-implementation-order). Keep incomplete cells open. Resolve the tool budget at 4,096 and 8,192 before the CPU study.
@@ -17,7 +17,7 @@ The numbered sections group regression cases. Follow the [phase dependencies](RE
 
 ## 1. Reproduce the failures on one revision
 
-- [ ] Verify the [frozen inputs](REF-03-upstream.md#revision-ledger) and record the new integration tree and locked versions. Recheck the [five candidate diffs](REF-02-runtime-direction-audit.md#pull-requests-and-integration-evidence) and defer the #494 projection port to P07. Preserve the #493 and #494 failure controls.
+- [ ] Verify the [review inputs](REF-03-runtime-implementation.md#review-inputs) and record the new integration tree and locked versions. Recheck the [five candidate diffs](REF-02-runtime-direction-audit.md#pull-requests-and-integration-evidence) and defer the #494 projection port to P07. Preserve the #493 and #494 failure controls.
 - [ ] Build one integration tree. Resolve generated inventory changes once. Record the tree ID and run `cargo check --locked --workspace --all-targets`.
 - [ ] Turn the [six probes](REF-02-runtime-direction-audit.md#results-measured-in-isolated-test-copies) into regression tests. Count model requests, tool invocations and document entries independently.
 - [ ] Record the failing assertion for each reproduced defect. Keep the passing Rust test for malformed timestamps.

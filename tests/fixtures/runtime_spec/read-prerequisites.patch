@@ -1,0 +1,241 @@
+diff --git a/src/api/client/tests/protocol.rs b/src/api/client/tests/protocol.rs
+index 343d06bac9f1b387efc909dadb345303a41833e4..1b86752cbfd833c4c696b86f1ddc15c1df16abaf 100644
+--- a/src/api/client/tests/protocol.rs
++++ b/src/api/client/tests/protocol.rs
+@@ -189,33 +189,71 @@ fn explicit_model_url_paths_remain_authoritative_over_discovery() {
+ }
+
++impl ApiClient {
++    /// Capture both production encodings at the receiver, without a model or retry.
++    pub(crate) async fn sent_messages(messages: &[ApiMessage]) -> [Vec<Value>; 2] {
++        async fn handler(State(log): State<RequestLog>, Json(p): Json<Value>) -> impl IntoResponse {
++            log.lock().unwrap().push(p);
++            axum::http::StatusCode::BAD_REQUEST
++        }
++        let mut bodies = Vec::new();
++        for (path, protocol) in [
++            ("/v1/messages", ModelProtocol::MessagesV1),
++            ("/v1/chat/completions", ModelProtocol::ChatCompat),
++        ] {
++            let requests: RequestLog = Arc::new(Mutex::new(Vec::new()));
++            let routes = Router::new().route(path, post(handler));
++            let (server, addr) = spawn_axum_server(routes.with_state(requests.clone())).await;
++            let config = local_stream_test_config(format!("http://{addr}{path}"), protocol);
++            let client = ApiClient::new(&config).expect("client");
++            let attempts = Attempts::default();
++            if let Ok(mut stream) = client
++                .create_stream_limited(messages, client.reply_limit(0, 0), &attempts)
++                .await
++            {
++                while futures::StreamExt::next(&mut stream).await.is_some() {}
++            }
++            server.abort();
++            let requests = requests.lock().unwrap();
++            assert_eq!(requests.len(), 1, "{path}");
++            let rows = attempts.rows();
++            assert_eq!(rows.len(), 1);
++            let received = Projection::of(
++                if path == "/v1/messages" {
++                    "messages"
++                } else {
++                    "chat"
++                },
++                &requests[0],
++            );
++            assert_eq!(rows[0]["projected_prompt_bytes"], received.len());
++            assert_eq!(rows[0]["projected_prompt_xxh3"], received.digest());
++            let body = requests[0]["messages"].as_array().unwrap();
++            let delivered: Vec<_> = body
++                .iter()
++                .flat_map(|m| {
++                    let chat = m.get("tool_call_id").into_iter();
++                    let blocks = m["content"]
++                        .as_array()
++                        .into_iter()
++                        .flatten()
++                        .filter_map(|b| b.get("tool_use_id"));
++                    chat.chain(blocks)
++                })
++                .collect();
++            assert_eq!(rows[0]["delivered_call_ids"], json!(delivered));
++            bodies.push(requests[0]["messages"].as_array().unwrap().clone());
++        }
++        bodies.try_into().unwrap()
++    }
++}
++
+ /// The fingerprint of the shared start is for this program. No server knows such a field.
+ #[tokio::test]
+ async fn a_request_has_only_the_fields_of_its_protocol() {
+-    async fn handler(State(log): State<RequestLog>, Json(p): Json<Value>) -> impl IntoResponse {
+-        log.lock().unwrap().push(p);
+-        axum::http::StatusCode::BAD_REQUEST
+-    }
+-    for (path, protocol) in [
+-        ("/v1/messages", ModelProtocol::MessagesV1),
+-        ("/v1/chat/completions", ModelProtocol::ChatCompat),
+-    ] {
+-        let requests: RequestLog = Arc::new(Mutex::new(Vec::new()));
+-        let routes = Router::new().route(path, post(handler));
+-        let (server, addr) = spawn_axum_server(routes.with_state(requests.clone())).await;
+-        let config = local_stream_test_config(format!("http://{addr}{path}"), protocol);
+-        let client = ApiClient::new(&config).expect("client");
+-        let mut messages = single_user_message("hello");
+-        messages[0].cache_hint = Some("fp-0123456789abcdef".into());
+-        if let Ok(mut stream) = client.create_stream(&messages).await {
+-            while futures::StreamExt::next(&mut stream).await.is_some() {}
+-        }
+-        server.abort();
+-        let requests = requests.lock().unwrap();
+-        let sent = requests[0]["messages"].as_array().unwrap().last().unwrap();
+-        assert_eq!(
+-            *sent,
+-            json!({ "role": "user", "content": "hello" }),
+-            "{path}"
+-        );
++    let mut messages = single_user_message("hello");
++    messages[0].cache_hint = Some("fp-0123456789abcdef".into());
++    for body in ApiClient::sent_messages(&messages).await {
++        let sent = body.last().unwrap();
++        assert_eq!(*sent, json!({ "role": "user", "content": "hello" }));
+     }
+ }
+diff --git a/src/state/conversation/tests/read_pages.rs b/src/state/conversation/tests/read_pages.rs
+index 3f96f25b8235df9b1d1846f10cfb48a4e8652fe7..b635a03b21e9911e609a93cf3a276009942f830e 100644
+--- a/src/state/conversation/tests/read_pages.rs
++++ b/src/state/conversation/tests/read_pages.rs
+@@ -175,2 +175,79 @@ fn an_empty_file_is_there_and_empty() {
+     );
+ }
++
++#[tokio::test]
++async fn both_receivers_can_reconstruct_every_source_byte() {
++    let mut lines = vec![format!("// {}", "é".repeat(20_000))];
++    lines.extend((2..=1600).map(|n| format!("line {n}")));
++    let mixed = format!(
++        "START\t中\r\n{}MIDDLE\t🍂\r\n{}EOF",
++        "λ\t文\r\n".repeat(60),
++        "xx\n".repeat(70)
++    );
++    for source in [lines.join("\n") + "\n", mixed] {
++        for cap in [1_200, 600, 300] {
++            let mut reader = Reader::new("a.rs", &source);
++            reader.manager.ensure_task_doc();
++            let mut input = json!({"path":"a.rs","offset":1,"limit":2});
++            let mut got = String::new();
++            let mut seen = std::collections::HashSet::new();
++            loop {
++                assert!(seen.insert(input.to_string()), "{input}");
++                reader.manager.tool_operator.begin_pulse();
++                reader.ask(1);
++                if !got.is_empty() {
++                    assert_eq!(reader.manager.compact_with_summary(1, "prior page"), 3);
++                }
++                let id = reader.call(input).unwrap();
++                for limit in [1_200, 600, 300].into_iter().take_while(|n| *n >= cap) {
++                    reader.manager.shorten_new_results(0, limit);
++                }
++                reader.manager.admit_request(0, 0).unwrap();
++                let [messages, chat] = ApiClient::sent_messages(&reader.manager.api_messages).await;
++                let [.., use_msg, result] = messages.as_slice() else {
++                    panic!("missing Messages pair")
++                };
++                let [.., call, tool] = chat.as_slice() else {
++                    panic!("missing Chat pair")
++                };
++                assert_eq!(result["content"].as_array().unwrap().len(), 1);
++                assert_eq!(use_msg["content"].as_array().unwrap().len(), 1);
++                assert_eq!(call["tool_calls"].as_array().unwrap().len(), 1);
++                let block = &result["content"][0];
++                assert_eq!(use_msg["content"][0]["id"], id);
++                assert_eq!(call["tool_calls"][0]["id"], id);
++                assert_eq!(block["type"], "tool_result");
++                assert_eq!(block["tool_use_id"], id);
++                assert_eq!(tool["role"], "tool");
++                assert_eq!(tool["tool_call_id"], id);
++                assert_eq!(tool["content"], block["content"]);
++                let text = block["content"].as_str().unwrap();
++                let part = payload(text);
++                assert!(!part.is_empty() && text.chars().count() <= cap);
++                assert!(
++                    source[got.len()..].starts_with(part),
++                    "at byte {}",
++                    got.len()
++                );
++                got.push_str(part);
++                reader.answered();
++                input = match (next_offset(text), next_cursor(text)) {
++                    (Some(n), None) => {
++                        assert!(got.ends_with('\n'));
++                        assert_eq!(n, got.lines().count() + 1);
++                        json!({"path":"a.rs","offset":n})
++                    }
++                    (None, Some(cursor)) => json!({"cursor":cursor}),
++                    (None, None) => {
++                        assert!(text.contains(", end of the file)\n"));
++                        assert_eq!(got.as_bytes(), source.as_bytes());
++                        eprintln!("source={} cap={cap} pages={}", source.len(), seen.len());
++                        break;
++                    }
++                    _ => panic!("two continuations"),
++                };
++                assert!(got.len() < source.len());
++            }
++        }
++    }
++}
+diff --git a/src/state/conversation/tests/two_workspaces.rs b/src/state/conversation/tests/two_workspaces.rs
+index e1d2aaf37098c08f779910181c79cec9f9db4916..3a67f2a1d3fd3ed8507ff63adfc27a9cab8e7e95 100644
+--- a/src/state/conversation/tests/two_workspaces.rs
++++ b/src/state/conversation/tests/two_workspaces.rs
+@@ -163,2 +163,50 @@ async fn every_call_has_one_end() {
+     until(|| free(&memory) == 2);
+ }
++
++#[tokio::test]
++async fn simultaneous_readers_in_one_workspace_keep_separate_edit_proof() {
++    use crate::test_support::git::{init_repo, run};
++    let memory = Memory::default();
++    let (dir, mut first) = conversation(&memory, &[("a", TWINS)]);
++    let root = dir.path();
++    init_repo(root);
++    run(root, &["add", "--", "a"]);
++    run(root, &["commit", "-m", "repeated lines"]);
++    let snapshot = || {
++        [".git/index", ".git/HEAD", ".git/refs/heads/main"]
++            .map(|p| std::fs::read(root.join(p)).unwrap())
++    };
++    let before = snapshot();
++    let mode = || std::fs::metadata(root.join("a")).unwrap().permissions();
++    let original = mode();
++    let mut tools = ToolOperator::new(root.to_owned());
++    tools.set_memory(memory.clone());
++    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
++    let mut second = ConversationManager::new(client, tools);
++    let a = vec![read("id", "a")];
++    let mut b = a.clone();
++    if let ContentBlock::ToolUse { input, .. } = &mut b[0] {
++        input["offset"] = json!(1);
++    }
++    let (one, two) = tokio::join!(
++        first.execute_parallel_tool_round(&a, LONG, true, None),
++        second.execute_parallel_tool_round(&b, LONG, true, None)
++    );
++    assert!(one[0].page.is_some() && two[0].page.is_some());
++    deliver(&mut first, a, one);
++    deliver(&mut second, b, two);
++    first.tool_operator.begin_pulse();
++    assert!(
++        edit(&first)
++            .unwrap_err()
++            .to_string()
++            .contains("must be unique")
++    );
++    assert_eq!(text(&dir), TWINS);
++    assert_eq!(snapshot(), before);
++    assert_eq!(mode(), original);
++    assert_eq!(edit(&second).unwrap(), 1);
++    assert_eq!(text(&dir), "new();\n1\n2\n3\n4\n5\nsame();\n");
++    assert_eq!(snapshot(), before);
++    assert_eq!(mode(), original);
++}
