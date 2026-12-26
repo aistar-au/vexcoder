@@ -47,6 +47,8 @@ pub enum End {
 #[derive(Clone)]
 pub enum Step {
     GitNext,
+    /// The original response body, including provider framing and usage.
+    Recorded(String),
     /// The provider's own ID, the tool and the text of its arguments.
     Answer(Vec<(&'static str, &'static str, String)>, End),
     /// A call that the provider ran itself, and its result for the call with this ID. Only the
@@ -165,6 +167,7 @@ async fn answer(State(script): State<Arc<Script>>, Json(body): Json<Value>) -> R
     };
     let head = [(header::CONTENT_TYPE, "text/event-stream")];
     let text = match step {
+        Some(Step::Recorded(body)) => body,
         Some(Step::Silent) => {
             let first = futures::stream::iter([Ok::<_, std::io::Error>(Bytes::from(": wait\n\n"))]);
             let silent = Body::from_stream(first.chain(futures::stream::pending()));

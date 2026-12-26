@@ -94,10 +94,19 @@ fn cleared_read_revokes_ambiguous_edit_and_keeps_gone() {
     assert_eq!(reader.edit("same();").unwrap(), 1, "it was shown whole");
 
     let (mut reader, old) = read_twice();
+    let before = super::edit_location_probe::reads(&reader);
+    assert_eq!(before[0].lines, (1, 40));
+    assert_eq!(before[0].shown, Some(0..632));
     cut(&mut reader.manager);
     assert_eq!(reader.seen(&old), CLEARED);
     assert_eq!(reader.manager.text_of_read(&old), None, "the text is held");
     reader.answered();
+    let after = super::edit_location_probe::reads(&reader);
+    assert_eq!(after.len(), 2);
+    assert_eq!(after[0].lines, before[0].lines);
+    assert_eq!(after[0].shown, None);
+    assert_eq!(after[1].lines, (45, 49));
+    assert_eq!(after[1].shown, Some(696..776));
     reader.refuses("same();");
     // The model may still mean the first place, so the second alone is no answer.
     reader.read(62, 1);
@@ -106,6 +115,45 @@ fn cleared_read_revokes_ambiguous_edit_and_keeps_gone() {
     // One place in the whole file needs no read.
     assert_eq!(reader.edit("only();").unwrap(), 63);
     assert_eq!(reader.text(), twins().replace("only();", "changed();"));
+}
+
+/// Authority comes from accepted bytes of this version, even after a partial read.
+#[test]
+fn carriage_and_range_authority_stops_at_the_last_delivered_byte() {
+    for line in ["needle\r\n", "é\n"] {
+        let text = format!("a\n{line}{line}end");
+        let mut reader = Reader::new("a.rs", &text);
+        let id = reader.read(2, 1);
+        assert_eq!(payload(&reader.seen(&id)).as_bytes(), line.as_bytes());
+        assert_eq!(super::edit_location_probe::reads(&reader)[0].shown, None);
+        reader.answered();
+        let accepted = super::edit_location_probe::reads(&reader);
+        assert_eq!(accepted.len(), 1);
+        assert_eq!(accepted[0].lines, (2, 2));
+        assert_eq!(accepted[0].shown, Some(2..2 + line.len() as u64));
+        assert_eq!(reader.text(), text);
+    }
+}
+
+#[test]
+fn a_replaced_file_at_a_cursor_boundary_grants_no_read() {
+    let mut reader = Reader::new("a.rs", &"x".repeat(10_000));
+    let id = reader.read(1, 1);
+    let shown = reader.seen(&id);
+    let end = payload(&shown).len();
+    let cursor = next_cursor(&shown).unwrap();
+    reader.answered();
+    assert_eq!(
+        super::edit_location_probe::reads(&reader)[0].shown,
+        Some(0..end as u64)
+    );
+    let changed = format!("{}é{}", "x".repeat(end - 1), "x".repeat(9_999 - end));
+    fs::write(reader.dir.path().join(&reader.path), &changed).unwrap();
+    let err = reader.call(json!({"cursor":cursor})).unwrap_err();
+    assert!(err.to_string().contains("file_changed"), "{err}");
+    reader.answered();
+    assert!(super::edit_location_probe::reads(&reader).is_empty());
+    assert_eq!(reader.text(), changed);
 }
 
 fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {

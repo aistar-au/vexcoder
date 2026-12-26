@@ -60,6 +60,10 @@ mod provider_slow;
 mod readbacks;
 #[path = "runtime_integration/removed.rs"]
 mod removed;
+#[path = "runtime_integration/repair_receipt.rs"]
+mod repair_receipt;
+#[path = "runtime_integration/repairs.rs"]
+mod repairs;
 #[path = "runtime_integration/screen.rs"]
 mod screen;
 #[path = "runtime_integration/screen_tests.rs"]

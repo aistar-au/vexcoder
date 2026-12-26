@@ -125,7 +125,15 @@ fn a_range_ends_where_it_was_asked_to_also_after_a_cursor() {
     let rest = read_text(&text, &page.after(shown.end).unwrap(), 2_000).unwrap();
     let rest = rest.shown(ID, 2_000, false).unwrap();
     assert_eq!(rest.next, Next::Line(4));
-    assert!(payload(&rest.text).ends_with("w\nthree\n"), "{}", rest.text);
+    let joined = [payload(&shown.text), payload(&rest.text)].concat();
+    assert_eq!(
+        joined.as_bytes(),
+        format!("{}\nthree\n", "w".repeat(1_000)).as_bytes()
+    );
+    let one = read_text("a\r\né\r\nz", &Start::Line { first: 2, most: 1 }, 600).unwrap();
+    let one = one.shown(ID, 600, false).unwrap();
+    assert_eq!(one.next, Next::Line(3));
+    assert_eq!(payload(&one.text).as_bytes(), "é\r\n".as_bytes());
 }
 
 #[test]
@@ -251,6 +259,14 @@ fn a_line_that_nobody_could_keep_is_passed_in_pieces() {
 fn a_cursor_of_a_file_that_was_replaced_says_so() {
     let text = "z".repeat(2_000);
     let after = read_text(&text, &whole(), 400).unwrap().after(100).unwrap();
+    let valid = format!("{}{}", "z".repeat(98), "é".repeat(951));
+    let page = read_text(&valid, &whole(), 400).unwrap();
+    let next = read_text(&valid, &page.after(100).unwrap(), 400).unwrap();
+    let shown = next.shown(ID, 400, false).unwrap();
+    assert_eq!(
+        payload(&shown.text).as_bytes(),
+        &valid.as_bytes()[100..100 + shown.end]
+    );
     let mut other = "z".repeat(99).into_bytes();
     other.extend("é".repeat(PIECE).bytes());
     let mut binary = text.clone().into_bytes();
