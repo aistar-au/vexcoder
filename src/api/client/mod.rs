@@ -456,6 +456,12 @@ impl ApiClient {
         self
     }
 
+    pub(crate) fn targeted_edits(&self) -> bool {
+        self.read_profile.targeted
+            && self.tool_policy == ToolPolicy::Full
+            && self.is_local_endpoint()
+    }
+
     pub(crate) fn targeted_reads(&self) -> bool {
         self.is_local_endpoint()
             && (self.read_profile.targeted

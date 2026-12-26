@@ -266,7 +266,7 @@ impl RuntimeMode for LocalApiMode {
         shared.interrupt = ctx.interrupt_token();
         drop(shared);
 
-        ctx.start_pulse_with_system_prompt_and_policy(input, None, PulseToolPolicy::Default, None);
+        ctx.start_pulse_with_system_prompt_and_policy(input, None, PulseToolPolicy::LocalApi, None);
     }
 
     fn on_interrupt(&mut self, ctx: &mut RuntimeContext) {

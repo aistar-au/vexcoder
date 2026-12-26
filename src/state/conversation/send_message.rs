@@ -708,8 +708,15 @@ impl ConversationManager {
                             }
                         };
 
-                        if let Some(read_only_guard) =
-                            mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
+                        // Targeted API edits need an explicit decision even when the
+                        // request also asks to read the changed lines.
+                        let review_edit = turn_tool_policy == PulseToolPolicy::LocalApi
+                            && stream_delta_tx.is_some()
+                            && self.client.targeted_edits()
+                            && matches!(name.as_str(), "edit_file" | "apply_patch");
+                        if !review_edit
+                            && let Some(read_only_guard) =
+                                mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
                         {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
@@ -745,7 +752,7 @@ impl ConversationManager {
                         }
 
                         let tool_requires_approval =
-                            require_tool_approval || tool_requires_confirmation(&name);
+                            review_edit || require_tool_approval || tool_requires_confirmation(&name);
 
                         if tool_requires_approval {
                             self.set_tool_call_status(

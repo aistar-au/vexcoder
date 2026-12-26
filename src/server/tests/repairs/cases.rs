@@ -217,3 +217,41 @@ async fn last_line() {
     )
     .await;
 }
+
+// A read after a requested change must not suppress the approval or write early.
+#[tokio::test]
+async fn interrupt_edit_before_readback() {
+    let f = fixtures().await;
+    let call = |id: &str, name: &str, input: Value| {
+        [
+            json!({"type":"message_start","message":{"id":id,"model":"local/default","role":"assistant","content":[]}}),
+            json!({"type":"content_block_start","index":0,"content_block":{
+                "type":"tool_use","id":id,"name":name,"input":input}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"message_delta","delta":{"stop_reason":"tool_use"}}),
+            json!({"type":"message_stop"}),
+        ].iter().map(|v| format!("data: {v}\n\n")).collect()
+    };
+    let text = "build:\n\tcc -O1 main.c\n";
+    replay(
+        Trial {
+            task:
+                "In the Makefile change the option -O1 to -O2. Then read the changed lines again."
+                    .into(),
+            responses: vec![
+                call("r", "read_file", json!({"path":"Makefile"})),
+                call(
+                    "e",
+                    "edit_file",
+                    json!({"path":"Makefile","old_str":"-O1","new_str":"-O2"}),
+                ),
+            ],
+        },
+        &[("Makefile", text, text)],
+        &f.support,
+        &[(2, "edit_file", Decision::Interrupt)],
+        "cancelled",
+        &[Complete, Cancelled],
+    )
+    .await;
+}

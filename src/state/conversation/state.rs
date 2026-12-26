@@ -88,6 +88,7 @@ pub struct ToolApprovalRequest {
 pub enum PulseToolPolicy {
     #[default]
     Default,
+    LocalApi,
     TestsOnlyMutations,
 }
 
