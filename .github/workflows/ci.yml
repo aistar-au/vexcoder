@@ -258,16 +258,13 @@ jobs:
         run: |
           "$env:USERPROFILE\.cargo\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Restore cargo cache
-        uses: actions/cache@v5
+      - name: Cache Windows lint dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~\.cargo\registry\index
-            ~\.cargo\registry\cache
-            ~\.cargo\git\db
-            target
-          key: windows-clippy-${{ hashFiles('Cargo.lock') }}
-          restore-keys: windows-clippy-
+          key: ${{ runner.os }}-${{ runner.arch }}-x86_64-pc-windows-msvc
+          env-vars: RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_PROFILE_DEV_DEBUG
+          cache-bin: false
+          cache-workspace-crates: false
 
       - name: Format check
         shell: pwsh
@@ -340,16 +337,13 @@ jobs:
         run: |
           "$env:USERPROFILE\.cargo\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Restore cargo cache
-        uses: actions/cache@v5
+      - name: Cache Windows package dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~\.cargo\registry\index
-            ~\.cargo\registry\cache
-            ~\.cargo\git\db
-            target
-          key: windows-pkg-${{ hashFiles('Cargo.lock') }}
-          restore-keys: windows-pkg-
+          key: ${{ runner.os }}-${{ runner.arch }}-x86_64-pc-windows-msvc
+          env-vars: RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_PROFILE_RELEASE_DEBUG
+          cache-bin: false
+          cache-workspace-crates: false
 
       - name: Build native Windows binary
         shell: pwsh
