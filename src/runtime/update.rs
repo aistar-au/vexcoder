@@ -40,6 +40,10 @@ pub enum UiUpdate {
         session_id: u64,
     },
     PulseComplete,
+    PulseCancelled,
+    PulseLimitReached {
+        max_turns: u32,
+    },
     Error(String),
     StreamError {
         code: String,

@@ -150,6 +150,34 @@ pub(super) fn resolve_config(
     let api = resolve_api_config(merged.api)?;
     let mcp_servers = validate_mcp_servers(merged.mcp_servers.unwrap_or_default())?;
 
+    let mut api_client = merged.api_client.unwrap_or_default();
+    if is_local {
+        let profile = &mut api_client.read_profile;
+        if let Ok(value) = std::env::var("VEX_CONTEXT_TOKENS") {
+            let window = value
+                .trim()
+                .parse::<usize>()
+                .context("invalid VEX_CONTEXT_TOKENS")?;
+            if window < 2048 {
+                bail!("VEX_CONTEXT_TOKENS must be at least 2048");
+            }
+            profile.context_tokens = Some(window);
+        }
+        if let Ok(value) = std::env::var("VEX_TOOLS") {
+            let mut names = value.split(',').map(str::trim);
+            profile.targeted = match names.next() {
+                Some("targeted") => true,
+                Some("full") => false,
+                _ => bail!("VEX_TOOLS must start with full or targeted"),
+            };
+            for name in names {
+                if name != "compare_records" {
+                    bail!("unsupported VEX_TOOLS addition: {name}");
+                }
+                profile.compare = true;
+            }
+        }
+    }
     Ok(Config {
         model_token: env_token,
         model_name,
@@ -174,7 +202,7 @@ pub(super) fn resolve_config(
         undo: resolve_undo_config(merged.undo),
         search: resolve_search_config(merged.search),
         auto_memory: resolve_auto_memory_config(merged.auto_memory),
-        api_client: merged.api_client.unwrap_or_default(),
+        api_client,
         force: false,
         bypass_policy: false,
         expand_context: false,

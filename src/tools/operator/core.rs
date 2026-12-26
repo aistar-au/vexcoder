@@ -1,7 +1,10 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use super::super::memory::Memory;
+use super::super::pulse_ledger::PulseLedger;
 use super::super::workspace_ignore::WorkspaceIgnore;
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 
@@ -12,7 +15,50 @@ impl ToolOperator {
         Self {
             working_dir,
             canonical_working_dir,
+            reads: Default::default(),
+            memory: Memory::default(),
+            stopped: None,
+            #[cfg(test)]
+            before_piece: None,
         }
+    }
+
+    pub(crate) fn memory(&self) -> &Memory {
+        &self.memory
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_memory(&mut self, memory: Memory) {
+        self.memory = memory;
+    }
+
+    /// A copy for one call, whose reads end at the next piece when `stopped` says so.
+    pub(crate) fn until(&self, stopped: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        let mut copy = self.clone();
+        copy.stopped = Some(Arc::new(stopped));
+        copy
+    }
+
+    pub(crate) fn go_on(&self) -> Result<()> {
+        match &self.stopped {
+            Some(stopped) if stopped() => bail!("the call was stopped"),
+            _ => Ok(()),
+        }
+    }
+
+    /// For a new pulse. A call of the last one that is still running keeps the old list.
+    pub(crate) fn begin_pulse(&mut self) {
+        let next = self.reads().next_pulse();
+        self.reads = Arc::new(Mutex::new(next));
+    }
+
+    /// Nothing that was read counts any more.
+    pub(crate) fn forget_reads(&mut self) {
+        self.reads = Default::default();
+    }
+
+    pub(crate) fn reads(&self) -> MutexGuard<'_, PulseLedger> {
+        self.reads.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(in super::super) fn resolve_path(&self, path: &str) -> Result<PathBuf> {

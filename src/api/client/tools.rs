@@ -55,10 +55,10 @@ pub(super) fn tool_definitions() -> &'static Value {
                         "type": "object",
                         "properties": {
                             "path": { "type": "string", "description": "Non-empty file path relative to workspace root" },
-                            "offset": { "type": "integer", "description": "Starting line number (1-based). Omit to start from line 1." },
-                            "limit": { "type": "integer", "description": "Maximum number of lines to return. Omit to read all remaining lines." }
-                        },
-                        "required": ["path"]
+                            "offset": { "type": "integer", "description": "First line (1-based), default 1. To read on, use the next offset." },
+                            "limit": { "type": "integer", "description": "Maximum number of lines. Omit for a part of the default length." },
+                            "cursor": { "type": "string", "description": "The next cursor of a result, without other fields" }
+                        }
                     }
                 },
                 {
@@ -75,14 +75,15 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "apply_patch",
-                    "description": "Apply the provided full-file content as a patch to an existing workspace path. Keep the resulting diff minimal, preserve surrounding style, and keep Rust edits rustfmt-consistent instead of introducing formatting-only churn.",
+                    "description": "Supply either full-file content or a patch, never both. Change one file with a unified diff, as git diff prints it. Copy a few unchanged lines around each change exactly. The lines find the place, so the numbers after @@ do not have to be right. All hunks are applied or none. Keep Rust edits rustfmt-consistent.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
                             "path": { "type": "string" },
+                            "patch": { "type": "string" },
                             "content": { "type": "string" }
                         },
-                        "required": ["path", "content"]
+                        "required": ["path"]
                     }
                 },
                 {
@@ -282,6 +283,19 @@ pub(super) fn tool_definitions() -> &'static Value {
                     }
                 },
                 {
+                    "name": "compare_records",
+                    "description": "Compare two lists of JSON records by a key. left and right are files that read_file has read in this task, the old one first; reading the first lines is enough. The result has the totals and then every difference with its line. When it ends with a next cursor, send that cursor alone to read on.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "left": { "type": "string", "description": "Path of the old list" },
+                            "right": { "type": "string", "description": "Path of the new list" },
+                            "key": { "type": "string", "description": "Field that names a record, for example id" },
+                            "cursor": { "type": "string", "description": "The next cursor of a result, without other fields" }
+                        }
+                    }
+                },
+                {
                     "name": "run_command",
                     "description": "Run a shell command in the workspace. IMPORTANT: every invocation requires explicit user approval before the command calls. The user must confirm or deny via the approval overlay; no command runs without an affirmative response. Use this only when file and search tools cannot satisfy the need. Aliases run_shell_command, bash, call_command, and call_bash all route to this tool.",
                     "input_schema": {
@@ -308,6 +322,7 @@ pub(super) fn tool_definitions_with_extra(extra: &[Value]) -> serde_json::Value 
 
 const READONLY_TOOL_NAMES: &[&str] = &[
     "read_file",
+    "compare_records",
     "list_files",
     "list_directory",
     "list_dir",
@@ -351,6 +366,7 @@ pub(super) fn tool_definitions_for_policy(policy: ToolPolicy, extra: &[Value]) -
     }
 }
 
+#[cfg(test)]
 pub(super) fn tool_definitions_chat_compat_for_policy(
     policy: ToolPolicy,
     extra: &[Value],
@@ -359,7 +375,7 @@ pub(super) fn tool_definitions_chat_compat_for_policy(
     wrap_as_chat_compat_functions(&base)
 }
 
-fn wrap_as_chat_compat_functions(base: &Value) -> Value {
+pub(super) fn wrap_as_chat_compat_functions(base: &Value) -> Value {
     let converted = base
         .as_array()
         .map(|tools| {

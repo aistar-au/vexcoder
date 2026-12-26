@@ -84,6 +84,7 @@ pub(crate) fn is_read_only_tool_name(name: &str) -> bool {
     matches!(
         name,
         "read_file"
+            | "compare_records"
             | "search"
             | "search_files"
             | "search_content"

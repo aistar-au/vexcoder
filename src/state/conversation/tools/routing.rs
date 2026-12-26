@@ -4,7 +4,6 @@ use super::config::{
 use super::index::{CODEBASE_INDEX, build_codebase_index};
 use super::*;
 use crate::config::SearchConfig;
-use crate::tools::pulse_ledger::{file_fingerprint, record_pulse_read};
 use crate::tools::search;
 use crate::tools::{ToolOperator, WriteFileOutcome, glob_files, list_dir};
 use anyhow::{Result, bail};
@@ -36,16 +35,6 @@ pub(crate) fn call_tool_blocking_with_operator(
         }
     }
 
-    call_tool_routing_with_config(tool_operator, name, input, search_config)
-}
-
-#[cfg(not(test))]
-pub(crate) fn call_tool_blocking_with_operator(
-    tool_operator: &ToolOperator,
-    name: &str,
-    input: &serde_json::Value,
-    search_config: &SearchConfig,
-) -> Result<String> {
     call_tool_routing_with_config(tool_operator, name, input, search_config)
 }
 
@@ -90,18 +79,6 @@ pub(crate) fn call_tool_routing_with_config(
             let auto_limit = read_file_max_lines();
             let effective_limit = limit.or(Some(auto_limit));
             let rendered = tool_operator.read_file_range(path, offset, effective_limit)?;
-            let returned_content_lines = !rendered.starts_with("(file has ");
-            if returned_content_lines
-                && let Ok(Some(resolved)) = tool_operator.existing_path(path)
-                && !resolved.is_dir()
-                && let Ok(fingerprint) = file_fingerprint(&resolved)
-            {
-                let start_line = offset.unwrap_or(1).max(1);
-                let end_line = effective_limit
-                    .map(|count| start_line.saturating_add(count.saturating_sub(1)))
-                    .unwrap_or(start_line);
-                record_pulse_read(resolved, start_line, end_line, fingerprint);
-            }
             Ok(rendered)
         }
         "write_file" => {
@@ -143,6 +120,12 @@ pub(crate) fn call_tool_routing_with_config(
         "apply_patch" => {
             let path =
                 required_tool_string_any(input, name, "path", &["path", "file_path", "file"])?;
+            if let Some(patch) = input["patch"].as_str() {
+                let pending = tool_operator.propose_unified_patch(path, patch)?;
+                tool_operator.apply_patch(pending)?;
+                refresh_codebase_index(path, tool_operator.working_dir(), search_config);
+                return Ok(format!("Applied patch to {path}."));
+            }
             let content = required_tool_string_any_preserve(
                 input,
                 name,
@@ -429,7 +412,7 @@ pub(crate) fn missing_read_only_location_prompt(
 
     match name {
         "read_file" => {
-            if missing(&["path", "file_path", "file", "filename"]) {
+            if input["cursor"].is_null() && missing(&["path", "file_path", "file", "filename"]) {
                 Some("I need an explicit file path before reading a file. If the user referenced a file with `@` or a `[file: ...]` block, extract that exact path and reuse the embedded content when it is sufficient; otherwise call `read_file` or `search_files` with that concrete path for targeted inspection. Do not invent a substitute filename or retry without a non-empty `path`. No file changes were made.".to_string())
             } else {
                 None

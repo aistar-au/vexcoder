@@ -1,0 +1,761 @@
+//! The results of a round: what goes into the prompt of each call, how it gets shorter when there is
+//! no room, and what the conversation keeps of the files that were read. A shorter form is always
+//! made from what the call returned, never from a text that was shortened before.
+use super::ConversationManager;
+use super::ConversationStreamUpdate;
+use super::admission::is_result_text;
+use super::comparisons::{COMPARE, Comparisons};
+use super::core::CompletedToolCall;
+use super::excerpt::Excerpt;
+use super::old_reads::CLEARED;
+use super::prompt_log::RewriteCause;
+use crate::runtime::task_document::PulseEntry;
+use crate::state::stream_block::{StreamBlock, ToolStatus};
+use crate::tools::FilePage;
+use crate::tools::cursor::{self, Cursor};
+use crate::tools::pages::{Next, Shown, Start};
+use crate::tools::pulse_ledger::Delivery;
+use crate::tools::source::Version;
+use crate::types::{ApiMessage, Content, ContentBlock};
+use anyhow::{Result, anyhow, bail};
+use serde_json::Value;
+use std::collections::{HashMap, VecDeque};
+use std::ops::Range;
+use tokio::sync::mpsc;
+
+/// As many as the list of reads has.
+const MOST_PAGES: usize = 64;
+
+/// The start of the result of a read whose text is in the prompt already.
+pub(super) const NO_CHANGES: &str = "No changes since last read of ";
+
+/// Before the result of a read that was asked for in the text.
+const READ_IN_TEXT: &str = "tool_result read_file:\n";
+
+#[derive(Debug)]
+enum Reading {
+    Closed,
+    /// The model learns the cursor with the next request.
+    Offered(usize, Start),
+    Open(usize, Start),
+    Used(usize),
+}
+
+/// A part of a file that was read. The text is only kept while it is in the prompt.
+#[derive(Debug)]
+struct HeldPage {
+    page: FilePage,
+    room: usize,
+    changed: bool,
+    in_prompt: bool,
+    reading: Reading,
+    /// The part with the cursor that led here.
+    from: Option<String>,
+    task: Option<String>,
+}
+
+impl HeldPage {
+    fn shown(&self, id: &str) -> Option<Shown> {
+        self.page.shown(id, self.room, self.changed)
+    }
+}
+
+/// A read whose text the prompt had already, so its result only says so.
+#[derive(Debug)]
+struct KnownRead {
+    id: String,
+    /// A later delivery of the same bytes cannot justify a reference to an earlier result.
+    source: String,
+    /// Has its text until the model has answered.
+    page: FilePage,
+    room: usize,
+    bytes: Range<u64>,
+    said: String,
+    answered: bool,
+    from: Option<String>,
+    task: Option<String>,
+}
+
+/// By the name that a cursor has.
+#[derive(Debug, Default)]
+pub(super) struct HeldPages {
+    pages: HashMap<String, HeldPage>,
+    known: Vec<KnownRead>,
+    #[cfg(test)]
+    known_peak: (usize, usize),
+    order: VecDeque<String>,
+}
+
+impl HeldPages {
+    /// The last read of a file that a call names as it did then, or by the name in a cursor.
+    pub(super) fn file_named(
+        &self,
+        path: &str,
+        id: &str,
+        task: Option<&String>,
+    ) -> Option<(String, Version)> {
+        let mut read = self.order.iter().rev();
+        read.find_map(|call| {
+            let held = self.pages.get(call)?;
+            let named = held.page.path == path || call == id;
+            (named && held.task.as_ref() == task)
+                .then(|| (held.page.path.clone(), held.page.version.clone()))
+        })
+    }
+
+    /// Charge capacity, including unused slots. The text and version have their own reservations.
+    pub(super) fn known_bytes(&self) -> usize {
+        let buffers = self.known.iter().map(|read| {
+            read.id.capacity()
+                + read.source.capacity()
+                + read.said.capacity()
+                + read.page.path.capacity()
+                + read.page.file.capacity()
+                + read.from.as_ref().map_or(0, String::capacity)
+                + read.task.as_ref().map_or(0, String::capacity)
+        });
+        self.known.capacity() * size_of::<KnownRead>() + buffers.sum::<usize>()
+    }
+
+    fn remember(&mut self, read: KnownRead) {
+        self.known.push(read);
+        #[cfg(test)]
+        {
+            let reserved: usize = self.known.iter().map(|read| read.page.reserved()).sum();
+            self.known_peak.0 = self.known_peak.0.max(self.known.len());
+            self.known_peak.1 = self.known_peak.1.max(self.known_bytes() + reserved);
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn known_stats(&self) -> (usize, usize) {
+        self.known_peak
+    }
+
+    /// Lets the parts go that are not in the prompt. Their cursors have expired then.
+    pub(super) fn drop_unused(&mut self) {
+        self.pages.retain(|_, held| held.in_prompt);
+        self.order.retain(|id| self.pages.contains_key(id));
+    }
+
+    /// Gives the name of a page that had to go.
+    fn insert(&mut self, id: String, page: HeldPage) -> Option<String> {
+        if self.pages.insert(id.clone(), page).is_none() {
+            self.order.push_back(id);
+        }
+        let gone = match self.order.len() > MOST_PAGES {
+            true => self.order.pop_front()?,
+            false => return None,
+        };
+        self.pages.remove(&gone);
+        Some(gone)
+    }
+}
+
+#[derive(Debug)]
+enum Body {
+    Text(Excerpt),
+    File,
+    Comparison,
+}
+
+#[derive(Debug)]
+pub(super) struct RoundResult {
+    id: String,
+    name: String,
+    is_error: bool,
+    body: Body,
+    pub(super) text: String,
+}
+
+/// `native`: the calls came as calls. Otherwise they were written in the text, and so are results.
+#[derive(Debug, Default)]
+pub(super) struct RoundResults {
+    native: bool,
+    limit: usize,
+    items: Vec<RoundResult>,
+}
+
+impl RoundResults {
+    pub(super) fn new(native: bool, limit: usize) -> Self {
+        let items = Vec::new();
+        Self {
+            native,
+            limit,
+            items,
+        }
+    }
+
+    fn prefix(&self, name: &str, is_error: bool) -> String {
+        match (self.native, is_error) {
+            (true, _) => String::new(),
+            (false, true) => format!("tool_error {name}:\n"),
+            (false, false) => format!("tool_result {name}:\n"),
+        }
+    }
+
+    /// A call that did not run.
+    pub(super) fn refuse(&mut self, id: String, name: &str, reason: &str) {
+        let prefix = self.prefix(name, true);
+        let excerpt = Excerpt::of(reason, self.limit);
+        let text = excerpt.shown(self.limit.saturating_sub(prefix.chars().count()));
+        self.items.push(RoundResult {
+            id,
+            name: name.into(),
+            is_error: true,
+            body: Body::Text(excerpt),
+            text: prefix + &text,
+        });
+    }
+
+    /// Bytes in memory.
+    pub(super) fn held(&self) -> usize {
+        let of = |item: &RoundResult| {
+            let body = match &item.body {
+                Body::Text(excerpt) => excerpt.held(),
+                Body::File | Body::Comparison => 0,
+            };
+            item.text.capacity() + body
+        };
+        self.items.iter().map(of).sum()
+    }
+
+    fn joined(&self) -> String {
+        let texts: Vec<&str> = self.items.iter().map(|item| item.text.as_str()).collect();
+        texts.join("\n\n")
+    }
+
+    pub(super) fn message(&self) -> ApiMessage {
+        let block = |item: &RoundResult| ContentBlock::ToolResult {
+            tool_use_id: item.id.clone(),
+            content: item.text.clone(),
+            is_error: item.is_error,
+        };
+        ApiMessage {
+            role: "user".into(),
+            content: match self.native {
+                true => Content::Blocks(self.items.iter().map(block).collect()),
+                false => Content::Text(self.joined()),
+            },
+            cache_hint: None,
+        }
+    }
+}
+
+fn message_says(message: &ApiMessage, id: &str, said: &str) -> bool {
+    match &message.content {
+        Content::Text(all) => {
+            message.role == "user" && all.contains(&format!("{READ_IN_TEXT}{said}"))
+        }
+        Content::Blocks(blocks) => blocks.iter().any(|block| match block {
+            ContentBlock::ToolResult {
+                tool_use_id,
+                content,
+                ..
+            } => cursor::id_of(tool_use_id) == id && content == said,
+            _ => false,
+        }),
+    }
+}
+
+fn say_instead(message: &mut ApiMessage, id: &str, said: &str, text: &str) {
+    match &mut message.content {
+        Content::Text(all) => {
+            let (old, new) = (
+                format!("{READ_IN_TEXT}{said}"),
+                format!("{READ_IN_TEXT}{text}"),
+            );
+            *all = all.replacen(&old, &new, 1);
+        }
+        Content::Blocks(blocks) => {
+            for block in blocks {
+                if let ContentBlock::ToolResult {
+                    tool_use_id,
+                    content,
+                    ..
+                } = block
+                    && cursor::id_of(tool_use_id) == id
+                {
+                    *content = text.into();
+                }
+            }
+        }
+    }
+}
+
+impl ConversationManager {
+    /// Everything after a call ended, for calls that ran alone and for calls that ran together.
+    pub(super) fn complete_call(
+        &mut self,
+        call: CompletedToolCall,
+        round: &mut RoundResults,
+        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) {
+        let CompletedToolCall {
+            id,
+            name,
+            input,
+            mut result,
+            evidence,
+            page,
+            compared,
+            _room,
+        } = call;
+        let status = match result.is_err() {
+            true => ToolStatus::Error,
+            false => ToolStatus::Complete,
+        };
+        self.set_tool_call_status(&id, status, updates);
+        // A part of a file or of a comparison is the same text for everybody. Everything else is
+        // shown whole, and only the prompt has a short form of it.
+        let is_part = result.is_ok() && (page.is_some() || compared.is_some());
+        if let (Some(compared), Ok(_)) = (compared, &result) {
+            self.keep_comparison(&id, compared);
+        }
+        if is_part {
+            let text = self.add_result(id.clone(), &name, &input, &result, page, round);
+            result = Ok(text);
+        }
+        let block = StreamBlock::ToolResult {
+            evidence,
+            tool_call_id: id.clone(),
+            output: result
+                .as_ref()
+                .map_or_else(ToString::to_string, Clone::clone),
+            is_error: result.is_err(),
+        };
+        self.push_tool_result_block(block, updates);
+        if !is_part {
+            self.add_result(id, &name, &input, &result, None, round);
+        }
+    }
+
+    /// Gives the text without the words before it that the text protocol has.
+    pub(super) fn add_result(
+        &mut self,
+        id: String,
+        name: &str,
+        input: &Value,
+        result: &Result<String>,
+        page: Option<Box<FilePage>>,
+        round: &mut RoundResults,
+    ) -> String {
+        let is_error = result.is_err();
+        let prefix = round.prefix(name, is_error);
+        let room = round.limit.saturating_sub(prefix.chars().count());
+        let (body, text) = match (result, page) {
+            (Ok(_), Some(page)) => self.page_of_read(&id, input, *page, room),
+            (Ok(_), None) if name == COMPARE => {
+                let text = self.show_comparison(&id, room).unwrap_or_default();
+                (Body::Comparison, text)
+            }
+            _ => self.excerpt(name, input, result, room),
+        };
+        round.items.push(RoundResult {
+            id,
+            name: name.into(),
+            is_error,
+            body,
+            text: prefix + &text,
+        });
+        text
+    }
+
+    fn excerpt(
+        &mut self,
+        name: &str,
+        input: &Value,
+        result: &Result<String>,
+        room: usize,
+    ) -> (Body, String) {
+        let text = self.format_tool_result_for_history(name, input, result);
+        let excerpt = Excerpt::of(&text, room);
+        let text = excerpt.shown(room);
+        (Body::Text(excerpt), text)
+    }
+
+    fn page_of_read(
+        &mut self,
+        id: &str,
+        input: &Value,
+        page: FilePage,
+        room: usize,
+    ) -> (Body, String) {
+        let id = cursor::id_of(id);
+        let note = |text: String| {
+            let excerpt = Excerpt::of(&text, room);
+            let text = excerpt.shown(room);
+            (Body::Text(excerpt), text)
+        };
+        let from = input["cursor"].as_str().and_then(Cursor::parse);
+        let from = from.map(|cursor| cursor.id);
+        let changed = {
+            let reads = self.tool_operator.reads();
+            let changed = reads.changed(&page.file, &page.version);
+            let Some(shown) = page.shown(&id, room, changed) else {
+                return note(no_room(&page.path));
+            };
+            let Some((first, last)) = page.lines_until(shown.end) else {
+                return note(shown.text);
+            };
+            // Inside a line only the cursor of this result leads on.
+            let bytes = page.span(shown.end);
+            if self.read_pages.known.len() < MOST_PAGES
+                && shown.next != Next::Inside
+                && let Some(source) = reads.covering(&page.file, &page.version, &bytes)
+            {
+                let (body, said) = note(format!(
+                    "{NO_CHANGES}{} lines {first}-{last}. The text is in an earlier result.",
+                    page.path
+                ));
+                let known = KnownRead {
+                    id,
+                    source: source.into(),
+                    page,
+                    room,
+                    bytes,
+                    said: said.clone(),
+                    answered: false,
+                    from,
+                    task: self.task_id().cloned(),
+                };
+                self.read_pages.remember(known);
+                return (body, said);
+            }
+            changed
+        };
+        let held = HeldPage {
+            page,
+            room,
+            changed,
+            in_prompt: true,
+            reading: Reading::Closed,
+            from,
+            task: self.task_id().cloned(),
+        };
+        (Body::File, self.hold_page(id, held))
+    }
+
+    fn hold_page(&mut self, id: String, held: HeldPage) -> String {
+        let room = held.room;
+        if let Some(gone) = self.read_pages.insert(id.clone(), held) {
+            self.tool_operator.reads().revoke(&gone);
+        }
+        self.show_page(&id, room).unwrap_or_default()
+    }
+
+    /// After a cut: a result may not point to a text that is gone. The model has not seen the
+    /// newest results yet, so those get the text. The others say that it was removed.
+    pub(super) fn follow_known_reads(&mut self) -> bool {
+        let mut cleared = false;
+        // Showing an unanswered page may itself evict another source. Each pass consumes one
+        // reference, so the loop is bounded by MOST_PAGES even when all of them have to go.
+        loop {
+            let stale = {
+                let reads = self.tool_operator.reads();
+                self.read_pages.known.iter().position(|known| {
+                    reads.covering(&known.page.file, &known.page.version, &known.bytes)
+                        != Some(known.source.as_str())
+                })
+            };
+            let Some(stale) = stale else { break };
+            let known = self.read_pages.known.remove(stale);
+            let id = known.id.clone();
+            let says = |message: &ApiMessage| message_says(message, &id, &known.said);
+            let at = match known.answered {
+                true => self.api_messages.iter().position(says),
+                false => self.api_messages.iter().rposition(says),
+            };
+            let Some(at) = at else { continue };
+            cleared |= known.answered;
+            self.rewrite_history(RewriteCause::BudgetPrune, at..at + 1, |this| {
+                let said = known.said.clone();
+                let text = match known.answered {
+                    true => CLEARED.into(),
+                    false => this.show_known_read(&id, known),
+                };
+                say_instead(&mut this.api_messages[at], &id, &said, &text);
+            });
+        }
+        self.count_results();
+        cleared
+    }
+
+    fn show_known_read(&mut self, id: &str, known: KnownRead) -> String {
+        let held = HeldPage {
+            page: known.page,
+            room: known.room,
+            changed: false,
+            in_prompt: true,
+            reading: Reading::Closed,
+            from: known.from,
+            task: known.task,
+        };
+        let text = self.hold_page(id.into(), held);
+        let mut round = std::mem::take(&mut self.round);
+        let mut items = round.items.iter_mut();
+        if let Some(item) = items.find(|item| cursor::id_of(&item.id) == id) {
+            let prefix = item.text.len() - known.said.len();
+            item.text.replace_range(prefix.., &text);
+            item.body = Body::File;
+        }
+        self.round = round;
+        text
+    }
+
+    /// Shows a page with this much room and offers what is in it.
+    fn show_page(&mut self, id: &str, room: usize) -> Option<String> {
+        let held = self.read_pages.pages.get_mut(id)?;
+        held.room = room;
+        let Some(shown) = held.shown(id) else {
+            held.reading = Reading::Closed;
+            held.from = None;
+            self.tool_operator.reads().revoke(id);
+            return Some(no_room(&held.page.path).chars().take(room).collect());
+        };
+        held.reading = match (shown.next, held.page.after(shown.end)) {
+            (Next::Inside, Some(start)) => Reading::Offered(shown.end, start),
+            _ => Reading::Closed,
+        };
+        self.tool_operator.reads().offer(Delivery {
+            call: id.into(),
+            path: held.page.file.clone(),
+            version: held.page.version.clone(),
+            lines: held.page.lines()?,
+            shown: held.page.span(shown.end),
+        });
+        Some(shown.text)
+    }
+
+    /// A finished read whose result is not in the history yet.
+    pub(super) fn text_of_read(&self, call: &str) -> Option<String> {
+        let id = cursor::id_of(call);
+        let held = self.read_pages.pages.get(&id)?;
+        held.in_prompt
+            .then(|| held.shown(&id))?
+            .map(|shown| shown.text)
+    }
+
+    /// Makes the results of the last round shorter, each for itself.
+    pub(super) fn shorten_results_in(&mut self, message: &mut ApiMessage, chars: usize) {
+        let mut round = std::mem::take(&mut self.round);
+        let known = match &message.content {
+            Content::Blocks(_) => round.native,
+            Content::Text(text) => !round.native && *text == round.joined(),
+        };
+        if known {
+            for at in 0..round.items.len() {
+                if round.items[at].text.chars().count() <= chars {
+                    continue;
+                }
+                let prefix = round.prefix(&round.items[at].name, round.items[at].is_error);
+                let item = &mut round.items[at];
+                let room = chars.saturating_sub(prefix.chars().count());
+                let text = match &item.body {
+                    Body::Text(excerpt) => excerpt.shown(room),
+                    Body::Comparison => self.show_comparison(&item.id, room).unwrap_or_default(),
+                    Body::File => self
+                        .show_page(&cursor::id_of(&item.id), room)
+                        .unwrap_or_default(),
+                };
+                item.text = prefix + &text;
+            }
+        }
+        match &mut message.content {
+            Content::Text(text) if known => *text = round.joined(),
+            Content::Text(text) => *text = Excerpt::of(text, chars).shown(chars),
+            Content::Blocks(blocks) => {
+                for block in blocks {
+                    let ContentBlock::ToolResult {
+                        tool_use_id,
+                        content,
+                        ..
+                    } = block
+                    else {
+                        continue;
+                    };
+                    let id = cursor::id_of(tool_use_id);
+                    let held = self.read_pages.pages.get(&id);
+                    let held = held.is_some_and(|held| held.in_prompt);
+                    if let Some(item) = round.items.iter().find(|item| item.id == *tool_use_id) {
+                        content.clone_from(&item.text);
+                    } else if content.chars().count() <= chars {
+                    } else if held {
+                        *content = self.show_page(&id, chars).unwrap_or_default();
+                    } else if self.comparisons.has(tool_use_id) {
+                        let page = self.show_comparison(tool_use_id, chars);
+                        *content = page.unwrap_or_default();
+                    } else {
+                        *content = Excerpt::of(content, chars).shown(chars);
+                    }
+                }
+            }
+        }
+        self.round = round;
+    }
+
+    /// After every change of the history: a part that is not in the prompt as it was shown is no
+    /// reason for an edit any more, and its text is let go.
+    pub(super) fn follow_history(&mut self) {
+        let messages = &self.api_messages;
+        self.comparisons.follow(messages);
+        self.read_pages.known.retain(|read| {
+            messages
+                .iter()
+                .any(|message| message_says(message, &read.id, &read.said))
+        });
+        if self.read_pages.known.is_empty() {
+            self.read_pages.known = Vec::new();
+        }
+        for (id, held) in &mut self.read_pages.pages {
+            if !held.in_prompt {
+                continue;
+            }
+            let text = held.shown(id).map(|shown| shown.text);
+            let has = |message: &ApiMessage| match (&message.content, &text) {
+                (_, None) => false,
+                (Content::Text(all), Some(text)) => {
+                    message.role == "user"
+                        && is_result_text(all)
+                        && all.contains(&format!("{READ_IN_TEXT}{text}"))
+                }
+                (Content::Blocks(blocks), Some(text)) => blocks.iter().any(|block| match block {
+                    ContentBlock::ToolResult {
+                        tool_use_id,
+                        content,
+                        ..
+                    } => cursor::id_of(tool_use_id) == *id && content == text,
+                    _ => false,
+                }),
+            };
+            if messages.iter().any(has) {
+                continue;
+            }
+            self.tool_operator.reads().revoke(id);
+            held.in_prompt = false;
+            held.page.let_text_go();
+            // The model never learned this cursor.
+            if matches!(held.reading, Reading::Offered(..)) {
+                held.reading = Reading::Closed;
+            }
+        }
+        self.count_results();
+    }
+
+    /// The model has answered a request with all that was offered, and the answer is good. Called
+    /// before anything that the answer asks for.
+    pub(super) fn accept_results(&mut self) {
+        if self.cancel.is_cancelled() {
+            return;
+        }
+        self.tool_operator.reads().accept();
+        self.comparisons.accept();
+        let mut used = Vec::new();
+        for known in &mut self.read_pages.known {
+            known.answered = true;
+            known.page.let_text_go();
+            used.extend(known.from.take());
+        }
+        for held in self.read_pages.pages.values_mut() {
+            held.reading = match std::mem::replace(&mut held.reading, Reading::Closed) {
+                Reading::Offered(at, start) => Reading::Open(at, start),
+                other => other,
+            };
+            // A part that never arrived did not use its cursor.
+            if held.in_prompt {
+                used.extend(held.from.take());
+            }
+        }
+        for id in used {
+            if let Some(held) = self.read_pages.pages.get_mut(&id)
+                && let Reading::Open(at, _) = held.reading
+            {
+                held.reading = Reading::Used(at);
+            }
+        }
+        self.count_results();
+    }
+
+    pub(super) fn forget_pages(&mut self) {
+        self.read_pages = HeldPages::default();
+        self.comparisons = Comparisons::default();
+        self.round = RoundResults::default();
+        self.tool_operator.forget_reads();
+        self.count_results();
+    }
+
+    /// The file and the place that a call of `read_file` means. Only memory is looked at.
+    pub(super) fn start_of_read(&self, input: &Value, most: usize) -> Result<(String, Start)> {
+        let number = |name: &str| {
+            let number = input[name].as_u64();
+            number.and_then(|number| usize::try_from(number).ok())
+        };
+        let Some(text) = input["cursor"].as_str() else {
+            let path = input["path"].as_str().unwrap_or_default();
+            let first = number("offset").unwrap_or(1).max(1);
+            let most = number("limit").unwrap_or(most).min(most);
+            return Ok((path.into(), Start::Line { first, most }));
+        };
+        let cursor = Cursor::parse(text).ok_or_else(|| anyhow!("cursor_malformed: {text}"))?;
+        let task = self.task_id();
+        let again = "Read the file with its path and an offset.";
+        let Some(held) = self.read_pages.pages.get(&cursor.id) else {
+            if self.was_read(&cursor.id) {
+                bail!("cursor_expired: {cursor}. {again}")
+            }
+            bail!("cursor_unknown: {cursor}. {again}")
+        };
+        if held.task.as_ref() != task {
+            bail!("cursor_unknown: {cursor}. {again}");
+        }
+        match &held.reading {
+            Reading::Open(at, start) if *at == cursor.at => {
+                Ok((held.page.path.clone(), start.clone()))
+            }
+            Reading::Used(at) if *at == cursor.at => bail!(
+                "cursor_replayed: the part after {cursor} was already returned. Read on where that part ends."
+            ),
+            _ => bail!("cursor_not_issued: no result ended at {cursor}. {again}"),
+        }
+    }
+
+    /// Bytes of the results in the record of the task.
+    pub(super) fn recorded_results(&self) -> usize {
+        let Some(doc) = &self.task_doc else { return 0 };
+        let pulses = doc.active_pulse.iter().map(|pulse| &pulse.entries);
+        let pulses = pulses.chain(doc.completed_turns.iter().map(|pulse| &pulse.entries));
+        let size = |entry: &PulseEntry| match entry {
+            PulseEntry::ToolResult { output, .. } => output.capacity(),
+            _ => 0,
+        };
+        pulses.flatten().map(size).sum()
+    }
+
+    /// The kind of the tool whose successful result has this name.
+    fn was_read(&self, id: &str) -> bool {
+        let Some(doc) = self.task_doc.as_ref() else {
+            return false;
+        };
+        let pulses = doc.active_pulse.iter().map(|pulse| &pulse.entries);
+        let pulses = pulses.chain(doc.completed_turns.iter().map(|pulse| &pulse.entries));
+        pulses.flatten().any(|entry| match entry {
+            PulseEntry::ToolResult {
+                tool_call_id,
+                tool_name: Some(name),
+                is_error: false,
+                ..
+            } => cursor::id_of(tool_call_id) == id && name == "read_file",
+            _ => false,
+        })
+    }
+}
+
+fn no_room(path: &str) -> String {
+    format!("page_too_small: there was no room for any of {path}. Ask for it alone.")
+}
+
+/// Compares results of `read_file`. The name in a cursor is another one for every call.
+pub(super) fn without_cursor(output: &str) -> (&str, &str) {
+    let (head, text) = output.split_once('\n').unwrap_or((output, ""));
+    (head.split(", next cursor ").next().unwrap_or(head), text)
+}

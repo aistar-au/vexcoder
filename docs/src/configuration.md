@@ -478,6 +478,22 @@ effective ceiling of 75% of `n_ctx`; the actual `max_tokens` sent is
 The runtime also derives per-file read limits and search result budgets from
 the effective token budget when explicit overrides are not set.
 
+### `VEX_CONTEXT_TOKENS` and `VEX_TOOLS`
+
+For local reads, set `VEX_CONTEXT_TOKENS` to the per-slot context size
+(minimum 2,048). A smaller reported size wins. Setting this value or selecting
+`VEX_TOOLS=targeted` enables paged reads and pruning. Without a setting,
+the read profile caps a reported window at 16,384 and assumes 4,096 when
+discovery is unavailable. It reserves up to one quarter for output (at least
+256 tokens) and one sixteenth for overhead. Free space after admission can
+increase output up to the requested maximum. The default profile still uses
+the 75% ceiling above.
+
+The default tool list is `full`. The targeted list contains `read_file`,
+`search_files`, `edit_file` and `apply_patch` subject to the active policy.
+Append `,compare_records` to enable comparison of previously read records.
+Continue a page with its next offset or send its cursor alone.
+
 ### `VEX_MAX_COMMAND_OUTPUT_BYTES`
 
 Maximum bytes kept in the accumulated stdout/stderr buffer returned to the

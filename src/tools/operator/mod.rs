@@ -1,24 +1,43 @@
 mod core;
+mod edit;
 mod file_ops;
+mod patch;
+pub(crate) use patch::check_patch;
 mod git_ops;
 pub(crate) mod policy;
 mod search;
 
+use super::memory::{Memory, Room};
+use super::pulse_ledger::PulseLedger;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 #[cfg(test)]
 use crate::tools::workspace_explore::glob_matches;
+
+#[cfg(test)]
+pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ToolOperator {
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
+    /// Shared with the copies that run a call. Another conversation has its own.
+    reads: Arc<Mutex<PulseLedger>>,
+    memory: Memory,
+    /// Whether nobody waits for the call any more.
+    stopped: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
+    /// Called with the path before each piece of a read.
+    #[cfg(test)]
+    pub(crate) before_piece: Option<BeforePiece>,
 }
 
 pub struct PendingPatch {
     pub diff: String,
     pub new_content: String,
     pub path: PathBuf,
+    /// A scoped diff is valid only for the file from which it was prepared.
+    scoped: Option<(Option<super::source::Version>, Room)>,
 }
 
 pub enum WriteFileOutcome {

@@ -52,6 +52,16 @@ const TOOL_REQUIRED_HINTS: [&str; 29] = [
     "read again",
 ];
 
+/// True for a text that the program itself sends in the role of the user.
+pub(crate) fn is_runtime_instruction(text: &str) -> bool {
+    [
+        TOOL_RETRY_INSTRUCTION,
+        REPEATED_TOOL_ROUND_INSTRUCTION,
+        FINAL_ANSWER_INSTRUCTION,
+    ]
+    .contains(&text)
+}
+
 pub fn default_runtime_policy() -> DefaultRuntimeCorePolicy {
     DefaultRuntimeCorePolicy
 }

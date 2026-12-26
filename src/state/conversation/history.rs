@@ -283,11 +283,12 @@ impl ConversationManager {
             return 0;
         }
 
+        self.rewrite_history(super::prompt_log::RewriteCause::Compaction, 0..boundary + 1, |this| {
         let removed = boundary;
-        self.api_messages.drain(0..boundary);
+        this.api_messages.drain(0..boundary);
 
         if !summary_text.is_empty()
-            && let Some(first_message) = self.api_messages.first_mut()
+            && let Some(first_message) = this.api_messages.first_mut()
             && first_message.role == "user"
             && !message_contains_tool_result(first_message)
             && let Content::Text(text) = &mut first_message.content
@@ -298,6 +299,7 @@ impl ConversationManager {
         }
 
         removed
+        })
     }
 
     pub(super) fn run_proactive_compaction(

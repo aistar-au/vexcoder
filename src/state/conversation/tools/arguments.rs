@@ -119,6 +119,11 @@ fn check_arguments(
     let extension;
     let known = if let Some(known) = BUILT_IN.get(tool) {
         use_schema_names(tool, fields, &known.schema)?;
+        if tool == "read_file" || tool == "compare_records" {
+            fields.retain(|name, value| {
+                !value.is_null() || !matches!(name.as_str(), "cursor" | "path")
+            });
+        }
         known
     } else if let Some(entry) = extra.filter(|_| tool.starts_with("mcp.")) {
         let schema = entry["input_schema"].clone();
@@ -209,6 +214,39 @@ fn write_whole_numbers(input: &mut Value) {
 /// would be in every prompt, and a model server may not know the pattern.
 fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String> {
     match tool {
+        "read_file" | "compare_records" => {
+            if let Some(cursor) = input["cursor"].as_str() {
+                if crate::tools::cursor::Cursor::parse(cursor).is_none() {
+                    return Err("cursor_malformed: use the next cursor exactly as returned".into());
+                }
+                if input.as_object().is_some_and(|fields| fields.len() != 1) {
+                    return Err("cursor_mixed: send the cursor by itself".into());
+                }
+            } else {
+                let keys: &[&str] = if tool == "read_file" {
+                    &["path"]
+                } else {
+                    &["left", "right", "key"]
+                };
+                for key in keys {
+                    if input[key]
+                        .as_str()
+                        .is_none_or(|text| text.trim().is_empty())
+                    {
+                        return Err(format!("\"{key}\" is required and must be non-empty"));
+                    }
+                }
+            }
+        }
+        "apply_patch" => match (input["patch"].as_str(), input["content"].as_str()) {
+            (Some(patch), None) => crate::tools::operator::check_patch(
+                input["path"].as_str().unwrap_or_default(),
+                patch,
+            )
+            .map_err(|error| error.to_string())?,
+            (None, Some(_)) => {}
+            _ => return Err("supply exactly one of patch or content".into()),
+        },
         // Nobody should be asked to allow it.
         "edit_file" if input["old_str"] == input["new_str"] => {
             return Err("old_str and new_str are the same text, so it changes nothing. Write in new_str how the text shall be.".into());

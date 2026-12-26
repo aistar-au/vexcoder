@@ -97,6 +97,11 @@ impl RoundCalls {
             );
             return Ok(());
         }
+        if !client.allows_tool(name) {
+            self.refused
+                .insert(id.clone(), format!("{name} is not in the selected tools"));
+            return Ok(());
+        }
         match CheckedCall::new(
             id,
             name,
@@ -208,25 +213,50 @@ impl RoundCalls {
         None
     }
 
-    pub(super) fn model_ids(&self, blocks: &mut [ContentBlock]) -> Result<()> {
-        let mut seen = HashSet::new();
-        for block in blocks {
-            let id = match block {
-                ContentBlock::ToolUse { id, .. } => id,
-                ContentBlock::ToolResult { tool_use_id, .. } => tool_use_id,
-                _ => continue,
+    pub(super) fn remember_ids(&self, manager: &mut ConversationManager) {
+        // Forget bindings as their calls leave history. Identical provider
+        // IDs in different rounds still map to distinct dispatch IDs.
+        let live: HashSet<_> = manager
+            .api_messages
+            .iter()
+            .filter_map(|message| match &message.content {
+                crate::types::Content::Blocks(blocks) => Some(blocks),
+                _ => None,
+            })
+            .flatten()
+            .filter_map(|block| match block {
+                ContentBlock::ToolUse { id, .. } => Some(id),
+                _ => None,
+            })
+            .collect();
+        manager.provider_ids.retain(|id, _| live.contains(id));
+        manager.provider_ids.extend(self.native_ids.clone());
+    }
+}
+
+impl ConversationManager {
+    /// Keep dispatch identities stable for cursors, revocation and cancellation.
+    /// Only the request copy carries the provider's names for these calls.
+    pub(super) fn request_messages(&self) -> Vec<crate::types::ApiMessage> {
+        let mut messages = self.api_messages.clone();
+        for message in &mut messages {
+            message.cache_hint = None;
+            let crate::types::Content::Blocks(blocks) = &mut message.content else {
+                continue;
             };
-            let original = self
-                .native_ids
-                .get(id)
-                .ok_or_else(|| anyhow!("missing native call identity"))?;
-            ensure!(seen.insert(original), "ambiguous native call identity");
-            id.clone_from(original);
+            for block in blocks {
+                let id = match block {
+                    ContentBlock::ToolUse { id, .. }
+                    | ContentBlock::ToolResult {
+                        tool_use_id: id, ..
+                    } => id,
+                    _ => continue,
+                };
+                if let Some(provider) = self.provider_ids.get(id) {
+                    id.clone_from(provider);
+                }
+            }
         }
-        ensure!(
-            seen.len() == self.native_ids.len(),
-            "missing native call or result"
-        );
-        Ok(())
+        messages
     }
 }
