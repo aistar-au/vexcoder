@@ -142,7 +142,7 @@ pub(super) fn check_profile(
         b.output,
         window / 16
     );
-    if targeted {
+    if targeted || window == 8192 {
         assert_eq!(shortfall, 0);
         let system = wire["system"]
             .as_str()
@@ -154,7 +154,7 @@ pub(super) fn check_profile(
 }
 
 #[test]
-fn read_profile_shares_only_apply_to_targeted_local_defaults() {
+fn read_profile_shares_only_apply_to_local_read_profiles() {
     use super::{ApiClient, ModelProtocol, local_stream_test_config};
     use crate::test_support::{ENV_LOCK, EnvRestore, test_set_var};
     let guard = ENV_LOCK.blocking_lock();
@@ -166,28 +166,28 @@ fn read_profile_shares_only_apply_to_targeted_local_defaults() {
     guard.remove_var(memory);
     let local = "http://localhost/v1/messages";
     let line = "word ".repeat(180);
-    let build = |url: &str, targeted| {
+    let build = |url: &str, targeted, window| {
         let mut config = local_stream_test_config(url.into(), ModelProtocol::MessagesV1);
         config.api_client.read_profile.targeted = targeted;
-        config.api_client.read_profile.context_tokens = Some(4096);
+        config.api_client.read_profile.context_tokens = window;
         ApiClient::new(&config)
             .unwrap()
             .with_notes_content(Some(line.clone()))
             .with_project_instructions(Some(line.repeat(2)))
             .system_prompt()
     };
-    assert!(!build(local, true).contains(line.trim()));
+    assert!(!build(local, true, Some(4096)).contains(line.trim()));
     for prompt in [
-        build(local, false),
-        build("https://remote.invalid/v1/messages", true),
+        build(local, false, None),
+        build("https://remote.invalid/v1/messages", true, Some(4096)),
     ] {
         assert!(prompt.contains(line.repeat(2).trim()) && prompt.contains("<memory>"));
     }
     test_set_var(&guard, project, "400");
-    let prompt = build(local, true);
+    let prompt = build(local, true, Some(4096));
     assert!(prompt.contains(line.repeat(2).trim()) && !prompt.contains("<memory>"));
     test_set_var(&guard, memory, "200");
-    assert!(build(local, true).contains("<memory>"));
+    assert!(build(local, true, Some(4096)).contains("<memory>"));
 }
 
 #[cfg(test)]

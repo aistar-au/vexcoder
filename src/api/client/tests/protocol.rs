@@ -213,7 +213,7 @@ impl ApiClient {
                 config.api_client.read_profile.targeted = targeted;
             }
             let mut client = ApiClient::new(&config).expect("client");
-            if let Some((_, true)) = profile {
+            if profile.is_some() {
                 client = client
                     .with_notes_content(Some(format!("note one\n{}", "δ ".repeat(1800))))
                     .with_project_instructions(Some(format!(

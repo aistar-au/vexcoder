@@ -563,10 +563,7 @@ impl ApiClient {
     }
 
     pub fn with_project_instructions(mut self, mut instructions: Option<String>) -> Self {
-        if self.read_profile.targeted
-            && self.is_local_endpoint()
-            && (instructions.is_some() || self.notes_content.is_some())
-        {
+        if self.targeted_reads() && (instructions.is_some() || self.notes_content.is_some()) {
             let mut notes = self.notes_content.take();
             self.project_instructions = None;
             let prompt = self.budget().prompt;
