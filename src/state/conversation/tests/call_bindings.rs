@@ -30,7 +30,7 @@ fn history_pair(
     expected: Value,
     failed: bool,
 ) {
-    let messages = &manager.api_messages;
+    let messages = &manager.request_messages();
     let Content::Blocks(calls) = &messages[index].content else {
         panic!("missing native call")
     };

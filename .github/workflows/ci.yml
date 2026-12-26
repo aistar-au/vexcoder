@@ -161,7 +161,7 @@ jobs:
           VEX_MODEL_TOKEN: ""
         run: |
           source "$HOME/.cargo/env" 2>/dev/null || true
-          cargo nextest run
+          cargo nextest run --locked --no-fail-fast
 
   # ── 4. Doc tests (nextest cannot run these) ────────────────────────
   doctest:
@@ -318,7 +318,7 @@ jobs:
         shell: pwsh
         run: |
           $env:VEX_MODEL_TOKEN = ""
-          cargo nextest run
+          cargo nextest run --locked --no-fail-fast
 
   # ── 8. Windows package (build + smoke test) ────────────────────────
   windows-package:

@@ -1,15 +1,33 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 
-use crate::edit_diff::format_edit_hunks;
-
-use super::super::pulse_ledger::find_pulse_read;
+use super::patch::patched;
 use super::{PendingPatch, ToolOperator, WriteFileOutcome};
+use crate::edit_diff::format_edit_hunks;
+use crate::tools::memory::Room;
+use crate::tools::pages::{self, FilePage, Start};
+use crate::tools::source::{Version, stable};
 
-const MAX_EDIT_SNIPPET_CHARS: usize = 2_000;
-const MAX_EDIT_SNIPPET_LINES: usize = 80;
-const EDIT_ANCHOR_LINE_PAD: usize = 3;
+/// The longest file that is changed. A change has all of the old and the new text in memory.
+const MOST_CHANGED: usize = 4 * 1024 * 1024;
+/// So much memory does a change need for each byte and for each line of the file.
+const COPIES: usize = 4;
+const FOR_A_LINE: usize = 128;
+
+/// All of a file that has so many bytes. One that is longer or shorter by now is no part of itself.
+fn exactly(source: &mut impl Read, len: usize) -> Result<String> {
+    let mut bytes = Vec::with_capacity(len + 1);
+    let mut source = source.take(len as u64 + 1);
+    source
+        .read_to_end(&mut bytes)
+        .context("Failed to read file")?;
+    if bytes.len() != len {
+        bail!("file_changed: the file changed while it was read. Nothing was changed.");
+    }
+    String::from_utf8(bytes).context("Failed to read file: it is not UTF-8 text")
+}
 
 impl ToolOperator {
     pub fn read_file(&self, path: &str) -> Result<String> {
@@ -18,6 +36,24 @@ impl ToolOperator {
             bail!("read_file expected a file path, got a directory: {path}");
         }
         fs::read_to_string(resolved).context("Failed to read file")
+    }
+
+    /// For a change, and for what needs all of a file at once. The room also has the other forms
+    /// of the text that a change makes. A longer file is refused before it is read.
+    pub(super) fn whole_text(&self, path: &str, file: &Path) -> Result<(String, Room)> {
+        stable(file, |source| {
+            let len = source.metadata().context("Failed to read file")?.len();
+            if len > MOST_CHANGED as u64 {
+                bail!(
+                    "file_too_large: {path} has {len} bytes, and {MOST_CHANGED} is the most for a change or a comparison. Nothing was changed. read_file and the searches work with it."
+                );
+            }
+            let mut room = self.memory.take(len as usize * COPIES)?;
+            let text = exactly(source, len as usize)?;
+            let lines = text.bytes().filter(|byte| *byte == b'\n').count();
+            room.resize(text.len() * COPIES + lines * FOR_A_LINE)?;
+            Ok((text, room))
+        })
     }
 
     pub fn read_file_range(
@@ -32,30 +68,61 @@ impl ToolOperator {
         }
         #[cfg(test)]
         crate::test_support::reads::observe(&resolved);
-        let content = fs::read_to_string(&resolved).context("Failed to read file")?;
-        let user_offset = offset.unwrap_or(1);
-        let start = user_offset.saturating_sub(1);
-        let lines: Vec<&str> = content.lines().collect();
-        let total = lines.len();
-        if start >= total {
+        let offset = offset.unwrap_or(1);
+        if offset == 0 || limit == Some(0) {
+            bail!("read_file: offset and limit begin at 1");
+        }
+        let file = fs::File::open(&resolved).context("Failed to read file")?;
+        let mut selected = Vec::new();
+        let mut total = 0;
+        for line in BufReader::with_capacity(crate::tools::source::PIECE, file).lines() {
+            self.go_on()?;
+            let line = line?;
+            total += 1;
+            if total >= offset && selected.len() < limit.unwrap_or(usize::MAX) {
+                selected.push(format!("{total:>5}\t{line}"));
+            }
+        }
+        if offset > total {
             return Ok(format!(
-                "(file has {total} lines, offset {user_offset} is past end)"
+                "(file has {total} lines, offset {offset} is past end)"
             ));
         }
-        let end = limit
-            .map(|value| (start + value).min(total))
-            .unwrap_or(total);
-        let selected: Vec<String> = lines[start..end]
-            .iter()
-            .enumerate()
-            .map(|(index, line)| format!("{:>5}\t{}", start + index + 1, line))
-            .collect();
-        let header = if start > 0 || end < total {
-            format!("(showing lines {}-{} of {total})\n", start + 1, end)
+        let end = offset - 1 + selected.len();
+        let header = if offset > 1 || end < total {
+            format!("(showing lines {offset}-{end} of {total})\n")
         } else {
             String::new()
         };
         Ok(format!("{}{}", header, selected.join("\n")))
+    }
+
+    pub(crate) fn read_page(&self, path: &str, start: &Start, room: usize) -> Result<FilePage> {
+        let path = path.trim();
+        let resolved = self.resolve_path(path)?;
+        if resolved.is_dir() {
+            bail!("read_file expected a file path, got a directory: {path}");
+        }
+        let resolved = resolved.canonicalize().context("Failed to read file")?;
+        self.ensure_path_is_within_workspace(&resolved)?;
+        #[cfg(test)]
+        crate::test_support::reads::observe(&resolved);
+        pages::read(path, &resolved, start, room, &self.memory, &|| {
+            #[cfg(test)]
+            if let Some(before_piece) = &self.before_piece {
+                before_piece(path);
+            }
+            self.go_on()
+        })
+    }
+
+    /// All of a file, when it is still the one that was read.
+    pub(crate) fn text_as_read(&self, path: &str, version: &Version) -> Result<(String, Room)> {
+        let read = self.whole_text(path, &self.resolve_path(path)?)?;
+        if Version::of_bytes(read.0.as_bytes(), &self.memory) != *version {
+            bail!("file_changed: {path} is not the file that was read any more. Read it again.");
+        }
+        Ok(read)
     }
 
     pub fn read_file_if_exists(&self, path: &str) -> Result<Option<String>> {
@@ -95,8 +162,15 @@ impl ToolOperator {
         if let Some(parent) = resolved.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(resolved, content).context("Failed to write file")?;
+        fs::write(&resolved, content).context("Failed to write file")?;
+        self.invalidate_written(&resolved);
         Ok(WriteFileOutcome::Written)
+    }
+
+    fn invalidate_written(&self, path: &Path) {
+        if let Ok(path) = path.canonicalize() {
+            self.reads().invalidate(&path);
+        }
     }
 
     pub fn propose_patch(
@@ -116,68 +190,66 @@ impl ToolOperator {
             diff,
             new_content: new_content.to_string(),
             path: resolved,
+            scoped: None,
+        })
+    }
+
+    pub(crate) fn propose_unified_patch(&self, path: &str, patch: &str) -> Result<PendingPatch> {
+        let resolved = self.resolve_path(path)?;
+        let (content, mut room) = match fs::metadata(&resolved) {
+            Ok(_) => {
+                let (text, room) = self.whole_text(path, &resolved)?;
+                (Some(text), room)
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                (None, self.memory.none())
+            }
+            Err(error) => return Err(error.into()),
+        };
+        let version = content
+            .as_ref()
+            .map(|text| Version::of_bytes(text.as_bytes(), &self.memory));
+        let patched = patched(path, content.as_deref(), patch)?;
+        drop(content);
+        room.resize(patched.capacity())?;
+        Ok(PendingPatch {
+            new_content: patched,
+            path: resolved,
+            diff: patch.to_owned(),
+            scoped: Some((version, room)),
         })
     }
 
     pub fn apply_patch(&self, pending: PendingPatch) -> Result<()> {
         self.ensure_path_is_within_workspace(&pending.path)?;
-
-        let temp_path = pending.path.with_extension("tmp");
-        fs::write(&temp_path, &pending.new_content)
-            .with_context(|| format!("Failed to write temp file: {}", temp_path.display()))?;
-
-        fs::rename(&temp_path, &pending.path)
+        let folder = pending.path.parent().unwrap_or(Path::new("."));
+        fs::create_dir_all(folder)?;
+        let mut temp = tempfile::NamedTempFile::new_in(folder)?;
+        temp.write_all(pending.new_content.as_bytes())?;
+        if let Some((before, _)) = &pending.scoped {
+            match before {
+                Some(version) => {
+                    if Version::of(&pending.path, &self.memory, &|| self.go_on())? != *version {
+                        bail!("file_changed: the file changed after the patch was prepared.");
+                    }
+                }
+                None => {
+                    temp.persist_noclobber(&pending.path)?;
+                    self.invalidate_written(&pending.path);
+                    return Ok(());
+                }
+            }
+        }
+        let current = pending.path.canonicalize().ok();
+        if let Some(path) = &current {
+            fs::set_permissions(temp.path(), fs::metadata(path)?.permissions())?;
+        }
+        temp.persist(&pending.path)
             .with_context(|| format!("Failed to apply patch to: {}", pending.path.display()))?;
-
+        if let Some(path) = current {
+            self.reads().invalidate(&path);
+        }
         Ok(())
-    }
-
-    pub fn edit_file(&self, path: &str, old_str: &str, new_str: &str) -> Result<()> {
-        let resolved = self.resolve_path(path)?;
-        if resolved.is_dir() {
-            bail!("edit_file expected a file path, got a directory: {path}");
-        }
-        let content = fs::read_to_string(&resolved).context("Failed to read file for edit")?;
-
-        if old_str.trim().is_empty() {
-            bail!("edit_file requires a non-empty old_str");
-        }
-        if old_str.chars().count() > MAX_EDIT_SNIPPET_CHARS
-            || new_str.chars().count() > MAX_EDIT_SNIPPET_CHARS
-            || old_str.lines().count() > MAX_EDIT_SNIPPET_LINES
-            || new_str.lines().count() > MAX_EDIT_SNIPPET_LINES
-        {
-            bail!(
-                "edit_file requires focused snippets; old_str/new_str are too large (max {} chars or {} lines each)",
-                MAX_EDIT_SNIPPET_CHARS,
-                MAX_EDIT_SNIPPET_LINES
-            );
-        }
-        if old_str == content {
-            bail!(
-                "edit_file refuses full-file replacement; provide a focused old_str snippet instead"
-            );
-        }
-
-        let occurrences = content.matches(old_str).count();
-        if occurrences == 0 {
-            bail!("String '{}' not found in file", old_str);
-        }
-        if occurrences == 1 {
-            let new_content = content.replacen(old_str, new_str, 1);
-            return fs::write(resolved, new_content).context("Failed to edit file");
-        }
-
-        if let Some(anchored) = anchored_unique_replacement(&resolved, &content, old_str, new_str)?
-        {
-            return fs::write(resolved, anchored).context("Failed to edit file");
-        }
-
-        bail!(
-            "String '{}' appears {} times; must be unique",
-            old_str,
-            occurrences
-        );
     }
 
     pub fn rename_file(&self, old_path: &str, new_path: &str) -> Result<String> {
@@ -197,7 +269,16 @@ impl ToolOperator {
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent).context("Failed to create destination directory")?;
         }
+        let source = from.canonicalize()?;
+        let replaced = to.canonicalize().ok();
         fs::rename(&from, &to).context("Failed to rename file")?;
+        let mut ledger = self.reads();
+        ledger.invalidate(&source);
+        if let Some(path) = replaced {
+            ledger.invalidate(&path);
+        } else if let Ok(path) = to.canonicalize() {
+            ledger.invalidate(&path);
+        }
         Ok(format!("Renamed {} -> {}", old_path, new_path))
     }
 
@@ -246,48 +327,6 @@ impl ToolOperator {
     }
 }
 
-fn anchored_unique_replacement(
-    resolved: &Path,
-    content: &str,
-    old_str: &str,
-    new_str: &str,
-) -> Result<Option<String>> {
-    let Some(anchor) = find_pulse_read(resolved) else {
-        return Ok(None);
-    };
-
-    let window_start = anchor.start_line.saturating_sub(EDIT_ANCHOR_LINE_PAD);
-    let window_end = anchor.end_line.saturating_add(EDIT_ANCHOR_LINE_PAD);
-
-    let bytes = content.as_bytes();
-    let mut scanned_to = 0usize;
-    let mut current_line = 1usize;
-    let mut candidate_offsets = Vec::new();
-    for (byte_offset, _) in content.match_indices(old_str) {
-        current_line += bytes[scanned_to..byte_offset]
-            .iter()
-            .filter(|byte| **byte == b'\n')
-            .count();
-        scanned_to = byte_offset;
-        if current_line >= window_start && current_line <= window_end {
-            candidate_offsets.push(byte_offset);
-            if candidate_offsets.len() > 1 {
-                return Ok(None);
-            }
-        }
-    }
-
-    let Some(offset) = candidate_offsets.first().copied() else {
-        return Ok(None);
-    };
-
-    let mut new_content = String::with_capacity(content.len() + new_str.len());
-    new_content.push_str(&content[..offset]);
-    new_content.push_str(new_str);
-    new_content.push_str(&content[offset + old_str.len()..]);
-    Ok(Some(new_content))
-}
-
 fn should_skip_list_entry(root: &Path, working_dir: &Path, name: &str) -> bool {
     if name.starts_with('.') {
         return true;
@@ -301,4 +340,56 @@ fn should_skip_list_entry(root: &Path, working_dir: &Path, name: &str) -> bool {
         name,
         "target" | "node_modules" | "__pycache__" | ".venv" | "venv" | "build" | "dist"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_unified_patch_needs_one_matching_file_and_preserves_its_mode() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = ToolOperator::new(dir.path().into());
+        let path = dir.path().join("a");
+        let before = "first\r\nsame\r\nsame\r\n";
+        fs::write(&path, before).unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions();
+        for bad in [
+            "--- a/b\n+++ b/b\n@@\n-first\n+other",
+            "@@\n-same\n+other",
+            "@@\n-first\n+other\n@@\n-missing\n+new",
+            "@@\n-first\n+first",
+        ] {
+            assert!(files.propose_unified_patch("a", bad).is_err());
+            assert_eq!(fs::read_to_string(&path).unwrap(), before);
+        }
+        let patch = "@@\n-first\n+other";
+        let proposal = files.propose_unified_patch("a", patch).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+        files.apply_patch(proposal).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "other\r\nsame\r\nsame\r\n"
+        );
+        assert_eq!(fs::metadata(path).unwrap().permissions(), mode);
+    }
+
+    #[test]
+    fn a_scoped_patch_cannot_overwrite_an_intervening_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = ToolOperator::new(dir.path().into());
+        let path = dir.path().join("a");
+        for patch in ["@@\n+new\n", "@@\n-changed\n+new\n"] {
+            let proposal = files.propose_unified_patch("a", patch).unwrap();
+            let current = if path.exists() {
+                "another\n"
+            } else {
+                "changed\n"
+            };
+            fs::write(&path, current).unwrap();
+            assert!(files.apply_patch(proposal).is_err());
+            assert_eq!(fs::read_to_string(&path).unwrap(), current);
+            assert_eq!(files.memory().used(), 0);
+        }
+    }
 }

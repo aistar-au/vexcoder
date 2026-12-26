@@ -20,6 +20,7 @@ use crate::tools::ToolOperator;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tokio_util::sync::CancellationToken;
 
 const SESSION_TASK_EVENT_BUFFER: usize = 64;
 const PEER_EVENT_BUFFER: usize = 128;
@@ -46,7 +47,7 @@ pub(crate) struct LocalApiTaskShared {
     pub pending_approvals: HashMap<String, PendingApproval>,
     pub quit: Arc<AtomicBool>,
     pub turn_in_progress: bool,
-    pub interrupted: bool,
+    pub interrupt: CancellationToken,
     pub active_command_sessions: BTreeSet<u64>,
     pub turn_completion_pending: bool,
 }
@@ -75,7 +76,7 @@ impl LocalApiTaskShared {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }
@@ -161,7 +162,10 @@ impl LocalApiMode {
         shared: &mut LocalApiTaskShared,
         request: crate::state::ToolApprovalRequest,
     ) {
-        if shared.interrupted || !shared.turn_in_progress || shared.quit.load(Ordering::SeqCst) {
+        if shared.interrupt.is_cancelled()
+            || !shared.turn_in_progress
+            || shared.quit.load(Ordering::SeqCst)
+        {
             return;
         }
         let signal = approval_request_signal(&request);
@@ -230,13 +234,9 @@ impl LocalApiMode {
             return;
         }
 
-        let envelopes = if shared.interrupted {
-            shared.normalizer.emit_cancelled(PulseEndContext::default())
-        } else {
-            shared
-                .normalizer
-                .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()))
-        };
+        let envelopes = shared
+            .normalizer
+            .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()));
         shared.turn_completion_pending = false;
         shared.pending_approvals.clear();
         shared.turn_in_progress = false;
@@ -250,7 +250,6 @@ impl RuntimeMode for LocalApiMode {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         shared.pending_approvals.clear();
         shared.turn_in_progress = true;
-        shared.interrupted = false;
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = false;
         shared.quit.store(false, Ordering::SeqCst);
@@ -259,20 +258,24 @@ impl RuntimeMode for LocalApiMode {
         if shared.quit.load(Ordering::SeqCst) {
             return;
         }
+        if shared.interrupt.is_cancelled() {
+            drop(shared);
+            self.on_model_update(UiUpdate::PulseCancelled, ctx);
+            return;
+        }
+        shared.interrupt = ctx.interrupt_token();
         drop(shared);
 
-        ctx.start_pulse_with_system_prompt_and_policy(input, None, PulseToolPolicy::Default, None);
+        ctx.start_pulse_with_system_prompt_and_policy(input, None, PulseToolPolicy::LocalApi, None);
     }
 
     fn on_interrupt(&mut self, ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
-        if !shared.turn_in_progress {
+        if !shared.turn_in_progress || shared.turn_completion_pending {
             return;
         }
-        shared.interrupted = true;
-        shared.pending_approvals.clear();
-        drop(shared);
         ctx.cancel_pulse();
+        shared.pending_approvals.clear();
     }
 
     fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
@@ -291,10 +294,14 @@ impl RuntimeMode for LocalApiMode {
             }
             UiUpdate::ServerMetadata(_) => {}
             UiUpdate::PulseComplete => {
+                // A completed join takes precedence over a late interrupt.
                 shared.turn_completion_pending = true;
                 Self::complete_turn_if_idle(&mut shared);
             }
-            UiUpdate::Error(_) | UiUpdate::StreamError { .. } => {
+            UiUpdate::PulseCancelled
+            | UiUpdate::PulseLimitReached { .. }
+            | UiUpdate::Error(_)
+            | UiUpdate::StreamError { .. } => {
                 let envelopes = shared.normalizer.normalize_ui_update(&update, None);
                 shared.active_command_sessions.clear();
                 shared.turn_completion_pending = false;
@@ -351,7 +358,6 @@ mod tests {
     use crate::runtime::json_handoff::{RuntimeEnvelope, RuntimeRequest};
     use crate::state::StreamBlock;
     use serde_json::json;
-    use tokio_util::sync::CancellationToken;
 
     #[tokio::test]
     async fn test_local_api_mode_interrupt_emits_cancelled_turn_end() {
@@ -365,7 +371,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -379,7 +385,7 @@ mod tests {
         mode.on_user_input("review src/app.rs".to_string(), &mut ctx);
         let _ = envelope_rx.recv().await.unwrap();
         mode.on_interrupt(&mut ctx);
-        mode.on_model_update(UiUpdate::PulseComplete, &mut ctx);
+        mode.on_model_update(UiUpdate::PulseCancelled, &mut ctx);
 
         let final_envelope: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
@@ -401,7 +407,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -471,7 +477,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -707,7 +713,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit: Arc::clone(&quit),
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -731,6 +737,7 @@ mod tests {
             &mut ctx,
         );
         mode.on_model_update(UiUpdate::PulseComplete, &mut ctx);
+        mode.on_interrupt(&mut ctx);
 
         {
             let shared = shared.lock().unwrap();
@@ -774,7 +781,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));

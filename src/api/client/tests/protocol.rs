@@ -100,6 +100,8 @@ fn native_protocol_overrides_configured_for_bare_base_url() {
         api_url: "http://localhost:8000/v1".to_string(),
         api_client_explicit_protocol: None,
         probe_timeout_ms: 2000,
+        read_profile: Default::default(),
+        projection: Default::default(),
         model_backend: ModelBackendKind::LocalRuntime,
         model_protocol: ModelProtocol::MessagesV1,
         tool_call_mode: ToolCallMode::Structured,
@@ -183,4 +185,112 @@ fn explicit_model_url_paths_remain_authoritative_over_discovery() {
         messages_client.request_url(),
         "http://localhost:8000/v1/messages"
     );
+}
+
+use super::projection::Projection;
+impl ApiClient {
+    /// Capture both production encodings at the receiver, without a model or retry.
+    pub(crate) async fn sent_messages(messages: &[ApiMessage]) -> [Vec<Value>; 2] {
+        Self::capture(messages, None).await
+    }
+
+    async fn capture(messages: &[ApiMessage], profile: Option<(usize, bool)>) -> [Vec<Value>; 2] {
+        async fn handler(State(log): State<RequestLog>, Json(p): Json<Value>) -> impl IntoResponse {
+            log.lock().unwrap().push(p);
+            axum::http::StatusCode::BAD_REQUEST
+        }
+        let mut bodies = Vec::new();
+        for (path, protocol) in [
+            ("/v1/messages", ModelProtocol::MessagesV1),
+            ("/v1/chat/completions", ModelProtocol::ChatCompat),
+        ] {
+            let requests: RequestLog = Arc::new(Mutex::new(Vec::new()));
+            let routes = Router::new().route(path, post(handler));
+            let (server, addr) = spawn_axum_server(routes.with_state(requests.clone())).await;
+            let mut config = local_stream_test_config(format!("http://{addr}{path}"), protocol);
+            if let Some((window, targeted)) = profile {
+                config.api_client.read_profile.context_tokens = Some(window);
+                config.api_client.read_profile.targeted = targeted;
+            }
+            let mut client = ApiClient::new(&config).expect("client");
+            if profile.is_some() {
+                client = client
+                    .with_notes_content(Some(format!("note one\n{}", "δ ".repeat(1800))))
+                    .with_project_instructions(Some(format!(
+                        "rule one\r\n{}",
+                        "rule ".repeat(2700)
+                    )));
+            }
+
+            if let Some((window, _)) = profile {
+                client.set_server_info(ServerInfo {
+                    n_ctx: window as u32,
+                    ..Default::default()
+                });
+            }
+            if let Ok(mut stream) = client.create_stream(messages).await {
+                while futures::StreamExt::next(&mut stream).await.is_some() {}
+            }
+            server.abort();
+            let requests = requests.lock().unwrap();
+            assert_eq!(requests.len(), 1, "{path}");
+            if let Some((window, targeted)) = profile {
+                super::projection::check_profile(&client, &requests[0], path, window, targeted);
+            }
+            let rows: Vec<_> = client
+                .projection
+                .lock()
+                .unwrap()
+                .take()
+                .into_iter()
+                .collect();
+            assert_eq!(rows.len(), 1);
+            let received = Projection::of(
+                if path == "/v1/messages" {
+                    "messages"
+                } else {
+                    "chat"
+                },
+                &requests[0],
+            );
+            assert_eq!(rows[0]["projected_prompt_bytes"], received.len());
+            assert_eq!(rows[0]["projected_prompt_xxh3"], received.digest());
+            let body = requests[0]["messages"].as_array().unwrap();
+            let delivered: Vec<_> = body
+                .iter()
+                .flat_map(|m| {
+                    let chat = m.get("tool_call_id").into_iter();
+                    let blocks = m["content"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|b| b.get("tool_use_id"));
+                    chat.chain(blocks)
+                })
+                .collect();
+            assert_eq!(rows[0]["delivered_call_ids"], json!(delivered));
+            bodies.push(requests[0]["messages"].as_array().unwrap().clone());
+        }
+        bodies.try_into().unwrap()
+    }
+}
+
+/// The fingerprint of the shared start is for this program. No server knows such a field.
+#[tokio::test]
+async fn a_request_has_only_the_fields_of_its_protocol() {
+    let mut messages = single_user_message("hello");
+    messages[0].cache_hint = Some("fp-0123456789abcdef".into());
+    for body in ApiClient::sent_messages(&messages).await {
+        let sent = body.last().unwrap();
+        assert_eq!(*sent, json!({ "role": "user", "content": "hello" }));
+    }
+}
+
+#[tokio::test]
+async fn read_profile_preflight_on_both_receivers() {
+    for window in [4096, 8192] {
+        for targeted in [false, true] {
+            ApiClient::capture(&single_user_message("read a.rs"), Some((window, targeted))).await;
+        }
+    }
 }

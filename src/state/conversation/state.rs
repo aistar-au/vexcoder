@@ -88,10 +88,23 @@ pub struct ToolApprovalRequest {
 pub enum PulseToolPolicy {
     #[default]
     Default,
+    LocalApi,
     TestsOnlyMutations,
 }
 
 pub struct ConversationManager {
+    pub(super) current_round_entry_start: usize,
+    pub(super) progress_start: usize,
+    pub(super) cancel: tokio_util::sync::CancellationToken,
+    pub(super) file_tools: Arc<tokio::sync::RwLock<()>>,
+    pub(super) read_pages: super::results::HeldPages,
+    pub(super) comparisons: super::comparisons::Comparisons,
+    pub(super) round: super::results::RoundResults,
+    pub(super) kept: crate::tools::memory::Room,
+    pub(super) token_ratio: crate::runtime::token_budget::TokenRatio,
+    pub(super) refused_prompt: Option<usize>,
+    pub(super) prompt_log: super::prompt_log::PromptLog,
+    pub(super) provider_ids: HashMap<String, String>,
     pub(super) client: Arc<ApiClient>,
     pub(super) dispatch_counter: std::sync::atomic::AtomicU32,
     pub(super) tool_operator: ToolOperator,
@@ -137,6 +150,18 @@ impl ConversationManager {
         Self {
             client: Arc::new(client),
             dispatch_counter: Default::default(),
+            current_round_entry_start: 0,
+            progress_start: 0,
+            cancel: Default::default(),
+            file_tools: Default::default(),
+            read_pages: Default::default(),
+            comparisons: Default::default(),
+            round: Default::default(),
+            kept: operator.memory().none(),
+            token_ratio: Default::default(),
+            refused_prompt: None,
+            prompt_log: Default::default(),
+            provider_ids: Default::default(),
             tool_operator: operator,
             mcp_registry: None,
             sandbox: ConfiguredSandbox::default(),
@@ -220,26 +245,8 @@ impl ConversationManager {
     #[cfg(test)]
     pub fn new_mock(client: ApiClient, tool_operator_responses: HashMap<String, String>) -> Self {
         Self {
-            client: Arc::new(client),
-            dispatch_counter: Default::default(),
-            tool_operator: ToolOperator::new(std::env::temp_dir()),
-            mcp_registry: None,
-            sandbox: ConfiguredSandbox::default(),
-            hooks: Vec::new(),
-            http_hooks: Vec::new(),
-            search_config: SearchConfig::default(),
-            api_messages: Vec::new(),
-            task_doc: None,
-            condenser: TaskDocumentCondenser::new(),
-            tool_call_started_at: HashMap::new(),
-            last_turn_tokens: PulseTokens::default(),
-            read_file_history_cache: ReadFileRollupCache::default(),
-            undo_stack: Vec::new(),
-            max_undo_checkpoints: 20,
-            undo_enabled: true,
-            compaction_config: CompactionConfig::default(),
-            working_set: None,
             mock_tool_operator_responses: Some(Arc::new(Mutex::new(tool_operator_responses))),
+            ..Self::new(client, ToolOperator::new(std::env::temp_dir()))
         }
     }
 
@@ -262,11 +269,16 @@ impl ConversationManager {
     }
 
     pub fn messages_for_api(&self) -> Vec<ApiMessage> {
-        self.api_messages.clone()
+        self.request_messages()
     }
 
     pub fn clear_messages(&mut self) {
         self.api_messages.clear();
+        self.provider_ids.clear();
+        self.refused_prompt = None;
+        self.token_ratio = Default::default();
+        self.prompt_log = Default::default();
+        self.forget_pages();
         self.task_doc = None;
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
@@ -379,6 +391,8 @@ impl ConversationManager {
             let now = now_millis();
             self.condenser.begin_turn(doc, input, now, tool_policy);
         }
+        self.progress_start = 0;
+        self.current_round_entry_start = 0;
         self.tool_call_started_at.clear();
     }
 
@@ -387,7 +401,21 @@ impl ConversationManager {
             let now = now_millis();
             self.condenser.finish_turn(doc, outcome, tokens, now);
         }
+        self.tool_operator.reads().drop_offered();
+        self.follow_history();
         self.tool_call_started_at.clear();
+    }
+
+    /// Ends the pulse with this error, which the surfaces get too.
+    pub(super) fn fail(
+        &mut self,
+        error: impl Into<anyhow::Error>,
+        tokens: PulseTokens,
+    ) -> anyhow::Error {
+        let error = error.into();
+        let message = error.to_string();
+        self.finish_turn_doc(PulseOutcome::Failed { message }, tokens);
+        error
     }
 
     pub(super) fn apply_doc_delta(&mut self, signal: RuntimeSignal) -> TaskMutationSummary {
