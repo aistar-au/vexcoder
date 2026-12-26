@@ -546,7 +546,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 535 | `src/wire.rs` | 133 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire.rs> |
 | 536 | `tests/fixtures/runtime_contract/messages-cuts.json` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-cuts.json> |
 | 537 | `tests/live_server_test/argument_limit.rs` | 299 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
-| 538 | `src/api/client/tests/projection.rs` | 261 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/projection.rs> |
+| 538 | `src/api/client/tests/projection.rs` | 277 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/projection.rs> |
 | 539 | `src/app/tests/session/cleared.rs` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/cleared.rs> |
 | 540 | `src/runtime/context/tests/early_stop.rs` | 297 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop.rs> |
 | 541 | `src/runtime/context/tests/early_stop/cancel_order.rs` | 202 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order.rs> |

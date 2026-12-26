@@ -148,6 +148,22 @@ pub(super) fn check_profile(
             .as_str()
             .or_else(|| wire["messages"][0]["content"].as_str())
             .unwrap();
+        if targeted {
+            let schemas: std::collections::HashMap<_, _> =
+                crate::api::client::builtin_tool_schemas().collect();
+            for (name, tool) in names.iter().zip(wire["tools"].as_array().unwrap()) {
+                let sent = tool
+                    .get("input_schema")
+                    .unwrap_or(&tool["function"]["parameters"]);
+                assert_eq!(sent, &schemas[*name], "{path} {name}");
+            }
+            let base = system.split_once("\n\n---").unwrap().0;
+            assert!(!base.contains("then edit_file"));
+            assert!(!base.contains("Do not repeat an identical call"));
+            assert!(base.contains("requested tool"));
+            assert!(base.contains("Read back"));
+            assert!(crate::runtime::token_count::token_count(base) <= 183);
+        }
         assert!(system.contains("rule one\n[project instructions: end]"));
         assert!(system.contains("note one\n</memory>"));
     }
