@@ -1,6 +1,6 @@
 # Runtime contract for local inference
 
-**Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Patch plan](REF-03-runtime-implementation.md) · [Upstream decisions](REF-03-upstream.md) · [Receipts and prototype](../tests/fixtures/runtime_contract/README.md) · [ADR-055](../adr/ADR-055-runtime-result-ownership.md)
+**Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Patch plan](REF-03-runtime-implementation.md) · [Upstream decisions](REF-03-upstream.md) · [Receipts and prototype](../tests/fixtures/runtime_contract/README.md) · [ADR-055](https://github.com/aistar-au/vexcoder/blob/e48c9069682d6adc27b3764cf475c93fa10b9d65/adr/ADR-055-runtime-result-ownership.md)
 
 Every source link is pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). This file settles the design questions that [REF-03](REF-03-runtime-implementation.md) left to the implementer. Where the two differ, this file wins. [REF-05](REF-05-16gb-local-inference.md) sets the 16 GB target and wins over this file for its decisions D1 to D8. REF-03 keeps the patch numbers, the acceptance tests and everything not named here.
 
