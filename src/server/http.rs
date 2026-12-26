@@ -6,7 +6,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum_tracing_opentelemetry::middleware::{OtelAxumLayer, OtelInResponseLayer};
-use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto::Builder as HyperConnectionBuilder;
 use hyper_util::service::TowerToHyperService;
 use opentelemetry::KeyValue;
@@ -327,7 +327,7 @@ pub async fn run_http_surface(
     }
 }
 
-async fn serve_plain_listener(
+pub(super) async fn serve_plain_listener(
     listener: TcpListener,
     router: Router,
     shutdown: CancellationToken,
@@ -411,7 +411,10 @@ async fn serve_tls_listener(
 
 fn http1_connection_builder() -> HyperConnectionBuilder<TokioExecutor> {
     let mut builder = HyperConnectionBuilder::new(TokioExecutor::new());
-    builder.http1().header_read_timeout(Duration::from_secs(30));
-    builder.http1().keep_alive(true);
+    builder
+        .http1()
+        .timer(TokioTimer::new())
+        .header_read_timeout(Duration::from_secs(30))
+        .keep_alive(true);
     builder
 }
