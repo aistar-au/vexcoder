@@ -288,6 +288,7 @@ async fn a_request_has_only_the_fields_of_its_protocol() {
 
 #[tokio::test]
 async fn read_profile_preflight_on_both_receivers() {
+    let _env_lock = crate::test_support::ENV_LOCK.lock().await;
     for window in [4096, 8192] {
         for targeted in [false, true] {
             ApiClient::capture(&single_user_message("read a.rs"), Some((window, targeted))).await;
