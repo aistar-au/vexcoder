@@ -93,6 +93,13 @@ impl Screen {
         self.shown.lock().unwrap().screen().contents()
     }
 
+    // Layout assertions need physical rows. contents() joins rows that wrapped.
+    pub fn rows(&self) -> Vec<String> {
+        let shown = self.shown.lock().unwrap();
+        let screen = shown.screen();
+        screen.rows(0, screen.size().1).collect()
+    }
+
     pub fn shows(&self, text: &str) -> bool {
         self.text().contains(text)
     }

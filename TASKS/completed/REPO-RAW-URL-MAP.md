@@ -881,13 +881,13 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 870 | `tests/runtime_integration/repair_receipt.rs` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/repair_receipt.rs> |
 | 871 | `tests/runtime_integration/repairs.rs` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/repairs.rs> |
 | 872 | `tests/runtime_integration/rows.txt` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/rows.txt> |
-| 873 | `tests/runtime_integration/screen.rs` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/screen.rs> |
-| 874 | `tests/runtime_integration/screen_tests.rs` | 234 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/screen_tests.rs> |
+| 873 | `tests/runtime_integration/screen.rs` | 199 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/screen.rs> |
+| 874 | `tests/runtime_integration/screen_tests.rs` | 229 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/screen_tests.rs> |
 | 875 | `tests/runtime_integration/surfaces.rs` | 195 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/surfaces.rs> |
 | 876 | `tests/runtime_integration/tui.rs` | 152 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/tui.rs> |
 | 877 | `tests/runtime_integration/window.rs` | 111 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/window.rs> |
 | 878 | `tests/signal_handling_tests.rs` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/signal_handling_tests.rs> |
-| 879 | `tests/source_edits.rs` | 293 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/source_edits.rs> |
+| 879 | `tests/source_edits.rs` | 298 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/source_edits.rs> |
 | 880 | `tests/stream_parser_tests.rs` | 158 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/stream_parser_tests.rs> |
 | 881 | `tests/tool_operator_tests.rs` | 248 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/tool_operator_tests.rs> |
 | 882 | `tests/fixtures/runtime_contract/ingress/long-901.json.gz` | 75 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/long-901.json.gz> |

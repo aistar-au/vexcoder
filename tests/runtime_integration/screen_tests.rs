@@ -119,8 +119,8 @@ const ROWS: &str = include_str!("rows.txt");
 
 /// The first line with the mode and the line for input are on the screen once, whatever its size.
 fn whole(screen: &Screen) -> bool {
-    let text = screen.text();
-    let count = |wanted: fn(&str) -> bool| text.lines().filter(|line| wanted(line)).count();
+    let rows = screen.rows();
+    let count = |wanted: fn(&str) -> bool| rows.iter().filter(|line| wanted(line)).count();
     let header = count(|line| line.contains("mode:") && line.contains("approval:"));
     header == 1 && count(|line| line.starts_with('>')) == 1
 }
@@ -139,12 +139,7 @@ async fn a_new_size_while_the_answer_is_written() {
         answered(&mut screen, "40 sheep").await;
         screen.until("one header and one input", whole).await;
         screen.write("hello").await;
-        let typed = |screen: &Screen| {
-            screen
-                .text()
-                .lines()
-                .any(|line| line.starts_with("> hello"))
-        };
+        let typed = |screen: &Screen| screen.rows().iter().any(|line| line.starts_with("> hello"));
         screen.until("typed letters", typed).await;
         for _ in 0..5 {
             screen.press("\x7f");

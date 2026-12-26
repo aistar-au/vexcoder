@@ -39,6 +39,11 @@ struct Source {
     files: BTreeMap<String, String>,
 }
 
+// The fixture keys and the search output both use repository-relative names.
+fn repo_name(path: &Path) -> String {
+    path.to_str().unwrap().replace('\\', "/")
+}
+
 impl Source {
     /// A copy, so that an edit cannot reach the real one.
     fn copy() -> Self {
@@ -51,11 +56,11 @@ impl Source {
                 if path.is_dir() {
                     folders.push(path);
                 } else if path.extension().is_some_and(|end| end == "rs") {
-                    let name = path.strip_prefix(root).unwrap().to_str().unwrap();
+                    let name = path.strip_prefix(root).unwrap();
                     let copy = dir.path().join(name);
                     fs::create_dir_all(copy.parent().unwrap()).unwrap();
                     fs::copy(&path, copy).unwrap();
-                    files.insert(name.to_string(), fs::read_to_string(&path).unwrap());
+                    files.insert(repo_name(name), fs::read_to_string(&path).unwrap());
                 }
             }
         }
@@ -94,7 +99,7 @@ fn both_searches_find_exactly_the_lines_with_the_text() {
         let wanted = source.lines_with(text);
         let name = |file: PathBuf| {
             let file = file.strip_prefix(source.path()).unwrap_or(&file);
-            file.to_str().unwrap().to_string()
+            repo_name(file)
         };
         let found = tools.search_content(text, None).unwrap();
         let count = found.len();
