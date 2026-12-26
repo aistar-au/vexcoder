@@ -2,13 +2,17 @@
 
 [Current implementation order](REF-03-runtime-implementation.md#current-implementation-order) | [Revision ledger](REF-03-upstream.md#revision-ledger) | **Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Patch plan](REF-03-runtime-implementation.md) · [Upstream decisions](REF-03-upstream.md) · [Receipts and prototype](../tests/fixtures/runtime_contract/README.md) · [ADR-055](../adr/ADR-055-runtime-result-ownership.md)
 
+<details><summary>Superseded precedence at 34653600, retained for the #498 stack</summary>
+
 Every source link is pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). This file settles the design questions that [REF-03](REF-03-runtime-implementation.md) left to the implementer. Where the two differ, this file wins. REF-03 keeps the patch numbers, the acceptance tests and everything not named here.
+
+</details>
+
+The main-source baseline is [0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). Apply the [implementation order](REF-03-runtime-implementation.md#current-implementation-order), [P03 schema invariants](REF-03-runtime-implementation.md#p03-schema-correctness) and [protocol matrix](REF-03-runtime-implementation.md#protocol-conformance-matrix) before the patch details. Use the following evidence labels for the baseline.
 
 - **Measured** means a run recorded in [the receipt bundle](../tests/fixtures/runtime_contract/README.md).
 - **Source** means read at the pin and not run.
 - **Prototype** means the behavior exists in [prototype.patch](../tests/fixtures/runtime_contract/prototype.patch) and its tests pass.
-
-**Normative scope.** The main-source observations above use `0b43a89f`. [The revised implementation order](REF-03-runtime-implementation.md#current-implementation-order), [P03](REF-03-runtime-implementation.md#p03-schema-correctness) and [protocol conformance](REF-03-runtime-implementation.md#protocol-conformance-matrix) supersede the original precedence and prototype rules. Sections 5, 6 and 15 apply those requirements.
 
 ## 1. Target
 
@@ -21,7 +25,7 @@ Target local inference on hosts with 16 to 32 GB of memory. Budget prompt tokens
 | **mlx-lm** (`GET /health`, `GET /v1/models`) | Designed, build deferred (P21) | Not reported | No check. The cache grows with the prompt | Chat-compat |
 | **Loaded-instances server** (`GET /api/v1/models`) | Designed, build deferred (P21) | `loaded_instances[].config.context_length` | Policy of the server. Not verified | Both |
 
-Existing remote endpoints retain their existing budgets. Apply the shared reasoning filter, call validator and single parser to every endpoint.
+**Internet inference is out of scope, including design and implementation.** Existing remote endpoints retain their current budgets. The shared ingress still filters reasoning, validates tool arguments and parses native and written calls through one parser.
 
 [Section 14](#14-upstream-grounding) records the revisions behind this table. [Section 16](#16-open-issues) maps every open issue to a patch.
 
@@ -159,12 +163,17 @@ Requests are counted locally and include the output limit, which is 1,024 in thi
 
 ### 4.3 Tools and system text
 
-| Window | Advertised tools | Tokens |
-| --- | --- | --- |
-| Up to 8,192 | `read_file`, `list_files`, `search_files`, `edit_file`, `write_file`, `run_command` | 591 |
-| Above 8,192 | All except the aliases `list_directory`, `list_dir`, `search`, `search_content`, `find_files` | 1,254 |
+**Proposed C5 refinement.** The accepted default in section 3 remains in force. The following selection rules describe the targeted configuration on the #500 branch. Replacing the default requires a separate decision.
 
-Dispatch accepts every name it accepts today. Configured MCP tools are always added after the built-in ones. If system text, tools and two results (`2 × result`) do not fit in `prompt`, startup fails and lists each MCP server with its token count.
+Derive one ordered tool registry per request from `ToolSet` and `ToolPolicy`. Count, serialize and dispatch against that exact registry. Apply the same admission policy to configured MCP tools. Reject aliases whose canonical name is absent. The [selection tests at 3ddbe334](https://github.com/aistar-au/vexcoder/blob/3ddbe33423fd601f41d318818776506120316515/src/api/client/selection_tests.rs#L24-L48) require the following defaults for `ToolSet::Targeted` without additions.
+
+| Policy | Advertised names |
+| --- | --- |
+| `Full` | `read_file`, `apply_patch`, `edit_file`, `search_files` |
+| `Plan` | `read_file`, `search_files` |
+| `Chat` | None |
+
+Include `git_output` for an admitted paged Git operation. If system text, tools and two results (`2 × result`) exceed the prompt budget, reject startup with per-server counts. A smaller window cannot enable an unavailable tool.
 
 At or below 8,192 use `COMPACT_SYSTEM_PROMPT` from the prototype (183 tokens). Above it, generate the line that starts `Available tools are exactly` in [BASE_SYSTEM_PROMPT](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L251-L276) from the advertised set.
 
@@ -172,7 +181,7 @@ Project instructions may take 4,096 tokens and notes 2,048 today ([default limit
 
 ### 4.4 File reads and command output
 
-- [read_file_range](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/file_ops.rs#L23-L57) stops loading whole files. Read through a 64 KiB `BufReader`, skip to `offset`, and stop after the last whole line that fits `result` tokens. Count remaining lines without keeping them. A line longer than 2,000 characters is cut and marked.
+- [read_file_range](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/file_ops.rs#L23-L57) stops loading whole files. Read through a 64 KiB `BufReader`, skip to `offset`, and stop after the last whole line that fits `result` tokens. Count remaining lines without keeping them. For a line that cannot fit in one page, #500 proposes a C6 extension using a verified continuation cursor at a UTF-8 boundary. Require exact reconstruction in the [serialized page tests](REF-03-runtime-implementation.md#targeted-reads-and-memory).
 - A partial read starts with `(showing lines 1-62 of 400, next offset 63)`. The model reads that first, and an edit anchor covers only the lines shown.
 - An explicit `limit` can lower the count and never raises it above `result`. `VEX_READ_FILE_MAX_LINES` stays an upper bound when it is set. The default of 50 lines that [read_file_max_lines](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/config.rs#L10-L24) derives no longer applies to local endpoints.
 - The document keeps at most 16 KiB of a command's output, and [max_command_output_bytes](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/config.rs#L3-L8) stays the cap on what is held while the command runs.
@@ -251,7 +260,7 @@ A local server has few slots, and two tasks that alternate in one slot remove ea
 | Model request | One encoder selects the protocol arm from `ModelProtocol`. Encode native calls and results with their original provider IDs. Preserve written rounds as text under section 4.2. Count and transmit identical bytes. |
 | Runtime result | The SSE encoder emits accepted envelope bytes. In-process projections consume those accepted frames or their committed snapshot. Headless JSONL derives pulse and summary records. No consumer examines provider markup or reconstructs a call. |
 
-**Where main breaks it.** The source test finds 18 lines in three files:
+**Main baseline.** At `0b43a89f` the source test identifies 18 lines in three files.
 
 | File | What it does | Prototype |
 | --- | --- | --- |
@@ -305,7 +314,7 @@ The 42 assertions cover seven forms of `read_file` on two model APIs and three p
 | Case | Decision |
 | --- | --- |
 | Forms | Tagged JSON with `name` and exactly one of `arguments` or `parameters`. XML-style `<function=name>` with unique `<parameter=key>` elements or one JSON object. Allow multiple complete functions in a closed `<tool_call>` wrapper. |
-| Streaming | Hold text from an opening tag to its closing tag, at most 1 MiB. Also hold an ending that may be the start of a tag. The calls found do not depend on where the stream was split |
+| Streaming | Bound partial syntax and decoded arguments separately. Apply the [P03 byte limits](REF-03-runtime-implementation.md#p03-tool-call-schemas) to compact JSON for written calls. Also hold an ending that may be the start of a tag. The calls found do not depend on where the stream was split |
 | Quotation | A call in inline code or in a code block stays text. An answer that only quotes a call ends normally |
 | Broken | Truncated tags, duplicate keys, malformed JSON or mixed body forms produce no dispatch. Retain only a safe diagnostic. Never substitute empty arguments. |
 | Round without a call | `RoundFacts::broken_call` decides. The first time in a pulse, store the answer, add `That tool call was incomplete or not valid, so it did not run. Send it again.` and ask again. The second time, end with `Failed`, `tool_call_in_text`, and name the server's chat template in the message |
@@ -317,13 +326,13 @@ The 42 assertions cover seven forms of `read_file` on two model APIs and three p
 
 ### 5.3 Reasoning written as text
 
-Not in the prototype. A server without a parser for the model's template sends reasoning inside the answer. Many templates put the opening tag into the prompt, so only the closing tag arrives. These rules run before 5.2, so a call inside reasoning never runs. They share its `Quote` state.
+Classify reasoning before processing written calls. For templates that can omit the opening tag, hold ambiguous bytes and pending calls privately until classified. Share quotation state with section 5.2. Reject overflow without publishing unclassified bytes. Test split delimiters with a synthetic secret and a call in the private prefix. Require zero disclosed bytes and zero dispatch.
 
 | In the answer text of one round | Decision |
 | --- | --- |
 | `<think>` as the first text | Hold everything up to `</think>` and drop it with both tags. It counts as reasoning for `empty_answer` |
 | `<think>` first and never closed | The round had no answer: `empty_answer` |
-| `</think>` without an opening tag, outside a quotation | Complete the current text block and start a new one. Only the text after the tag goes into the history and can become the committed response. Frames already sent stay as earlier provisional text |
+| `</think>` without an opening tag, outside a quotation | Discard the prefix and any calls in it. Process only the subsequent visible text. |
 | These tags anywhere else, and any other tag | Text |
 
 ### 5.4 Tool results for the model and for clients
@@ -387,7 +396,7 @@ A wrong or late result never changes the document:
 
 ### 6.1 Frame limits
 
-A frame over 128 KiB is shortened before it gets a position. Input, notices and outputs keep 12 KiB from the start and 4 KiB from the end. Text is split into deltas of 16 KiB at character boundaries. Arguments become `{"omitted_bytes": n}`, `arguments_omitted(id)` returns true and the call fails without running. Any other oversized signal is refused and the position does not move. Only the frame is shortened. The model and the tool get their own input.
+A frame over 128 KiB is shortened before it gets a position. Input, notices and outputs keep 12 KiB from the start and 4 KiB from the end. Text is split into deltas of 16 KiB at character boundaries. Split valid argument text into ordered v1 deltas bounded by the encoded envelope size. Keep the [assembly limit](REF-03-runtime-implementation.md#p03-tool-call-schemas) independent. A missing or invalid input cannot be replaced by an omission marker and executed. Any other oversized signal is refused and the position does not move. Only the frame is shortened. The model and the tool get their own input.
 
 ### 6.2 What each signal does to the document
 
@@ -400,7 +409,7 @@ A frame over 128 KiB is shortened before it gets a position. Input, notices and 
 | `transcript_block_start`, `_delta`, `_complete` | Provider, translated | Add or extend a text entry. The first delta sets `ttft_ms` |
 | `transcript_block_phase_updated` | Owner | Mark the entry committed |
 | `tool_call_started` | Provider, translated | Add the call with its arguments |
-| `tool_call_arguments_delta` | Provider, translated | Replace the arguments when a complete value is present |
+| `tool_call_arguments_delta` | Provider, translated | Accumulate bounded deltas by call ID. Use checked arguments for execution. Consumers never parse or execute the text |
 | `tool_call_status_updated` | Owner | Set the status |
 | `tool_call_completed`, `tool_call_failed` | Owner, or provider for its own tools | Finish the call. Store output, evidence and duration once |
 | `approval_request`, `approval_resolved` | Owner | Show the request and the decision. Never write `active_grants` |
@@ -443,7 +452,7 @@ impl TaskRun {
 enum End { Completed, Failed { code: String, message: String }, Cancelled, LimitReached { max_turns: u32 } }
 ```
 
-`AcceptedFrame` holds the envelope and its JSON. It is serialized once, and the API stream and headless output reuse those bytes. This replaces `Arc<RuntimeEnvelope>` in REF-03 P07.
+`AcceptedFrame` holds the envelope and its JSON. The writer serializes it once. The API stream uses those bytes. Headless mode derives pulse and summary records from the same accepted frames.
 
 `TaskHandle` (`task_run/handle.rs`, prototype) is what callers hold. It has the same methods as `async fn` and publishes in accepted order. `RuntimeContext` owns one. The conversation manager receives a clone and loses its own document, condenser and `begin_turn_doc` family.
 
@@ -531,7 +540,7 @@ One user input is one pulse, including an edit loop. Each attempt calls `run_rou
 - `offer` never waits. The API adapter uses it for each stream. On `Full`, `Closed` or `TooLarge` it detaches that stream, logs the last position once and lets the run continue.
 - The handle checks that each frame directly follows the last one it sent. A gap is `DeliveryError::Missed` and ends delivery, never the run.
 - One POST has one stream, and there is no replay in v1. Each SSE event gets `id: {pulse}:{seq}`. A POST to `/v1/pulses` with a `Last-Event-ID` header is a reconnect and not a new request: answer 409 with reason `resume_unavailable` and start nothing. The client then reads the task through the existing task routes.
-- [turns_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/mod.rs#L315-L364) and [runtime_sse_response](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/sse.rs#L10-L22) take the bounded receiver. [emit_envelopes](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/local_api.rs#L187-L195) is deleted, and `on_accepted` offers `frame.json`.
+- [turns_handler](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/handlers/mod.rs#L315-L364) and [runtime_sse_response](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/server/sse.rs#L10-L22) take the bounded receiver. [emit_envelopes](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/local_api.rs#L187-L195) is deleted, and `on_accepted` offers `Arc<AcceptedFrame>`. The SSE encoder writes the validated bytes.
 - The session-task watcher sends a completion update whose timestamp equals the last one (S8). After `Lagged` it reads the current state, sends it and continues. The buffer of 64 stays. No watcher at all is normal and is not reported.
 - A frame that cannot be serialized is refused before it gets a position (`OrderError::Encode`), so a sent sequence has no silent gap. The pulse ends with `internal_order`. A test serializes every signal variant.
 - A tool never runs again because a client missed its result.
@@ -706,7 +715,7 @@ Use the [pinned PR evidence](REF-03-upstream.md#review-evidence) for source sele
 
 ## 16. Open issues
 
-[Issue snapshot](REF-03-upstream.md#issue-fingerprints) on December 25, 2026 UTC. All rows are open except #462. Checked subitems and successful branch tests do not close an issue. The [implementation amendment](REF-03-runtime-implementation.md#current-implementation-order) applies to this table.
+[Issue snapshot](REF-03-upstream.md#issue-fingerprints) through 2026-12-26 00:28:39 UTC. All rows are open except #462. Checked subitems and successful branch tests do not close an issue. The [implementation amendment](REF-03-runtime-implementation.md#current-implementation-order) applies to this table.
 
 | Issue | Scope | Recorded evidence and remaining gate |
 | --- | --- | --- |
@@ -737,7 +746,7 @@ Use the [pinned PR evidence](REF-03-upstream.md#review-evidence) for source sele
 | [#489](https://github.com/aistar-au/vexcoder/issues/489) | P20 | The checker recognizes 97 test files on main and 185 on [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Four still exceed 300 lines. Preserve discovery, count inline tests separately and require zero oversized files before tightening. |
 | [#495](https://github.com/aistar-au/vexcoder/issues/495) | P03, P04, P05, P07 and P20 | One counted request, one ordered capture, SSE, TUI and JSONL equivalence, no replay effects. Separate executions remain diagnostic. |
 | [#500](https://github.com/aistar-au/vexcoder/issues/500) | P01 and P08 | [Targeted reads](REF-03-runtime-implementation.md#targeted-reads-and-memory). Prove gap-free serialized bytes, concurrent pulse isolation, verified edits and the repeatable 16 GB comparison. |
-| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Seed 902 on `6414cc11` failed 5/6. Verify retained references after pruning. Require paired byte grading and distinguish scripted written calls from live inference. |
+| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Seed 902 at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515) cleared stale references but only five of six functions matched. Preserve the protected exchange test at [36aaa03e](https://github.com/aistar-au/vexcoder/commit/36aaa03e1ce166780ab81b8e8b8805d9ef39b271). Rerun seed 901 and repairs. Git drift fails against main. Require paired byte grading and distinguish scripted written calls from live inference. |
 
 The proposed `tool-evidence-contract` job for #455 must discover exactly one test per listed leaf name. Fail missing, duplicate, ignored, filtered or failed cases. E1 and E11 block work after P03 even before P18 makes the integrated check mandatory.
 
@@ -748,7 +757,7 @@ The proposed `tool-evidence-contract` job for #455 must discover exactly one tes
 | E3 One logical result | `plan_02_single_result`, `plan_04_replay` |
 | E4 Context and cuts | `plan_08_budget` |
 | E5 Equal views on three surfaces | `plan_07_three_views` |
-| E6 Injection | `plan_00_no_downstream_parser`, `plan_05_single_egress`, `plan_05_visibility`, `plan_00_one_call_three_consumers`, `a_call_inside_a_tool_result_never_runs` |
+| E6 Injection | `plan_00_no_downstream_parser`, `plan_05_single_egress`, `plan_05_visibility`, `plan_00_one_call_three_consumers`, `a_call_inside_a_tool_result_never_runs`, `a_broken_call_is_corrected_once_and_then_fails_the_pulse` |
 | E7 Fixtures and diagnostics | `plan_18_contract` |
 | E12 SSE delivery, E13 screen delivery | `plan_10_delivery` |
 | E14 Approvals | `plan_11_approval` |
