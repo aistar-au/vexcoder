@@ -179,14 +179,6 @@ impl ConversationManager {
             let running = Arc::clone(&turn);
             let mut task = tokio::task::spawn_blocking(move || {
                 let _running = running;
-                let mut admitted = admitted;
-                let mut kept = |bytes: usize| {
-                    let room = admitted.take().map(|admitted| admitted.room);
-                    room.map(|mut room| {
-                        room.follow(bytes);
-                        room
-                    })
-                };
                 #[cfg(test)]
                 if let Some(result) = mocked_read(task_mock_responses, &task_name, &task_input) {
                     return Ok(Done {
@@ -216,7 +208,7 @@ impl ConversationManager {
                     &task_search_config,
                 );
                 result.map(|text| {
-                    let room = kept(text.capacity());
+                    let room = admitted.map(|reader| reader.keep(text.capacity()));
                     Done {
                         text,
                         room,

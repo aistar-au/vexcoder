@@ -69,7 +69,7 @@ fn recorded() -> Vec<(String, String)> {
                 .filter(|answer| !answer.is_empty())
             {
                 answers.push((
-                    format!("{}, request {i}", path.display()),
+                    format!("{}, request {i}", path.to_string_lossy().replace('\\', "/")),
                     answer.to_string(),
                 ));
             }

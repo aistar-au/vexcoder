@@ -18,8 +18,17 @@ const LITTLE: usize = 8 * WORK;
 /// A place among the workers and the room for its buffers.
 #[derive(Debug)]
 pub(super) struct Admitted {
+    // Fields drop in declaration order. Release the buffers before the permit
+    // wakes a reader that may immediately reserve the same bytes.
+    room: Room,
     _worker: OwnedSemaphorePermit,
-    pub(super) room: Room,
+}
+
+impl Admitted {
+    pub(super) fn keep(mut self, bytes: usize) -> Room {
+        self.room.follow(bytes);
+        self.room
+    }
 }
 
 async fn wait(memory: &Memory) -> Result<Admitted> {

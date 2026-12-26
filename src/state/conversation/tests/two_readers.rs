@@ -134,6 +134,41 @@ async fn two_conversations_together_have_two_workers() {
     assert_eq!(watch.peak.load(Ordering::SeqCst), 2);
 }
 
+// Observe the reservation at the instant the permit wakes a waiting reader.
+#[tokio::test]
+async fn a_waiting_reader_sees_only_the_bytes_kept_for_the_result() {
+    use std::task::{Context, Wake, Waker};
+
+    struct AtWake(Memory, AtomicUsize);
+    impl Wake for AtWake {
+        fn wake(self: Arc<Self>) {
+            self.1.store(self.0.used(), Ordering::SeqCst);
+        }
+    }
+
+    let memory = Memory::new(WORK + WORK / 2, 2);
+    let (_dir, manager) = conversation(&memory, &[]);
+    for retained in [None, Some(73)] {
+        let running = manager.admit_now("read_file").unwrap();
+        let seen = Arc::new(AtWake(memory.clone(), AtomicUsize::new(usize::MAX)));
+        let waker = Waker::from(seen.clone());
+        let mut waiting = std::pin::pin!(manager.admit("read_file", LONG));
+        assert!(
+            waiting
+                .as_mut()
+                .poll(&mut Context::from_waker(&waker))
+                .is_pending()
+        );
+        assert_eq!(memory.used(), WORK);
+        let result = retained.map(move |bytes| running.keep(bytes));
+        assert_eq!(seen.1.load(Ordering::SeqCst), retained.unwrap_or(0));
+        drop(waiting.await.unwrap().unwrap());
+        assert_eq!(memory.used(), retained.unwrap_or(0));
+        drop(result);
+        assert_eq!((free(&memory), memory.used()), (2, 0));
+    }
+}
+
 #[tokio::test]
 async fn one_worker_runs_when_there_is_little_room_and_none_when_there_is_no_room() {
     let memory = Memory::new(WORK + WORK / 2, 2);

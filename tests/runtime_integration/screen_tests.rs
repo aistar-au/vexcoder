@@ -98,7 +98,7 @@ async fn a_refused_change_is_not_made_and_the_model_is_told() {
 #[tokio::test]
 async fn a_command_runs_once_and_its_output_is_the_result() {
     for protocol in Protocol::BOTH {
-        let command = "echo ran >> ran.txt && echo 47895";
+        let command = "echo ran>>ran.txt && echo 47895";
         let space = space(protocol, vec![calls(vec![run("a", command)])]).await;
         let mut screen = Screen::start(&space, &[]).await;
         screen.ask("Run the script").await;
@@ -107,7 +107,8 @@ async fn a_command_runs_once_and_its_output_is_the_result() {
         assert_eq!(file(&space, "ran.txt"), None);
         screen.press("1");
         answered(&mut screen, "finished").await;
-        assert_eq!(file(&space, "ran.txt").as_deref(), Some("ran\n"));
+        let expected = if cfg!(windows) { "ran\r\n" } else { "ran\n" };
+        assert_eq!(file(&space, "ran.txt").as_deref(), Some(expected));
         let results = told(&space.provider.requests()[1]);
         assert!(results[0].1.contains("47895"), "{results:?}");
         screen.quit().await;
