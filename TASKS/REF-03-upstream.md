@@ -140,7 +140,7 @@ for pin, expected in [(main, failed), (candidate, Counter())]:
 
 **Recheck at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515).** Replacing the candidate SHA in the probe above reproduced zero schema errors in both sets of 333 events. The main reader still rejected 94 in each set. The producer remains [5aed2b81](https://github.com/aistar-au/vexcoder/commit/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71). The #502 change does not resolve P03. The [plan at adf3470f](https://github.com/aistar-au/vexcoder/commit/adf3470f8f1a134dc955e77e2376da29946cacfe) passed the local reference audit for 304 Rust paths, 318 pinned ranges and 20 numbered fixtures. With the #502 and schema audit updates the same verifier checked 336 pinned ranges. The documentation branch passed `make check-git-drift` with seven control tests.
 
-**Reproduction checks.** The two strict date controls passed with the versions below. Verified all 237 entries in the four fixture manifests at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). The fixture subtrees are identical at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515). The documentation workflow checks passed for 512 tracked paths, 66 ADR files and 30 runner selections.
+**Reproduction checks.** The two strict date controls passed with the versions below. Verified 237 entries in four fixture manifests at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). The separate [ingress manifest](https://github.com/aistar-au/vexcoder/blob/36aaa03e1ce166780ab81b8e8b8805d9ef39b271/tests/fixtures/runtime_contract/ingress/SHA256SUMS#L1-L19) contributes another 19 entries. All 256 checksums passed at `36aaa03e`. The fixture subtrees are identical at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515). The documentation workflow checks passed for 512 tracked paths, 66 ADR files and 30 runner selections.
 
 **Ordering and content at [5aed2b81](https://github.com/aistar-au/vexcoder/commit/5aed2b817ad3b54b9c7b9b0e9b0a85e145722c71).** Each capture contains one task and one pulse with contiguous positions 1–333, bounded by `pulse_start` and `pulse_end`. Both contain four `thinking` block starts. Require zero such blocks on the corrected public stream under P05. Schema validity alone permits these blocks.
 
@@ -196,6 +196,121 @@ for protocol in ("chat", "messages"):
         assert len(ids) == 1 and ids[0] != call["id"] == local_id
         print(protocol, i + 1, name, "paired with runtime ID")
 ```
+
+### Replay corpus and block lifecycle
+
+The [December 25 replay report](https://github.com/aistar-au/vexcoder/blob/2098528c8d4956c2abd07c791d4f4fe4b9bda40c/tests/fixtures/runtime_contract/ingress/results-replay.txt#L1-L21) tests **provider answers**. This independent check reads the archived **runtime output** from the [same manifest](https://github.com/aistar-au/vexcoder/blob/2098528c8d4956c2abd07c791d4f4fe4b9bda40c/tests/fixtures/runtime_contract/ingress/replay-records.txt#L1-L5). Each pin locates archive bytes. Do not attribute those runs to a reader revision or add these counts to the overlapping trial sets below.
+
+| Protocol | Records | Responses | Envelopes | Rejected by published v1 | Rejected by 36aaa03e | Call starts | Thinking starts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Messages v1 | 107 | 933 | 120,502 | 38,175 | 0 | 831 | 874 |
+| Chat Completions | 114 | 1,010 | 133,153 | 43,221 | 0 | 904 | 1,010 |
+
+**Provider input.** All 831 Messages `tool_use` starts omit `input` and have indexed fragments. At block stop 821 assemblies decode to objects and 10 fail JSON parsing. All 904 Chat starts carry an ID, name and function discriminator. Another 39,198 indexed fragments omit the ID and discriminator. These counts describe the recorded server. They justify the [P03 presence tests](REF-03-runtime-implementation.md#p03-tool-call-schemas). Parsing an object alone establishes neither schema validity nor authorization.
+
+Every record has one task and pulse with consecutive positions. Every record also contains a thinking block and reuses at least one transcript block index. All 1,735 call starts use the widened ID. In the two 333-frame controls, each has 18 block starts and 11 completions. For example, positions 54 and 56 both start block 2 without an intervening close. [Section 6](REF-04-runtime-contract.md#6-order-of-events-p04) requires a single pulse-wide text index sequence. These are independent failures of the proposed lifecycle and C3 visibility rules even where the candidate schema passes.
+
+<details>
+<summary>Reproduce the archive counts from a full clone</summary>
+
+Run with assertions enabled in the [P18 environment](REF-03-runtime-implementation.md#acceptance). Check both readers against unchanged decoded events. Verify the negative date control in [Wire control](#wire-control) first. For a new implementation replay the original **responses** into the production entry point and validate fresh output separately. Require zero published v1 errors, zero private blocks, zero reused text indices and one close per start. Never repair an archive to make a reader pass.
+
+```python
+import gzip, hashlib, json, re, subprocess
+from collections import Counter
+from jsonschema import Draft202012Validator, FormatChecker
+
+# Only for the single-line data records in this manifest.
+native = Counter()
+def native_fields(record):
+    for request in record["requests"]:
+        pending = {}
+        for line in request["response"].splitlines():
+            if not line.startswith("data: {"):
+                continue
+            data = json.loads(line[6:])
+            if record["protocol"] == "chat":
+                for choice in data.get("choices", []):
+                    for call in choice.get("delta", {}).get("tool_calls", []):
+                        assert choice["index"] == 0 and isinstance(call["index"], int)
+                        assert isinstance(call["function"]["arguments"], str)
+                        if call.get("id"):
+                            assert call["type"] == "function" and call["function"]["name"]
+                            native["chat_start"] += 1
+                        else:
+                            assert "type" not in call
+                            native["chat_continuation"] += 1
+                continue
+            block, delta = data.get("content_block", {}), data.get("delta", {})
+            index = data.get("index")
+            if block.get("type") == "tool_use":
+                assert block["id"] and block["name"] and "input" not in block
+                assert index is not None and index not in pending
+                pending[index] = []
+            if delta.get("type") == "input_json_delta":
+                pending[index].append(delta["partial_json"])
+            if data.get("type") == "content_block_stop" and index in pending:
+                parts = pending.pop(index)
+                assert parts
+                try:
+                    assert isinstance(json.loads("".join(parts)), dict)
+                    native["messages_object"] += 1
+                except json.JSONDecodeError:
+                    native["messages_invalid"] += 1
+        assert not pending
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+archive = "2098528c8d4956c2abd07c791d4f4fe4b9bda40c"
+pins = {p[:8]: p for p in (
+    "91c8c976200ca15c407a2f981f9d24b1b5fc9b7b", "ee695a9a127adcf5e477648cba642b60e9599071",
+    "07e9acf1709962860073e76aa14103c81e0e31c9", "9d755f9f430e83194be768e96b21a8c884cd3d03")}
+root = "tests/fixtures/runtime_contract/"
+manifest = git("show", archive + ":" + root + "ingress/replay-records.txt").decode()
+readers = [Draft202012Validator(json.loads(git("show", rev + ":schemas/runtime_envelope_v1.json")),
+                                format_checker=FormatChecker()) for rev in (
+    "0b43a89fb604ffddbc7fa9fc10e69b5102245383", "36aaa03e1ce166780ab81b8e8b8805d9ef39b271")]
+seen, totals = set(), {"messages": Counter(), "chat": Counter()}
+for line in manifest.splitlines()[3:]:
+    if not line.strip():
+        continue
+    if line.startswith("Commit ") or line == "This commit":
+        pin = archive if line == "This commit" else pins[line.split()[1]]
+        continue
+    count, blob, digest, name = line.split()
+    ref = pin + ":" + root + "inference/live/" + name
+    assert ref not in seen and git("rev-parse", ref).decode().startswith(blob)
+    seen.add(ref)
+    data = git("show", ref)
+    if name.endswith(".gz"):
+        data = gzip.decompress(data)
+    assert hashlib.sha256(data).hexdigest() == digest
+    record = json.loads(data)
+    native_fields(record)
+    assert len(record["requests"]) == int(count) and all(r["response"] for r in record["requests"])
+    frames = [row["event"] for row in record["events"]]
+    assert len({(f["task_id"], f["pulse"]) for f in frames}) == 1
+    assert all(f["seq"] == i for i, f in enumerate(frames, 1))
+    signals = [f["signal"] for f in frames]
+    starts = [s for s in signals if s["type"] == "transcript_block_start"]
+    assert len({s["index"] for s in starts}) < len(starts)
+    thinking = sum(s["block"]["type"] == "thinking" for s in starts)
+    calls = [s["tool_call_id"] for s in signals if s["type"] == "tool_call_started"]
+    assert thinking and all(re.fullmatch("tx_[0-9a-f]{32}", c) for c in calls)
+    old, new = [sum(not v.is_valid(f) for f in frames) for v in readers]
+    totals[record["protocol"]].update(records=1, responses=int(count), frames=len(frames),
+                                      published=old, candidate=new, calls=len(calls), thinking=thinking)
+assert totals["messages"] == Counter(records=107, responses=933, frames=120502, published=38175,
+                                      candidate=0, calls=831, thinking=874)
+assert totals["chat"] == Counter(records=114, responses=1010, frames=133153, published=43221,
+                                  candidate=0, calls=904, thinking=1010)
+assert native == Counter(messages_object=821, messages_invalid=10,
+                         chat_start=904, chat_continuation=39198)
+print(totals, native)
+```
+
+</details>
 
 ### Wire control
 
@@ -391,6 +506,7 @@ Audit range [34653600](https://github.com/aistar-au/vexcoder/commit/34653600674a
 | [47aefe2c](https://github.com/aistar-au/vexcoder/commit/47aefe2cb9c7e281f57c69e470625ab55b3ad4f8) | REF-02 checklist, REF-03 plan and sources, REF-04 contract, tracked-file map | [Reference check](https://github.com/aistar-au/vexcoder/actions/runs/51863100997), [documentation build](https://github.com/aistar-au/vexcoder/actions/runs/51863100977) and [architecture](https://github.com/aistar-au/vexcoder/actions/runs/51863100995) passed. [CI](https://github.com/aistar-au/vexcoder/actions/runs/51863100987) was cancelled when the next revision entered the same [PR concurrency group](https://github.com/aistar-au/vexcoder/blob/47aefe2cb9c7e281f57c69e470625ab55b3ad4f8/.github/workflows/ci.yml#L9-L11). |
 | [a9efbdc8](https://github.com/aistar-au/vexcoder/commit/a9efbdc8148e128a756c367b6c719890abc5746e) | Trial records, strict schema controls and file map | [Reference check](https://github.com/aistar-au/vexcoder/actions/runs/51863640610), [documentation build](https://github.com/aistar-au/vexcoder/actions/runs/51863640611), [architecture](https://github.com/aistar-au/vexcoder/actions/runs/51863640619) and [CI](https://github.com/aistar-au/vexcoder/actions/runs/51863640646) passed. |
 | [adf3470f](https://github.com/aistar-au/vexcoder/commit/adf3470f8f1a134dc955e77e2376da29946cacfe) | P03, parser and egress ownership, written calls, checklist, ADR-055 and file map | [Reference check](https://github.com/aistar-au/vexcoder/actions/runs/51866954924), [documentation build](https://github.com/aistar-au/vexcoder/actions/runs/51866954932), [architecture](https://github.com/aistar-au/vexcoder/actions/runs/51866954920) and [CI](https://github.com/aistar-au/vexcoder/actions/runs/51866954931) passed, including Windows packaging. |
+| [a4db260d](https://github.com/aistar-au/vexcoder/commit/a4db260d1616251bbbde53d2aa568aa7e809c4a0) | Follow-up to `adf3470f`. Restored the [Internet inference exclusion](https://github.com/aistar-au/vexcoder/blob/a4db260d1616251bbbde53d2aa568aa7e809c4a0/TASKS/REF-04-runtime-contract.md#L28) and pinned the protected exchange test. | [Reference check](https://github.com/aistar-au/vexcoder/actions/runs/51871615413), [documentation build](https://github.com/aistar-au/vexcoder/actions/runs/51871615427), [architecture](https://github.com/aistar-au/vexcoder/actions/runs/51871615407) and [CI](https://github.com/aistar-au/vexcoder/actions/runs/51871615429) passed. |
 
 The [#502 fix](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079298893) and [seed 902 comparison](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079516305) postdate the branch snapshot. See the [pruning criteria](REF-03-runtime-implementation.md#old-read-clearing). A successful documentation revision does not satisfy any proposed Rust test. The P03 discovery guard accepted one simulated valid inventory and rejected five simulated inventories with missing, duplicate, ignored, benchmark or filtered entries. This tests the guard only. The Rust fixtures remain implementation requirements.
 
@@ -433,6 +549,8 @@ Use the commit to obtain the tree. Check the SHA-256 of the bytes returned by `g
 | Binary at `3ddbe334` | `2d507920fe56875db098571a8b709c04ed75f1d55e4db0b6297f5a306cb0bb29` |
 | `long-seed902-3ddbe334.tgz` | `25bcf3d5a83714feeb360433d6bf20fe78e8ff922498b481999219f8de2d287a` |
 | `replay-request8.tgz` | `207a4da095f178b52a5c735503d62de5bd0a3d747e4493b4e757ec01498b942e` |
+
+The [first repair report](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8080456016) adds `repair-last_line-3ddbe334.tgz`, reported SHA-256 `e7576d60439dac9908bef765a2ec854c9b95802c86c27b3f4d816f56ef813d29`. This archive is absent from the tracked fixtures. Keep it separate from the seed 902 trial.
 
 ### Issue fingerprints
 
@@ -478,3 +596,5 @@ def fingerprint(issue, comments):
 | [#495](https://github.com/aistar-au/vexcoder/issues/495) | open | 2026-12-12T10:01:06Z | 0 | `c511ba7f433070baa2c5d1559fd96a87286887ef6304df2561a188aceb0939e8` |
 | [#500](https://github.com/aistar-au/vexcoder/issues/500) | open | 2026-12-25T09:15:40Z | 1 | `27e3c41b5767a6a6a821950a6f40c09ccb4c3ca6846b5959f207bfe684a1b969` |
 | [#502](https://github.com/aistar-au/vexcoder/issues/502) | open | 2026-12-26T00:28:39Z | 8 | `d90b8a89f8a0b576d008662888f1c8867426fddf44b6c1b51cd9840658d2f6cd` |
+
+**Later issue check.** The #500 fingerprint still matches. At 2026-12-26 00:44:43 UTC #502 was open with nine comments and digest `4745085acc6e1cb1aaea3b1c4a5aad6f6d05648be874cfd803d2db3804900df7`. Excluding only comment 8080456016 reproduces the eight-comment digest above.

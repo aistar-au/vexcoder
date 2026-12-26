@@ -309,7 +309,7 @@ The 42 assertions cover seven forms of `read_file` on two model APIs and three p
 
 ### 5.2 Calls written as text
 
-**P03 requirement.** [The call schema table](REF-03-runtime-implementation.md#p03-tool-call-schemas) governs the supported grammar and negative corpus. Validate model-native calls first, then all written forms in SSE and JSON responses. Apply this policy inside `StreamTextNormaliser`.
+**P03 requirement.** [The call schema table](REF-03-runtime-implementation.md#p03-tool-call-schemas) governs the supported grammar and negative corpus. Validate model-native calls first, then all written forms in SSE and JSON responses. Keep written syntax inside `StreamTextNormaliser`. Its parent `StreamParser` decides [round precedence](REF-03-runtime-implementation.md#p03-tool-call-schemas) after both native and written input have closed.
 
 | Case | Decision |
 | --- | --- |
@@ -376,7 +376,7 @@ Classify reasoning before processing written calls. For templates that can omit 
 | Frame ID | `evt:{task}:{pulse}:{seq}`, checked on every accepted frame |
 | Parent | Absent, or an earlier frame of the same pulse. Status, arguments and results point to their `tool_call_started` |
 | Call ID | `format!("tx_{n}_{:04x}", pulse & 0xffff)`. Allocate `n` once with checked task-wide increment. Restore it from the checkpoint. Test pulses 65,535 and 65,536 and counter exhaustion |
-| Blocks | Text only. One index sequence per pulse, from 0. Tool calls and results use `tool_call_*` frames and never a block |
+| Blocks | Text only. One index sequence per pulse, from 0. Tool calls and results use `tool_call_*` frames and never a block. Reject index reuse and require one close per start, including on cancellation. Keep the [archived failures](REF-03-upstream.md#replay-corpus-and-block-lifecycle) as controls |
 | Committed response | `transcript_block_phase_updated` with phase `final` for text blocks of the last round only. Remove the synthetic index 1,000,000 and padding blocks |
 | Provider limits | A provider cannot send an approval, a status, a limit, validation or a pulse end. Those return `OrderError::Reserved` and end the pulse with `provider_protocol` |
 
@@ -746,7 +746,7 @@ Use the [pinned PR evidence](REF-03-upstream.md#review-evidence) for source sele
 | [#489](https://github.com/aistar-au/vexcoder/issues/489) | P20 | The checker recognizes 97 test files on main and 185 on [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Four still exceed 300 lines. Preserve discovery, count inline tests separately and require zero oversized files before tightening. |
 | [#495](https://github.com/aistar-au/vexcoder/issues/495) | P03, P04, P05, P07 and P20 | One counted request, one ordered capture, SSE, TUI and JSONL equivalence, no replay effects. Separate executions remain diagnostic. |
 | [#500](https://github.com/aistar-au/vexcoder/issues/500) | P01 and P08 | [Targeted reads](REF-03-runtime-implementation.md#targeted-reads-and-memory). Prove gap-free serialized bytes, concurrent pulse isolation, verified edits and the repeatable 16 GB comparison. |
-| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Seed 902 at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515) cleared stale references but only five of six functions matched. Preserve the protected exchange test at [36aaa03e](https://github.com/aistar-au/vexcoder/commit/36aaa03e1ce166780ab81b8e8b8805d9ef39b271). Rerun seed 901 and repairs. Git drift fails against main. Require paired byte grading and distinguish scripted written calls from live inference. |
+| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Seed 902 at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515) cleared stale references but only five of six functions matched. Preserve the protected exchange test at [36aaa03e](https://github.com/aistar-au/vexcoder/commit/36aaa03e1ce166780ab81b8e8b8805d9ef39b271). The [first last_line repair](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8080456016) failed with 11 test failures. Finish seed 901 and the paired repairs. Git drift at `36aaa03e` passes against `7477698c` and fails on six ADR paths against `0b43a89f`. Require paired byte grading and distinguish scripted written calls from live inference. |
 
 The proposed `tool-evidence-contract` job for #455 must discover exactly one test per listed leaf name. Fail missing, duplicate, ignored, filtered or failed cases. E1 and E11 block work after P03 even before P18 makes the integrated check mandatory.
 
