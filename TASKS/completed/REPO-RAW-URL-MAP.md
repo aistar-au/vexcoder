@@ -67,7 +67,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 56 | `adr/ADR-022-free-open-coding-agent-roadmap.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-free-open-coding-agent-roadmap.md> |
 | 57 | `adr/ADR-023-amendment-2026-05-01.md` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-01.md> |
 | 58 | `adr/ADR-023-amendment-2026-05-03.md` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-03.md> |
-| 59 | `adr/ADR-023-deterministic-edit-loop.md` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-deterministic-edit-loop.md> |
+| 59 | `adr/ADR-023-deterministic-edit-loop.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-deterministic-edit-loop.md> |
 | 60 | `adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md> |
 | 61 | `adr/ADR-025-runtime-json-handoff-contract.md` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-025-runtime-json-handoff-contract.md> |
 | 62 | `adr/ADR-026-localapiserver-transport-binding.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-026-localapiserver-transport-binding.md> |
@@ -78,7 +78,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 67 | `adr/ADR-031-operator-surface-ui-overhaul.md` | 30 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-031-operator-surface-ui-overhaul.md> |
 | 68 | `adr/ADR-032-amendment-2026-05-01.md` | 55 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-032-amendment-2026-05-01.md> |
 | 69 | `adr/ADR-032-prompt-area-interactivity-and-context-guard.md` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-032-prompt-area-interactivity-and-context-guard.md> |
-| 70 | `adr/ADR-033-amendment-2026-05-12.md` | 44 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-amendment-2026-05-12.md> |
+| 70 | `adr/ADR-033-amendment-2026-05-12.md` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-amendment-2026-05-12.md> |
 | 71 | `adr/ADR-033-hybrid-retrieval-context-architecture.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-hybrid-retrieval-context-architecture.md> |
 | 72 | `adr/ADR-034-multi-agent-parallel-task-execution.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-034-multi-agent-parallel-task-execution.md> |
 | 73 | `adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md` | 22 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md> |
