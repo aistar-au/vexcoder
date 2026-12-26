@@ -80,3 +80,15 @@ mod tool_tests {
         );
     }
 }
+
+#[test]
+fn shell_aliases_preserve_command_confirmation() {
+    use super::{formatting::tool_requires_confirmation, normalize_shell_tool_alias};
+    for alias in ["run_shell_command", "bash", "call_command", "call_bash"] {
+        assert_eq!(normalize_shell_tool_alias(alias), "run_command");
+        assert!(tool_requires_confirmation(alias), "{alias}");
+    }
+    for unrelated in ["execute_command", "execute_bash"] {
+        assert_eq!(normalize_shell_tool_alias(unrelated), unrelated);
+    }
+}

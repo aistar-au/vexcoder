@@ -100,3 +100,26 @@ fn moving_parent_head_does_not_change_immutable_lease_base() {
     );
     f.manager.release(&lease.task_id).unwrap();
 }
+
+#[test]
+fn integration_conflict_preserves_task_commit_and_active_lease() {
+    let f = Fixture::new();
+    let lease = f.lease("task-conflict");
+    for (root, content) in [(f.repo.path(), "parent"), (lease.path.as_path(), "worker")] {
+        std::fs::write(root.join("tracked.txt"), content).unwrap();
+        git::run(root, ["commit", "-am", content]).unwrap();
+    }
+    let result = git::head(&lease.path).unwrap();
+    assert!(git::run(f.repo.path(), ["merge", "--no-edit", &lease.branch]).is_err());
+    assert_eq!(
+        git::text(f.repo.path(), &["rev-parse", "--verify", "MERGE_HEAD"]).unwrap(),
+        result
+    );
+    assert!(f.manager.release(&lease.task_id).is_err());
+    assert_eq!(f.manager.load(&lease.task_id).unwrap(), lease);
+    assert_eq!(git::head(&lease.path).unwrap(), result);
+    assert_eq!(
+        std::fs::read_to_string(lease.path.join("tracked.txt")).unwrap(),
+        "worker"
+    );
+}
