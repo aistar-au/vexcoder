@@ -3,7 +3,6 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 
-use super::edit::named;
 use super::patch::patched;
 use super::{PendingPatch, ToolOperator, WriteFileOutcome};
 use crate::edit_diff::format_edit_hunks;
@@ -212,17 +211,11 @@ impl ToolOperator {
             .map(|text| Version::of_bytes(text.as_bytes(), &self.memory));
         let patched = patched(path, content.as_deref(), patch)?;
         drop(content);
-        room.resize(patched.text.capacity())?;
-        let diff = format!(
-            "at {}: {} added, {} removed",
-            named(patched.at.iter().copied()),
-            patched.added,
-            patched.removed
-        );
+        room.resize(patched.capacity())?;
         Ok(PendingPatch {
-            new_content: patched.text,
+            new_content: patched,
             path: resolved,
-            diff,
+            diff: patch.to_owned(),
             scoped: Some((version, room)),
         })
     }

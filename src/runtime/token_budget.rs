@@ -83,7 +83,8 @@ impl TokenRatio {
 }
 
 /// A server's refusal that says how long the prompt and the window are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, thiserror::Error, serde::Deserialize)]
+#[error("context window {n_ctx} exceeded by a prompt of {n_prompt_tokens} tokens")]
 pub(crate) struct ContextExceeded {
     pub n_prompt_tokens: u64,
     pub n_ctx: u32,
@@ -95,15 +96,3 @@ impl ContextExceeded {
         serde_json::from_value(root.get("error")?.clone()).ok()
     }
 }
-
-impl std::fmt::Display for ContextExceeded {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "the prompt has {} tokens and the window {}",
-            self.n_prompt_tokens, self.n_ctx
-        )
-    }
-}
-
-impl std::error::Error for ContextExceeded {}

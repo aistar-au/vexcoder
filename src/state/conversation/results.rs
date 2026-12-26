@@ -178,11 +178,10 @@ pub(super) struct RoundResults {
 
 impl RoundResults {
     pub(super) fn new(native: bool, limit: usize) -> Self {
-        let items = Vec::new();
         Self {
             native,
             limit,
-            items,
+            ..Self::default()
         }
     }
 
@@ -245,7 +244,9 @@ impl RoundResults {
 fn message_says(message: &ApiMessage, id: &str, said: &str) -> bool {
     match &message.content {
         Content::Text(all) => {
-            message.role == "user" && all.contains(&format!("{READ_IN_TEXT}{said}"))
+            message.role == "user"
+                && is_result_text(all)
+                && all.contains(&format!("{READ_IN_TEXT}{said}"))
         }
         Content::Blocks(blocks) => blocks.iter().any(|block| match block {
             ContentBlock::ToolResult {
@@ -611,24 +612,11 @@ impl ConversationManager {
             if !held.in_prompt {
                 continue;
             }
-            let text = held.shown(id).map(|shown| shown.text);
-            let has = |message: &ApiMessage| match (&message.content, &text) {
-                (_, None) => false,
-                (Content::Text(all), Some(text)) => {
-                    message.role == "user"
-                        && is_result_text(all)
-                        && all.contains(&format!("{READ_IN_TEXT}{text}"))
-                }
-                (Content::Blocks(blocks), Some(text)) => blocks.iter().any(|block| match block {
-                    ContentBlock::ToolResult {
-                        tool_use_id,
-                        content,
-                        ..
-                    } => cursor::id_of(tool_use_id) == *id && content == text,
-                    _ => false,
-                }),
-            };
-            if messages.iter().any(has) {
+            if let Some(shown) = held.shown(id)
+                && messages
+                    .iter()
+                    .any(|message| message_says(message, id, &shown.text))
+            {
                 continue;
             }
             self.tool_operator.reads().revoke(id);
@@ -719,26 +707,27 @@ impl ConversationManager {
         }
     }
 
-    /// Bytes of the results in the record of the task.
+    fn entries(&self) -> impl Iterator<Item = &PulseEntry> {
+        self.task_doc.iter().flat_map(|doc| {
+            doc.active_pulse
+                .iter()
+                .map(|pulse| &pulse.entries)
+                .chain(doc.completed_turns.iter().map(|pulse| &pulse.entries))
+                .flatten()
+        })
+    }
+
     pub(super) fn recorded_results(&self) -> usize {
-        let Some(doc) = &self.task_doc else { return 0 };
-        let pulses = doc.active_pulse.iter().map(|pulse| &pulse.entries);
-        let pulses = pulses.chain(doc.completed_turns.iter().map(|pulse| &pulse.entries));
         let size = |entry: &PulseEntry| match entry {
             PulseEntry::ToolResult { output, .. } => output.capacity(),
             _ => 0,
         };
-        pulses.flatten().map(size).sum()
+        self.entries().map(size).sum()
     }
 
     /// The kind of the tool whose successful result has this name.
     fn was_read(&self, id: &str) -> bool {
-        let Some(doc) = self.task_doc.as_ref() else {
-            return false;
-        };
-        let pulses = doc.active_pulse.iter().map(|pulse| &pulse.entries);
-        let pulses = pulses.chain(doc.completed_turns.iter().map(|pulse| &pulse.entries));
-        pulses.flatten().any(|entry| match entry {
+        self.entries().any(|entry| match entry {
             PulseEntry::ToolResult {
                 tool_call_id,
                 tool_name: Some(name),

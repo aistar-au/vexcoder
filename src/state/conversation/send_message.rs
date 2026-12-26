@@ -142,8 +142,6 @@ impl ConversationManager {
                 counted = admitted.counted;
                 prompt = Some(admitted.prompt);
                 if admitted.cut.is_some() {
-                    seen_read_only_signatures.clear();
-                    repeated_read_only_rounds = 0;
                     repeated_round_nudge_used = false;
                 }
                 let rewrites = self.rewrites_before_sending();

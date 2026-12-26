@@ -738,12 +738,16 @@ impl ApiClient {
                     "top_p": self.top_p,
                     "stream": true,
                     "system": system_prompt.clone(),
-                    "messages": messages.iter().map(|message| {
-                        let mut wire = message.clone();
-                        wire.cache_hint = None;
-                        wire
-                    }).collect::<Vec<_>>(),
+                    "messages": messages,
                 });
+                // The client also accepts direct calls without conversation projection.
+                if let Some(rows) = payload["messages"].as_array_mut() {
+                    for row in rows {
+                        if let Some(fields) = row.as_object_mut() {
+                            fields.remove("cache_hint");
+                        }
+                    }
+                }
                 if self.supports_structured_tool_protocol() {
                     let payload_object = payload
                         .as_object_mut()
@@ -1117,6 +1121,11 @@ pub(crate) fn map_api_status_error(
     }
 
     if is_context_overflow(body) {
+        if is_local
+            && let Some(details) = crate::runtime::token_budget::ContextExceeded::from_body(body)
+        {
+            return details.into();
+        }
         let ctx_hint = if is_local {
             "\n  The conversation has exceeded the server's context window. \
              Increase the server context size (e.g. --ctx-size 8192) or use /compact to reset."
@@ -1165,7 +1174,8 @@ pub(crate) fn map_api_status_error(
 
 pub fn is_context_overflow(body: &str) -> bool {
     let lower = body.to_ascii_lowercase();
-    lower.contains("exceeds the available context size")
+    lower.contains("exceed_context_size_error")
+        || lower.contains("exceeds the available context size")
         || lower.contains("exceeds context")
         || lower.contains("context length exceeded")
         || lower.contains("maximum context length")

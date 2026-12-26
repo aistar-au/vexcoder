@@ -3,11 +3,10 @@
 //! may touch. Anything else that changed is an error of this program.
 use super::ConversationManager;
 use crate::types::{ApiMessage, Content, ContentBlock};
-use serde::Serialize;
 use std::ops::Range;
 use xxhash_rust::xxh3::xxh3_128;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum RewriteCause {
     /// The user switched compaction on.
     Compaction,
@@ -17,7 +16,7 @@ pub(super) enum RewriteCause {
     Unexpected,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct Rewrite {
     pub(super) cause: RewriteCause,
     /// Messages before and after, and the digest of all of them.

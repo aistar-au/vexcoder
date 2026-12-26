@@ -68,8 +68,7 @@ impl ToolOperator {
                     line.told("old_str")
                 ),
                 None => bail!(
-                    "String '{old_str}' not found in file.{}",
-                    nearest(&content, old_str)
+                    "String '{old_str}' not found in file. Find the place with search_files and read it before the edit."
                 ),
             },
             [at] => at,
@@ -217,34 +216,4 @@ pub(super) fn differing_line<'a>(content: &'a str, old: &'a str) -> Option<Diffe
         in_file: lines.get(at + count).copied(),
         sent: sent.get(count)?,
     })
-}
-
-/// What to do about a text that is not in the file.
-pub(super) fn nearest(content: &str, old: &str) -> String {
-    let numbered = |line: &str| {
-        let number = line.split_once('\t').map(|(number, _)| number.trim());
-        number.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-    };
-    if old.lines().all(numbered) {
-        return " Leave out the line numbers that read_file puts in front.".into();
-    }
-    let words = |line: &str| line.split_whitespace().collect::<Vec<_>>().join(" ");
-    let old: Vec<String> = old.trim().lines().map(words).collect();
-    if old.is_empty() {
-        return String::new();
-    }
-    let lines: Vec<String> = content.lines().map(words).collect();
-    let same = |(n, part): (usize, &[String])| (part == old).then_some(n + 1);
-    let mut whole = lines
-        .windows(old.len())
-        .enumerate()
-        .filter_map(same)
-        .peekable();
-    if whole.peek().is_some() {
-        let at = named(whole);
-        return format!(
-            " Only the spaces differ from the text at {at}. Read it there and copy it."
-        );
-    }
-    " Find the place with search_files and read it before the edit.".into()
 }

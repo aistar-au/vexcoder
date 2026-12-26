@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 use std::borrow::Cow;
 
-use super::edit::{differing_line, named, nearest};
+use super::edit::{differing_line, named};
 
 /// The lines of one `@@` part, without their first character.
 #[derive(Default)]
@@ -20,16 +20,8 @@ enum Kind {
     In,
 }
 
-pub(super) struct Patched {
-    pub text: String,
-    /// The line of the new text where each hunk begins to change it.
-    pub at: Vec<usize>,
-    pub removed: usize,
-    pub added: usize,
-}
-
 /// `content` is `None` for a file that is not there. All hunks fit, or nothing comes back.
-pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<Patched> {
+pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<String> {
     let hunks = read(path, patch)?;
     let old: Vec<&str> = content.unwrap_or("").split_inclusive('\n').collect();
     let bare: Vec<&str> = old.iter().map(|line| without_end(line)).collect();
@@ -39,12 +31,6 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
     let had_end = old.last().is_none_or(|line| line.ends_with('\n'));
 
     let mut new: Vec<Cow<'_, str>> = Vec::with_capacity(old.len());
-    let mut done = Patched {
-        text: String::new(),
-        at: Vec::new(),
-        removed: 0,
-        added: 0,
-    };
     let (mut next, mut open_end) = (0, !had_end);
     for (index, hunk) in hunks.iter().enumerate() {
         let number = index + 1;
@@ -75,10 +61,9 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
                     ),
                     [] => {
                         let (content, wanted) = (content.unwrap_or(""), wanted.join("\n"));
-                        let told = match differing_line(content, &wanted) {
-                            Some(line) => format!(" {}", line.told("the hunk")),
-                            None => nearest(content, &wanted),
-                        };
+                        let told = differing_line(content, &wanted)
+                            .map(|line| format!(" {}", line.told("the hunk")))
+                            .unwrap_or_default();
                         bail!(
                             "Hunk {number} does not fit {path}: its old lines are not there one after the other.{told} Nothing was changed."
                         )
@@ -93,7 +78,6 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
         };
         new.extend(old[next..at].iter().map(|line| Cow::from(*line)));
         next = at;
-        let mut first = None;
         for (kind, line) in &hunk.lines {
             match kind {
                 // The line of the file, with the end that it has there.
@@ -101,14 +85,8 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
                 Kind::In => new.push(format!("{line}{end}").into()),
                 Kind::Out => {}
             }
-            if *kind != Kind::Same {
-                first.get_or_insert(new.len() + usize::from(*kind == Kind::Out));
-            }
             next += usize::from(*kind != Kind::In);
-            done.added += usize::from(*kind == Kind::In);
-            done.removed += usize::from(*kind == Kind::Out);
         }
-        done.at.extend(first);
         if next == old.len() {
             open_end = hunk.open_end
                 || (open_end
@@ -119,23 +97,21 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
         }
     }
     new.extend(old[next..].iter().map(|line| Cow::from(*line)));
-    done.text
-        .reserve_exact(new.iter().map(|line| line.len() + 2).sum());
-
+    let mut text = String::with_capacity(new.iter().map(|line| line.len() + 2).sum());
     let last = new.len().saturating_sub(1);
     for (index, line) in new.iter().enumerate() {
-        done.text.push_str(without_end(line));
+        text.push_str(without_end(line));
         if index < last || !open_end {
-            done.text.push_str(match line.ends_with('\n') {
+            text.push_str(match line.ends_with('\n') {
                 true => &line[without_end(line).len()..],
                 false => end,
             });
         }
     }
-    if content == Some(done.text.as_str()) {
+    if content == Some(text.as_str()) {
         bail!("The patch changes nothing: its new lines are the old ones. {path} is as it was.");
     }
-    Ok(done)
+    Ok(text)
 }
 
 /// What is wrong with the text of a patch whatever the file says, so nobody is asked to allow it.
@@ -220,15 +196,17 @@ fn read(path: &str, patch: &str) -> Result<Vec<Hunk>> {
     {
         bail!("The patch has no line with \"-\" or \"+\", so it changes nothing.");
     }
-    let without = |hunk: &Hunk, not: Kind| -> Vec<String> {
-        let lines = hunk.lines.iter().filter(|(kind, _)| *kind != not);
-        lines.map(|(_, line)| line.clone()).collect()
-    };
     // A line with "\\" may say that only the end of the file is new.
     if !lines.iter().any(|line| line.starts_with('\\'))
-        && hunks
-            .iter()
-            .all(|hunk| without(hunk, Kind::In) == without(hunk, Kind::Out))
+        && hunks.iter().all(|hunk| {
+            let without = |skip| {
+                hunk.lines
+                    .iter()
+                    .filter(move |(kind, _)| *kind != skip)
+                    .map(|(_, line)| line)
+            };
+            without(Kind::In).eq(without(Kind::Out))
+        })
     {
         bail!(
             "The patch changes nothing: its \"+\" lines are the same as its \"-\" lines. Write the old line with \"-\" and the new one with \"+\"."

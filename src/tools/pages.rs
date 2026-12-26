@@ -440,8 +440,8 @@ impl FilePage {
         None
     }
 
-    /// Everything that was read, for the user and for tests.
-    pub fn text(&self) -> String {
+    #[cfg(test)]
+    pub(crate) fn text(&self) -> String {
         let id = cursor::id_of("");
         self.shown(&id, usize::MAX, false)
             .map_or_else(String::new, |shown| shown.text)

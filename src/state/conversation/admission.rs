@@ -4,7 +4,6 @@ use super::ConversationManager;
 use super::history::message_contains_tool_result;
 use super::old_reads::{clear_old_reads, remove_old_reads};
 use super::prompt_log::RewriteCause::BudgetPrune;
-use super::tools::tool_input_preview;
 use crate::api::client::is_readonly_tool;
 use crate::runtime::policy::is_runtime_instruction;
 use crate::runtime::token_budget::ContextExceeded;
@@ -18,10 +17,6 @@ const NOTE_ENTRIES: usize = 40;
 /// The newest of them. The note is part of every later request.
 const NOTE_READS: usize = 12;
 const ENTRY_CHARS: usize = 160;
-/// Enough to know the command again. A long script is not worth its tokens in every request.
-const COMMAND_CHARS: usize = 48;
-/// Of a line that a change wrote.
-const CHANGE_CHARS: usize = 80;
 const READ_REMOVED: &str = "-> result removed";
 /// Tokens that a chat template adds around one message.
 const MESSAGE_FRAME: usize = 6;
@@ -97,8 +92,7 @@ impl ConversationManager {
                     history = this.counted_history();
                 }
             });
-            let certain = budget.known || self.refused_prompt.is_some();
-            if certain && fixed + history > limit {
+            if fixed + history > limit {
                 let tokens = |counted| self.token_ratio.model_tokens(counted);
                 let message = format!(
                     "context_too_small: the question and the newest results need {} tokens, the instructions and tools {}. The window of {} tokens has room for {} together and keeps {} for the answer. Nothing was sent. Start the model server with a larger window, or ask for less at once.",
@@ -126,11 +120,7 @@ impl ConversationManager {
 
     /// The server refused a prompt of this length. A prompt that long is never sent again.
     pub(super) fn learn_from_refusal(&mut self, error: &anyhow::Error, counted: usize) {
-        if let Some(exceeded) = error
-            .downcast_ref::<ContextExceeded>()
-            .copied()
-            .or_else(|| ContextExceeded::from_body(&error.to_string()))
-        {
+        if let Some(exceeded) = error.downcast_ref::<ContextExceeded>() {
             self.client.learn_window(exceeded.n_ctx);
             self.token_ratio.observe(exceeded.n_prompt_tokens, counted);
         }
@@ -236,8 +226,8 @@ impl ConversationManager {
             add_note(&mut this.api_messages[question], entries);
             question
         });
-        self.follow_known_reads();
-        (question, changed)
+        let cleared = self.follow_known_reads();
+        (question, changed || cleared)
     }
 
     /// Results that the model has not read yet: those after its newest answer. Shortening them costs
@@ -303,8 +293,10 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
             Content::Text(text) if is_result_text(text) => {
                 let results = text.lines().filter(|line| is_result_text(line));
                 for ((_, call), result) in calls.drain(..).zip(results) {
-                    let failed = result.starts_with("tool_error ").then_some(result);
-                    entries.extend(call_entry(&call, failed));
+                    entries.extend(call_entry(
+                        tool_name(&call),
+                        result.starts_with("tool_error "),
+                    ));
                 }
             }
             Content::Text(text) if is_runtime_instruction(text) => {}
@@ -321,14 +313,13 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                         ContentBlock::ToolUse {
                             id, name, input, ..
                         } => {
-                            let request = match name.as_str() {
-                                "edit_file" | "apply_patch" => changed_line(input),
-                                // The preview starts with the path.
-                                "write_file" => tool_input_preview(name, input),
-                                "run_command" => command_line(input),
-                                _ => input.to_string(),
+                            let path = input["path"].as_str().unwrap_or_default();
+                            let label = if path.is_empty() {
+                                name.clone()
+                            } else {
+                                format!("{name}: {path}")
                             };
-                            calls.push((id.clone(), format!("{name}: {request}")));
+                            calls.push((id.clone(), label));
                         }
                         ContentBlock::ToolResult {
                             tool_use_id,
@@ -337,11 +328,14 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                             ..
                         } => {
                             if let Some(at) = calls.iter().position(|(id, _)| id == tool_use_id) {
-                                let failed = is_error.then_some(content.as_str());
-                                // A command that ends with a failure is a result, not an error.
-                                let exit = content.lines().find(|l| l.starts_with("exit_code: "));
-                                let exit = exit.filter(|line| *line != "exit_code: 0");
-                                entries.extend(call_entry(&calls.remove(at).1, failed.or(exit)));
+                                let (_, call) = calls.remove(at);
+                                let failed = *is_error
+                                    || (tool_name(&call) == "run_command"
+                                        && content
+                                            .lines()
+                                            .find_map(|l| l.strip_prefix("exit_code: "))
+                                            .is_some_and(|code| code != "0"));
+                                entries.extend(call_entry(&call, failed));
                             }
                         }
                         _ => {}
@@ -362,11 +356,14 @@ fn removed_reads(messages: &[ApiMessage]) -> Vec<String> {
             Content::Text(text) => reads.extend(
                 text.lines()
                     .filter_map(|line| line.strip_prefix("[tool call] "))
-                    .map(str::to_string),
+                    .map(|call| tool_name(call).to_owned()),
             ),
             Content::Blocks(blocks) => {
                 reads.extend(blocks.iter().filter_map(|block| match block {
-                    ContentBlock::ToolUse { name, input, .. } => Some(format!("{name}: {input}")),
+                    ContentBlock::ToolUse { name, input, .. } => Some(format!(
+                        "{name}: {}",
+                        input["path"].as_str().unwrap_or_default()
+                    )),
                     _ => None,
                 }))
             }
@@ -393,48 +390,16 @@ fn tool_name(call: &str) -> &str {
     call.split([':', ' ']).next().unwrap_or(call)
 }
 
-fn call_entry(call: &str, failed: Option<&str>) -> Option<String> {
+fn call_entry(call: &str, failed: bool) -> Option<String> {
     if is_readonly_tool(tool_name(call)) {
         return None;
     }
-    let outcome = failed.map_or("done".to_string(), first_line);
+    let outcome = if failed {
+        "failed or outcome unknown"
+    } else {
+        "done"
+    };
     Some(format!("- {} -> {outcome}", first_line(call)))
-}
-
-/// The file and the first line that is new in it. One file may have many changes, and the model
-/// must see which of them are made.
-fn changed_line(input: &serde_json::Value) -> String {
-    let text = |name: &str| input[name].as_str().unwrap_or_default();
-    let (old, new): (Vec<&str>, Vec<&str>) = match input["patch"].as_str() {
-        Some(patch) => {
-            let hunks = || patch.lines().skip_while(|line| !line.starts_with("@@"));
-            let with = |sign: char| hunks().filter_map(move |line| line.strip_prefix(sign));
-            (with('-').collect(), with('+').collect())
-        }
-        None => (
-            text("old_str").lines().collect(),
-            text("new_str").lines().collect(),
-        ),
-    };
-    let only_in = |these: &[&str], others: &[&str]| {
-        let line = these
-            .iter()
-            .find(|line| !line.trim().is_empty() && !others.contains(line))?;
-        Some(line.trim().chars().take(CHANGE_CHARS).collect::<String>())
-    };
-    let path = text("path");
-    match (only_in(&new, &old), only_in(&old, &new)) {
-        (Some(line), _) => format!("{path}, now `{line}`"),
-        (None, Some(line)) => format!("{path}, without `{line}`"),
-        (None, None) => path.to_string(),
-    }
-}
-
-fn command_line(input: &serde_json::Value) -> String {
-    let args = input["args"].as_array().into_iter().flatten();
-    let words = std::iter::once(&input["command"]).chain(args);
-    let words: Vec<&str> = words.filter_map(serde_json::Value::as_str).collect();
-    words.join(" ").chars().take(COMMAND_CHARS).collect()
 }
 
 fn first_line(text: &str) -> String {

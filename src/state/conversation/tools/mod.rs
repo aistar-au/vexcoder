@@ -263,9 +263,8 @@ impl ConversationManager {
                     Ok(result) => result.map(|done| {
                         produced.room = done.room;
                         produced.compared = done.compared;
-                        let shown = done.page.as_ref().map(|page| page.text());
                         produced.page = done.page;
-                        shown.unwrap_or(done.text)
+                        done.text
                     }),
                     Err(join_error) if join_error.is_cancelled() => {
                         // It never ran, and the cancel waits for the turn.
