@@ -1,6 +1,6 @@
 # Runtime direction and implementation audit
 
-**aistar-au/vexcoder** · 23 December 2026 · [main at 0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) · [Implementation checklist](REF-02-runtime-implementation-checklist.md) · [Proposed ADR-055](../adr/ADR-055-runtime-result-ownership.md) · [Review receipts](../tests/fixtures/runtime_audit/README.md) · [Patch specification](REF-03-runtime-implementation.md)
+**aistar-au/vexcoder** · 23 December 2026 · [main at 0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383) · [Implementation checklist](REF-02-runtime-implementation-checklist.md) · [Proposed ADR-055](https://github.com/aistar-au/vexcoder/blob/e48c9069682d6adc27b3764cf475c93fa10b9d65/adr/ADR-055-runtime-result-ownership.md) · [Review receipts](../tests/fixtures/runtime_audit/README.md) · [Patch specification](REF-03-runtime-implementation.md)
 
 **Fix the duplicate result and shared edit anchor first.** One incoming completion added two document entries. With two operators using one workspace, a read by A changed which edit B could make. Both behaviors survived the combination of all five proposed changes. The existing 943 tests on that combination passed.
 
