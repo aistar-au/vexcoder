@@ -35,6 +35,8 @@ async fn the_help_after_a_corrupt_patch_works_with_git_apply() {
     let before = source(RULES);
     let dir = with(RULES, &before);
     git(&dir, &["init", "-q"]);
+    // The tool launches its own Git process, outside the fixture helper's -c options.
+    git(&dir, &["config", "--local", "core.autocrlf", "false"]);
     let file = dir.path().join("change.patch");
     fs::write(&file, RECORDED).unwrap();
     let files = ToolOperator::new(dir.path().to_path_buf());

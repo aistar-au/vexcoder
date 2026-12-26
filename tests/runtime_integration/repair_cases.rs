@@ -95,6 +95,22 @@ async fn range() {
 #[tokio::test]
 async fn a_cut_cannot_keep_a_reference_to_the_cleared_read() {
     let f = fixtures().await;
+    check_long_run(f).await;
+}
+
+// The fresh frozen 901 run produced the same 22 calls and byte-identical
+// file diff as 902. Use its own raw answers, excluding the cancelled tail.
+#[tokio::test]
+async fn seed_901_stops_after_three_failed_edits() {
+    let mut f = fixtures().await;
+    f.long.responses = decode(include_bytes!(
+        "../fixtures/runtime_contract/ingress/long-901.json.gz"
+    ))
+    .await;
+    check_long_run(f).await;
+}
+
+async fn check_long_run(f: Fixtures) {
     let [scan, pages, patch] = &f.long_after;
     assert!(patch.contains("let ended =") && patch.contains("let had_end ="));
     let files = [
@@ -127,13 +143,13 @@ async fn a_cut_cannot_keep_a_reference_to_the_cleared_read() {
 #[tokio::test]
 async fn interrupted_901_shutdown_is_a_provider_error() {
     let response = fixtures().await.shutdown;
-    let mut run = api::local_api(
+    let run = api::local_api(
         Protocol::MessagesV1,
         &script(vec![Step::Recorded(response)]),
     )
     .await;
     assert_eq!(run.requests.len(), 1);
-    assert_eq!(end(&mut run.envelopes), "failed");
+    repair_receipt::check_pulse(&run, "failed", 0);
     let errors: Vec<_> = run
         .envelopes
         .iter()

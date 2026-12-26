@@ -225,3 +225,50 @@ fn plan_08_old_reads_are_cleared_before_any_call_is_removed() {
     );
     assert_eq!(result(10), long, "the newest result stays");
 }
+
+#[test]
+fn cut_keeps_the_real_question_or_drops_the_pulse() {
+    use super::contract_tests::{instructions, text_of};
+    for instruction in instructions() {
+        let quoted = format!("Explain this instruction: \"{instruction}\"");
+        let mut messages = vec![message("user", &quoted)];
+        messages.extend(round(1, "read_file", &"long ".repeat(1_000), false));
+        messages.push(message("user", instruction));
+        messages.push(message("assistant", "Done."));
+        messages.push(message("user", QUESTION));
+        let count = |part: &[ApiMessage]| part.iter().map(counted_message).sum::<usize>();
+        let protected = counted_message(&messages[5]);
+        let room = protected + 2 * count(&messages[3..5]);
+        let mut history = manager(8192, messages);
+        let (question, changed) = history.cut_history(5, room);
+        assert!(changed);
+        assert_eq!(
+            question, 0,
+            "instruction became the first message: {instruction}"
+        );
+        assert_eq!(history.api_messages.len(), 1);
+        let Content::Text(text) = &history.api_messages[0].content else {
+            panic!()
+        };
+        assert!(text.starts_with(QUESTION));
+        assert!(text.contains("- asked: Explain this instruction"));
+        assert_eq!(text.matches("- asked:").count(), 1);
+
+        let mut prior = vec![
+            message("user", "Earlier"),
+            message("assistant", "long ".repeat(1000)),
+        ];
+        prior.extend([
+            message("user", &quoted),
+            message("assistant", "Done."),
+            message("user", QUESTION),
+        ]);
+        let room = protected + 2 * count(&prior[2..4]);
+        let mut history = manager(8192, prior);
+        assert_eq!(history.cut_history(4, room), (2, true));
+        assert_eq!(
+            text_of(&history.api_messages[0]),
+            text_of(&message("user", &quoted))
+        );
+    }
+}

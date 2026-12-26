@@ -93,16 +93,19 @@ impl Room {
         if bytes > self.bytes {
             let more = bytes - self.bytes;
             let most = self.budget.most;
-            let taken =
-                self.budget
-                    .used
-                    .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
-                        used.checked_add(more).filter(|used| *used <= most)
-                    });
-            if taken.is_err() {
-                bail!(
-                    "memory_full: the results that are kept leave no room for {bytes} bytes. Nothing was read or changed. Ask for less, or begin a new task."
-                );
+            let used = &self.budget.used;
+            let mut current = used.load(Ordering::Acquire);
+            loop {
+                let Some(next) = current.checked_add(more).filter(|n| *n <= most) else {
+                    bail!(
+                        "memory_full: the results that are kept leave no room for {bytes} bytes. Nothing was read or changed. Ask for less, or begin a new task."
+                    );
+                };
+                match used.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
+                {
+                    Ok(_) => break,
+                    Err(actual) => current = actual,
+                }
             }
             self.bytes = bytes;
         } else {

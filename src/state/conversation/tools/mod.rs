@@ -23,11 +23,9 @@ use crate::tools::{FilePage, ToolOperator};
 use anyhow::{Context, Result, bail};
 use reqwest;
 use std::sync::Arc;
-#[cfg(test)]
-use std::sync::LazyLock;
-#[cfg(all(test, not(windows)))]
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(all(test, not(windows)))]
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 

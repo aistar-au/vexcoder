@@ -136,7 +136,10 @@ impl ConversationManager {
 
         // Earlier pulses.
         let asks = |index: &usize| {
-            messages[*index].role == "user" && !message_contains_tool_result(&messages[*index])
+            let message = &messages[*index];
+            message.role == "user"
+                && !message_contains_tool_result(message)
+                && !matches!(&message.content, Content::Text(text) if is_runtime_instruction(text))
         };
         let earlier = (0..question)
             .filter(asks)
@@ -161,14 +164,35 @@ impl ConversationManager {
             removed.extend(reads);
         }
         if won < surplus {
-            // Whole exchanges as they were, also those that changed something.
-            let finished = (first..newest)
-                .filter(is_reply)
-                .chain([newest])
-                .find(|end| total - count(&messages[first..*end]) <= target)
-                .unwrap_or(newest);
-            removed = messages[first..finished].to_vec();
-            part = messages[finished..newest].to_vec();
+            // Preserve the complete suffix that already fits the low-water target.
+            // Otherwise pruning can discard an accepted read to keep older calls.
+            let suffix = |history: &[ApiMessage], mut size: usize| {
+                let mut start = history.len();
+                for (at, message) in history.iter().enumerate().rev() {
+                    size += counted_message(message);
+                    if size > target {
+                        break;
+                    }
+                    if message.role == "assistant" {
+                        start = at;
+                    }
+                }
+                start
+            };
+            let original = &messages[first..newest];
+            let (older, intact) = original.split_at(suffix(original, kept));
+            if !intact.is_empty() {
+                // Restrict pruning to the older prefix. No removed-read note may
+                // describe a result retained in the intact suffix.
+                part = older.to_vec();
+                removed = remove_old_reads(&mut part, usize::MAX).1;
+                clear_old_reads(&mut part, usize::MAX);
+            }
+            // Apply whole-exchange removal to the pruned copy. Reverting to the
+            // original prefix here can lose a fitting edit behind a large read.
+            let finished = suffix(&part, kept + count(intact));
+            removed.extend(part.drain(..finished));
+            part.extend_from_slice(intact);
         }
 
         let mut entries = removed_entries(&messages[..earlier]);

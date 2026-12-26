@@ -4,7 +4,7 @@ use super::tests::{QUESTION, manager, message, round};
 use super::*;
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 
-fn instructions() -> [&'static str; 3] {
+pub(super) fn instructions() -> [&'static str; 3] {
     let policy = default_runtime_policy();
     [
         policy.tool_retry_instruction(),
@@ -51,7 +51,7 @@ fn exchange(native: bool, calls: &[(&str, &str, String)]) -> [ApiMessage; 2] {
     })
 }
 
-fn text_of(message: &ApiMessage) -> String {
+pub(super) fn text_of(message: &ApiMessage) -> String {
     serde_json::to_string(message).unwrap()
 }
 
@@ -148,8 +148,9 @@ fn check_pairs(messages: &[ApiMessage]) {
     }
 }
 
-#[test]
-fn mixed_rounds_keep_tool_pairs_and_role_order() {
+#[tokio::test]
+async fn mixed_rounds_keep_tool_pairs_and_role_order() {
+    let mut checked_pair = false;
     let mut manager = manager(8_192, vec![message("user", QUESTION)]);
     let [_, repeated, _] = instructions();
     let (mut question, mut cuts, mut mixed) = (0, 0, false);
@@ -177,6 +178,34 @@ fn mixed_rounds_keep_tool_pairs_and_role_order() {
         question = admitted.question;
         cuts += usize::from(admitted.cut.is_some());
         check_pairs(&manager.api_messages);
+        if admitted.cut.is_some() && calls.len() >= 2 && !checked_pair {
+            let [messages, chat] =
+                crate::api::client::ApiClient::sent_messages(&manager.api_messages).await;
+            let last = |body: &[serde_json::Value]| {
+                body.iter().rposition(|m| m["role"] == "assistant").unwrap()
+            };
+            let (a, b) = (last(&messages), last(&chat));
+            let uses = messages[a]["content"].as_array().unwrap();
+            let results = messages[a + 1]["content"].as_array().unwrap();
+            let functions = chat[b]["tool_calls"].as_array().unwrap();
+            assert_eq!(
+                [uses.len(), results.len(), functions.len()],
+                [calls.len(); 3]
+            );
+            for (i, (id, tool, text)) in calls.iter().enumerate() {
+                assert_eq!(uses[i]["id"], *id);
+                assert_eq!(uses[i]["name"], *tool);
+                assert_eq!(results[i]["tool_use_id"], *id);
+                assert_eq!(results[i]["content"], *text);
+                assert_eq!(functions[i]["id"], *id);
+                assert_eq!(functions[i]["function"]["name"], *tool);
+                let result = &chat[b + 1 + i];
+                assert_eq!(result["role"], "tool");
+                assert_eq!(result["tool_call_id"], *id);
+                assert_eq!(result["content"], *text);
+            }
+            checked_pair = true;
+        }
         let has = |one: &ApiMessage| {
             manager
                 .api_messages
@@ -191,7 +220,7 @@ fn mixed_rounds_keep_tool_pairs_and_role_order() {
         });
     }
     assert!(
-        cuts > 1 && mixed,
+        cuts > 1 && mixed && checked_pair,
         "{cuts} cuts, a mixed result cleared: {mixed}"
     );
     let sent = text_of(&manager.api_messages[question]);
@@ -221,4 +250,34 @@ fn text_protocol_history_uses_whole_exchange_fallback() {
         manager.rewrites_before_sending();
     }
     assert!(cuts > 1);
+}
+
+#[test]
+fn fallback_keeps_an_edit_that_fits_after_pruning_reads() {
+    let mut messages = vec![message("user", QUESTION)];
+    messages.extend(round(1, "run_command", &"log ".repeat(2000), false));
+    let edit = round(2, "edit_file", "Updated snippet", false);
+    messages.extend(edit.clone());
+    messages.extend(round(3, "read_file", &"read ".repeat(2000), false));
+    let tail = round(4, "read_file", "latest", false);
+    messages.extend(tail.clone());
+    let mut history = manager(8192, messages);
+    let protected =
+        counted_message(&history.api_messages[0]) + tail.iter().map(counted_message).sum::<usize>();
+    let room = protected + 512;
+    let before = history.counted_history();
+    let target = protected + (room - protected) / 2;
+    assert_eq!(history.cut_history(0, room), (0, true));
+    let after = history.counted_history();
+    eprintln!(
+        "protected {protected}, room {room}, target {target}, surplus {}, reclaimed {}, with notes {after}",
+        before - target,
+        before - after
+    );
+    assert!(after <= room);
+    let kept: Vec<_> = history.api_messages[1..].iter().map(text_of).collect();
+    assert_eq!(
+        kept,
+        edit.iter().chain(&tail).map(text_of).collect::<Vec<_>>()
+    );
 }

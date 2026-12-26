@@ -181,6 +181,7 @@ fn clearing_leaves_persistent_stores_unchanged() {
         (".vex/PROJECT.md", "Project.\n"),
         (".vex/state/one.json", "{}"),
         (".vex/state/one.working-set.json", "{}"),
+        (".vex/state/one.join.json", "{}"),
         (".vex/state/one.channel.jsonl", "{}\n"),
         ("AGENTS.md", "Rules.\n"),
         ("notes/memory.md", "- a note\n"),
@@ -193,7 +194,7 @@ fn clearing_leaves_persistent_stores_unchanged() {
     let notes = root.join("notes/memory.md");
     let notes = resolve_notes_path_for_write(Some(&notes)).unwrap();
     let before = files(&root);
-    assert!(before.len() == 10 && before.contains_key(&notes));
+    assert!(before.len() == 11 && before.contains_key(&notes));
     reader.manager.rewrites_before_sending();
     cut(&mut reader.manager);
     assert_eq!(reader.seen(&old), CLEARED);

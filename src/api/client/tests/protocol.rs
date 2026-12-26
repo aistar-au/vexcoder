@@ -188,34 +188,42 @@ fn explicit_model_url_paths_remain_authoritative_over_discovery() {
     );
 }
 
+impl ApiClient {
+    /// Capture both production encodings at the receiver, without a model or retry.
+    pub(crate) async fn sent_messages(messages: &[ApiMessage]) -> [Vec<Value>; 2] {
+        async fn handler(State(log): State<RequestLog>, Json(p): Json<Value>) -> impl IntoResponse {
+            log.lock().unwrap().push(p);
+            axum::http::StatusCode::BAD_REQUEST
+        }
+        let mut bodies = Vec::new();
+        for (path, protocol) in [
+            ("/v1/messages", ModelProtocol::MessagesV1),
+            ("/v1/chat/completions", ModelProtocol::ChatCompat),
+        ] {
+            let requests: RequestLog = Arc::new(Mutex::new(Vec::new()));
+            let routes = Router::new().route(path, post(handler));
+            let (server, addr) = spawn_axum_server(routes.with_state(requests.clone())).await;
+            let config = local_stream_test_config(format!("http://{addr}{path}"), protocol);
+            let client = ApiClient::new(&config).expect("client");
+            if let Ok(mut stream) = client.create_stream(messages).await {
+                while futures::StreamExt::next(&mut stream).await.is_some() {}
+            }
+            server.abort();
+            let requests = requests.lock().unwrap();
+            assert_eq!(requests.len(), 1, "{path}");
+            bodies.push(requests[0]["messages"].as_array().unwrap().clone());
+        }
+        bodies.try_into().unwrap()
+    }
+}
+
 /// The fingerprint of the shared start is for this program. No server knows such a field.
 #[tokio::test]
 async fn a_request_has_only_the_fields_of_its_protocol() {
-    async fn handler(State(log): State<RequestLog>, Json(p): Json<Value>) -> impl IntoResponse {
-        log.lock().unwrap().push(p);
-        axum::http::StatusCode::BAD_REQUEST
-    }
-    for (path, protocol) in [
-        ("/v1/messages", ModelProtocol::MessagesV1),
-        ("/v1/chat/completions", ModelProtocol::ChatCompat),
-    ] {
-        let requests: RequestLog = Arc::new(Mutex::new(Vec::new()));
-        let routes = Router::new().route(path, post(handler));
-        let (server, addr) = spawn_axum_server(routes.with_state(requests.clone())).await;
-        let config = local_stream_test_config(format!("http://{addr}{path}"), protocol);
-        let client = ApiClient::new(&config).expect("client");
-        let mut messages = single_user_message("hello");
-        messages[0].cache_hint = Some("fp-0123456789abcdef".into());
-        if let Ok(mut stream) = client.create_stream(&messages).await {
-            while futures::StreamExt::next(&mut stream).await.is_some() {}
-        }
-        server.abort();
-        let requests = requests.lock().unwrap();
-        let sent = requests[0]["messages"].as_array().unwrap().last().unwrap();
-        assert_eq!(
-            *sent,
-            json!({ "role": "user", "content": "hello" }),
-            "{path}"
-        );
+    let mut messages = single_user_message("hello");
+    messages[0].cache_hint = Some("fp-0123456789abcdef".into());
+    for body in ApiClient::sent_messages(&messages).await {
+        let sent = body.last().unwrap();
+        assert_eq!(*sent, json!({ "role": "user", "content": "hello" }));
     }
 }

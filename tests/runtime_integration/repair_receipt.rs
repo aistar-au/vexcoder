@@ -1,16 +1,10 @@
 use super::*;
 use vexcoder::runtime::RuntimeSignal;
 
-// A single call per response in these trials. A cancellation while awaiting approval
-// has its own status and no tool result. A denial still requires a failed result.
-pub(super) fn validate(run: &Run, outcome: &str, expected: &[ToolStatus]) {
+pub(super) fn check_pulse(run: &Run, outcome: &str, calls: usize) {
     let events = &run.envelopes;
     let ids = envelopes::check(&events.iter().map(|e| json!(e)).collect::<Vec<_>>()).unwrap();
-    assert_eq!(ids.len(), expected.len());
-    assert!(matches!(
-        events.first().unwrap().signal,
-        RuntimeSignal::PulseStart { .. }
-    ));
+    assert_eq!(ids.len(), calls);
     assert!(
         matches!(&events.last().unwrap().signal, RuntimeSignal::PulseEnd{status,..} if status == outcome)
     );
@@ -21,6 +15,21 @@ pub(super) fn validate(run: &Run, outcome: &str, expected: &[ToolStatus]) {
             .count(),
         1
     );
+    for (index, event) in events.iter().enumerate() {
+        assert_eq!(event.seq, index as u64 + 1);
+        assert_eq!(event.pulse, events[0].pulse);
+        assert_eq!(
+            matches!(event.signal, RuntimeSignal::PulseStart { .. }),
+            index == 0
+        );
+    }
+}
+
+// A single call per response in these trials. A cancellation while awaiting approval
+// has its own status and no tool result. A denial still requires a failed result.
+pub(super) fn validate(run: &Run, outcome: &str, expected: &[ToolStatus]) {
+    check_pulse(run, outcome, expected.len());
+    let events = &run.envelopes;
     let mut cuts = std::collections::HashSet::new();
     let mut errors = 0;
     let mut results = Vec::new();

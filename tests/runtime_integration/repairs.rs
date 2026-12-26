@@ -1,4 +1,4 @@
-//! Issue 502. Messages responses from the 801/803/808 repair controls and 902 on
+//! Issue 502. Messages responses from the 801/803/808 repair controls and seeds 901 and 902 on
 //! 3ddbe334. Source is pinned to 598c993d, before the independent fault injections.
 //! The interrupted 901 response is tested in isolation, never graded as a repair.
 use super::api::{Api, TASK_ID};
@@ -43,12 +43,15 @@ struct Fixtures {
 }
 
 async fn fixtures() -> Fixtures {
-    let bytes = include_bytes!("../fixtures/runtime_contract/ingress/repairs.json.gz");
+    decode(include_bytes!(
+        "../fixtures/runtime_contract/ingress/repairs.json.gz"
+    ))
+    .await
+}
+
+async fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> T {
     let mut raw = Vec::new();
-    GzipDecoder::new(&bytes[..])
-        .read_to_end(&mut raw)
-        .await
-        .unwrap();
+    GzipDecoder::new(bytes).read_to_end(&mut raw).await.unwrap();
     serde_json::from_slice(&raw).unwrap()
 }
 
@@ -131,6 +134,8 @@ async fn replay(
         .await
         .unwrap();
     let checked = Instant::now();
+    api.stop().await;
+    let validated = Instant::now();
     assert_eq!(answers.len(), 0, "missing approval");
     for &(path, _, after) in files {
         assert!(
@@ -153,7 +158,7 @@ async fn replay(
         "{count} responses, setup {:?}, replay {:?}, validation {:?}",
         prepared - started,
         checked - prepared,
-        checked.elapsed()
+        validated.elapsed()
     );
     run
 }

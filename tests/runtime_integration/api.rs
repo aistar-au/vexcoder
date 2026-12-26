@@ -12,7 +12,7 @@ use vexcoder::runtime::{RuntimeEnvelope, RuntimeSignal};
 pub const TASK_ID: &str = "task-rows";
 
 pub struct Api {
-    _server: tokio::process::Child,
+    server: tokio::process::Child,
     client: reqwest::Client,
     url: String,
     key: String,
@@ -43,7 +43,7 @@ impl Api {
                 .stdout(std::process::Stdio::null())
                 .stderr(said.try_clone().unwrap());
             let mut api = Self {
-                _server: command.spawn().unwrap(),
+                server: command.spawn().unwrap(),
                 client: reqwest::Client::builder().no_proxy().build().unwrap(),
                 url: format!("http://127.0.0.1:{port}/v1/"),
                 key,
@@ -57,7 +57,7 @@ impl Api {
                     Ok(other) => answer = other.status().to_string(),
                     Err(error) => answer = error.to_string(),
                 }
-                if let Some(status) = api._server.try_wait().unwrap() {
+                if let Some(status) = api.server.try_wait().unwrap() {
                     break status.to_string();
                 }
                 if start.elapsed() > LIMIT {
@@ -76,6 +76,11 @@ impl Api {
             }
         }
         panic!("the local API did not start:\n{}", ended.join("\n"));
+    }
+
+    /// Reap the child before the test process exits and closes its captured streams.
+    pub async fn stop(mut self) {
+        self.server.kill().await.unwrap();
     }
 
     pub async fn post(&self, path: &str, body: &Value) -> reqwest::Response {
@@ -160,5 +165,6 @@ pub async fn local_api(protocol: Protocol, script: &Script) -> Run {
         }
     };
     let envelopes = api.pulse(TASK, LIMIT, seen).await;
+    api.stop().await;
     space.finish(envelopes)
 }
