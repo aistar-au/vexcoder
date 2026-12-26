@@ -104,6 +104,8 @@ fn prepare(root: &Path, scene: &Scene) {
     let ignored = ".vex\nmodels\nsrc/prompts\n__pycache__\n";
     std::fs::write(root.join(".gitignore"), ignored).unwrap();
     git(root, &["init", "-q"]);
+    // Keep the source bytes in the index when a scripted command applies a patch.
+    git(root, &["config", "core.autocrlf", "false"]);
     git(root, &["add", "-A"]);
     git(root, &["commit", "-qm", "base"]);
 }

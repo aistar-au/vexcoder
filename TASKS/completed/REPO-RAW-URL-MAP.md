@@ -868,8 +868,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 857 | `tests/runtime_integration/live_outcome.rs` | 144 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_outcome.rs> |
 | 858 | `tests/runtime_integration/live_record.rs` | 234 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_record.rs> |
 | 859 | `tests/runtime_integration/live_relay.rs` | 196 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_relay.rs> |
-| 860 | `tests/runtime_integration/live_run.rs` | 205 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_run.rs> |
-| 861 | `tests/runtime_integration/live_scene.rs` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_scene.rs> |
+| 860 | `tests/runtime_integration/live_run.rs` | 207 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_run.rs> |
+| 861 | `tests/runtime_integration/live_scene.rs` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_scene.rs> |
 | 862 | `tests/runtime_integration/live_script.rs` | 292 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/live_script.rs> |
 | 863 | `tests/runtime_integration/policy.rs` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/policy.rs> |
 | 864 | `tests/runtime_integration/provider.rs` | 294 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration/provider.rs> |

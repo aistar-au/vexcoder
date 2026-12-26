@@ -43,8 +43,12 @@ pub struct Scene {
 
 impl Scene {
     pub fn shows(&self, text: &str, line: &str) -> bool {
-        let printed = self.printed.as_ref();
-        text.contains(line) || printed.is_some_and(|lines| text.contains(lines))
+        // Only the expected printed block varies with the writer's line endings.
+        // Leave the recorded output and the independent file checks untouched.
+        text.contains(line)
+            || self.printed.as_ref().is_some_and(|lines| {
+                text.contains(lines) || text.contains(&lines.replace('\n', "\r\n"))
+            })
     }
 }
 
@@ -65,4 +69,18 @@ pub enum Start {
     Files(BTreeMap<String, String>),
     /// `"source"`: the source of this repository.
     Source(String),
+}
+
+#[test]
+fn printed_evidence_requires_the_complete_ordered_block() {
+    let scene = &super::live::scenes()["same"];
+    let line = &scene.needed[0];
+    for separator in ["\n", "\r\n"] {
+        let printed = ["red", "green", "blue", "white"].join(separator);
+        assert!(scene.shows(&printed, line), "{printed:?}");
+        let reordered = ["red", "blue", "green", "white"].join(separator);
+        assert!(!scene.shows(&reordered, line));
+        assert!(!scene.shows(&printed.replace("green", ""), line));
+    }
+    assert!(!scene.shows("red\r\ngreen\nblue\r\nwhite", line));
 }
