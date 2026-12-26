@@ -144,8 +144,52 @@ pub(super) fn check_profile(
     );
     if targeted {
         assert_eq!(shortfall, 0);
+        let system = wire["system"]
+            .as_str()
+            .or_else(|| wire["messages"][0]["content"].as_str())
+            .unwrap();
+        assert!(system.contains("rule one\n[project instructions: end]"));
+        assert!(system.contains("note one\n</memory>"));
     }
 }
+
+#[test]
+fn read_profile_shares_only_apply_to_targeted_local_defaults() {
+    use super::{ApiClient, ModelProtocol, local_stream_test_config};
+    use crate::test_support::{ENV_LOCK, EnvRestore, test_set_var};
+    let guard = ENV_LOCK.blocking_lock();
+    let project = "VEX_MAX_PROJECT_INSTRUCTIONS_TOKENS";
+    let memory = "VEX_MAX_MEMORY_TOKENS";
+    let _project = EnvRestore::capture(&guard, project);
+    let _memory = EnvRestore::capture(&guard, memory);
+    guard.remove_var(project);
+    guard.remove_var(memory);
+    let local = "http://localhost/v1/messages";
+    let line = "word ".repeat(180);
+    let build = |url: &str, targeted| {
+        let mut config = local_stream_test_config(url.into(), ModelProtocol::MessagesV1);
+        config.api_client.read_profile.targeted = targeted;
+        config.api_client.read_profile.context_tokens = Some(4096);
+        ApiClient::new(&config)
+            .unwrap()
+            .with_notes_content(Some(line.clone()))
+            .with_project_instructions(Some(line.repeat(2)))
+            .system_prompt()
+    };
+    assert!(!build(local, true).contains(line.trim()));
+    for prompt in [
+        build(local, false),
+        build("https://remote.invalid/v1/messages", true),
+    ] {
+        assert!(prompt.contains(line.repeat(2).trim()) && prompt.contains("<memory>"));
+    }
+    test_set_var(&guard, project, "400");
+    let prompt = build(local, true);
+    assert!(prompt.contains(line.repeat(2).trim()) && !prompt.contains("<memory>"));
+    test_set_var(&guard, memory, "200");
+    assert!(build(local, true).contains("<memory>"));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

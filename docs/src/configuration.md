@@ -489,6 +489,13 @@ discovery is unavailable. It reserves up to one quarter for output (at least
 increase output up to the requested maximum. The default profile still uses
 the 75% ceiling above.
 
+At startup the local targeted profile shares up to one eighth of the prompt
+between loaded project instructions (two thirds) and notes (one third),
+leaving room for two results. It keeps complete lines and reports kept and
+loaded token counts. Positive `VEX_MAX_PROJECT_INSTRUCTIONS_TOKENS` and
+`VEX_MAX_MEMORY_TOKENS` replace their respective shares. The request must
+still fit the context window.
+
 The default tool list is `full`. The targeted list contains `read_file`,
 `search_files`, `edit_file` and `apply_patch` subject to the active policy.
 Append `,compare_records` to enable comparison of previously read records.

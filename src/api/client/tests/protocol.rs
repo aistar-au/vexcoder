@@ -212,7 +212,15 @@ impl ApiClient {
                 config.api_client.read_profile.context_tokens = Some(window);
                 config.api_client.read_profile.targeted = targeted;
             }
-            let client = ApiClient::new(&config).expect("client");
+            let mut client = ApiClient::new(&config).expect("client");
+            if let Some((_, true)) = profile {
+                client = client
+                    .with_notes_content(Some(format!("note one\n{}", "δ ".repeat(1800))))
+                    .with_project_instructions(Some(format!(
+                        "rule one\r\n{}",
+                        "rule ".repeat(2700)
+                    )));
+            }
 
             if let Some((window, _)) = profile {
                 client.set_server_info(ServerInfo {

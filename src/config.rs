@@ -238,6 +238,21 @@ where
         })
 }
 
+pub(crate) fn context_token_limits() -> (Option<usize>, Option<usize>) {
+    let limit = |key| {
+        std::env::var(key)
+            .ok()?
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .filter(|n| *n > 0)
+    };
+    (
+        limit("VEX_MAX_PROJECT_INSTRUCTIONS_TOKENS"),
+        limit("VEX_MAX_MEMORY_TOKENS"),
+    )
+}
+
 #[derive(Debug, Default, Clone, Copy)]
 pub struct ReadProfile {
     pub context_tokens: Option<usize>,

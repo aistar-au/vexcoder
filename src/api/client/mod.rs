@@ -322,6 +322,25 @@ enum ApiProtocol {
     ChatCompat,
 }
 
+fn keep_lines(content: &mut Option<String>, mut limit: usize) -> (usize, usize) {
+    use crate::runtime::token_count::token_count;
+    let Some(text) = content else { return (0, 0) };
+    let full = token_count(text);
+    if full > limit {
+        let mut end = 0;
+        for line in text.split_inclusive('\n') {
+            let Some(left) = limit.checked_sub(token_count(line)) else {
+                break;
+            };
+            limit = left;
+            end += line.len();
+        }
+        text.truncate(end);
+        return (token_count(text), full);
+    }
+    (full, full)
+}
+
 impl ApiClient {
     pub fn new(config: &Config) -> Result<Self> {
         let api_client_base_url = configured_api_client_base_url(config);
@@ -543,7 +562,26 @@ impl ApiClient {
             .unwrap_or(8192)
     }
 
-    pub fn with_project_instructions(mut self, instructions: Option<String>) -> Self {
+    pub fn with_project_instructions(mut self, mut instructions: Option<String>) -> Self {
+        if self.read_profile.targeted
+            && self.is_local_endpoint()
+            && (instructions.is_some() || self.notes_content.is_some())
+        {
+            let mut notes = self.notes_content.take();
+            self.project_instructions = None;
+            let prompt = self.budget().prompt;
+            let result = (prompt / 8).clamp(256, 2048);
+            let extra =
+                (prompt / 8).min(prompt.saturating_sub(self.fixed_prompt_tokens() + 2 * result));
+            let (project_limit, notes_limit) = crate::config::context_token_limits();
+            let project = keep_lines(&mut instructions, project_limit.unwrap_or(2 * extra / 3));
+            let memory = keep_lines(&mut notes, notes_limit.unwrap_or(extra / 3));
+            eprintln!(
+                "[context] project instructions {}/{} tokens, notes {}/{} tokens",
+                project.0, project.1, memory.0, memory.1
+            );
+            self.notes_content = notes;
+        }
         self.project_instructions = instructions;
         self
     }
