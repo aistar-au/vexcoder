@@ -486,7 +486,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 475 | `src/tool_evidence.rs` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tool_evidence.rs> |
 | 476 | `TASKS/REF-02-runtime-direction-audit.md` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-direction-audit.md> |
 | 477 | `adr/ADR-055-runtime-result-ownership.md` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-055-runtime-result-ownership.md> |
-| 478 | `TASKS/REF-02-runtime-implementation-checklist.md` | 84 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-implementation-checklist.md> |
+| 478 | `TASKS/REF-02-runtime-implementation-checklist.md` | 88 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-implementation-checklist.md> |
 | 479 | `tests/fixtures/runtime_audit/README.md` | 70 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/README.md> |
 | 480 | `tests/fixtures/runtime_audit/SHA256SUMS` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/SHA256SUMS> |
 | 481 | `tests/fixtures/runtime_audit/combined.patch` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/combined.patch> |
@@ -498,8 +498,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 487 | `tests/fixtures/runtime_audit/reproduce.sh` | 94 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/reproduce.sh> |
 | 488 | `tests/fixtures/runtime_audit/results.txt` | 155 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/results.txt> |
 | 489 | `tests/fixtures/runtime_audit/schemas.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/schemas.txt> |
-| 490 | `TASKS/REF-03-runtime-implementation.md` | 578 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-runtime-implementation.md> |
-| 491 | `TASKS/REF-03-upstream.md` | 600 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-upstream.md> |
+| 490 | `TASKS/REF-03-runtime-implementation.md` | 601 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-runtime-implementation.md> |
+| 491 | `TASKS/REF-03-upstream.md` | 641 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-upstream.md> |
 | 492 | `tests/fixtures/runtime_spec/SHA256SUMS` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/SHA256SUMS> |
 | 493 | `tests/fixtures/runtime_spec/baseline.patch` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.patch> |
 | 494 | `tests/fixtures/runtime_spec/baseline.txt` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.txt> |
@@ -510,7 +510,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 499 | `tests/fixtures/runtime_spec/source-index.zip` | 2657 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/source-index.zip> |
 | 500 | `tests/fixtures/runtime_spec/verify.py` | 151 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/verify.py> |
 | 501 | `tests/fixtures/runtime_spec/controls.txt` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/controls.txt> |
-| 502 | `TASKS/REF-04-runtime-contract.md` | 772 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-04-runtime-contract.md> |
+| 502 | `TASKS/REF-04-runtime-contract.md` | 776 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-04-runtime-contract.md> |
 | 503 | `tests/fixtures/runtime_contract/README.md` | 119 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/README.md> |
 | 504 | `tests/fixtures/runtime_contract/SHA256SUMS` | 6 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/SHA256SUMS> |
 | 505 | `tests/fixtures/runtime_contract/probes.patch` | 1269 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/probes.patch> |

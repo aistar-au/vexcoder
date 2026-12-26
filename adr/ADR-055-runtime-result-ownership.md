@@ -4,7 +4,7 @@
 
 ## Implementation sequence
 
-[Required order](../TASKS/REF-02-runtime-implementation-checklist.md#required-order) governs the numbered regression groups. Complete #500 and #502, then require [P03 schema correctness](../TASKS/REF-03-runtime-implementation.md#p03-schema-correctness) for Messages v1, Chat Completions and [written call protocols](../TASKS/REF-03-runtime-implementation.md#p03-tool-call-schemas). Require [one parser, one egress and one normalized API](../TASKS/REF-03-runtime-implementation.md#single-parser-single-egress-single-internal-api) before migrating result consumers.
+[Required order](../TASKS/REF-02-runtime-implementation-checklist.md#required-order) governs the numbered regression groups. Verify the deterministic prerequisites of #500 and #502, then require [P03 schema correctness](../TASKS/REF-03-runtime-implementation.md#p03-schema-correctness) for Messages v1, Chat Completions and [written call protocols](../TASKS/REF-03-runtime-implementation.md#p03-tool-call-schemas). After #503 integration and full acceptance of both issues, require [one parser, one egress and one normalized API](../TASKS/REF-03-runtime-implementation.md#single-parser-single-egress-single-internal-api) before migrating result consumers.
 
 1. [ ] [Pin the base and candidate heads](../TASKS/REF-02-runtime-implementation-checklist.md#1-reproduce-the-failures-on-one-revision). Reproduce the audit failures on one combined revision.
 2. [ ] [Scope read anchors to each task and pulse](../TASKS/REF-02-runtime-implementation-checklist.md#2-isolate-reads-and-remove-duplicate-writes). Remove the duplicate completion write.

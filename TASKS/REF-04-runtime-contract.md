@@ -2,11 +2,7 @@
 
 [Current implementation order](REF-03-runtime-implementation.md#current-implementation-order) | [Revision ledger](REF-03-upstream.md#revision-ledger) | **Proposed for [#495](https://github.com/aistar-au/vexcoder/issues/495)** · [Patch plan](REF-03-runtime-implementation.md) · [Upstream decisions](REF-03-upstream.md) · [Receipts and prototype](../tests/fixtures/runtime_contract/README.md) · [ADR-055](../adr/ADR-055-runtime-result-ownership.md)
 
-<details><summary>Superseded precedence at 34653600, retained for the #498 stack</summary>
-
-Every source link is pinned to [0b43a89fb604ffddbc7fa9fc10e69b5102245383](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). This file settles the design questions that [REF-03](REF-03-runtime-implementation.md) left to the implementer. Where the two differ, this file wins. REF-03 keeps the patch numbers, the acceptance tests and everything not named here.
-
-</details>
+This contract defines runtime behavior. [REF-02](REF-02-runtime-implementation-checklist.md#required-order) defines verification and [REF-03](REF-03-runtime-implementation.md#current-implementation-order) defines implementation boundaries. See [PR #496](https://github.com/aistar-au/vexcoder/pull/496) for the cross-PR checklist.
 
 The main-source baseline is [0b43a89f](https://github.com/aistar-au/vexcoder/commit/0b43a89fb604ffddbc7fa9fc10e69b5102245383). Apply the [implementation order](REF-03-runtime-implementation.md#current-implementation-order), [P03 schema invariants](REF-03-runtime-implementation.md#p03-schema-correctness) and [protocol matrix](REF-03-runtime-implementation.md#protocol-conformance-matrix) before the patch details. Use the following evidence labels for the baseline.
 
@@ -96,28 +92,27 @@ Target local inference on hosts with 16 to 32 GB of memory. Budget prompt tokens
 
 ### 4.1 Request budget
 
-**Prototype** · `src/runtime/model_budget.rs`. All values are tokens. `W` is the effective window.
+**Local admission.** Count tokens. Use the reported per-slot window when known. An explicit setting supplies a missing window or caps a reported one. Otherwise use the local fallback below. Apply the provisional C8 ceiling unless explicitly overridden. Keep existing remote endpoint budgets.
 
 ```text
-W        = min(reported window, VEX_CONTEXT_TOKENS or 16384)
+W        = min(reported or configured or fallback, configured or 16384)
 output   = clamp(min(profile max_tokens, W / 4), 256, ..)
 margin   = W / 16
 prompt   = W - output - margin          system text + tools + history
-after_cut= prompt * 7 / 10              where one cut stops
 result   = clamp(prompt / 8, 256, 2048) one tool result
 ```
 
-| W | output | margin | prompt | after_cut | result | Tools and system |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2,048 (minimum) | 512 | 128 | 1,408 | 985 | 256 | 774 |
-| 4,096 | 1,024 | 256 | 2,816 | 1,971 | 352 | 774 |
-| 8,192 | 2,048 | 512 | 5,632 | 3,942 | 704 | 774 |
-| 16,384 (ceiling) | 4,096 | 1,024 | 11,264 | 7,884 | 1,408 | about 2,000 |
+| W | output | margin | prompt | result | Tools and system |
+| --- | --- | --- | --- | --- | --- |
+| 2,048 (minimum) | 512 | 128 | 1,408 | 256 | 774 |
+| 4,096 | 1,024 | 256 | 2,816 | 352 | 774 |
+| 8,192 | 2,048 | 512 | 5,632 | 704 | 774 |
+| 16,384 (ceiling) | 4,096 | 1,024 | 11,264 | 1,408 | about 2,000 |
 
 The rows use `max_tokens = 4096` from `models/local-balanced.toml`. `VEX_MAX_TOKENS` still lowers `output`.
 
-- **Unknown window.** Assume 4,096. For mlx-lm assume 8,192, because it enforces no window and Vexcoder must supply one.
-- **Discovery.** Move [populate_local_server_info](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L412-L418) into `build_task_context`, so all three surfaces ask once before the first request. Ask again after `exceed_context_size_error` and when the model name changes.
+- **Unknown window.** When a local server supplies no size and there is no explicit setting, budget 4,096 and mark the value assumed. Missing discovery alone cannot trigger refusal. Refuse a known window below 2,048 at startup (C9). If mandatory content cannot fit after pruning and recounting, return `context_too_small` before POST (C7). Keep the deferred P21 profiles separate.
+- **Discovery.** Move [populate_local_server_info](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/context.rs#L412-L418) into `build_task_context`, so all three surfaces ask once before the first request. Ask again after `exceed_context_size_error` and when the model name changes. Record the source of the bound. Test unknown, explicitly configured, undersized, corrected and oversized windows separately.
 - **Output.** Replace the three-quarter ceiling in [resolve_max_tokens](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L1056-L1077) with `output` for local endpoints. Correct the matching text in `docs/src/configuration.md`.
 - **Counting.** Use [token_count](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/token_count.rs#L30-L32) on the serialized message. Store the count beside each message and count a message once. The vocabulary differs from the model's, so keep `ratio: f32` per model, starting at 1.0. After each response set `ratio = clamp(max(ratio, reported / counted), 1.0, 2.0)`. Compare `counted * ratio` with `prompt`. `reported` is the whole prompt: `usage.prompt_tokens` in chat-compat, and `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` in messages-v1, because the props server leaves reused tokens out of `input_tokens`. Send `stream_options.include_usage = true` in [apply_local_chat_compat_stream_flags](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L1276-L1281).
 - **Truncation check.** If `reported < counted / 2` on the first response of a pulse, the server removed input. End the pulse with `context_truncated` and name the server's window setting.
@@ -127,20 +122,28 @@ The rows use `max_tokens = 4096` from `models/local-balanced.toml`. `VEX_MAX_TOK
 
 A local server reuses the longest unchanged start of a prompt. Every rewrite near the front makes it process the rest again.
 
-**Prototype** · `ConversationManager::fit_history(anchor)` runs before each request. It returns without changes while the prompt fits. Otherwise it makes one cut down to `after_cut`, in this order:
+Use the [admission limit](https://github.com/aistar-au/vexcoder/blob/cd839da648facf1e79650d2aceedc18cb69d1b3b/src/state/conversation/admission.rs#L43-L91) in counted tokens. Reserve fixed costs once. For a requested extra answer allowance, first try the tighter history budget. Recount before applying the hard limit. A fitting request needs no cut.
 
-1. Remove earlier pulses, oldest first.
-2. Replace results of this pulse with one line that says how to read them again (4.5), oldest first. Keep the last two rounds.
-3. Remove whole old rounds of this pulse. A round is one assistant message and the message that answers it.
-4. If the prompt is still over `prompt`, fail with `context_too_small` and both numbers. Send nothing.
+```text
+R = applicable_counted_limit.saturating_sub(fixed_prompt_tokens)
+K = tokens(current question) + tokens(newest assistant exchange through the tail)
+T = K + R.saturating_sub(K) / 2
+```
 
-System text, tools, the current user message and unanswered calls are never removed. A call and its answer always leave together. The cut aims `prompt / 16` below `after_cut`, which leaves room for a note.
+Use integer division on unsigned token counts as in [cut_history](https://github.com/aistar-au/vexcoder/blob/cd839da648facf1e79650d2aceedc18cb69d1b3b/src/state/conversation/admission.rs#L123-L161). For `R = 101` and `K = 40`, target 70 tokens. If `K > R`, the target is K and the hard budget still applies. Include parallel calls and in-flight results in K. Count no tail twice.
 
-**After a cut. Prototype.**
+1. Drop earlier pulses oldest first at real question boundaries. A runtime instruction cannot start a retained pulse. Preserve a user quoting one.
+2. Keep the current question and newest exchange intact. Remove eligible old read pairs atomically, then clear delivered read results in place where allowed. A cleared result loses edit authority. Repair references to earlier text and preserve the ordered pairs in both serialized protocols.
+3. When reclamation is insufficient, retain the complete suffix that fits T. Apply whole-exchange fallback to the already pruned prefix. Never charge a removed read twice or drop an edit that fits. Include the removal note in the recount.
+4. Under the hard limit, trim expendable notes and shorten only undelivered new results. Preserve accepted results outside the authorized clearing set. Recount before dispatch and apply C7. Leave explicit summary compaction separate.
 
-- **Note.** The first message starts with a note between `[earlier work in this task, cut to save context]` and `[end of earlier work]`. It lists the last 3 requests (160 characters each), 10 changed files, 5 failed calls and 5 results that can still be read, in at most `prompt / 16` tokens. The next cut replaces it. This replaces [build_heuristic_summary](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L780-L845) for local endpoints.
+Record R, K, T, the before and after counts, actual bytes reclaimed and the first changed position. Check in-place clears separately from deleted exchanges. See [pruning acceptance](REF-03-runtime-implementation.md#old-read-clearing).
+
+**Note and reread behavior.**
+
+- **Prototype note.** The first message starts with a note between `[earlier work in this task, cut to save context]` and `[end of earlier work]`. It lists the last 3 requests (160 characters each), 10 changed files, 5 failed calls and 5 results that can still be read, in at most `prompt / 16` tokens. The next cut replaces it. This replaces [build_heuristic_summary](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/history.rs#L780-L845) for local endpoints.
 - **No tool text in the note.** It sits in a user message, and tool output there would gain the user's role. The note names tools, paths and result numbers only.
-- **The model may ask again (R13).** Clear `seen_read_only_signatures` and `read_file_history_cache`. The unchanged-read check compares path, offset and limit (S9).
+- **Rereads.** Invalidate only evidence that actually left the prompt. Permit a necessary reread, keep unchanged repetitions bounded and retain the guard across a no-op cut. Include path, offset and limit when comparing reads.
 
 **Rounds written as text. Prototype.** ADR-047 sends the rounds of a model that writes its calls as text back as text. Store them like every other round, as call and result blocks, and keep their call IDs in `written_calls`. `request_messages()` renders them as text when the request is built. The cut, the note and the result numbers then work for both kinds. On main these rounds are stored as text, and seven file reads grow the history to 6,600 tokens in a 4,096 token window. The prototype stays at 1,800.
 
@@ -195,19 +198,19 @@ Project instructions may take 4,096 tokens and notes 2,048 today ([default limit
 | --- | --- |
 | Number | 1, 2, 3 … for the life of the task. The model sees `result:7`. Call ID, byte count and SHA-256 stay out of the prompt and go into the checkpoint |
 | Kept text | Every result except a file read. A file read keeps its path and offset, because the file is the full result and may have changed |
-| Limits | 1 MiB per result: the first quarter and the last three quarters, with `[n bytes not kept]` between them. 4 MiB per task, oldest dropped first. A line over 600 bytes is stored as several lines, so `offset` reaches all of it |
+| Limits | Retain at most 1 MiB per result, with the first quarter, last three quarters and omission notice inside that limit. Keep 4 MiB per task in memory and 16 MiB per task on disk. Split long lines at UTF-8 boundaries into addressable segments of at most 600 bytes. |
 | First view | Everything if it fits in `result`. Otherwise whole lines: listings and searches from the start, all other output one quarter from the start and the rest from the end. Between them `[lines 12-488 of 500 not shown. read_file path "result:7" offset 12 shows them]` |
 | Reading | `read_file` with path `result:7`, `offset` and `limit`. The answer starts with `(showing lines 39-39 of 500, next offset 40)`. This needs no new tool and no schema tokens. A real file with that name is `./result:7` |
 | After a cut | `[500 lines cut to save context. read_file path "result:7" shows them]`, or for a file `[cut to save context. read_file path "src/a.rs" offset 5 shows it]` |
-| Errors | `result_unknown`: no such number. `result_expired`: dropped by the limit, run the tool again. `result_not_kept`: a file read, with its path |
+| Errors | `result_unknown` for absent numbers, `result_expired` for known content no longer retained and `result_not_kept` for file reads. Never redispatch the original tool automatically. |
 | Access | The store has no lookup by task, so another task's results cannot be named. The policy check of `read_file` runs first. The text goes to no log, frame or telemetry |
-| Restart | P08a loses the text with the process. P08b writes it to `<task>.run/evidence/` behind the same interface. A missing file answers `result_expired` |
+| Restart | P08a is memory only. P08b persists permitted bytes under `<task>.run/evidence/`. RAM eviction can still yield a durable hit. Evict the oldest unprotected results first. If required bytes cannot be preserved, report degraded storage and block destructive compaction. A missing file answers `result_expired`. |
 
 Each part of a result has one owner:
 
 | Form | Owner | Kept until |
 | --- | --- | --- |
-| Full text | `ResultStore`, on disk from P08b | The task closes or a limit drops it |
+| Retained text | Task-owned `ResultStore`, on disk from P08b | Until authorized eviction, expiry or task removal |
 | Model view | Message history | The next cut |
 | Note and one-line replacements | Message history and checkpoint | The next cut |
 | Public record | `TaskDocument` | 4 KiB per output after the pulse ends |
@@ -222,13 +225,13 @@ P08b adds `results: Vec<ResultRef>` to [StateEnvelope](https://github.com/aistar
 | One frame | Unbounded | 128 KiB |
 | UI queue, and each API stream | Unbounded | 128 items and 256 KiB |
 | Partial tool arguments per API task | 256 MiB | 1 MiB. Change `delta_accumulator_memory_watermark_mb` to 1 |
-| Kept tool results per task | None | 1 MiB each and 4 MiB together (4.5) |
+| Resident result text per task | None | 1 MiB each and 4 MiB together (4.5). The separate #500 worker budget measures aggregate retained read results. |
 | Read anchors per pulse | 64 entries | 64 entries and 1 MiB, 64 KiB each |
 | File cache, per process | 2 MiB | 2 MiB |
 | Undo snapshots per task | Count only | Count and 4 MiB. A file over 1 MiB gets no snapshot and the result says so |
 | Task document | Unbounded | 8 MiB. At pulse end cut each stored output to 4 KiB. Over the limit fold the oldest pulses into one notice |
 | Captured Git output | 8 MiB | 1 MiB |
-| Evidence on disk | None | 1 MiB per result, 16 MiB per task (REF-03 proposed 8 and 64) |
+| Evidence on disk | None | 1 MiB per result, 16 MiB per task |
 
 Two fixed costs remain, measured in a debug build on x86_64 Linux: about 29 MiB for the token vocabulary and about 10 MiB for the search index of this repository. Build the index once per workspace and process. Today [build_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79) rebuilds it for every API request through [warm_codebase_index_with_config](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/state/conversation/tools/index.rs#L79-L92).
 
@@ -242,7 +245,7 @@ A local server has few slots, and two tasks that alternate in one slot remove ea
 | --- | --- |
 | `src/config.rs`, `src/config/load/` | Add `context_tokens` and `VEX_CONTEXT_TOKENS`: 2,048 or more. The reported window still wins when it is smaller. Change the accumulator default |
 | `docs/src/configuration.md` | `VEX_MAX_TOKENS` (three-quarter rule), `VEX_READ_FILE_MAX_LINES` (its table), `VEX_HISTORY_KEEP_TURNS` (non-local only), the instruction and notes limits, the accumulator, and the new setting |
-| `src/api/client/mod.rs` | [context_window_tokens](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L434-L439) falls back to 4,096 and not 8,192 |
+| `src/api/client/mod.rs` | [context_window_tokens](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/api/client/mod.rs#L434-L439) uses section 4.1 for local discovery. Keep the [candidate fallback](https://github.com/aistar-au/vexcoder/blob/cd839da648facf1e79650d2aceedc18cb69d1b3b/src/runtime/token_budget.rs#L1-L37) of 8,192 distinct from the 4,096 specification target and an explicit benchmark setting. |
 
 ### 4.9 Test
 
@@ -638,9 +641,9 @@ Only the points REF-03 left open.
 | P02 | Remove the duplicate result write as part of P04 and require `plan_02_single_result`. |
 | P06 | `build_task_context(config, task_id, profile)` replaces three constructors: [build_facade_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/app/facade.rs#L44-L79), [build_batch_runtime](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L457-L504) and the copy inside [run_batch](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/batch_mode.rs#L511-L630). Headless keeps HTTP hooks and undo off. All three discover the window |
 | P05 | Also carries the boundary of 5.1 with both guards and the control, and 5.2, 5.3 and 5.4. The guards, the parser, `RoundFacts` and the evidence text are in the prototype |
-| P08b | The disk part of 4.5: `<task>.run/evidence/`, 1 MiB per result and 16 MiB per task. The prompt-size rule in REF-03 P08 is replaced by section 4. An unknown window is assumed and never refused |
+| P08b | Persist numbered results under `<task>.run/evidence/` within 1 MiB per result and 16 MiB per task on disk. Keep the 4 MiB resident cap separate. Apply section 4.1 to missing reports and over-budget prompts. |
 | P13 | Three reviews in the order REF-03 lists. The first covers the six existing operations with the argument lists in [git_ops.rs](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/tools/operator/git_ops.rs#L8-L91). Its results obey `result`. Use the selected registry and policy for every window, including `git_output` for paging (#467 D5). |
-| P14 | Release keeps the task branch. [verify_released](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/worktree_lease/lifecycle.rs#L176-L202) and its tests require it, so REF-03's compare-and-delete step is withdrawn. Two items of #464 are added. `prune_owned(task)` removes a stale registration only when lease file, owner, path and common directory all match, and a test keeps an unrelated, a locked and an offline one. The lease stores `result_oid` and `integration_oid`, and the working set names both |
+| P14 | Release keeps the task branch. [verify_released](https://github.com/aistar-au/vexcoder/blob/0b43a89fb604ffddbc7fa9fc10e69b5102245383/src/runtime/worktree_lease/lifecycle.rs#L176-L202) requires that the original ref remain at the result OID after cleanup. Two items of #464 are added. `prune_owned(task)` removes a stale registration only when lease file, owner, path and common directory all match. Test that unrelated, locked and offline registrations survive. The lease stores `result_oid` and `integration_oid`, and the working set names both |
 | P15 | Both stdio branches clear the environment and pass `PATH`, `HOME`, `USERPROFILE`, `SYSTEMROOT`, `TMPDIR`, `TEMP`, `TMP`, `LANG`, `LC_ALL` and the names configured for that server. At most 1 MiB per result |
 | P16 | Only the refusing `admit` lands. No new sandbox dependency. Parallel tasks stay off, which also suits one model slot |
 | P17 | As REF-03. Lookup order: environment, CLI account, then the old launcher account on macOS |
@@ -698,24 +701,25 @@ The naming gate excludes two project names and their links. For those, this tabl
 
 ## 15. Landing order
 
-Follow the [commit-locked dependencies](REF-03-runtime-implementation.md#current-implementation-order). Patch numbers identify fixtures. They do not determine execution order. Require the preceding row on the integration SHA before advancing.
+Follow the [implementation dependencies](REF-03-runtime-implementation.md#current-implementation-order) and the merge checklist in [PR #496](https://github.com/aistar-au/vexcoder/pull/496). Regression numbers group tests. A receipt belongs to the SHA that ran it. Repeat affected checks after integration. The specification can merge independently of implementation, followed by #505 on updated main.
 
 | Order | Work | Required evidence |
 | --- | --- | --- |
-| 1 | #500 and #502 in progress | P01 pulse ownership, P08a bounded reads and history, P00 regression controls and separate paired outcomes. Preserve the public v1 boundary. |
-| 2 | **P03 schema correctness** | [E1 and E11](#16-open-issues). Messages v1 and Chat Completions first. Require XML-style parameters, function JSON, tagged JSON, fragmentation and mixed-call negatives. Validate v1 requests, served schemas, emitted SSE and ordering. |
-| 3 | P05, then #490 identity and P04 with P02 and P10 | One parser and encoder per direction, one task writer, one reducer and bounded delivery. Require protocol parity, injected bypass failures and zero repeated effects. |
-| 4 | P06 and P07 | Share initialization and consume the same accepted sequence. Port only the #494 projection. Verify exact capture equality and authorized output. |
-| 5 | #493 scope, P11, P12, P08b durable storage and P09 | Version scoped approval separately, verify effect admission and restore one coherent checkpoint. |
-| 6 | #492 lease state, P13, P14, P15 and P17 | Enforce Git, MCP and provider admission. Leave parallel mutation disabled. |
-| 7 | P18 and P20 | Require all applicable [contract cases](#16-open-issues), ruleset evidence and an integrated execution. Keep outstanding host checks open. |
+| 1 | Independent #500 and #502 prerequisites | Record deterministic read, isolation, pruning, fallback and recorded-response results before P03. Track model accuracy, performance, evidence completeness and permission to merge separately. Keep unmet criteria open. |
+| 2 | **P03 on main after #496, #505 and deterministic checks** | [E1 and E11](#16-open-issues). Messages v1 and Chat Completions first. Require XML-style parameters, function JSON, tagged JSON, fragmentation and mixed-call negatives. Validate v1 requests, served schemas, emitted SSE and ordering. Test the #503 receipt boundary without requiring #503 or issue closure. Merge P03 independently. |
+| 3 | #503 integration | Use main containing #496, #505 and P03. Preserve ADR-055, the published v1 assets and recorded tests. Require applicable live evidence, integrated checks and review before merge. Verify integrated readback for each issue before closure. |
+| 4 | P05 after #503 integration and acceptance of both issues. Then #490 identity and P04 with P02 and P10 | One parser and encoder per direction, one task writer, one reducer and bounded delivery. Require protocol parity, injected bypass failures and zero repeated effects. |
+| 5 | P06 and P07 | Share initialization and consume the same accepted sequence. Port only the #494 projection. Verify exact capture equality and authorized output. |
+| 6 | #493 scope, P11, P12, P08b durable storage and P09 | Version scoped approval separately, verify effect admission and restore one coherent checkpoint. |
+| 7 | #492 lease state, P13, P14, P15 and P17 | Enforce Git, MCP and provider admission. Leave parallel mutation disabled. |
+| 8 | P18 and P20 | Require all applicable [contract cases](#16-open-issues), ruleset evidence and an integrated execution. Keep outstanding host checks open. |
 | Deferred | P19 after P18, P16 host qualification and P21 discovery | Keep independent host and discovery receipts. P16 refusal cases remain mandatory in P18. |
 
 Use the [pinned PR evidence](REF-03-upstream.md#review-evidence) for source selection. Recheck conflicts and CI after every port. Keep `prototype.patch` as a test reference. Its unconnected worker paths and oversized test module preclude direct integration.
 
 ## 16. Open issues
 
-[Issue snapshot](REF-03-upstream.md#issue-fingerprints) through 2026-12-26 00:28:39 UTC. All rows are open except #462. Checked subitems and successful branch tests do not close an issue. The [implementation amendment](REF-03-runtime-implementation.md#current-implementation-order) applies to this table.
+[Issue snapshot](REF-03-upstream.md#issue-fingerprints) through 2026-12-26 00:28:39 UTC. See [later evidence](REF-03-upstream.md#integration-evidence) for #500 and #502. All rows are open except #462. Checked subitems and successful branch tests do not close an issue. The [implementation amendment](REF-03-runtime-implementation.md#current-implementation-order) applies to this table.
 
 | Issue | Scope | Recorded evidence and remaining gate |
 | --- | --- | --- |
@@ -745,8 +749,8 @@ Use the [pinned PR evidence](REF-03-upstream.md#review-evidence) for source sele
 | [#485](https://github.com/aistar-au/vexcoder/issues/485) | P16 | W1-W3 establish restricted pipes. Keep agent PTY disabled until W4-W11 verify host identity, byte fidelity, containment and platform policy. |
 | [#489](https://github.com/aistar-au/vexcoder/issues/489) | P20 | The checker recognizes 97 test files on main and 185 on [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Four still exceed 300 lines. Preserve discovery, count inline tests separately and require zero oversized files before tightening. |
 | [#495](https://github.com/aistar-au/vexcoder/issues/495) | P03, P04, P05, P07 and P20 | One counted request, one ordered capture, SSE, TUI and JSONL equivalence, no replay effects. Separate executions remain diagnostic. |
-| [#500](https://github.com/aistar-au/vexcoder/issues/500) | P01 and P08 | [Targeted reads](REF-03-runtime-implementation.md#targeted-reads-and-memory). Prove gap-free serialized bytes, concurrent pulse isolation, verified edits and the repeatable 16 GB comparison. |
-| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Seed 902 at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515) cleared stale references but only five of six functions matched. Preserve the protected exchange test at [36aaa03e](https://github.com/aistar-au/vexcoder/commit/36aaa03e1ce166780ab81b8e8b8805d9ef39b271). The [first last_line repair](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8080456016) failed with 11 test failures. Finish seed 901 and the paired repairs. Git drift at `36aaa03e` passes against `7477698c` and fails on six ADR paths against `0b43a89f`. Require paired byte grading and distinguish scripted written calls from live inference. |
+| [#500](https://github.com/aistar-au/vexcoder/issues/500) | P01 and P08 | [Targeted reads](REF-03-runtime-implementation.md#targeted-reads-and-memory). Prove gap-free serialized bytes, concurrent pulse isolation, verified edits and the repeatable 16 GB comparison. Verify the tool budget separately at 4,096 and 8,192 before measuring. |
+| [#502](https://github.com/aistar-au/vexcoder/issues/502) | P08 in memory only | [Clearing gates](REF-03-runtime-implementation.md#old-read-clearing). Storage marked checked with the combined regression at [018020c9](https://github.com/aistar-au/vexcoder/commit/018020c9ca1361774ad9dfaf3c4badc6f0732176). Seed 902 at [3ddbe334](https://github.com/aistar-au/vexcoder/commit/3ddbe33423fd601f41d318818776506120316515) cleared stale references but only five of six functions matched. Preserve the protected exchange test at [36aaa03e](https://github.com/aistar-au/vexcoder/commit/36aaa03e1ce166780ab81b8e8b8805d9ef39b271). The [first last_line repair](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8080456016) failed with 11 test failures. Seed 901 was interrupted and ungraded, then failed at five of six on a separate attempt. Preserve the [later regressions and grades](REF-03-upstream.md#integration-evidence). Complete the outstanding paired controls, repairs and both transports. Verify the integrated SHA independently of replay. |
 
 The proposed `tool-evidence-contract` job for #455 must discover exactly one test per listed leaf name. Fail missing, duplicate, ignored, filtered or failed cases. E1 and E11 block work after P03 even before P18 makes the integrated check mandatory.
 
@@ -766,7 +770,7 @@ The proposed `tool-evidence-contract` job for #455 must discover exactly one tes
 ## 17. Limits of this work
 
 - The [earlier prototype](https://github.com/aistar-au/vexcoder/commit/0f51c8e39a4781797a98e37d281a9595b6a3c1f4) passed 885 library tests and 67 binary and integration tests on x86_64 Linux with Rust 1.97. Three existing tests changed: `local_summary.rs` (window 1,024 to 2,048), `local_endpoint_normalizes_tagged_text_tool_calls` (reads the request) and `normalise_qwen3_coder_tool_call_with_outer_wrapper` (no empty lines). One Git signing test was left out. It fails on unmodified main in the same container.
-- P00 sent eight follow-up requests to a native server on one build and template. The first responses were scripted. Before P08a merges, run the ten-file case against a props server and record the reused and processed token counts it reports. Before P05 merges, record one real stream of a model that writes its calls as text.
+- P00 sent eight follow-up requests to a native server on one build and template. The first responses were scripted. On the P05 integration SHA run the ten-file case against a props server and record the reused and processed token counts it reports. On that same SHA record one real stream of a model that writes its calls as text.
 - Not in the prototype: `loop_guard` ends (C2), the 16,384 ceiling (C8), the minimum window (C9), the shares for instructions and notes (C15), the ratio, the truncation check, streaming file reads, model slots, 5.3, the journal, the working-set states, `control`, `edit`, and the switch of the three surfaces.
 - The [revised prototype](../tests/fixtures/runtime_contract/README.md#whole-suite) ran on macOS arm64. Its serial suite passed with one ignored probe. An earlier parallel run failed a log count. The rerun passed. Windows prototype, folder sync, job objects and process groups still need native receipts.
 - Token counts use the bundled vocabulary. A model's own count can be higher, which the margin and the ratio cover.

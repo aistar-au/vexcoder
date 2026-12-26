@@ -4,12 +4,16 @@
 
 ## Required order
 
-- [ ] Complete the [#500 serialized page and CPU checks](REF-03-runtime-implementation.md#targeted-reads-and-memory) and [#502 paired pruning study](REF-03-runtime-implementation.md#old-read-clearing). Verify that every reference to earlier text resolves in the serialized prompt after either cut strategy.
-- [ ] **P03 immediately after #500 and #502.** Require [schema correctness](REF-03-runtime-implementation.md#p03-schema-correctness) on the integration SHA. Compare generated, committed and served schemas with published v1. Run Rust and Python against the same positive and negative corpus. Reject malformed requests and out-of-order SSE before mutation.
-- [ ] Establish Messages v1 and Chat Completions first. Require [native and written call conformance](REF-03-runtime-implementation.md#p03-tool-call-schemas) for both, including XML-style parameters, function JSON, tagged JSON, split input, conflicting forms and inert text. Run `plan_03_wire` and `plan_03_call_schemas` before advancing.
-- [ ] Require [single parser, single egress and single internal API](REF-03-runtime-implementation.md#single-parser-single-egress-single-internal-api). Prove each [protocol boundary](REF-03-runtime-implementation.md#protocol-conformance-matrix) with its own fixture. Reject independent result synthesis and provider parsing in every consumer.
+The cross-PR merge checklist lives in [PR #496](https://github.com/aistar-au/vexcoder/pull/496). This file defines the tests to run at each boundary. Review the specification independently of implementation. Review #505 against main after #496, including ADR-023, ADR-033, the index and the file inventory.
 
-The numbered sections group regression cases. Apply the [dependency order](REF-04-runtime-contract.md#15-landing-order) on the same integration SHA.
+- [ ] Record independent deterministic results for [#500 serialized reads](REF-03-runtime-implementation.md#targeted-reads-and-memory) and [#502 pruning](REF-03-runtime-implementation.md#old-read-clearing). Check Unicode continuations, simultaneous pulses, exact edited bytes, real question boundaries, the protected suffix, paired calls and the seven recorded-response cases. After either cut, every reference must resolve in the outgoing request.
+- [ ] Track live grades, performance, missing evidence and permission to merge [separately](REF-03-runtime-implementation.md#current-implementation-order). Keep incomplete cells open. Resolve the tool budget at 4,096 and 8,192 before the CPU study.
+- [ ] **P03 on main.** After #496, #505 and the deterministic prerequisites, implement and merge P03 independently of #503 and issue closure. Require [schema correctness](REF-03-runtime-implementation.md#p03-schema-correctness) on the integration SHA. Compare generated, committed and served schemas with published v1. Run Rust and Python against the same positive and negative corpus. Reject malformed requests and out-of-order SSE before mutation.
+- [ ] Establish Messages v1 and Chat Completions first. Require [native and written call conformance](REF-03-runtime-implementation.md#p03-tool-call-schemas) for both, including XML-style parameters, function JSON, tagged JSON, split input, conflicting forms and inert text. Run `plan_03_wire` and `plan_03_call_schemas` before advancing.
+- [ ] Update #503 against main containing P03. Preserve the [private pruning assertions](REF-03-runtime-implementation.md#p03-schema-correctness) and rerun both protocols, recorded responses, applicable live studies, inventory and full CI on the integrated SHA. Obtain review before merge. Close each issue only after its own criteria and integrated readback pass.
+- [ ] After #503 integration and full #500 and #502 acceptance, begin P05. Require [single parser, single egress and single internal API](REF-03-runtime-implementation.md#single-parser-single-egress-single-internal-api). Prove each [protocol boundary](REF-03-runtime-implementation.md#protocol-conformance-matrix) with its own fixture. Reject independent result synthesis and provider parsing in every consumer.
+
+The numbered sections group regression cases. Follow the [phase dependencies](REF-04-runtime-contract.md#15-landing-order) and rerun affected cases on each new integration SHA.
 
 ## 1. Reproduce the failures on one revision
 
@@ -42,8 +46,8 @@ The numbered sections group regression cases. Apply the [dependency order](REF-0
 
 ## 5. Preserve evidence across compaction and restart
 
-- [ ] Filter private data before storage. Save permitted evidence by task, pulse and call before [bounding excerpts](../src/tool_evidence.rs). Enforce disk limits and check access on retrieval.
-- [ ] Budget instructions, schemas, history, tool output and response reserve per request. Compact a 40-line result. Restart and retrieve line 39 without invoking the tool. Deny expired and cross-task reads.
+- [ ] Filter private data before storage. Save permitted evidence by task, pulse and call before [bounding excerpts](../src/tool_evidence.rs). Keep [numbered results](REF-04-runtime-contract.md#45-results-stay-readable) within 1 MiB each, 4 MiB per task in memory and 16 MiB per task on disk. Recheck access on retrieval.
+- [ ] Apply the [window and pruning rules](REF-04-runtime-contract.md#41-request-budget). An absent report alone cannot reject a request. Test the effective budget and the refusal path separately. Compact a 40-line result, restart and recover line 39 through `read_file` with `result:7` without rerunning the original tool. Deny expired and cross-task reads.
 - [ ] Persist IDs, accepted position and each pulse outcome in [the snapshot](../src/runtime/task_document/task_state_bridge.rs). Restore cancellation as cancellation. Keep missing historical outcomes unknown. Resume at the next unused pulse.
 - [ ] Publish matching evidence and working-set generations before the checkpoint. Inject write, sync and rename failures at [normal completion](../src/app/pulse.rs) and explicit compaction. Preserve the last valid checkpoint and report degraded recovery separately from execution. ([#454](https://github.com/aistar-au/vexcoder/issues/454), [#460](https://github.com/aistar-au/vexcoder/issues/460))
 
@@ -52,13 +56,13 @@ The numbered sections group regression cases. Apply the [dependency order](REF-0
 - [ ] Repeat P03 on live requests and SSE against `GET /v1/schema`. Reject `bad-date` in both Rust and [the CI validator](../scripts/check_runtime_envelope.py). Test old readers before emitting `repository_scope`. Version incompatible changes.
 - [ ] Bound [pulse delivery](../src/server/handlers/mod.rs) by bytes and event count. Simulate stalled readers, disconnects and serialization failures. Preserve the committed result and expose incomplete delivery. Never retry a pulse POST to recover output.
 - [ ] Recover [watch lag](../src/server/handlers/session.rs) from a fresh snapshot. Report closed [frontend channels](../src/runtime/context.rs). Verify a passive disconnect leaves the outcome unchanged.
-- [ ] Expire outstanding approvals on controller loss. Test closed, expired, revoked and mismatched decisions through `POST /v1/approve`. Require zero privileged effects. ([#451](https://github.com/aistar-au/vexcoder/issues/451), [#457](https://github.com/aistar-au/vexcoder/issues/457), [#458](https://github.com/aistar-au/vexcoder/issues/458), [#459](https://github.com/aistar-au/vexcoder/issues/459))
+- [ ] Fail closed on controller loss. An API approval expires at 600 seconds on a monotonic clock. Require HTTP 409, `approval_expired` and zero effects for a late reply. TUI approvals have no timeout. Test closed, expired, revoked and mismatched decisions through `POST /v1/approve`. Require zero privileged effects. ([#451](https://github.com/aistar-au/vexcoder/issues/451), [#457](https://github.com/aistar-au/vexcoder/issues/457), [#458](https://github.com/aistar-au/vexcoder/issues/458), [#459](https://github.com/aistar-au/vexcoder/issues/459))
 
 ## 7. Enforce repository and process boundaries
 
 - [ ] Exercise the production tool registry against a local bare remote. Verify executable identity, repository scope, credential admission and revocation immediately before dispatch. Consume each grant once.
 - [ ] Test native Git, provider and MCP operations for allowed and denied access. Preserve command-specific exit codes. Record uncertain mutations and require reconciliation before retry.
-- [ ] Run two [leased worktrees](../src/runtime/worktree_lease/lifecycle.rs) concurrently. Deny out-of-scope writes. Preserve dirty and unintegrated work on cleanup failure.
+- [ ] Run two [leased worktrees](../src/runtime/worktree_lease/lifecycle.rs) concurrently. Deny out-of-scope writes. Preserve dirty and unintegrated work on cleanup failure. Keep the task branch after release. Only prune a stale registration after proving lease ownership.
 - [ ] Give each child an explicit directory and environment. Check distinct synthetic markers across model input, SSE, TUI, reports, persistence, telemetry and child environments. Require zero unauthorized matches and unchanged parent state.
 - [ ] Cancel and time out child processes. Verify all descendants and handles close. Keep Windows agent execution on pipes until identity, containment, draining and byte integrity pass. ([#464](https://github.com/aistar-au/vexcoder/issues/464), [#465](https://github.com/aistar-au/vexcoder/issues/465), [#466](https://github.com/aistar-au/vexcoder/issues/466), [#467](https://github.com/aistar-au/vexcoder/issues/467), [#468](https://github.com/aistar-au/vexcoder/issues/468), [#472](https://github.com/aistar-au/vexcoder/issues/472), [#485](https://github.com/aistar-au/vexcoder/issues/485))
 
