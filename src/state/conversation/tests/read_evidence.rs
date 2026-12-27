@@ -246,3 +246,24 @@ fn a_part_that_left_the_prompt_without_a_word_gives_nothing() {
         reader.refuses("same();");
     }
 }
+
+#[test]
+fn missing_old_text_locates_a_unique_replacement_without_writing() {
+    let text = "first\r\né();\r\nend();\r\nsame();\r\nsame();\r\n";
+    let reader = Reader::new("a.rs", text);
+    let files = &reader.manager.tool_operator;
+    let refused = |new: &str| {
+        files
+            .edit_file("a.rs", "gone();", new)
+            .unwrap_err()
+            .to_string()
+    };
+    let error = refused("é();\nend();");
+    assert!(error.contains("new_str already appears"), "{error}");
+    assert!(error.contains("read_file offset=2, limit=2"), "{error}");
+    for new in ["", " ", "same();", "missing();"] {
+        assert!(!refused(new).contains("already appears"));
+    }
+    assert_eq!(reader.text(), text);
+    assert!(super::edit_location_probe::reads(&reader).is_empty());
+}
