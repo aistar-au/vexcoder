@@ -67,9 +67,21 @@ impl ToolOperator {
                     "old_str was not found in {path}. {} Copy one contiguous snippet, including intervening lines.",
                     line.told("old_str")
                 ),
-                None => bail!(
-                    "old_str was not found in {path}. Find the place with search_files and read it before the edit."
-                ),
+                None => {
+                    if !new.trim().is_empty() {
+                        let mut found = self::places(&content, &new);
+                        if let (Some(at), None) = (found.next(), found.next()) {
+                            let line = line_of(&content, at);
+                            let limit = new.lines().count();
+                            bail!(
+                                "old_str was not found in {path}. new_str already appears once. Nothing changed. Verify with read_file offset={line}, limit={limit}."
+                            );
+                        }
+                    }
+                    bail!(
+                        "old_str was not found in {path}. Find the place with search_files and read it before the edit."
+                    )
+                }
             },
             [at] => at,
             _ => match shown_once(

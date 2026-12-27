@@ -212,11 +212,14 @@ async fn edit_mismatch_survives_the_next_request() {
     );
     let missing = "not here\n".repeat(11);
     let patch = "@@ -1,2 +1,2 @@\n first\n-last\n+changed";
-    for (name, old, cue) in [
-        ("edit_file", missing.as_str(), "not found"),
-        ("edit_file", twice.as_str(), "lines 4, 14"),
-        ("edit_file", "first\r\nlast", "Line 2"),
-        ("apply_patch", patch, "Line 2"),
+    let changed = "changed();\n".repeat(40);
+    let new = changed.as_str();
+    for (name, old, new, cue) in [
+        ("edit_file", missing.as_str(), new, "not found"),
+        ("edit_file", twice.as_str(), new, "lines 4, 14"),
+        ("edit_file", "first\r\nlast", new, "Line 2"),
+        ("apply_patch", patch, new, "Line 2"),
+        ("edit_file", "gone", "last\nsame", "offset=3, limit=2"),
     ] {
         let mut reader = Reader::new(path, &source);
         reader.ask(1);
@@ -227,10 +230,9 @@ async fn edit_mismatch_survives_the_next_request() {
                 files.propose_unified_patch(path, old).err().unwrap(),
             )
         } else {
-            let new = "changed();\n".repeat(40);
             (
                 json!({"path": path, "old_str": old, "new_str": new}),
-                files.edit_file(path, old, &new).unwrap_err(),
+                files.edit_file(path, old, new).unwrap_err(),
             )
         };
         assert_eq!(reader.text(), source);
@@ -254,7 +256,11 @@ async fn edit_mismatch_survives_the_next_request() {
             reader.manager.shorten_new_results(0, cap);
             let text = sent(&reader, "call").await;
             assert!(text.chars().count() <= cap);
-            assert!(text.contains("contiguous"), "{name} at {cap}: {text}");
+            if old == "gone" {
+                assert!(text.contains("new_str already appears"), "{text}");
+            } else {
+                assert!(text.contains("contiguous"), "{name} at {cap}: {text}");
+            }
             for part in [path, cue, "read_file"] {
                 assert!(text.contains(part), "{name} at {cap} lost {part}: {text}");
             }
@@ -283,4 +289,25 @@ fn edit_result_locates_retained_text_without_granting_a_read() {
     let report = edit(input).unwrap();
     assert!(report.contains("Deleted") && !report.contains("old_str"));
     assert_eq!(reader.text(), "first\nnew\nlast\n");
+}
+
+#[test]
+fn missing_old_text_locates_a_unique_replacement_without_writing() {
+    let text = "first\r\né();\r\nend();\r\nsame();\r\nsame();\r\n";
+    let reader = Reader::new("a.rs", text);
+    let files = &reader.manager.tool_operator;
+    let refused = |new: &str| {
+        files
+            .edit_file("a.rs", "gone();", new)
+            .unwrap_err()
+            .to_string()
+    };
+    let error = refused("é();\nend();");
+    assert!(error.contains("new_str already appears"), "{error}");
+    assert!(error.contains("read_file offset=2, limit=2"), "{error}");
+    for new in ["", " ", "same();", "missing();"] {
+        assert!(!refused(new).contains("already appears"));
+    }
+    assert_eq!(reader.text(), text);
+    assert!(reads(&reader).is_empty());
 }
