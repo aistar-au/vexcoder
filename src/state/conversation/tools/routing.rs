@@ -165,25 +165,24 @@ pub(crate) fn call_tool_routing_with_config(
                     "replacement",
                 ],
             )
-            .unwrap_or("");
-            let (old_chars, old_lines) = text_stats(old_str);
-            let (new_chars, new_lines) = text_stats(new_str);
-            let summary = if old_lines > 0 && new_lines == 0 {
-                format!(
-                    "Deleted snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            } else if old_lines == 0 && new_lines > 0 {
-                format!(
-                    "Inserted snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            } else {
-                format!(
-                    "Updated snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            };
-            tool_operator.edit_file(path, old_str, new_str)?;
+            .ok_or_else(|| {
+                anyhow::anyhow!("edit_file requires new_str. Use an empty string to delete.")
+            })?;
+            let line = tool_operator.edit_file_at(path, old_str, new_str)?;
             refresh_codebase_index(path, tool_operator.working_dir(), search_config);
-            Ok(summary)
+            let action = if new_str.is_empty() {
+                "Deleted"
+            } else {
+                "Updated"
+            };
+            let retained = if new_str.contains(old_str) {
+                " The replacement still contains old_str."
+            } else {
+                ""
+            };
+            Ok(format!(
+                "{action} snippet in {path} at line {line}.{retained} Verify the change with read_file."
+            ))
         }
         "rename_file" => {
             let old_path = required_tool_string_any(

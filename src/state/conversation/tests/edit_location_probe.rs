@@ -261,3 +261,26 @@ async fn edit_mismatch_survives_the_next_request() {
         }
     }
 }
+
+#[test]
+fn edit_result_locates_retained_text_without_granting_a_read() {
+    use super::{call_tool_routing, json};
+
+    let reader = Reader::new("a.rs", "first\nold\nlast\n");
+    let edit = |input| call_tool_routing(&reader.manager.tool_operator, "edit_file", &input);
+    let mut input = json!({"path": "a.rs", "old_str": "old\n"});
+    assert!(edit(input.clone()).is_err());
+    assert_eq!(reader.text(), "first\nold\nlast\n");
+    input["new_str"] = json!("old\nnew\n");
+    let report = edit(input.clone()).unwrap();
+    assert!(
+        report.contains("old_str") && report.contains("read_file") && report.contains("line 2"),
+        "{report}"
+    );
+    assert_eq!(reader.text(), "first\nold\nnew\nlast\n");
+    assert!(reads(&reader).is_empty());
+    input["new_str"] = json!("");
+    let report = edit(input).unwrap();
+    assert!(report.contains("Deleted") && !report.contains("old_str"));
+    assert_eq!(reader.text(), "first\nnew\nlast\n");
+}
