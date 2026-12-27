@@ -180,8 +180,9 @@ pub(crate) fn call_tool_routing_with_config(
             } else {
                 ""
             };
+            let limit = new_str.lines().count().max(1);
             Ok(format!(
-                "{action} snippet in {path} at line {line}.{retained} Verify the change with read_file."
+                "{action} snippet in {path} at line {line}.{retained} Verify with read_file offset={line}, limit={limit}."
             ))
         }
         "rename_file" => {

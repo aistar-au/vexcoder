@@ -274,7 +274,7 @@ fn edit_result_locates_retained_text_without_granting_a_read() {
     input["new_str"] = json!("old\nnew\n");
     let report = edit(input.clone()).unwrap();
     assert!(
-        report.contains("old_str") && report.contains("read_file") && report.contains("line 2"),
+        report.contains("old_str") && report.contains("read_file offset=2, limit=2"),
         "{report}"
     );
     assert_eq!(reader.text(), "first\nold\nnew\nlast\n");
