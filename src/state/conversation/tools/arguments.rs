@@ -249,7 +249,7 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
         },
         // Nobody should be asked to allow it.
         "edit_file" if input["old_str"] == input["new_str"] => {
-            return Err("old_str and new_str are the same text, so it changes nothing. Write in new_str how the text shall be.".into());
+            return Err("old_str and new_str are identical. Copy old_str from read_file and put only the replacement in new_str.".into());
         }
         _ => {}
     }
@@ -276,7 +276,6 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
         let git = tool.starts_with("git_");
         let empty = match name.as_str() {
             "content" | "new_str" => false, // An empty file, or text that is taken out.
-            "old_str" => text.is_empty(),
             _ => text.trim().is_empty(),
         };
         if empty && (git || required(name)) {

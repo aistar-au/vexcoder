@@ -156,6 +156,11 @@ pub(super) fn check_profile(
                     .get("input_schema")
                     .unwrap_or(&tool["function"]["parameters"]);
                 assert_eq!(sent, &schemas[*name], "{path} {name}");
+                if *name == "edit_file" {
+                    assert_eq!(sent["additionalProperties"], false);
+                    assert_eq!(sent["properties"]["old_str"]["minLength"], 1);
+                    assert!(sent["properties"]["new_str"].get("minLength").is_none());
+                }
             }
             let base = system.split_once("\n\n---").unwrap().0;
             assert!(!base.contains("then edit_file"));

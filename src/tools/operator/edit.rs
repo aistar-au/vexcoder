@@ -64,7 +64,7 @@ impl ToolOperator {
         let at = match places[..] {
             [] => match differing_line(&content, old_str) {
                 Some(line) => bail!(
-                    "old_str was not found in {path}. {} Send only the lines that change, in the order of the file.",
+                    "old_str was not found in {path}. {} Copy one contiguous snippet, including intervening lines.",
                     line.told("old_str")
                 ),
                 None => bail!(

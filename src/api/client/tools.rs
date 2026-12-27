@@ -88,14 +88,15 @@ pub(super) fn tool_definitions() -> &'static Value {
                 },
                 {
                     "name": "edit_file",
-                    "description": "Edit existing file by replacing one exact, unique snippet (old_str -> new_str). Keep edits tightly scoped, preserve surrounding style, and keep Rust replacements rustfmt-consistent. Do not send entire-file replacements via this tool.",
+                    "description": "Replace one unique snippet. Copy old_str exactly from contiguous lines in read_file. Put only the replacement in new_str. For renames, search for every use. Use separate calls for distant lines. Never replace the whole file.",
                     "input_schema": {
                         "type": "object",
                         "properties": {
                             "path": { "type": "string" },
-                            "old_str": { "type": "string" },
+                            "old_str": { "type": "string", "minLength": 1 },
                             "new_str": { "type": "string" }
                         },
+                        "additionalProperties": false,
                         "required": ["path", "old_str", "new_str"]
                     }
                 },

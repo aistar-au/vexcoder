@@ -381,7 +381,7 @@ impl ConversationManager {
             if self.client.targeted_reads() && matches!(name, "edit_file" | "apply_patch") {
                 // The paired call already carries the proposal. Keep the failure visible after a cut.
                 return format!(
-                    "Tool {name} failed. {}\nCheck the affected lines with read_file before retrying.",
+                    "Tool {name} failed. {}\nUse read_file. Keep each snippet or hunk contiguous.",
                     preview_tool_output(&error)
                 );
             }
