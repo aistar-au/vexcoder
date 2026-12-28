@@ -14,7 +14,7 @@ The [#509 audit](https://github.com/aistar-au/vexcoder/blob/7e0cedabe448785689bd
 
 ## Decision
 
-- The skill declares the work, its scope and the check.
+- The skill declares the recipe and its check kinds. The approved task supplies the files, identifiers and scope.
 - The loop verifies the current workspace and decides whether to continue.
 - The profile fixes the available tools, permissions and resource limits before the first request.
 - The task writer records one verdict. Each surface reports that verdict.
@@ -27,18 +27,18 @@ Each layer answers one question and has its own pass condition. A pass applies t
 | Layer | Question | Pass condition |
 | --- | --- | --- |
 | Schema and protocol | Is the call or result valid, and does each adapter preserve its meaning? | Known valid and malformed calls give the expected result on Chat, Messages and v1 output. Duplicate keys and unknown fields are rejected before dispatch. |
-| Skill | Which files, identifiers, changes and checks define the task? | Each declared check loads, binds to the approved task and resolves to one scope. An absent check is recorded as `not declared`. |
+| Skill | Which kinds of change and check does this recipe use? | Each declared check kind loads. The approved task supplies its file, identifiers and scope, which resolve to one location. An absent check is recorded as `not declared`. |
 | Profile | Which model, tools, permissions and limits apply? | Effective settings match the profile from admission to the end of the pulse. Resource fit is measured on the stated hardware. |
-| Tool execution | Did the admitted operation change only the admitted bytes? | Disk bytes match the admitted change. A rejected call leaves every file unchanged. |
+| Tool operation | Did the admitted operation change only the admitted bytes? | Disk bytes match the admitted change. A rejected call leaves every file unchanged. |
 | Loop | Does the evidence support completion, another attempt or a stop? | Scripted correct, partial, unchanged, cancelled and exhausted runs give the expected verdict on every surface. |
-| Model recovery | Can the model correct a failed result within a fixed budget? | Final bytes match the expected file. Report repair rate, new damage and exhausted turns separately. |
+| Model recovery | Can the model correct a failed result within a fixed budget? | Final bytes match the expected file. Report repair rate, unrequested changes and exhausted turns separately. |
 
-**Example.** In one recorded recovery, the declared function spans lines 84-128. The model requested an edit at line 301 of the same file. The call was valid and the tool wrote the requested bytes. The offline scoped check found a changed line outside the function. Schema and tool execution passed. The task result failed.
+**Example (source record needed).** In one recorded recovery, the declared function spans lines 84-128. The model requested an edit at line 301 of the same file. The call was valid and the tool wrote the requested bytes. The offline scoped check found a changed line outside the function. The schema and tool operation passed. The task result failed.
 
 **Thresholds.** Each threshold belongs to one measurement.
 
 - The completion gate proceeds independently of the repair rate.
-- The 9/18 rule guides retry policy for one Q2 rename comparison. That comparison starts fresh turns from saved files. Verify an appended live retry separately.
+- **Source record needed.** The 9/18 rule and its Q2 rename comparison have no linked definition or recording. Set retry policy from an appended live retry with a published manifest.
 - The proposed 18/20 floor covers verified first attempts on the 16 GiB CPU profile.
 
 ### Source references
@@ -105,28 +105,43 @@ Keep the request, accepted call, decision, counted dispatch, file version, next 
 
 ### A. Bind the work at admission
 
-Extend [SkillEntry](../src/skills.rs#L16) with an optional, defaulted list of typed checks. Round-trip legacy registries. Reject malformed or unknown declared checks during loading. Bind the selected version and checks to the approved task. Require explicit edit or read-only intent from the task policy. Confirm the scope before the first request. A model reply cannot downgrade edit intent.
+**Current state.** On the lock, [SkillsRegistry](../src/skills.rs#L24) serves only `vex skills list` and `vex skills remove`. Task admission does not load it. Connect the registry to admission first. Step 2 in the review order covers this work.
+
+Extend [SkillEntry](../src/skills.rs#L16) with an optional, defaulted list of check kinds. Round-trip legacy registries. Reject malformed or unknown kinds during loading. An earlier binary omits the new field when it saves the registry, so test that downgrade and report the missing checks as `not declared`.
+
+Store the file, identifiers and scope in the approved task. The same skill then serves every rename. Bind the selected version, check kinds and task values together at admission. Require explicit edit or read-only intent from the task policy. Confirm the scope before the first request. A model reply cannot downgrade edit intent.
+
+The skill holds the reusable part.
 
 ```toml
 [[skills]]
 name = "rename"
 version = "1"
 source = "workspace"
-path = "skills/rename"
+path = ".agents/skills/rename"
 
 [[skills.checks]]
 kind = "absent_identifier"
-file = "src/tools/operator/patch.rs"
-identifier = "had_end"
-scope = { function = "patched" }
 
 [[skills.checks]]
 kind = "rename_only"
+```
+
+The approved task holds the values. This proposed shape needs review with the step 2 test.
+
+```toml
+[task]
+intent = "edit"
+skill = "rename"
+
+[[task.bindings]]
 file = "src/tools/operator/patch.rs"
 identifier = "had_end"
 replacement = "ended"
 scope = { function = "patched" }
 ```
+
+Each binding supplies every check kind that the skill declares. A missing value is an admission error. Give the model the same task values so that a later diagnostic adds no new requirement.
 
 Declare both checks for a rename. `absent_identifier` confirms that every old use changed. `rename_only` confirms that every changed line is the requested rename.
 
@@ -142,9 +157,11 @@ Put one operation on [EditLoop](../src/runtime/edit_loop.rs#L87). Invoke it on a
 | --- | --- | --- |
 | 1. Mutation and readback | Use `check_workspace_dirty` for baseline context. Join approved dispatch receipts to actual file identity, before digest, intended replacement and resulting digest. Reopen each affected path within the authorized workspace. Compare the final composed spans and unrelated bytes against the admitted changes. | Require a net change from task admission for edit intent. Reject stale, reverted, unexpected or missing writes. Verify creation or deletion against expected presence. Explicit read-only intent skips mutation presence and rejects writes. Silence alone supplies no answer. Require a delivered result before verifying a diagnostic task. |
 | 2. Scoped invariant | Resolve each declared scope on current bytes. Use native symbol lookup and bounded literal search with language identifier boundaries. Ignore adjacent functions and larger names. Scan to exhaustion for a zero result. For `rename_only`, compare the current file with its bytes at task admission. Apply the declared replacements for that file together. Require equal line counts, each changed line inside its declared scope and each changed line equal to the admitted line after replacement. Stop after three offending coordinates for a failure. | No subprocess. No declaration records `not declared`. A missing or ambiguous scope, unsupported syntax, incomplete scan or read error cannot establish absence. A surviving token or a changed line beyond the declared rename blocks validation. |
-| 3. Project validation | Run the frozen [ValidationSuite](../src/runtime/validation.rs#L95) once under existing command authorization, sandbox, cancellation, timeout and output bounds. Match every required command to one output. Recheck file identity and digests before publishing. | Require at least one command and all required exits zero. No commands after inference records `not run`. Missing outputs, timeout, runner error or changed files cannot pass. Preserve the first diagnostic before tail truncation. |
+| 3. Project validation | Run the frozen [ValidationSuite](../src/runtime/validation.rs#L95) once under existing command authorization, sandbox, cancellation, timeout and output bounds. Match every required command to one output. Recheck file identity and digests before publishing. | Require at least one command and all required exits zero. Explicit read-only intent or an empty command list records `not run`. Missing outputs, timeout, runner error or changed files cannot pass. Preserve the first diagnostic before tail truncation. |
 
-Keep `rename_only` separate from the readback in step 1. The readback confirms that an approved change landed. The declared scope confirms that the approved change was the requested one. In the [offline replay recorded in #511](https://github.com/aistar-au/vexcoder/issues/511), 40 of 138 saved renames were wrong. `absent_identifier` found 23. Both checks together found all 40 and accepted all 98 exact files. The replay covers single renames with a known scope. Measure repair separately.
+**Command list and time limits.** Without `.vex/validate.toml`, this repository [infers](../src/runtime/validation.rs#L178) `cargo check`, `cargo test` and `make test`. The runner starts them together with a [60 second limit](../src/runtime/validation.rs#L9) each. For the benchmark, commit an explicit command list to the fixture with one focused test command. Measure a cold and a warm build on the 16 GiB CPU host before the first model request. Set each limit above the slower measurement and record both. Run commands one at a time on this profile so their memory use stays within the recorded budget. Record a timeout as a runner result with its own reason code. Keep it separate from a failed test and send no retry to the model.
+
+Keep `rename_only` separate from the readback in step 1. The readback confirms that an approved change landed. The declared scope confirms that the approved change was the requested one. **Source record needed.** #511 reports the following replay without a script, input digest or commit. Publish those before using the counts as acceptance evidence. In that [offline replay](https://github.com/aistar-au/vexcoder/issues/511), 40 of 138 saved renames were wrong. `absent_identifier` found 23. Both checks together found all 40 and accepted all 98 exact files. The replay covers single renames with a known scope. Measure repair separately.
 
 [Current mutation detection](../src/state/conversation/state.rs#L307) reads document entries and can fall back to a previous turn. The [candidate ledger](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/tools/pulse_ledger.rs#L1-L65) records delivered reads. Keep write evidence with the primary tool result under ADR-052. Carry verified task changes across correction rounds and invalidate superseded versions. Never transfer read authority to another pulse. A verifier read, a diagnostic or a cleared range grants no edit rights.
 
@@ -160,7 +177,9 @@ Use one typed decision containing task, pulse, attempt, checked revision of the 
 | Third identical failure | `Failed` | 1. Preserve workspace and report the repeated check and count. |
 | Turn cap | `MaxTurnsReached` | 1. Attach the last failure, including a native failure. |
 | Refusal or cancellation | `Failed` or `Cancelled` | 1. Stop immediately. No further writes. |
-| Missing evidence, policy violation or runner error | `Failed` | 1. Preserve the cause. Never repeat an uncertain effect. |
+| Missing evidence, policy violation, runner error or validation timeout | `Failed` | 1. Preserve the cause. Never repeat an uncertain effect. |
+
+**Refusal path.** On the lock, no code returns [EditLoopOutcome::ApprovalDenied](../src/runtime/edit_loop.rs#L37), and the [interface maps it](../src/app/model_update.rs#L576) to a cancelled pulse. A refused edit that leaves no patch reaches the retry branch. Carry the typed decision out of the edit turn, return `ApprovalDenied` before any retry, and record the task as `Failed` with a denial reason. Keep `Cancelled` for an interrupt.
 
 Keep a task-local counter per signature. Key it by gate, declared target, reason code, command label and exit status where applicable, and the current target digest. For missing mutations use the original scope digest. For a native hit use the declared identifier and function or range anchors. Exclude timestamps, moving line numbers and evidence IDs. Stop on the third occurrence before scheduling another request. A refusal or cancellation takes precedence, then the repeat guard, then the cap. Reuse the existing turn budget across retries.
 
@@ -182,6 +201,8 @@ Use `ValidationSuite::format_for_retry` for the last case. Verify the three-coor
 | [Task status](../src/runtime/task_state/mod.rs#L30), [exec](../src/exec.rs#L78) and [binary](../src/bin/vex.rs#L587) | Persist and restore the distinct finish. Share one exit mapping across both entry points. Test text, JSONL, existing records and resumed summaries. |
 | [Local API](../src/runtime/json_handoff.rs#L211) | Preserve the published [v1 enum](../schemas/runtime_envelope_v1.json#L855). A boolean validation result cannot express a skipped suite. Keep the typed verdict in the committed task snapshot. |
 
+**Review gate.** Settle this v1 mapping with its readers before steps 5 to 7. A reader that sees only the `failed` end would report an unverified finish as a failure.
+
 For v1, propose a non-recoverable `error` with stable code `verification_not_run` and the shared notice followed by a `failed` pulse end for an unverified finish. Handle the code at the writer before generic error reduction. The transport closes without a retry. The task remains `FinishedUnverified`. Test that a reader preserves the code through the end and distinguishes it from an actual failure. If a supported reader loses the distinction or ends early, block rollout for a reviewed versioned contract. Never invent an enum value, parse prose for state or report an unchecked success. For the cap emit `max_turns_reached` before the failed end. Use `cancelled` for cancellation.
 
 ### E. Implement in review order
@@ -191,11 +212,11 @@ Follow [REF-02](REF-02-runtime-implementation-checklist.md#required-order) and [
 | Step | First test and target | Counterexample and exit |
 | --- | --- | --- |
 | 1 | `empty_stop_needs_a_verdict` in batch tests, then `src/batch_mode.rs` | Empty model turn and `DONE` with no edit both fail to complete. Local memory clear retains its existing approval and exit behavior. |
-| 2 | `skill_check_round_trip` in `src/skills.rs` | Legacy entry, typed entry, malformed scope, path escape and attempted profile change. Preserve only valid declarations. |
+| 2 | `skill_check_round_trip` in `src/skills.rs`, then `task_binding_at_admission` in runtime tests | Legacy entry, known and unknown kinds, a save by an earlier binary, missing task value, malformed scope, path escape and attempted profile change. Load the registry through task admission. Bind one skill to two different renames. |
 | 3 | `verified_mutation_requires_readback` in edit loop tests | Pre-existing dirt, previous pulse, no-op, external overwrite and reverted change fail. One admitted edit passes. Verify the native check and command counters stay zero on a mismatch. |
 | 4 | `scoped_rename_after_line_shift` in edit loop tests | Insert a line above `patched`. Reject the old declaration or use inside it. Allow `had_ending`, comments, strings and an adjacent function with `had_end`. Reject removed or duplicated anchors. Approve the same rename in an adjacent function and require its line as the failure. Accept the exact rename. Count zero spawned processes. |
-| 5 | `empty_suite_is_not_run` in validation tests | Exercise both runners in a root without inference. Require exit 3 and zero retries. Test all-zero, mixed exits, missing output, timeout, cancellation and large output with a diagnostic at the start. |
-| 6 | `retry_preserves_prefix_and_authority` in runtime tests | Record both serialized APIs. Require a single appended cue, unchanged grants and a fresh model read before another edit. Stop on three equal failures, a varying failure at the cap, refusal and cancellation. Test a failed hook after a landed edit. |
+| 5 | `empty_suite_is_not_run` in validation tests | Exercise both runners in a root without inference. Ask a question in a Cargo root and count zero validation commands. Require exit 3 and zero retries. Test all-zero, mixed exits, missing output, timeout, cancellation and large output with a diagnostic at the start. |
+| 6 | `retry_preserves_prefix_and_authority` in runtime tests | Record both serialized APIs. Require a single appended cue, unchanged grants and a fresh model read before another edit. Stop on three equal failures, a varying failure at the cap, refusal and cancellation. A refusal sends zero further model requests. Test a failed hook after a landed edit. |
 | 7 | `one_verdict_across_surfaces` in runtime integration tests | Capture each outcome once. Compare task ID, sequence, body, changed paths, final end, persisted verdict and both process exits. Disconnect and replay. Require zero new requests, writes, commands or approvals. |
 
 Steps 1-6 can use isolated fixtures while #503 remains in review. Group the first failing batch test with its loop change. Do not introduce a temporary batch verifier. Apply the integration checks in order.
@@ -219,6 +240,19 @@ Use the canonical `vex` binary and internal repository only. Record the existing
 
 Freeze a manifest before running. Include source commit and tree, binary and fixture digests, expected whole files and unaffected paths, focused tests, model and tokenizer digests, template, backend build, quantization, sampling parameters, random generator initialization, reasoning mode, OS, CPU threads, slot, cache state, context and output budget. Retain serialized requests, responses, approvals, raw checks and before/after bytes under access control. Record every attempt including interruptions and setup failures.
 
+**Run localization first.** The [recording index](https://github.com/aistar-au/vexcoder/pull/503#issuecomment-8115010805) covers 399 attempts at 8192 context. GPU host L4 ran 360 of them and CPU hosts ran 16. For `461f4742`, both original lines were visible at 21 of 145 first `patch.rs` edits on L4. Of those edits, 132 came before the first prefix change. Some runs saw both lines and still proposed a wrong edit, so grade visibility and the edit separately. Historical rows guide this order. They supply no result for the CPU profile.
+
+| Stage | Work | Continue when |
+| --- | --- | --- |
+| 0. Offline | Verify the fixture digests, driver grading, prompt fit and both task texts against scripted responses. Gate work in steps 1 to 6 proceeds alongside on its own branch. | Driver and fixture checks pass. No model requests. |
+| 1. Localization pilot | 16 GiB CPU host, 4096 context, 512 output, `461f4742`, the single `had_end` rename. Control uses the original task text. Candidate adds the resolved function name and line range to that text. Messages and Chat, 901 and 902, one attempt each. Eight attempts in total. | The candidate shows both original lines before the first edit in 4 of 4 attempts and gives at least 3 of 4 exact files, with more exact files than the control. |
+| 2. Confirmation | Repeat the eight attempts unchanged, then run the six-rename task once per API and sampling value on each arm. Sixteen attempts in total. | The first result holds and the candidate finishes more exact renames than the control. |
+| 3. Release sample | Freeze the manifest and run the matrix below. | Steps 1 to 6 pass on the candidate, and a maintainer approves after reviewing stages 1 and 2. |
+
+These limits are proposals for review. If visibility reaches 4 of 4 and exact files stay below 3 of 4, move to the edit representation arm. If visibility stays low, correct retrieval and return to stage 0. Repeat an unchanged configuration only for the planned confirmation.
+
+**Cost.** The release sample needs 160 attempts per arm: 20 per cell, two windows, two cache conditions and two rounds. A baseline and a candidate need 320, including 64 six-rename attempts. Recorded CPU attempts at 8192 took roughly 6 to 34 minutes each, so those 64 alone would take about 6 to 36 hours.
+
 **Proposed release sample.** Use the [six-rename task and four #502 repairs](https://github.com/aistar-au/vexcoder/blob/72d14017f24ad017678f7adc50ec9a72eca05685/src/server/tests/repairs/cases.rs), each on Messages and Chat, with the random generator initialized to 901 and 902. This gives 20 first attempts per window and cache condition. Use the same starting tree per pair, one clean worktree per attempt and an unchanged repeat in a separate column. Counterbalance arm order. Separate cold and warm runs. Report the additional rows separately from the original #500 and #502 matrices.
 
 **Fixture construction.** Read `tests/fixtures/runtime_contract/ingress/repairs.json.gz` from `72d14017` after the archive check. Use the exact `task` field for each row. Stage the fixture in a disposable Vexcoder worktree at `55eb721b` (tree `b9e7f096`), the first parent of the `6414cc11` client. This parent matches all three archived files. The later client revision changes `patch.rs`. Run the reviewed client against that worktree. Confirm the initial source bytes match the fixture before applying the single fault. A fixture that cannot build leaves its row ungraded.
@@ -236,11 +270,11 @@ For each repair require the named Rust test in the original task to fail on the 
 | Order | Variable under study | Evidence that changes the next step |
 | --- | --- | --- |
 | 1. Fit | 16 GiB CPU only, 1-4B local weights, one slot (`-np 1`), `--cache-ram 0`, `--cache-reuse 0`. Compare 4096/512 and 8192/1024 context and output budgets. Match `VEX_CONTEXT_TOKENS` to discovered per-slot context. | Reject below 2048. Record `context_too_small` on fixed overflow and `context_truncated` when first reported input is below half the count. Repeat the 30 prompt-fit controls per profile. A full-registry refusal at 4096 cannot pass the targeted CPU study. |
-| 2. Generation | Start from the locked model card. Test removing the bare fence stop in [balanced](../models/local-balanced.toml#L6) and [tagged](../models/local-tagged.toml#L6), then low temperature (0-0.2), disabled repeat penalty (1.0), reasoning and precision separately. | Compare Q4_K_M with Q6_K and Q8_0 for 3-4B. Count truncated JSON, argument failures and decode time. Hold template and output reserve constant. |
-| 3. Tools | For local windows through 8192 test the compact prompt and frozen targeted projection of [the registry](../src/api/client/tools.rs). Advertise `read_file`, `apply_patch`, `edit_file`, `search_files` and conditional `git_output`. Enforce one mutation at dispatch. | Compare one reader with two under #500 at 4096 first. Verify complete results, stable schema order, current-pulse proof and aggregate retained bytes. A server preference cannot enforce the call bound. |
-| 4. History | Compare no clearing with #502 midpoint clearing, `T = K + floor(max(R - K, 0) / 2)` in tokens. R is the history budget after fixed costs. K protects the question, newest complete exchange and in-flight results. Recount after the removal note. Keep shared instructions and tools fixed. | Compare the [current removal marker](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/old_reads.rs#L10-L38) with typed path and offset stubs separately. Record private cuts, revoked ranges and prefix counters. Check actual prefill and correct paired wall time. Test reuse 256 separately only on pure attention. |
-| 5. Feedback | Compare the same failure with and without the leading diagnostic. Preserve raw evidence and successful exit confirmation. | Check the next serialized turn, repeat counts and exact corrective edits. A visible cue followed by a wrong proposal isolates the remaining model error. |
-| 6. Localization and edits | Compare native symbol location with capped literal search (30-50 hits), then 60-100 whole-line windows. Use native indexing outside the frozen tool list. Pair canonical `edit_file` with a line-anchored arm behind identical read, version, uniqueness and approval checks. | Verify the gate separately with and without the historical fault. Hold the gate fixed for the edit comparison. Reject ambiguous anchors. Grade all six renames, independent readback and focused tests. No whole-file rewrite. |
+| 2. Localization and edits | Compare native symbol location with capped literal search (30-50 hits), then 60-100 whole-line windows. Use native indexing outside the frozen tool list. Pair canonical `edit_file` with a line-anchored arm behind identical read, version, uniqueness and approval checks. | Verify the gate separately with and without the historical fault. Hold the gate fixed for the edit comparison. Reject ambiguous anchors. Grade all six renames, independent readback and focused tests. No whole-file rewrite. |
+| 3. Feedback | Compare the same failure with and without the leading diagnostic. Preserve raw evidence and successful exit confirmation. | Check the next serialized turn, repeat counts and exact corrective edits. A visible cue followed by a wrong proposal isolates the remaining model error. |
+| 4. Tools | For local windows through 8192 test the compact prompt and frozen targeted projection of [the registry](../src/api/client/tools.rs). Advertise `read_file`, `apply_patch`, `edit_file`, `search_files` and conditional `git_output`. Enforce one mutation at dispatch. | Compare one reader with two under #500 at 4096 first. Verify complete results, stable schema order, current-pulse proof and aggregate retained bytes. A server preference cannot enforce the call bound. |
+| 5. Generation | Start from the locked model card. Test removing the bare fence stop in [balanced](../models/local-balanced.toml#L6) and [tagged](../models/local-tagged.toml#L6), then low temperature (0-0.2), disabled repeat penalty (1.0), reasoning and precision separately. | Compare Q4_K_M with Q6_K and Q8_0 for 3-4B. Count truncated JSON, argument failures and decode time. Hold template and output reserve constant. |
+| 6. History | Compare no clearing with #502 midpoint clearing, `T = K + floor(max(R - K, 0) / 2)` in tokens. R is the history budget after fixed costs. K protects the question, newest complete exchange and in-flight results. Recount after the removal note. Keep shared instructions and tools fixed. | Compare the [current removal marker](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/old_reads.rs#L10-L38) with typed path and offset stubs separately. Record private cuts, revoked ranges and prefix counters. Check actual prefill and correct paired wall time. Test reuse 256 separately only on pure attention. |
 
 ### Scorecard and exit
 
