@@ -6,7 +6,7 @@
 
 ## Context
 
-A rename can leave valid Rust and the wrong file. On [seed 902](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079516305), the edit added `ended` beside `had_end`. The old use remained. Five of six renames matched. [All 1,120 Rust tests passed](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079170423). The [same request 8 proposal](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079298893) occurred on the control.
+A rename can leave valid Rust and the wrong file. In [trial 902](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079516305), the edit added `ended` beside `had_end`. The old use remained. Five of six renames matched. [All 1,120 Rust tests passed](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079170423). The [same request 8 proposal](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079298893) occurred on the control.
 
 The [#503 recording index](https://github.com/aistar-au/vexcoder/pull/503#issuecomment-8115010805) reports 399 attempts across two revisions and five hosts. The driver recorded 317 failures, 82 ungraded attempts and zero passes. Only 204 attempts belong to `461f4742`. Across its 153 graded L4 rows, 132 of 145 first patch-file edits preceded a prefix change. Check the input and the proposed change before attributing those failures to clearing.
 
@@ -22,28 +22,35 @@ The [#509 audit](https://github.com/aistar-au/vexcoder/blob/7e0cedabe448785689bd
 
 ### Review inputs
 
-Run from the repository root with the reviewed objects available. Each row fixes a commit, tree and role. Resolve missing objects from the named reviews before comparing results. Preserve prior grades if a branch advances. Record the new parent, tree and affected paths, then repeat their controls.
+Run both blocks from the repository root in a full clone containing the two draft branches and the historical objects. Git expands the eight-character references locally. The checksum covers all nine full commit and tree pairs in order, including the role names. Each row fixes a commit, tree and role. Resolve missing objects from the named reviews before comparing results. Preserve prior grades if a branch advances. Record the new parent, tree and affected paths, then repeat their controls.
 
-```sh
-set -eu
+```bash
+set -euo pipefail
+{
 while read -r rev tree role; do
-    test "$(git rev-parse --verify "$rev^{commit}")" = "$rev"
-    test "$(git rev-parse --verify "$rev^{tree}")" = "$tree"
-    printf '%s %s\n' "$role" "$rev"
+    commit=$(git rev-parse --verify "$rev^{commit}")
+    root=$(git rev-parse --verify "$tree^{tree}")
+    test "$(git rev-parse "$commit^{tree}")" = "$root"
+    printf '%s %s %s\n' "$commit" "$root" "$role"
 done <<'LOCK'
-610c5147e834a175633df617a9b2cc7cedeea751 43afc29ee19dae3a466a53f12df36877e20f390e 496-merge
-30a50e97883a04ad8a6247945bc7326448fee1da 1a6a93c7b81346136e15be8552caf8c60ecf24c8 505-merge
-7a32cae788525a2ab06333c0ff2b8523792e3e42 41dbf1f4abf5f2ca12fbbf9195f0a52f4bb07326 506-main
-461f474200b04178b3215fc3b0cfc54a404b6e70 a4317ee645ce6c8448e5ebc3f8eabd80a3ed066f 503-candidate
-7e0cedabe448785689bd0e0fa631cbb8e08115c3 09c87b8649879e57f4d17dea83c20c012c4948c8 509-design
-6414cc1194f31d6464b50bcb67a6ff6a33c1f215 ce05d7ca2e5d2c7c15d5f0ad2ea5591146224865 902-source
-72d14017f24ad017678f7adc50ec9a72eca05685 b574ac2b966c1850dfb94117325a433b865e0053 archive
-0d25d8477a26d3c122ae49d529899d9e4f571f42 19a4d6d26e789d37e277cc5d62affdf7ee0bd629 six-repairs
-7477698cb6e5e58dfd227676161bc488dcb15594 472ecc960a41059262cf479d2f13c8260539ebc9 control
+610c5147 43afc29e 496-merge
+30a50e97 1a6a93c7 505-merge
+7a32cae7 41dbf1f4 506-main
+461f4742 a4317ee6 503-candidate
+7e0cedab 09c87b86 509-design
+6414cc11 ce05d7ca 902-source
+72d14017 b574ac2b archive
+0d25d847 19a4d6d2 six-repairs
+7477698c 472ecc96 control
 LOCK
-base=7a32cae788525a2ab06333c0ff2b8523792e3e42
-candidate=461f474200b04178b3215fc3b0cfc54a404b6e70
-git merge-base --is-ancestor 610c5147e834a175633df617a9b2cc7cedeea751 "$base"
+} | python3 -c 'import hashlib, sys
+data = sys.stdin.buffer.read()
+if hashlib.sha256(data).hexdigest() != "8c813b95509a8b528c37bbb8f2a0d0e5303249f5dff48524aa69ceaa496a53f2":
+    sys.exit("Review input drift")
+print("Verified nine commit and tree pairs")'
+base=$(git rev-parse --verify '7a32cae7^{commit}')
+candidate=461f4742
+git merge-base --is-ancestor 610c5147 "$base"
 test "$(git merge-base "$base" "$candidate")" = "$base"
 git diff --exit-code "$base" "$candidate" -- schemas Cargo.toml Cargo.lock
 git diff --shortstat "$base" "$candidate"
@@ -55,7 +62,7 @@ Run the two read-only controls with Python 3.11 or newer, `jsonschema==4.26.0`, 
 
 ```bash
 set -eo pipefail
-review=7e0cedabe448785689bd0e0fa631cbb8e08115c3
+review=7e0cedab
 for check in check-edit-fixture check-v1-boundaries; do
     git show "$review:tests/fixtures/stdio_507/$check.py" | python3
 done
@@ -80,6 +87,12 @@ Keep the request, accepted call, decision, counted dispatch, file version, next 
 Extend [SkillEntry](../src/skills.rs#L16) with an optional, defaulted list of typed checks. Round-trip legacy registries. Reject malformed or unknown declared checks during loading. Bind the selected version and checks to the approved task. Require explicit edit or read-only intent from the task policy. Resolve ambiguity before execution. A model reply cannot downgrade edit intent.
 
 ```toml
+[[skills]]
+name = "rename"
+version = "1"
+source = "workspace"
+path = "skills/rename"
+
 [[skills.checks]]
 kind = "absent_identifier"
 file = "src/tools/operator/patch.rs"
@@ -87,7 +100,7 @@ identifier = "had_end"
 scope = { function = "patched" }
 ```
 
-Use a workspace-relative path and exactly one scope, a qualified function or an anchored line range with before and after context. Resolve uniquely at admission and after every change. The [historical function](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/src/tools/operator/patch.rs#L31-L48) uses lines 39 and 48. The [candidate](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/tools/operator/patch.rs#L24-L34) uses 31 and 34. This path is absent on the main lock. Use fixture source for the historical case.
+For a range, replace the `scope` line with `scope = { first = 31, last = 34, before = "A", after = "B" }`. Replace `A` and `B` with the exact adjacent source lines excluding line endings. Use one-based inclusive lines at admission. Require both anchors to occur once, in order, then scan only the lines between them on each read. For a function, select identifier tokens in the unique syntax node including its declaration. Treat a parse error as unresolved scope. Use a workspace-relative path and exactly one scope, a qualified function or an anchored line range with before and after context. Resolve uniquely at admission and after every change. The [historical function](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/src/tools/operator/patch.rs#L31-L48) uses lines 39 and 48. The [candidate](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/tools/operator/patch.rs#L24-L34) uses 31 and 34. This path is absent on the main lock. Use fixture source for the historical case.
 
 Freeze the model and agent profiles, effective command list, sandbox, tool projection, context, output reserve and turn cap. A skill may select approved validation targets. It cannot grant execution or change hardware limits. Treat an invalid required configuration as an error. Record the source of inferred commands because [load_or_infer](../src/runtime/validation.rs#L219) can fall back to them.
 
@@ -99,7 +112,7 @@ Put one operation on [EditLoop](../src/runtime/edit_loop.rs#L87). Invoke it on a
 | --- | --- | --- |
 | 1. Mutation and readback | Use `check_workspace_dirty` for baseline context. Join approved dispatch receipts to actual file identity, before digest, intended replacement and resulting digest. Reopen each affected path within the authorized workspace. Compare the final composed spans and unrelated bytes against the admitted changes. | Require a net change from task admission for edit intent. Reject stale, reverted, unexpected or missing writes. Verify creation or deletion against expected presence. Explicit read-only intent skips mutation presence and rejects writes. Silence alone supplies no answer. Require a delivered result before verifying a diagnostic task. |
 | 2. Scoped invariant | Resolve each declared scope on current bytes. Use native symbol lookup and bounded literal search with language identifier boundaries. Ignore adjacent functions and larger names. Scan to exhaustion for a zero result. Stop after three offending coordinates for a failure. | No subprocess. No declaration records `not declared`. A missing or ambiguous scope, unsupported syntax, incomplete scan or read error cannot establish absence. A surviving token blocks validation. |
-| 3. Project validation | Run the frozen [ValidationSuite](../src/runtime/validation.rs#L95) once under existing command authorization, sandbox, cancellation, timeout and output bounds. Match every required command to one output. Recheck file identity and digests before publishing. | Require at least one command and all required exits zero. No commands after inference records `not run`. Missing outputs, timeout, execution error or changed files cannot pass. Preserve the first diagnostic before tail truncation. |
+| 3. Project validation | Run the frozen [ValidationSuite](../src/runtime/validation.rs#L95) once under existing command authorization, sandbox, cancellation, timeout and output bounds. Match every required command to one output. Recheck file identity and digests before publishing. | Require at least one command and all required exits zero. No commands after inference records `not run`. Missing outputs, timeout, runner error or changed files cannot pass. Preserve the first diagnostic before tail truncation. |
 
 [Current mutation detection](../src/state/conversation/state.rs#L307) reads document entries and can fall back to a previous turn. The [candidate ledger](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/tools/pulse_ledger.rs#L1-L65) records delivered reads. Keep write evidence with the primary tool result under ADR-052. Carry verified task changes across correction rounds and invalidate superseded versions. Never transfer read authority to another pulse. A verifier read, a diagnostic or a cleared range grants no edit rights.
 
@@ -112,14 +125,14 @@ Use one typed decision containing task, pulse, attempt, checked revision of the 
 | All applicable checks pass and commands ran | `Completed` | 0. Emit `Validation passed. Exit 0.` |
 | No failure and no commands | `FinishedUnverified` (proposed) | 3. Emit `Finished without verification. No validation commands ran.` Include omitted checks. No retry. |
 | New or second recoverable failure within budget | `Running` | Append one notice and continue. No final task summary yet. |
-| Third identical failure | `Failed` | Nonzero. Preserve workspace and report the repeated check and count. |
-| Turn cap | `MaxTurnsReached` | Nonzero. Attach the last failure, including a native failure. |
-| Refusal or cancellation | `Failed` or `Cancelled` | Nonzero. Stop immediately. No further writes. |
-| Broken evidence, policy or execution boundary | `Failed` | Nonzero. Preserve the cause. Never repeat an uncertain effect. |
+| Third identical failure | `Failed` | 1. Preserve workspace and report the repeated check and count. |
+| Turn cap | `MaxTurnsReached` | 1. Attach the last failure, including a native failure. |
+| Refusal or cancellation | `Failed` or `Cancelled` | 1. Stop immediately. No further writes. |
+| Missing evidence, policy violation or runner error | `Failed` | 1. Preserve the cause. Never repeat an uncertain effect. |
 
-Count occurrences per task by gate, stable target, reason, normalized diagnostic and relevant file digest. Exclude timestamps, moving line numbers and evidence IDs. Stop on the third occurrence before scheduling another request. A refusal or cancellation takes precedence, then the repeat guard, then the cap. Reuse the existing turn budget across retries.
+Keep a task-local counter per signature. Key it by gate, declared target, reason code, command label and exit status where applicable, and the current target digest. For missing mutations use the original scope digest. For a native hit use the declared identifier and function or range anchors. Exclude timestamps, moving line numbers and evidence IDs. Stop on the third occurrence before scheduling another request. A refusal or cancellation takes precedence, then the repeat guard, then the cap. Reuse the existing turn budget across retries.
 
-Append the notice once as new input under ADR-049. Compare the previous serialized messages byte for byte before any independently recorded #502 cut. Do not resubmit the original instruction with the notice. Use concise status lines.
+Within a pulse keep tool rounds open until the decision. On retry, keep `Running` and publish no final end. Allow six attempts by default, including the initial one. Clamp configured limits to 1-12 as in `EditLoop`. Cap the notice at 300 Unicode characters including an ellipsis when shortened. Prefer the first diagnostic in command declaration order, then file order and line number for native matches. Append the notice once as new input under ADR-049. Compare the previous serialized messages byte for byte before any independently recorded #502 cut. Do not resubmit the original instruction with the notice. Use concise status lines.
 
 - `No workspace changes recorded. Task remains incomplete.`
 - `Remaining match at src/tools/operator/patch.rs:39. Read the current function before editing.`
@@ -155,9 +168,17 @@ Follow [REF-02](REF-02-runtime-implementation-checklist.md#required-order) and [
 Steps 1-6 can use isolated fixtures while #503 remains in review. Group the first failing batch test with its loop change. Do not introduce a temporary batch verifier. Apply the integration checks in order.
 
 1. Recheck `runtime_schema_matches_types`, `served_envelope_matches_serialized_signals`, `plan_03_wire` and `plan_03_call_schemas` once each and run `python3 scripts/check_runtime_envelope.py`. Preserve both v1 schemas, the canonical registry and P03 admission.
-2. Keep [#500](https://github.com/aistar-au/vexcoder/issues/500) serialized reads, isolation, cursor and CPU evidence separate from [#502](https://github.com/aistar-au/vexcoder/issues/502) cut, correction and paired results. Retain its control, seeds 901 and 902, four repairs and both transports. Recheck #503 on its actual merge tree, including uniqueness, explicit replacement and repeat refusal from `59472965` through `461f4742`. Require review, applicable live acceptance, authorized integration and issue-specific readback on main.
+2. Keep [#500](https://github.com/aistar-au/vexcoder/issues/500) serialized reads, isolation, cursor and CPU evidence separate from [#502](https://github.com/aistar-au/vexcoder/issues/502) cut, correction and paired results. Retain its control, sampling values 901 and 902, four repairs and both transports. Recheck #503 on its actual merge tree, including uniqueness, explicit replacement and repeat refusal from `59472965` through `461f4742`. Require review, applicable live acceptance, authorized integration and issue-specific readback on main.
 3. Only then advance #496 Step 6. Use P05's single sender and parser, P04/P02/P10's task writer, reducer and bounded delivery, then P06/P07's consumers. Run step 7 alongside the 14 captures and 42 projections. Keep #509 optional. Do not open a second execution path for a view.
 4. On the implementation head run `cargo fmt --check`, `cargo nextest run --workspace --locked`, `cargo test --all-targets`, `make gate-fast` and the strict validator. Verify the named anchors actually ran. Record CI and independent review. Preserve all failed attempts. A missing end leaves the attempt ungraded even when file bytes are available.
+
+Run each proposed anchor on its own. Use the exact leaf in the table. The example selects the first one. Require a single matching test, a failure on the parent for the stated reason and a pass after the change. A build error or empty selection leaves the step open.
+
+```bash
+set -euo pipefail
+leaf=empty_stop_needs_a_verdict
+cargo nextest run --locked --workspace --no-tests=fail -E "test(/::${leaf}$/)"
+```
 
 ### F. Measure one lower profile
 
@@ -165,7 +186,19 @@ Use the canonical `vex` binary and internal repository only. Record the existing
 
 Freeze a manifest before running. Include source commit and tree, binary and fixture digests, expected whole files and unaffected paths, focused tests, model and tokenizer digests, template, backend build, quantization, sampling, reasoning, seed, OS, CPU threads, slot, cache state, context and output budget. Retain serialized requests, responses, approvals, raw checks and before/after bytes under access control. Record every attempt including interruptions and setup failures.
 
-**Proposed release sample.** Use the [six-rename task and four #502 repairs](https://github.com/aistar-au/vexcoder/blob/72d14017f24ad017678f7adc50ec9a72eca05685/src/server/tests/repairs/cases.rs), each on Messages and Chat, seeds 901 and 902. This gives 20 first attempts per window. Use the same starting tree per pair, one clean worktree per attempt and an unchanged repeat in a separate column. Counterbalance arm order. Separate cold and warm runs. Keep the original #500 and #502 matrices intact. This sample cannot replace either.
+**Proposed release sample.** Use the [six-rename task and four #502 repairs](https://github.com/aistar-au/vexcoder/blob/72d14017f24ad017678f7adc50ec9a72eca05685/src/server/tests/repairs/cases.rs), each on Messages and Chat, with the random generator initialized to 901 and 902. This gives 20 first attempts per window and cache condition. Use the same starting tree per pair, one clean worktree per attempt and an unchanged repeat in a separate column. Counterbalance arm order. Separate cold and warm runs. Report the additional rows separately from the original #500 and #502 matrices.
+
+**Fixture construction.** Read `tests/fixtures/runtime_contract/ingress/repairs.json.gz` from `72d14017` after the archive check. Use the exact `task` field for each row. Stage the fixture in a disposable Vexcoder worktree at `55eb721b` (tree `b9e7f096`), the first parent of the `6414cc11` client. This parent matches all three archived files. The later client revision changes `patch.rs`. Run the reviewed client against that worktree. Confirm the initial source bytes match the fixture before applying the single fault. A fixture that cannot build leaves its row ungraded.
+
+| Key | Starting bytes | Independent acceptance |
+| --- | --- | --- |
+| `long` | Unchanged `scan_source`, `pages_source` and `patch_source` | Apply the six substitutions from the pinned byte check in memory. Compare all three whole files, including line endings. Keep `long_after` solely as the failing control. |
+| `carriage` | Remove the carriage-return check as in `cases.rs` lines 20-26 | Restore `scan_source` exactly. |
+| `boundary` | Remove the character boundary check at lines 47-53 | Restore `pages_source` exactly. |
+| `range` | Apply the inclusive-end fault at lines 69-76 | Restore `pages_source` exactly. |
+| `last_line` | Apply the final newline fault at lines 184-190 | Restore `pages_source` exactly. |
+
+For each repair require the named Rust test in the original task to fail on the faulty input and pass after correction. For `long` require the focused scan, pages and patch suites. Record the test inventory and command before starting. Compare untouched paths with the initial worktree. Score each window, cache condition and repeat separately. Within each group enumerate cases in table order, then Messages before Chat, then 901 before 902. For odd rows run control first, for even rows run candidate first. Use fresh server state for cold rows and one identical ungraded warm-up per arm for warm rows.
 
 | Order | Hold fixed and vary one input at a time | Evidence that changes the next step |
 | --- | --- | --- |
@@ -181,9 +214,9 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 - **Correctness.** Count one first attempt per manifest cell including bounded internal retries. Require all expected bytes, unchanged adjacent files, ordered model readbacks where required, focused tests, a verified verdict and a complete trace. Divide verified first attempts by scheduled first attempts. Show failures and ungraded cells separately. A rerun never replaces its original. Report invalid calls, repeat edits, rereads, refusals, false completions and output truncations per generation.
 - **Cost.** Sum input and output tokens across all attempts. Report weighted reuse as `sum(cache_read) / sum(whole_input)` with consistent inclusive counters. Missing or zero denominators are unavailable. Record prefill, first useful result, turns and admission-to-verification wall time including approvals. Show median and p95 on correct matched pairs plus elapsed time for all attempts.
 - **Memory.** Place the client, server and descendants including tests in one fresh accounting group. Sample `memory.current` at one-second intervals and boundaries. Record `memory.peak`, swap peak and host available memory separately. Integrate GiB over elapsed hours across all attempts and divide verified completions by total GiB-hours. Cross-check host readings and record model, KV and buffer use. Reject missing coverage, swap growth, peak above 12 GiB, available memory below 4 GiB or retained reads above 64 MiB. Binary size cannot establish any of these.
-- **Proposed threshold for review.** Freeze before candidate runs. Require at least 18/20 verified first attempts in each window and its unchanged repeat, no regression against the matched baseline in verified count, zero false completions, zero unauthorized effects, no ungraded cells and all resource limits met. The 90% floor allows two incomplete tasks per 20 while permitting no false success. Publish counts by task and API. Baseline measurements remain open.
+- **Proposed threshold for review.** Freeze before candidate runs. Require at least 18/20 verified first attempts for each window and cache condition, both initially and on the unchanged repeat, no regression against the matched baseline in verified count, zero false completions, zero unauthorized effects, no ungraded cells and all resource limits met. The 90% floor allows two incomplete tasks per 20 while permitting no false success. Publish counts by task and API. Baseline measurements remain open.
 
-Replay the archived failure first. Then run the live seed-902 task on the pinned implementation. If five of six land, require a bounded repair or a closed non-success. A clean six-of-six run proves only that run. Retain the injected failure test. Publish the scorecard, manifest digests, limitations and independent readback before widening the profile.
+Replay the archived failure first. Then run case 902 live on the pinned implementation. If five of six land, require a bounded repair or a closed non-success. A clean six-of-six run proves only that run. Retain the injected failure test. Publish the scorecard, manifest digests, limitations and independent readback before widening the profile.
 
 After lower-profile acceptance, verify 16 GiB with 4 GiB VRAM (3-4B, 4-8K), 16 GiB with 8 GiB VRAM (7-8B, 8-16K), 32 GiB with 8 GiB VRAM (7-14B, 8-16K), then unified 16 GiB (4-8B, 8-16K) and 32 GiB (7-14B, 8-32K). Measure offload, KV precision, fallback kernels and headroom independently.
 
