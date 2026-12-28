@@ -10,7 +10,7 @@ A rename can leave valid Rust and the wrong file. The evidence comes from [#503,
 
 The [#503 recording index](https://github.com/aistar-au/vexcoder/pull/503#issuecomment-8115010805) reports 399 attempts across two revisions and five hosts. The driver recorded 317 failures, 82 ungraded attempts and zero passes. Only 204 attempts belong to `461f4742`. Across its 153 graded L4 rows, 132 of 145 first patch-file edits preceded a prefix change. Check the input and the proposed change before attributing those failures to clearing.
 
-The [#509 audit](https://github.com/aistar-au/vexcoder/blob/7e0cedabe448785689bd0e0fa631cbb8e08115c3/TASKS/REF-05-correctness-audit.md) records a separate result on `0d25d847`. Six repairs left six faulty files unchanged across 190 events, 42 matched call pairs and six pulse ends. A pulse end establishes where execution stopped. The task needs evidence of what changed.
+The [#509 audit](https://github.com/aistar-au/vexcoder/blob/7e0cedabe448785689bd0e0fa631cbb8e08115c3/TASKS/REF-05-correctness-audit.md) records a separate result on `0d25d847`. Six repairs left six faulty files unchanged across 190 events, 42 matched call pairs and six pulse ends. A pulse end marks the end of a turn. The task needs evidence of what changed.
 
 ## Decision
 
@@ -84,7 +84,7 @@ Keep the request, accepted call, decision, counted dispatch, file version, next 
 
 ### A. Bind the work at admission
 
-Extend [SkillEntry](../src/skills.rs#L16) with an optional, defaulted list of typed checks. Round-trip legacy registries. Reject malformed or unknown declared checks during loading. Bind the selected version and checks to the approved task. Require explicit edit or read-only intent from the task policy. Resolve ambiguity before execution. A model reply cannot downgrade edit intent.
+Extend [SkillEntry](../src/skills.rs#L16) with an optional, defaulted list of typed checks. Round-trip legacy registries. Reject malformed or unknown declared checks during loading. Bind the selected version and checks to the approved task. Require explicit edit or read-only intent from the task policy. Confirm the scope before the first request. A model reply cannot downgrade edit intent.
 
 ```toml
 [[skills]]
@@ -102,7 +102,7 @@ scope = { function = "patched" }
 
 For a range, replace the `scope` line with `scope = { first = 31, last = 34, before = "A", after = "B" }`. Replace `A` and `B` with the exact adjacent source lines excluding line endings. Use one-based inclusive lines at admission. Require both anchors to occur once, in order, then scan only the lines between them on each read. For a function, select identifier tokens in the unique syntax node including its declaration. Treat a parse error as unresolved scope. Use a workspace-relative path and exactly one scope, a qualified function or an anchored line range with before and after context. Resolve uniquely at admission and after every change. The [historical function](https://github.com/aistar-au/vexcoder/blob/6414cc1194f31d6464b50bcb67a6ff6a33c1f215/src/tools/operator/patch.rs#L31-L48) uses lines 39 and 48. The [candidate](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/tools/operator/patch.rs#L24-L34) uses 31 and 34. This path is absent on the main lock. Use fixture source for the historical case.
 
-Freeze the model and agent profiles, effective command list, sandbox, tool projection, context, output reserve and turn cap. A skill may select approved validation targets. It cannot grant execution or change hardware limits. Treat an invalid required configuration as an error. Record the source of inferred commands because [load_or_infer](../src/runtime/validation.rs#L219) can fall back to them.
+Freeze the model and agent profiles, effective command list, sandbox, tool projection, context, output reserve and turn cap. A skill may select approved validation targets. The profile retains control of permissions and hardware limits. Treat an invalid required configuration as an error. Record the source of inferred commands because [load_or_infer](../src/runtime/validation.rs#L219) can fall back to them.
 
 ### B. Verify before closing the pulse
 
@@ -169,7 +169,7 @@ Steps 1-6 can use isolated fixtures while #503 remains in review. Group the firs
 
 1. Recheck `runtime_schema_matches_types`, `served_envelope_matches_serialized_signals`, `plan_03_wire` and `plan_03_call_schemas` once each and run `python3 scripts/check_runtime_envelope.py`. Preserve both v1 schemas, the canonical registry and P03 admission.
 2. Keep [#500](https://github.com/aistar-au/vexcoder/issues/500) serialized reads, isolation, cursor and CPU evidence separate from [#502](https://github.com/aistar-au/vexcoder/issues/502) cut, correction and paired results. Retain its control, sampling values 901 and 902, four repairs and both transports. Recheck #503 on its actual merge tree, including uniqueness, explicit replacement and repeat refusal from `59472965` through `461f4742`. Require review, applicable live acceptance, authorized integration and issue-specific readback on main.
-3. Only then advance #496 Step 6. Use P05's single sender and parser, P04/P02/P10's task writer, reducer and bounded delivery, then P06/P07's consumers. Run step 7 alongside the 14 captures and 42 projections. Keep #509 optional. Do not open a second execution path for a view.
+3. Only then advance #496 Step 6. Use P05's single sender and parser, P04/P02/P10's task writer, reducer and bounded delivery, then P06/P07's consumers. Run step 7 alongside the 14 captures and 42 projections. Keep #509 optional. Each view consumes the same capture.
 4. On the implementation head run `cargo fmt --check`, `cargo nextest run --workspace --locked`, `cargo test --all-targets`, `make gate-fast` and the strict validator. Verify the named anchors actually ran. Record CI and independent review. Preserve all failed attempts. A missing end leaves the attempt ungraded even when file bytes are available.
 
 Run each proposed anchor on its own. Use the exact leaf in the table. The example selects the first one. Require a single matching test, a failure on the parent for the stated reason and a pass after the change. A build error or empty selection leaves the step open.
@@ -184,7 +184,7 @@ cargo nextest run --locked --workspace --no-tests=fail -E "test(/::${leaf}$/)"
 
 Use the canonical `vex` binary and internal repository only. Record the existing main behavior first. Reconfirm the #503 candidate separately. Its targeted profile and [retained-read budget](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/tools/memory.rs#L1-L12) cannot be assumed on main. Record missing capabilities explicitly. For attribution compare the integrated parent with the gate change alone on identical fixture bytes.
 
-Freeze a manifest before running. Include source commit and tree, binary and fixture digests, expected whole files and unaffected paths, focused tests, model and tokenizer digests, template, backend build, quantization, sampling, reasoning, seed, OS, CPU threads, slot, cache state, context and output budget. Retain serialized requests, responses, approvals, raw checks and before/after bytes under access control. Record every attempt including interruptions and setup failures.
+Freeze a manifest before running. Include source commit and tree, binary and fixture digests, expected whole files and unaffected paths, focused tests, model and tokenizer digests, template, backend build, quantization, sampling parameters, random generator initialization, reasoning mode, OS, CPU threads, slot, cache state, context and output budget. Retain serialized requests, responses, approvals, raw checks and before/after bytes under access control. Record every attempt including interruptions and setup failures.
 
 **Proposed release sample.** Use the [six-rename task and four #502 repairs](https://github.com/aistar-au/vexcoder/blob/72d14017f24ad017678f7adc50ec9a72eca05685/src/server/tests/repairs/cases.rs), each on Messages and Chat, with the random generator initialized to 901 and 902. This gives 20 first attempts per window and cache condition. Use the same starting tree per pair, one clean worktree per attempt and an unchanged repeat in a separate column. Counterbalance arm order. Separate cold and warm runs. Report the additional rows separately from the original #500 and #502 matrices.
 
