@@ -20,6 +20,27 @@ The [#509 audit](https://github.com/aistar-au/vexcoder/blob/7e0cedabe448785689bd
 - The task writer records one verdict. Each surface reports that verdict.
 - The benchmark grades the resulting files independently. A correct refusal can still leave an incomplete task.
 
+### Definitions and pass conditions
+
+Each layer answers one question and has its own pass condition. A pass applies to that layer only.
+
+| Layer | Question | Pass condition |
+| --- | --- | --- |
+| Schema and protocol | Is the call or result valid, and does each adapter preserve its meaning? | Known valid and malformed calls give the expected result on Chat, Messages and v1 output. Duplicate keys and unknown fields are rejected before dispatch. |
+| Skill | Which files, identifiers, changes and checks define the task? | Each declared check loads, binds to the approved task and resolves to one scope. An absent check is recorded as `not declared`. |
+| Profile | Which model, tools, permissions and limits apply? | Effective settings match the profile from admission to the end of the pulse. Resource fit is measured on the stated hardware. |
+| Tool execution | Did the admitted operation change only the admitted bytes? | Disk bytes match the admitted change. A rejected call leaves every file unchanged. |
+| Loop | Does the evidence support completion, another attempt or a stop? | Scripted correct, partial, unchanged, cancelled and exhausted runs give the expected verdict on every surface. |
+| Model recovery | Can the model correct a failed result within a fixed budget? | Final bytes match the expected file. Report repair rate, new damage and exhausted turns separately. |
+
+**Example.** In one recorded recovery, the declared function spans lines 84-128. The model requested an edit at line 301 of the same file. The call was valid and the tool wrote the requested bytes. The offline scoped check found a changed line outside the function. Schema and tool execution passed. The task result failed.
+
+**Thresholds.** Each threshold belongs to one measurement.
+
+- The completion gate proceeds independently of the repair rate.
+- The 9/18 rule guides retry policy for one Q2 rename comparison. That comparison starts fresh turns from saved files. Verify an appended live retry separately.
+- The proposed 18/20 floor covers verified first attempts on the 16 GiB CPU profile.
+
 ### Source references
 
 Run the checks from the repository root in a full clone containing the two draft branches and the historical objects. Git expands the short references locally. The checksum covers the full commit and tree pairs in order, including the role names. Each row fixes a commit, tree and role. Resolve missing objects from the named reviews before comparing results. Preserve prior grades if a branch advances. Record the new parent, tree and affected paths, then repeat their controls.
@@ -150,7 +171,7 @@ Within a pulse keep tool rounds open until the decision. On retry, keep `Running
 - `Changed line outside the requested function at src/tools/operator/patch.rs:61. Read the current lines before editing.`
 - `Exit 1. One check failed. Evidence e17. src/lib.rs:42 missing field.`
 
-Use `ValidationSuite::format_for_retry` for the last case. Confirm the three-coordinate limit and the notice cap against the repair comparison before implementation. Keep raw output including successful logs outside the prompt under [#454](https://github.com/aistar-au/vexcoder/issues/454). Until authorized retention exists, use fixtures for handle tests and leave durable evidence acceptance open. Keep `HookOnFail` notices separate from successful edits.
+Use `ValidationSuite::format_for_retry` for the last case. Verify the three-coordinate limit and the notice cap with an appended live retry before implementation. The recorded comparison used up to eight coordinates. Ten of its 18 specific messages exceed 300 characters and two list more than three lines. Keep raw output including successful logs outside the prompt under [#454](https://github.com/aistar-au/vexcoder/issues/454). Until authorized retention exists, use fixtures for handle tests and leave durable evidence acceptance open. Keep `HookOnFail` notices separate from successful edits.
 
 ### D. Remove independent completion decisions
 
