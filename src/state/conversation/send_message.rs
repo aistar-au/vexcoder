@@ -49,8 +49,8 @@ impl ConversationManager {
         let mut correction_budget = CorrectionBudget::default();
         let mut broken_written = false;
         let mut cut_call = false;
-        let requires_tool_evidence =
-            core_policy.request_requires_tool_evidence(&original_user_input);
+        let requires_tool_evidence = turn_tool_policy != PulseToolPolicy::EditLoop
+            && core_policy.request_requires_tool_evidence(&original_user_input);
         let limits = resolve_history_limits(self.client.is_local_endpoint());
         let tool_timeout = resolve_tool_timeout(self.client.is_local_endpoint());
         let max_tool_rounds = resolve_max_tool_rounds(self.client.is_local_endpoint());

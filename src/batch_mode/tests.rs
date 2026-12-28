@@ -1,10 +1,9 @@
 use super::*;
-use crate::runtime::edit_loop::EditLoopOutcome;
 
 #[tokio::test]
-async fn batch_mode_exits_zero_on_completion() {
+async fn batch_mode_does_not_complete_on_silence() {
     let result = run_batch_mode("echo hello", 3).await.unwrap();
-    assert_eq!(result.status, TaskStatus::Completed);
+    assert_ne!(result.status, TaskStatus::Completed);
 }
 
 #[test]
@@ -72,7 +71,7 @@ async fn batch_mode_jsonl_output_has_required_fields() {
         .iter()
         .find(|r| r["summary"].as_bool() == Some(true))
         .expect("summary record");
-    assert_eq!(summary["status"], "Completed");
+    assert_ne!(summary["status"], "Completed");
 }
 
 #[tokio::test]
@@ -87,4 +86,91 @@ async fn batch_mode_zero_max_turns_produces_max_turns_reached() {
     .await
     .unwrap();
     assert_eq!(result.status, TaskStatus::MaxTurnsReached);
+}
+
+#[tokio::test]
+async fn empty_stop_needs_a_verdict() {
+    use crate::api::{ApiClient, mock_client::MockApiClient};
+    let workspace = tempfile::tempdir().unwrap();
+    let notes = workspace.path().join("notes.md");
+    let mut statuses = vec![];
+    for reply in ["", "DONE", "local"] {
+        let script = vec![
+            r#"data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#.into(),
+            format!(r#"data: {{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":"{reply}"}}}}"#),
+            r#"data: {"type":"message_stop"}"#.into(),
+        ];
+        let client = ApiClient::new_mock(std::sync::Arc::new(MockApiClient::new(vec![script])));
+        let conversation =
+            ConversationManager::new(client, ToolOperator::new(workspace.path().into()));
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
+        let mut mode = BatchMode::new(
+            "test".into(),
+            BatchRunOpts {
+                max_turns: Some(1),
+                auto_approve: Some(AutoApproveScope::Task),
+                ..Default::default()
+            },
+            Some(notes.clone()),
+            None,
+        );
+        if reply == "local" {
+            std::fs::write(&notes, "temporary").unwrap();
+            mode.on_user_input("/memory clear".into(), &mut ctx);
+            assert!(mode.is_done());
+            assert!(!notes.exists() || std::fs::read_to_string(&notes).unwrap().is_empty());
+        } else {
+            mode.on_user_input("Rename old to new".into(), &mut ctx);
+            while !mode.is_done() {
+                mode.on_model_update(rx.recv().await.unwrap(), &mut ctx);
+            }
+            let pulse: serde_json::Value = serde_json::from_str(&mode.output_lines()[0]).unwrap();
+            assert_eq!(pulse["response"], reply);
+        }
+        statuses.push(mode.status().clone());
+    }
+    assert_eq!(
+        statuses,
+        [
+            TaskStatus::MaxTurnsReached,
+            TaskStatus::MaxTurnsReached,
+            TaskStatus::Completed
+        ]
+    );
+}
+
+#[test]
+fn v1_reader_loses_verification_not_run_in_batch_summary() {
+    use crate::runtime::json_handoff::{
+        PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
+        derive_batch_records,
+    };
+    let read = |code: &str| {
+        let mut writer = RuntimeEnvelopeNormalizer::new("reader");
+        let mut frames = vec![writer.start_pulse(1, Some("check".into())).unwrap()];
+        frames.extend(
+            writer
+                .emit_error(
+                    code.into(),
+                    "same notice".into(),
+                    false,
+                    PulseEndContext::default(),
+                )
+                .unwrap(),
+        );
+        let wire = serde_json::to_vec(&frames).unwrap();
+        let decoded: Vec<RuntimeEnvelope> = serde_json::from_slice(&wire).unwrap();
+        assert!(
+            matches!(&decoded[1].signal, RuntimeSignal::Error { code: actual, recoverable: false, .. } if actual == code)
+        );
+        assert!(
+            matches!(&decoded[2].signal, RuntimeSignal::PulseEnd { status, .. } if status == "failed")
+        );
+        derive_batch_records(&decoded, None)
+    };
+    let skipped = read("verification_not_run");
+    let failed = read("validation_failed");
+    assert_eq!(skipped.summary.as_ref().unwrap().status, "failed");
+    assert_eq!(skipped, failed);
 }

@@ -128,14 +128,7 @@ impl EditLoop {
                 self.max_turns
             ));
 
-            let patch_applied = match ctx.drive_edit_turn(message).await {
-                Ok(turn_result) => turn_result.patch_applied,
-                Err(err) => {
-                    ctx.emit_transcript_line(format!("[edit loop pulse error: {err}]"));
-                    retry_context = format!("[previous pulse failed: {err}]");
-                    continue;
-                }
-            };
+            let patch_applied = ctx.drive_edit_turn(message).await?.patch_applied;
 
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
