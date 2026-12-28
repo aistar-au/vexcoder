@@ -89,7 +89,9 @@ pub enum PulseToolPolicy {
     #[default]
     Default,
     TestsOnlyMutations,
-    EditLoop,
+    EditLoop {
+        read_only: bool,
+    },
 }
 
 pub struct ConversationManager {

@@ -15,6 +15,7 @@ pub struct RuntimeContext {
 
 pub(crate) struct EditTurnResult {
     pub patch_applied: bool,
+    pub answered: bool,
 }
 
 impl Clone for RuntimeContext {
@@ -207,7 +208,11 @@ impl RuntimeContext {
         });
     }
 
-    pub(crate) async fn drive_edit_turn(&self, input: String) -> anyhow::Result<EditTurnResult> {
+    pub(crate) async fn drive_edit_turn(
+        &self,
+        input: String,
+        read_only: bool,
+    ) -> anyhow::Result<EditTurnResult> {
         let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
         let conversation = Arc::clone(&self.conversation);
         let tx = self.update_tx.clone();
@@ -216,7 +221,12 @@ impl RuntimeContext {
         let send_handle = tokio::spawn(async move {
             let mut mgr = conversation.lock().await;
             let result = mgr
-                .send_message_with_policy(input, Some(&delta_tx), PulseToolPolicy::EditLoop, None)
+                .send_message_with_policy(
+                    input,
+                    Some(&delta_tx),
+                    PulseToolPolicy::EditLoop { read_only },
+                    None,
+                )
                 .await;
             let patch_applied = mgr.current_turn_has_successful_mutation();
             (result, patch_applied, mgr.take_last_turn_tokens())
@@ -235,7 +245,10 @@ impl RuntimeContext {
                         usage,
                     ));
                 }
-                Ok(EditTurnResult { patch_applied })
+                Ok(EditTurnResult {
+                    patch_applied,
+                    answered: !response.trim().is_empty(),
+                })
             }
             Ok((Err(e), _, _)) => Err(e),
             Err(e) => Err(anyhow::anyhow!("edit pulse task failed: {e}")),

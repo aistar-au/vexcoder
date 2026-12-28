@@ -216,6 +216,24 @@ impl ValidationSuite {
         Self { commands }
     }
 
+    pub(crate) fn for_task(root: &Path) -> Result<Self> {
+        let path = root.join(".vex/validate.toml");
+        if !path.try_exists()? {
+            return Ok(Self::infer_from_repo(root));
+        }
+        let config: ValidateConfig = toml::from_str(&fs::read_to_string(path)?)?;
+        anyhow::ensure!(
+            config
+                .commands
+                .iter()
+                .all(|c| !c.label.trim().is_empty() && !c.program.trim().is_empty()),
+            "Invalid validation command"
+        );
+        Ok(Self {
+            commands: config.commands,
+        })
+    }
+
     pub fn load_or_infer(root: &Path) -> Self {
         let config_path = root.join(".vex/validate.toml");
         if config_path.is_file() {

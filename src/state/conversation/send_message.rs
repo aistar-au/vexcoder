@@ -49,7 +49,7 @@ impl ConversationManager {
         let mut correction_budget = CorrectionBudget::default();
         let mut broken_written = false;
         let mut cut_call = false;
-        let requires_tool_evidence = turn_tool_policy != PulseToolPolicy::EditLoop
+        let requires_tool_evidence = !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
             && core_policy.request_requires_tool_evidence(&original_user_input);
         let limits = resolve_history_limits(self.client.is_local_endpoint());
         let tool_timeout = resolve_tool_timeout(self.client.is_local_endpoint());
@@ -735,9 +735,16 @@ impl ConversationManager {
                             continue;
                         }
 
-                        if let Some(test_only_guard) =
+                        if let Some(test_only_guard) = if matches!(
+                            turn_tool_policy,
+                            PulseToolPolicy::EditLoop { read_only: true }
+                        ) && !crate::api::client::is_readonly_tool(
+                            &name,
+                        ) {
+                            Some(format!("{name} is unavailable during a read-only task"))
+                        } else {
                             tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)
-                        {
+                        } {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {

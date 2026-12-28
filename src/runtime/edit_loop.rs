@@ -1,3 +1,5 @@
+mod admission;
+use admission::{Admission, Intent};
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use tokio_util::sync::CancellationToken;
@@ -89,6 +91,9 @@ impl EditLoop {
         ctx: &mut RuntimeContext,
         cancel: &CancellationToken,
     ) -> Result<EditLoopOutcome> {
+        let task = Admission::load(&self.working_dir, &instruction)?;
+        ctx.emit_transcript_line(task.description());
+        let read_only = task.intent == Intent::ReadOnly;
         match Self::check_workspace_dirty(&self.working_dir, &[]) {
             Ok(true) => {
                 ctx.emit_transcript_line(
@@ -105,7 +110,7 @@ impl EditLoop {
         }
 
         let root = self.working_dir.clone();
-        let validation_suite = ValidationSuite::load_or_infer(&root);
+        let validation_suite = ValidationSuite::for_task(&root)?;
         let runner = DefaultCommandRunner::new();
 
         let mut retry_context = String::new();
@@ -128,12 +133,21 @@ impl EditLoop {
                 self.max_turns
             ));
 
-            let patch_applied = ctx.drive_edit_turn(message).await?.patch_applied;
+            let turn = ctx.drive_edit_turn(message, read_only).await?;
+            let patch_applied = turn.patch_applied;
 
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
             }
 
+            if read_only {
+                anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
+                anyhow::ensure!(turn.answered, "Missing diagnostic answer");
+                return Ok(EditLoopOutcome::Success {
+                    patch_applied: false,
+                    validate_passed: false,
+                });
+            }
             if !patch_applied {
                 ctx.emit_transcript_line("[edit loop: no patch applied, retrying]".to_string());
                 retry_context =
