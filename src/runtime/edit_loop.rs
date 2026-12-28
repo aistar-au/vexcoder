@@ -149,13 +149,19 @@ impl EditLoop {
                 self.max_turns
             ));
 
-            let turn = ctx.drive_edit_turn(message, read_only, ledger).await?;
-            ledger = turn.ledger;
+            let turn = ctx
+                .drive_edit_turn(message, read_only, ledger, cancel)
+                .await;
 
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
             }
 
+            let turn = turn?;
+            ledger = turn.ledger;
+            if ledger.denied_call.is_some() {
+                return Ok(EditLoopOutcome::ApprovalDenied);
+            }
             let patch_applied = ledger.readback(&root, &task.original)?;
             if read_only {
                 anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
@@ -189,6 +195,9 @@ impl EditLoop {
             let validation_result = validation_suite
                 .run_in_dir_with_sandbox(&runner, &self.sandbox, Some(&root))
                 .await?;
+            if cancel.is_cancelled() {
+                return Ok(EditLoopOutcome::Cancelled);
+            }
             ledger.readback(&root, &task.original)?;
             self.set_last_validation_result(validation_result.clone());
 

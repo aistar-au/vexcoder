@@ -213,6 +213,7 @@ impl RuntimeContext {
         input: String,
         read_only: bool,
         ledger: crate::tools::pulse_ledger::PulseLedger,
+        cancel: &CancellationToken,
     ) -> anyhow::Result<EditTurnResult> {
         let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
         let conversation = Arc::clone(&self.conversation);
@@ -237,8 +238,19 @@ impl RuntimeContext {
             )
         });
 
-        while let Some(update) = delta_rx.recv().await {
-            forward_conversation_update(update, &tx);
+        loop {
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
+                    send_handle.abort();
+                    let _=send_handle.await;
+                    anyhow::bail!("Edit cancelled");
+                }
+                update=delta_rx.recv()=>match update {
+                    Some(update)=>forward_conversation_update(update,&tx),
+                    None=>break,
+                }
+            }
         }
 
         match send_handle.await {
@@ -275,6 +287,18 @@ impl RuntimeContext {
             .try_lock()
             .ok()
             .map(|mgr| mgr.messages_for_api().len())
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn test_task_status(&self) -> crate::runtime::task_state::TaskStatus {
+        self.conversation
+            .lock()
+            .await
+            .task_doc()
+            .unwrap()
+            .info
+            .status
+            .clone()
     }
 
     #[cfg(test)]

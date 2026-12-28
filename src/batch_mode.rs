@@ -343,6 +343,9 @@ impl RuntimeMode for BatchMode {
             }
             UiUpdate::PulseComplete => self.finish_model_error("Missing completion verdict".into()),
             UiUpdate::EditLoopComplete { outcome, .. } if self.turn_in_progress => {
+                if outcome == EditLoopOutcome::ApprovalDenied {
+                    self.current_response.push_str("Edit approval denied.");
+                }
                 self.finish_turn(ctx.session_tokens_rollup().last_pulse());
                 self.status = match outcome {
                     EditLoopOutcome::Success { .. } => TaskStatus::Completed,

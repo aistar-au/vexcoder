@@ -573,7 +573,9 @@ impl TuiMode {
                     let turn_outcome = match &outcome {
                         EditLoopOutcome::Success { .. } => PulseOutcome::Completed,
                         EditLoopOutcome::MaxTurnsReached { .. } => PulseOutcome::MaxTurnsReached,
-                        EditLoopOutcome::ApprovalDenied => PulseOutcome::Cancelled,
+                        EditLoopOutcome::ApprovalDenied => PulseOutcome::Failed {
+                            message: "Edit approval denied".into(),
+                        },
                         EditLoopOutcome::Cancelled => PulseOutcome::Cancelled,
                     };
                     let turn_tokens = ctx.session_tokens_rollup().last_pulse();

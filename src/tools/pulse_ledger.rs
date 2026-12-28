@@ -25,6 +25,7 @@ const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 pub(crate) struct PulseLedger {
     entries: Vec<LocatedRead>,
     writes: BTreeMap<String, Receipt>,
+    pub(crate) denied_call: Option<String>,
 }
 
 // Write receipts are scoped to the driving task. They never populate the

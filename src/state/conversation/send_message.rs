@@ -779,14 +779,16 @@ impl ConversationManager {
                         let tool_requires_approval =
                             require_tool_approval || tool_requires_confirmation(&name);
 
-                        if tool_requires_approval {
+                        if tool_requires_approval && self.ledger.denied_call.is_none() {
                             self.set_tool_call_status(
                                 &id,
                                 ToolStatus::WaitingApproval,
                                 stream_delta_tx,
                             );
                         }
-                        let approved = if tool_requires_approval {
+                        let approved = if self.ledger.denied_call.is_some() {
+                            false
+                        } else if tool_requires_approval {
                             self.request_tool_approval(call, stream_delta_tx).await
                         } else {
                             true
@@ -799,6 +801,9 @@ impl ConversationManager {
                         }
 
                         if !approved {
+                            if matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
+                                self.ledger.denied_call.get_or_insert_with(|| id.clone());
+                            }
                             let denial = render_tool_denied_message(&name);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -902,6 +907,12 @@ impl ConversationManager {
                     content: Content::Text(text_protocol_tool_results.join("\n\n")),
                     cache_hint: None,
                 });
+            }
+            if let Some(id) = &self.ledger.denied_call {
+                let message = format!("Approval denied for call {id}");
+                self.last_turn_tokens = turn_tokens;
+                self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
+                return Ok(String::new());
             }
         }
     }
