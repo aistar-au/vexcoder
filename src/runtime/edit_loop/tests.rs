@@ -106,3 +106,5 @@ async fn task_binding_at_admission() {
 }
 
 mod readback;
+
+mod rename;

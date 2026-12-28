@@ -111,7 +111,7 @@ impl Admission {
                 }
                 std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
             };
-            binding.scope.resolve(source, true)?;
+            binding.scope.resolve(source, true, &parse(source)?)?;
         }
         Ok(Self {
             intent: task.intent,
@@ -152,8 +152,12 @@ pub(super) fn parse(source: &str) -> Result<tree_sitter::Tree> {
 }
 
 impl Scope {
-    pub fn resolve(&self, source: &str, admission: bool) -> Result<Range<usize>> {
-        let tree = parse(source)?;
+    pub fn resolve(
+        &self,
+        source: &str,
+        admission: bool,
+        tree: &tree_sitter::Tree,
+    ) -> Result<Range<usize>> {
         match self {
             Self::Function { function } => {
                 let mut found = None;

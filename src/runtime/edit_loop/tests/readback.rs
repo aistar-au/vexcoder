@@ -105,6 +105,7 @@ async fn verified_mutation_requires_readback() {
                     .contains("Readback mismatch")
             );
             assert!(driver.last_validation_result().is_none());
+            assert_eq!((driver.native_runs, driver.processes), (0, 0));
         }
         if success && std::fs::read_to_string(root.join("a.rs")).unwrap() == intended {
             assert_eq!(script.requests.lock().unwrap().len(), 2);

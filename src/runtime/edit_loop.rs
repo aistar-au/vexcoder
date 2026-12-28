@@ -1,4 +1,5 @@
 mod admission;
+mod native;
 use admission::{Admission, Intent};
 use anyhow::Result;
 use std::path::{Path, PathBuf};
@@ -25,6 +26,10 @@ pub struct EditLoop {
     working_dir: PathBuf,
     sandbox: ConfiguredSandbox,
     last_validation_result: Option<ValidationResult>,
+    #[cfg(test)]
+    native_runs: usize,
+    #[cfg(test)]
+    processes: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +55,10 @@ impl EditLoop {
             working_dir: std::env::current_dir().unwrap_or_else(|_| std::env::temp_dir()),
             sandbox: ConfiguredSandbox::default(),
             last_validation_result: None,
+            #[cfg(test)]
+            native_runs: 0,
+            #[cfg(test)]
+            processes: 0,
         }
     }
 
@@ -94,21 +103,26 @@ impl EditLoop {
         let task = Admission::load(&self.working_dir, &instruction)?;
         ctx.emit_transcript_line(task.description());
         let read_only = task.intent == Intent::ReadOnly;
-        match Self::check_workspace_dirty(&self.working_dir, &[]) {
-            Ok(true) => {
-                ctx.emit_transcript_line(
+        if crate::workspace::find_repo_root(&self.working_dir).is_some() {
+            #[cfg(test)]
+            {
+                self.processes += 1;
+            }
+            match Self::check_workspace_dirty(&self.working_dir, &[]) {
+                Ok(true) => {
+                    ctx.emit_transcript_line(
                     "[edit loop warning: workspace has uncommitted changes; proceeding without mutating git state]"
                         .to_string(),
                 );
-            }
-            Ok(false) => {}
-            Err(error) => {
-                ctx.emit_transcript_line(format!(
-                    "[edit loop warning: skipped workspace-dirty check: {error}]"
-                ));
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    ctx.emit_transcript_line(format!(
+                        "[edit loop warning: skipped workspace-dirty check: {error}]"
+                    ));
+                }
             }
         }
-
         let root = self.working_dir.clone();
         let validation_suite = ValidationSuite::for_task(&root)?;
         let runner = DefaultCommandRunner::new();
@@ -159,6 +173,18 @@ impl EditLoop {
                 continue;
             }
 
+            #[cfg(test)]
+            {
+                self.native_runs += 1;
+            }
+            if let Some(failure) = task.native_failure(&ledger) {
+                retry_context = failure.notice(&task);
+                continue;
+            }
+            #[cfg(test)]
+            {
+                self.processes += validation_suite.commands.len();
+            }
             ctx.emit_transcript_line("[edit loop: running validation]".to_string());
             let validation_result = validation_suite
                 .run_in_dir_with_sandbox(&runner, &self.sandbox, Some(&root))
@@ -181,7 +207,9 @@ impl EditLoop {
         }
 
         Ok(EditLoopOutcome::MaxTurnsReached {
-            last_error: self.last_validation_error(),
+            last_error: self
+                .last_validation_error()
+                .or_else(|| (!retry_context.is_empty()).then_some(retry_context)),
         })
     }
 

@@ -135,6 +135,12 @@ impl PulseLedger {
         Ok(())
     }
 
+    pub(crate) fn current<'a>(&'a self, path: &str, original: &'a str) -> &'a str {
+        self.writes.get(path).map_or(original, |receipt| {
+            receipt.expected.as_deref().unwrap_or_default()
+        })
+    }
+
     pub(crate) fn readback(
         &self,
         root: &Path,
