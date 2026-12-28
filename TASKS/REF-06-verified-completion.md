@@ -1,12 +1,12 @@
 # Verified completion on the lower local profile
 
-**Status:** Proposed for [#511](https://github.com/aistar-au/vexcoder/issues/511) and [#510](https://github.com/aistar-au/vexcoder/issues/510)
+**Status:** Proposed for [#511, Require a passing pre-completion verification gate before a task may mark Completed](https://github.com/aistar-au/vexcoder/issues/511) and [#510, Define and benchmark VexCoder's low-resource local-first coding use cases](https://github.com/aistar-au/vexcoder/issues/510)
 
 **Chain:** [ADR-039](../adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md), [ADR-049](../adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md), [ADR-052](../adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md), [ADR-055](../adr/ADR-055-runtime-result-ownership.md) (proposed)
 
 ## Context
 
-A rename can leave valid Rust and the wrong file. In [trial 902](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079516305), the edit added `ended` beside `had_end`. The old use remained. Five of six renames matched. [All 1,120 Rust tests passed](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079170423). The [same request 8 proposal](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079298893) occurred on the control.
+A rename can leave valid Rust and the wrong file. The evidence comes from [#503, Clear older reads and replay recorded repairs](https://github.com/aistar-au/vexcoder/pull/503) and [#502, Gate and refine in-place old-read clearing in cut_history](https://github.com/aistar-au/vexcoder/issues/502). In the [recorded rename](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079516305), the edit added `ended` beside `had_end`. The old use remained. Five of six renames matched. [All 1,120 Rust tests passed](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079170423). The [same request 8 proposal](https://github.com/aistar-au/vexcoder/issues/502#issuecomment-8079298893) occurred on the control.
 
 The [#503 recording index](https://github.com/aistar-au/vexcoder/pull/503#issuecomment-8115010805) reports 399 attempts across two revisions and five hosts. The driver recorded 317 failures, 82 ungraded attempts and zero passes. Only 204 attempts belong to `461f4742`. Across its 153 graded L4 rows, 132 of 145 first patch-file edits preceded a prefix change. Check the input and the proposed change before attributing those failures to clearing.
 
@@ -216,7 +216,7 @@ For each repair require the named Rust test in the original task to fail on the 
 - **Memory.** Place the client, server and descendants including tests in one fresh accounting group. Sample `memory.current` at one-second intervals and boundaries. Record `memory.peak`, swap peak and host available memory separately. Integrate GiB over elapsed hours across all attempts and divide verified completions by total GiB-hours. Cross-check host readings and record model, KV and buffer use. Reject missing coverage, swap growth, peak above 12 GiB, available memory below 4 GiB or retained reads above 64 MiB. Binary size cannot establish any of these.
 - **Proposed threshold for review.** Freeze before candidate runs. Require at least 18/20 verified first attempts for each window and cache condition, both initially and on the unchanged repeat, no regression against the matched baseline in verified count, zero false completions, zero unauthorized effects, no ungraded cells and all resource limits met. The 90% floor allows two incomplete tasks per 20 while permitting no false success. Publish counts by task and API. Baseline measurements remain open.
 
-Replay the archived failure first. Then run case 902 live on the pinned implementation. If five of six land, require a bounded repair or a closed non-success. A clean six-of-six run proves only that run. Retain the injected failure test. Publish the scorecard, manifest digests, limitations and independent readback before widening the profile.
+Replay the archived failure first. Then repeat the `had_end` rename live with the recorded sampling value `902` on the pinned implementation. If five of six land, require a bounded repair or a closed non-success. A clean six-of-six run proves only that run. Retain the injected failure test. Publish the scorecard, manifest digests, limitations and independent readback before widening the profile.
 
 After lower-profile acceptance, verify 16 GiB with 4 GiB VRAM (3-4B, 4-8K), 16 GiB with 8 GiB VRAM (7-8B, 8-16K), 32 GiB with 8 GiB VRAM (7-14B, 8-16K), then unified 16 GiB (4-8B, 8-16K) and 32 GiB (7-14B, 8-32K). Measure offload, KV precision, fallback kernels and headroom independently.
 
