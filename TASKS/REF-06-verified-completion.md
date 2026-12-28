@@ -20,9 +20,9 @@ The [#509 audit](https://github.com/aistar-au/vexcoder/blob/7e0cedabe448785689bd
 - The task writer records one verdict. Each surface reports that verdict.
 - The benchmark grades the resulting files independently. A correct refusal can still leave an incomplete task.
 
-### Review inputs
+### Source references
 
-Run both blocks from the repository root in a full clone containing the two draft branches and the historical objects. Git expands the eight-character references locally. The checksum covers all nine full commit and tree pairs in order, including the role names. Each row fixes a commit, tree and role. Resolve missing objects from the named reviews before comparing results. Preserve prior grades if a branch advances. Record the new parent, tree and affected paths, then repeat their controls.
+Run the checks from the repository root in a full clone containing the two draft branches and the historical objects. Git expands the short references locally. The checksum covers the full commit and tree pairs in order, including the role names. Each row fixes a commit, tree and role. Resolve missing objects from the named reviews before comparing results. Preserve prior grades if a branch advances. Record the new parent, tree and affected paths, then repeat their controls.
 
 ```bash
 set -euo pipefail
@@ -46,8 +46,8 @@ LOCK
 } | python3 -c 'import hashlib, sys
 data = sys.stdin.buffer.read()
 if hashlib.sha256(data).hexdigest() != "8c813b95509a8b528c37bbb8f2a0d0e5303249f5dff48524aa69ceaa496a53f2":
-    sys.exit("Review input drift")
-print("Verified nine commit and tree pairs")'
+    sys.exit("Source reference changed")
+print("Source references verified")'
 base=$(git rev-parse --verify '7a32cae7^{commit}')
 candidate=461f4742
 git merge-base --is-ancestor 610c5147 "$base"
@@ -200,9 +200,9 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 
 For each repair require the named Rust test in the original task to fail on the faulty input and pass after correction. For `long` require the focused scan, pages and patch suites. Record the test inventory and command before starting. Compare untouched paths with the initial worktree. Score each window, cache condition and repeat separately. Within each group enumerate cases in table order, then Messages before Chat, then 901 before 902. For odd rows run control first, for even rows run candidate first. Use fresh server state for cold rows and one identical ungraded warm-up per arm for warm rows.
 
-| Order | Hold fixed and vary one input at a time | Evidence that changes the next step |
+| Order | Variable under study | Evidence that changes the next step |
 | --- | --- | --- |
-| 1. Fit | 16 GiB CPU only, 1-4B local weights, one slot (`-np 1`), `--cache-ram 0`, `--cache-reuse 0`. Compare 4096/512 and 8192/1024 input-window/output-reserve settings. Match `VEX_CONTEXT_TOKENS` to discovered per-slot context. | Reject below 2048. Record `context_too_small` on fixed overflow and `context_truncated` when first reported input is below half the count. Repeat the 30 prompt-fit controls per profile. A full-registry refusal at 4096 cannot pass the targeted CPU study. |
+| 1. Fit | 16 GiB CPU only, 1-4B local weights, one slot (`-np 1`), `--cache-ram 0`, `--cache-reuse 0`. Compare 4096/512 and 8192/1024 context and output budgets. Match `VEX_CONTEXT_TOKENS` to discovered per-slot context. | Reject below 2048. Record `context_too_small` on fixed overflow and `context_truncated` when first reported input is below half the count. Repeat the 30 prompt-fit controls per profile. A full-registry refusal at 4096 cannot pass the targeted CPU study. |
 | 2. Generation | Start from the pinned model card. Test removing the bare fence stop in [balanced](../models/local-balanced.toml#L6) and [tagged](../models/local-tagged.toml#L6), then low temperature (0-0.2), disabled repeat penalty (1.0), reasoning and precision separately. | Compare Q4_K_M with Q6_K and Q8_0 for 3-4B. Count truncated JSON, argument failures and decode time. Hold template and output reserve constant. |
 | 3. Tools | For local windows through 8192 test the compact prompt and frozen targeted projection of [the registry](../src/api/client/tools.rs). Advertise `read_file`, `apply_patch`, `edit_file`, `search_files` and conditional `git_output`. Enforce one mutation at dispatch. | Compare one reader with two under #500 at 4096 first. Verify complete results, stable schema order, current-pulse proof and aggregate retained bytes. A server preference cannot enforce the call bound. |
 | 4. History | Compare no clearing with #502 midpoint clearing, `T = K + floor(max(R - K, 0) / 2)` in tokens. R is the history budget after fixed costs. K protects the question, newest complete exchange and in-flight results. Recount after the removal note. Keep shared instructions and tools fixed. | Compare the [current removal marker](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/old_reads.rs#L10-L38) with typed path and offset stubs separately. Record private cuts, revoked ranges and prefix counters. Check actual prefill and correct paired wall time. Test reuse 256 separately only on pure attention. |
