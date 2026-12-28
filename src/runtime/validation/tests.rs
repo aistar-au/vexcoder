@@ -12,6 +12,7 @@ async fn validation_suite_formats_failure_output_for_retry() {
         outputs: vec![ValidationOutput {
             label: "cargo test".to_string(),
             exit_code: 101,
+            first_diagnostic: None,
             stdout_tail: String::new(),
             stderr_tail: "assertion failed".to_string(),
             stdout_tail_limited: false,
@@ -71,4 +72,33 @@ async fn empty_validation_suite_reports_passed_with_no_outputs() {
     let suite = ValidationSuite::default();
     let result = suite.run(&DefaultCommandRunner::new()).await.unwrap();
     assert!(result.passed && result.outputs.is_empty());
+}
+
+#[test]
+fn retry_keeps_leading_diagnostic_in_command_order() {
+    let command = super::ValidationCommand {
+        program: "check".into(),
+        args: Vec::new(),
+        label: "test".into(),
+        timeout_secs: 1,
+    };
+    let output = super::command_output(
+        &command,
+        crate::runtime::CommandResult {
+            exit_code: 2,
+            stdout: String::new(),
+            stderr: format!("a.rs:3 missing field\n{}", "尾".repeat(9000)),
+        },
+    );
+    assert!(output.stderr_tail_limited && !output.stderr_tail.contains("missing field"));
+    let mut second = output.clone();
+    second.first_diagnostic = Some("later".into());
+    let notice = ValidationSuite::default().format_for_retry(&ValidationResult {
+        passed: false,
+        outputs: vec![output, second],
+    });
+    assert_eq!(
+        notice,
+        "Exit 2. 2 checks failed. test. a.rs:3 missing field"
+    );
 }

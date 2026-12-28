@@ -552,6 +552,9 @@ impl TuiMode {
                             .unwrap_or_else(|| "[edit loop reached max pulses]".to_string());
                         self.push_document_notice(msg, NoticeSeverity::Warning);
                     }
+                    EditLoopOutcome::RepeatedFailure { notice } => {
+                        self.push_document_notice(notice.clone(), NoticeSeverity::Warning)
+                    }
                     EditLoopOutcome::ApprovalDenied => {
                         self.push_document_notice(
                             "[edit loop aborted: approval denied]".to_string(),
@@ -573,6 +576,9 @@ impl TuiMode {
                     let turn_outcome = match &outcome {
                         EditLoopOutcome::Success { .. } => PulseOutcome::Completed,
                         EditLoopOutcome::MaxTurnsReached { .. } => PulseOutcome::MaxTurnsReached,
+                        EditLoopOutcome::RepeatedFailure { notice } => PulseOutcome::Failed {
+                            message: notice.clone(),
+                        },
                         EditLoopOutcome::ApprovalDenied => PulseOutcome::Failed {
                             message: "Edit approval denied".into(),
                         },

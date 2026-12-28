@@ -39,6 +39,12 @@ pub(super) fn take_hook_warnings() -> Vec<String> {
     std::mem::take(&mut *HOOK_WARNINGS.lock().unwrap())
 }
 
+#[derive(Debug, thiserror::Error)]
+#[error("Post-hook failed after dispatch")]
+pub(super) struct PostHookFailure {
+    pub(super) output: String,
+}
+
 impl ConversationManager {
     pub(super) async fn request_tool_approval(
         &self,
@@ -189,11 +195,16 @@ impl ConversationManager {
             }
         };
 
-        if tool_result.is_ok() {
+        if let Ok(output) = &tool_result {
+            let failure = || PostHookFailure {
+                output: output.clone(),
+            };
             self.run_hooks(HookTrigger::PostTool, &tool_name, input, stream_delta_tx)
-                .await?;
+                .await
+                .with_context(failure)?;
             self.run_http_hooks(HookTrigger::PostTool, &tool_name, input, tool_timeout)
-                .await?;
+                .await
+                .with_context(failure)?;
         }
 
         tool_result

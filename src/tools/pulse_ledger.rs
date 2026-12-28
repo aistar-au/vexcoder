@@ -25,6 +25,7 @@ const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 pub(crate) struct PulseLedger {
     entries: Vec<LocatedRead>,
     writes: BTreeMap<String, Receipt>,
+    retry_reads: Option<BTreeMap<PathBuf, (usize, FileFingerprint)>>,
     pub(crate) denied_call: Option<String>,
 }
 
@@ -71,6 +72,69 @@ fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
 }
 
 impl PulseLedger {
+    pub(crate) fn begin_retry(&mut self) {
+        self.retry_reads = Some(BTreeMap::new());
+    }
+
+    pub(crate) fn retrying(&self) -> bool {
+        self.retry_reads.is_some()
+    }
+
+    pub(crate) fn revision(&self) -> u128 {
+        let mut hash = xxhash_rust::xxh3::Xxh3::new();
+        for (path, receipt) in &self.writes {
+            hash.update(path.as_bytes());
+            hash.update(&[0]);
+            if let Some(expected) = &receipt.expected {
+                hash.update(&[1]);
+                hash.update(expected.as_bytes());
+            }
+            hash.update(&[0]);
+        }
+        hash.digest128()
+    }
+
+    pub(crate) fn delivered_read(
+        &mut self,
+        op: &ToolOperator,
+        round: usize,
+        input: &serde_json::Value,
+    ) {
+        if let Some(reads) = &mut self.retry_reads
+            && let Some(path) = input["path"].as_str()
+            && let Ok(Some(file)) = op.existing_path(path)
+            && let Some(proof) = find_pulse_read(&file)
+        {
+            reads.insert(file, (round, proof.fingerprint));
+        }
+    }
+
+    pub(crate) fn retry_guard(
+        &self,
+        op: &ToolOperator,
+        round: usize,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> Option<String> {
+        let reads = self.retry_reads.as_ref()?;
+        let keys: &[&str] = match name {
+            "edit_file" | "apply_patch" | "write_file" => &["path"],
+            "rename_file" => &["old_path", "new_path"],
+            _ => return None,
+        };
+        for key in keys {
+            let path = input[key].as_str()?;
+            if let Ok(Some(file)) = op.existing_path(path)
+                && !reads.get(&file).is_some_and(|(seen, stamp)| {
+                    *seen < round && file_fingerprint(&file).ok() == Some(*stamp)
+                })
+            {
+                return Some(format!("Read {path} with read_file before editing."));
+            }
+        }
+        None
+    }
+
     pub(crate) fn proposal(
         op: &ToolOperator,
         name: &str,
@@ -106,6 +170,27 @@ impl PulseLedger {
             field("content")?.to_owned()
         });
         Ok(vec![write])
+    }
+
+    pub(crate) fn check_before_dispatch(
+        &self,
+        op: &ToolOperator,
+        writes: &[ApprovedWrite],
+    ) -> Result<()> {
+        for write in writes {
+            let path = &write.path;
+            anyhow::ensure!(
+                op.read_file_if_exists(path)? == write.before,
+                "File changed during approval: {path}"
+            );
+            if let Some(prior) = self.writes.get(path) {
+                anyhow::ensure!(
+                    prior.expected == write.before && identity(op, path)? == prior.identity,
+                    "Stale write to {path}"
+                );
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn record(

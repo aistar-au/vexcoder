@@ -28,6 +28,9 @@ impl ConversationManager {
     ) -> Result<String> {
         self.last_turn_tokens = PulseTokens::default();
         clear_pulse_ledger();
+        if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
+            self.ledger = Default::default();
+        }
         let original_user_input = content.clone();
         self.ensure_task_doc();
         self.begin_turn_doc(content.clone(), turn_tool_policy);
@@ -69,11 +72,15 @@ impl ConversationManager {
         let mut turn_tokens = PulseTokens::default();
         let mut overflow_retry_count = 0usize;
         let mut preserve_current_user_on_overflow = false;
-        self.condense_old_tool_results(history_keep_turns);
+        let retrying = self.ledger.retrying();
+        if !retrying {
+            self.condense_old_tool_results(history_keep_turns);
+        }
 
         let ctx_window = self.client.context_window_tokens();
-        if let Some((before, after, _heuristic_content)) =
-            self.run_proactive_compaction(ctx_window, requires_tool_evidence)
+        if !retrying
+            && let Some((before, after, _heuristic_content)) =
+                self.run_proactive_compaction(ctx_window, requires_tool_evidence)
         {
             preserve_current_user_on_overflow = true;
             let display_summary = format!("{before} → {after} messages (proactive)");
@@ -88,8 +95,17 @@ impl ConversationManager {
         }
 
         loop {
-            turn_user_anchor_index = self
-                .prune_message_history_preserving(limits.max_api_messages, turn_user_anchor_index);
+            if retrying {
+                anyhow::ensure!(
+                    self.api_messages.len() <= limits.max_api_messages,
+                    "Retry exceeds history budget"
+                );
+            } else {
+                turn_user_anchor_index = self.prune_message_history_preserving(
+                    limits.max_api_messages,
+                    turn_user_anchor_index,
+                );
+            }
             rounds += 1;
             if rounds > max_tool_rounds {
                 if !final_answer_attempted {
@@ -121,7 +137,8 @@ impl ConversationManager {
                     s
                 }
                 Err(e)
-                    if overflow_retry_count < 3
+                    if !retrying
+                        && overflow_retry_count < 3
                         && crate::api::client::is_context_overflow(&e.to_string()) =>
                 {
                     let keep_messages = match overflow_retry_count {
@@ -630,6 +647,10 @@ impl ConversationManager {
                         input,
                         result,
                     } = completed;
+                    if result.is_ok() && name == "read_file" {
+                        self.ledger
+                            .delivered_read(&self.tool_operator, rounds, &input);
+                    }
 
                     let final_status = if result.is_err() {
                         ToolStatus::Error
@@ -709,9 +730,30 @@ impl ConversationManager {
                             }
                         };
 
-                        if let Some(read_only_guard) =
-                            mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
+                        let guard = if matches!(
+                            turn_tool_policy,
+                            PulseToolPolicy::EditLoop { read_only: true }
+                        ) && !crate::api::client::is_readonly_tool(&name)
                         {
+                            Some(format!("{name} is unavailable during a read-only task"))
+                        } else if retrying {
+                            self.ledger.retry_guard(
+                                &self.tool_operator,
+                                rounds,
+                                call.name(),
+                                call.input(),
+                            )
+                        } else {
+                            mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
+                                .or_else(|| {
+                                    tests_only_mutation_conflict_prompt(
+                                        turn_tool_policy,
+                                        &name,
+                                        &input,
+                                    )
+                                })
+                        };
+                        if let Some(read_only_guard) = guard {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -726,39 +768,6 @@ impl ConversationManager {
                                 stream_delta_tx,
                                 &name,
                                 &read_only_guard,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
-                            continue;
-                        }
-
-                        if let Some(test_only_guard) = if matches!(
-                            turn_tool_policy,
-                            PulseToolPolicy::EditLoop { read_only: true }
-                        ) && !crate::api::client::is_readonly_tool(
-                            &name,
-                        ) {
-                            Some(format!("{name} is unavailable during a read-only task"))
-                        } else {
-                            tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)
-                        } {
-                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
-                            self.push_tool_result_block(
-                                StreamBlock::ToolResult {
-                                    evidence: None,
-                                    tool_call_id: id.clone(),
-                                    output: test_only_guard.clone(),
-                                    is_error: true,
-                                },
-                                stream_delta_tx,
-                            );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &test_only_guard,
                                 id,
                                 use_structured_round,
                                 limits.max_tool_result_history_chars,
@@ -827,6 +836,11 @@ impl ConversationManager {
                             continue;
                         }
 
+                        let proposal = proposal.transpose()?;
+                        if let Some(writes) = &proposal {
+                            self.ledger
+                                .check_before_dispatch(&self.tool_operator, writes)?;
+                        }
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut evidence = None;
@@ -839,10 +853,41 @@ impl ConversationManager {
                             )
                             .await;
 
+                        if let Err(error) = &result
+                            && let Some(post) = error.downcast_ref::<PostHookFailure>()
+                            && matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+                        {
+                            let message = format!("{error:#}");
+                            self.set_tool_call_status(&id, ToolStatus::Complete, stream_delta_tx);
+                            self.push_tool_result_block(
+                                StreamBlock::ToolResult {
+                                    evidence,
+                                    tool_call_id: id,
+                                    output: post.output.clone(),
+                                    is_error: false,
+                                },
+                                stream_delta_tx,
+                            );
+                            emit_stream_update(
+                                stream_delta_tx,
+                                ConversationStreamUpdate::TranscriptLine(message.clone()),
+                            );
+                            self.finish_turn_doc(
+                                PulseOutcome::Failed {
+                                    message: message.clone(),
+                                },
+                                turn_tokens,
+                            );
+                            anyhow::bail!(message);
+                        }
+                        if result.is_ok() && name == "read_file" {
+                            self.ledger
+                                .delivered_read(&self.tool_operator, rounds, call.input());
+                        }
                         if result.is_ok()
                             && let Some(proposal) = proposal
                         {
-                            self.ledger.record(&self.tool_operator, &id, proposal?)?;
+                            self.ledger.record(&self.tool_operator, &id, proposal)?;
                         }
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot

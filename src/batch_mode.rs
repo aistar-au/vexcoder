@@ -343,6 +343,9 @@ impl RuntimeMode for BatchMode {
             }
             UiUpdate::PulseComplete => self.finish_model_error("Missing completion verdict".into()),
             UiUpdate::EditLoopComplete { outcome, .. } if self.turn_in_progress => {
+                if let EditLoopOutcome::RepeatedFailure { notice } = &outcome {
+                    self.current_response.push_str(notice);
+                }
                 if outcome == EditLoopOutcome::ApprovalDenied {
                     self.current_response.push_str("Edit approval denied.");
                 }
@@ -350,7 +353,9 @@ impl RuntimeMode for BatchMode {
                 self.status = match outcome {
                     EditLoopOutcome::Success { .. } => TaskStatus::Completed,
                     EditLoopOutcome::MaxTurnsReached { .. } => TaskStatus::MaxTurnsReached,
-                    EditLoopOutcome::ApprovalDenied => TaskStatus::Failed,
+                    EditLoopOutcome::RepeatedFailure { .. } | EditLoopOutcome::ApprovalDenied => {
+                        TaskStatus::Failed
+                    }
                     EditLoopOutcome::Cancelled => TaskStatus::Cancelled,
                 };
                 self.append_summary();

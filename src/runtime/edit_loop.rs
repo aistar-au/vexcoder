@@ -14,6 +14,22 @@ use super::context::RuntimeContext;
 use super::task_state::TaskId;
 use super::validation::{ValidationResult, ValidationSuite};
 
+#[derive(Hash, PartialEq, Eq)]
+enum FailureKey {
+    // The task, declared targets and original bytes are fixed for this run.
+    Missing,
+    Native {
+        binding: usize,
+        reason: native::Reason,
+        revision: u128,
+    },
+    Validation {
+        label: String,
+        exit: i32,
+        revision: u128,
+    },
+}
+
 const DEFAULT_MAX_TURNS: u8 = 6;
 const HARD_MAX_TURNS: u8 = 12;
 
@@ -40,6 +56,9 @@ pub enum EditLoopOutcome {
     },
     MaxTurnsReached {
         last_error: Option<String>,
+    },
+    RepeatedFailure {
+        notice: String,
     },
     ApprovalDenied,
     Cancelled,
@@ -100,6 +119,9 @@ impl EditLoop {
         ctx: &mut RuntimeContext,
         cancel: &CancellationToken,
     ) -> Result<EditLoopOutcome> {
+        if cancel.is_cancelled() {
+            return Ok(EditLoopOutcome::Cancelled);
+        }
         let task = Admission::load(&self.working_dir, &instruction)?;
         ctx.emit_transcript_line(task.description());
         let read_only = task.intent == Intent::ReadOnly;
@@ -129,7 +151,10 @@ impl EditLoop {
 
         let mut ledger = crate::tools::pulse_ledger::PulseLedger::default();
         self.last_validation_result = None;
-        let mut retry_context = String::new();
+        let mut attempts = std::collections::HashMap::new();
+        let mut message = instruction;
+        let mut last_error = None;
+        self.max_turns = clamp_turns(self.max_turns);
         for pulse in 0..self.max_turns {
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
@@ -137,12 +162,9 @@ impl EditLoop {
 
             tokio::task::yield_now().await;
 
-            let message = if retry_context.is_empty() {
-                instruction.clone()
-            } else {
-                format!("{instruction}\n\n{retry_context}")
-            };
-
+            if pulse > 0 {
+                ledger.begin_retry();
+            }
             ctx.emit_transcript_line(format!(
                 "[edit loop pulse {}/{}]",
                 pulse + 1,
@@ -171,55 +193,88 @@ impl EditLoop {
                     validate_passed: false,
                 });
             }
-            if !patch_applied {
-                ctx.emit_transcript_line("[edit loop: no patch applied, retrying]".to_string());
-                retry_context =
-                    "[previous pulse produced no patch; propose and apply a concrete edit]"
-                        .to_string();
-                continue;
-            }
-
             #[cfg(test)]
-            {
+            if patch_applied {
                 self.native_runs += 1;
             }
-            if let Some(failure) = task.native_failure(&ledger) {
-                retry_context = failure.notice(&task);
-                continue;
-            }
-            #[cfg(test)]
-            {
-                self.processes += validation_suite.commands.len();
-            }
-            ctx.emit_transcript_line("[edit loop: running validation]".to_string());
-            let validation_result = validation_suite
-                .run_in_dir_with_sandbox(&runner, &self.sandbox, Some(&root))
-                .await?;
+            let (key, notice) = if !patch_applied {
+                (
+                    FailureKey::Missing,
+                    "No workspace changes recorded. Task remains incomplete.".into(),
+                )
+            } else if let Some(failure) = task.native_failure(&ledger) {
+                let path = &task.bindings[failure.binding].file;
+                let revision = xxhash_rust::xxh3::xxh3_128(
+                    ledger.current(path, &task.original[path]).as_bytes(),
+                );
+                (
+                    FailureKey::Native {
+                        binding: failure.binding,
+                        reason: failure.reason,
+                        revision,
+                    },
+                    failure.notice(&task),
+                )
+            } else {
+                #[cfg(test)]
+                {
+                    self.processes += validation_suite.commands.len();
+                }
+                ctx.emit_transcript_line("[edit loop: running validation]".to_string());
+                let result = tokio::select! {
+                    biased;
+                    _=cancel.cancelled()=>return Ok(EditLoopOutcome::Cancelled),
+                    result=validation_suite.run_in_dir_with_sandbox(&runner,&self.sandbox,Some(&root))=> result?,
+                };
+                ledger.readback(&root, &task.original)?;
+                if cancel.is_cancelled() {
+                    return Ok(EditLoopOutcome::Cancelled);
+                }
+                let result = self.last_validation_result.insert(result);
+                if result.passed {
+                    ctx.emit_transcript_line("[edit loop: validation passed]".into());
+                    if self.stop_on_clean_validate {
+                        return Ok(EditLoopOutcome::Success {
+                            patch_applied,
+                            validate_passed: true,
+                        });
+                    }
+                    message = "Validation passed. Exit 0.".into();
+                    last_error = None;
+                    continue;
+                }
+                let notice = validation_suite.format_for_retry(result);
+                anyhow::ensure!(!result.outputs.iter().any(|o| o.exit_code < 0), "{notice}");
+                let output = result
+                    .outputs
+                    .iter()
+                    .find(|o| o.exit_code != 0)
+                    .ok_or_else(|| anyhow::anyhow!("Missing failed command"))?;
+                (
+                    FailureKey::Validation {
+                        label: output.label.clone(),
+                        exit: output.exit_code,
+                        revision: ledger.revision(),
+                    },
+                    notice,
+                )
+            };
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
             }
-            ledger.readback(&root, &task.original)?;
-            self.set_last_validation_result(validation_result.clone());
-
-            if validation_result.passed {
-                ctx.emit_transcript_line("[edit loop: validation passed]".to_string());
-                if self.stop_on_clean_validate {
-                    return Ok(EditLoopOutcome::Success {
-                        patch_applied,
-                        validate_passed: true,
-                    });
-                }
-            } else {
-                retry_context = validation_suite.format_for_retry(&validation_result);
-                ctx.emit_transcript_line("[edit loop: validation failed, retrying]".to_string());
+            let count = attempts.entry(key).or_insert(0);
+            *count += 1;
+            if *count >= 3 {
+                return Ok(EditLoopOutcome::RepeatedFailure {
+                    notice: super::validation::bounded_notice(&format!(
+                        "Check failed 3 times. {notice}"
+                    )),
+                });
             }
+            message = super::validation::bounded_notice(&notice);
+            last_error = Some(message.clone());
         }
-
-        Ok(EditLoopOutcome::MaxTurnsReached {
-            last_error: self
-                .last_validation_error()
-                .or_else(|| (!retry_context.is_empty()).then_some(retry_context)),
-        })
+        Ok(EditLoopOutcome::MaxTurnsReached { last_error })
     }
 
     pub fn check_workspace_dirty(root: &Path, paths: &[PathBuf]) -> Result<bool> {
@@ -239,21 +294,6 @@ impl EditLoop {
             return Ok(false);
         }
         Ok(!crate::git::checked(output)?.is_empty())
-    }
-
-    fn last_validation_error(&self) -> Option<String> {
-        self.last_validation_result.as_ref().and_then(|result| {
-            if result.passed {
-                return None;
-            }
-
-            result
-                .outputs
-                .iter()
-                .find(|output| output.exit_code != 0)
-                .map(|output| format!("{} exited with {}", output.label, output.exit_code))
-                .or_else(|| Some("validation failed".to_string()))
-        })
     }
 }
 

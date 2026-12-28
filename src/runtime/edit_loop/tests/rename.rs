@@ -81,3 +81,35 @@ async fn scoped_rename_after_line_shift() {
         ));
     }
 }
+
+#[tokio::test]
+async fn combine_bindings_and_limit_coordinates() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    registry(root);
+    let source = "fn patched(){\nuse_it(a);\nuse_it(a);\nuse_it(a);\nuse_it(a);\nuse_it(b);\n}\n";
+    let mut task = policy("a.rs", "a", "c", "function='patched'");
+    task.push_str("\n[[task.bindings]]\nfile='a.rs'\nidentifier='b'\nreplacement='d'\nscope={function='patched'}");
+    let partial = source.replace("(b)", "(d)");
+    for complete in [false, true] {
+        std::fs::write(root.join("a.rs"), source).unwrap();
+        let candidate = if complete {
+            partial.replace("(a)", "(c)")
+        } else {
+            partial.clone()
+        };
+        let (mut ctx, _) = scripted(root, vec![patch("multi", &candidate), vec![]], None, true);
+        let mut driver = EditLoop::new("multi".into())
+            .with_working_dir(root.into())
+            .with_max_turns(1);
+        let result = driver
+            .run(task.clone(), &mut ctx, &CancellationToken::new())
+            .await
+            .unwrap();
+        if complete {
+            assert!(matches!(result, EditLoopOutcome::Success { .. }))
+        } else {
+            rejected(result, "a.rs:2, a.rs:3, a.rs:4. Read");
+        }
+    }
+}
