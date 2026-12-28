@@ -179,6 +179,14 @@ Use one typed decision containing task, pulse, attempt, checked revision of the 
 | Refusal or cancellation | `Failed` or `Cancelled` | 1. Stop immediately. No further writes. |
 | Missing evidence, policy violation, runner error or validation timeout | `Failed` | 1. Preserve the cause. Never repeat an uncertain effect. |
 
+**Check after each edit.** When the task declares checks, run the readback and the scoped invariant after every recorded write. These checks start no subprocess. If a check still fails, keep the pulse open and let the model continue. An unfinished edit adds nothing to the repeat counter. When every declared check passes for every binding, run the project validation once for that file revision. If it passes, record the verdict and end the pulse before another model request. If it fails, append its notice under the retry rules below. A task without declared checks waits for the normal model stop.
+
+**Failed edit calls.** Return an unmatched `edit_file` text or a missing path to the model as an ordinary tool error. The pulse and task stay open. Existing repeat limits still apply.
+
+**Changes made by approved commands.** Compare the task files before and after each approved command. Record a change under that command's call and invalidate earlier check results, then run the checks again. A change found at any other time remains an external overwrite and fails the readback.
+
+**Served pulses.** Apply the same operation to `/v1/pulses`, which starts its pulse in [local_api.rs](../src/local_api.rs#L264). The live driver uses that route, so a gate limited to batch leaves live results unchecked.
+
 **Refusal path.** On the lock, no code returns [EditLoopOutcome::ApprovalDenied](../src/runtime/edit_loop.rs#L37), and the [interface maps it](../src/app/model_update.rs#L576) to a cancelled pulse. A refused edit that leaves no patch reaches the retry branch. Carry the typed decision out of the edit turn, return `ApprovalDenied` before any retry, and record the task as `Failed` with a denial reason. Keep `Cancelled` for an interrupt.
 
 Keep a task-local counter per signature. Key it by gate, declared target, reason code, command label and exit status where applicable, and the current target digest. For missing mutations use the original scope digest. For a native hit use the declared identifier and function or range anchors. Exclude timestamps, moving line numbers and evidence IDs. Stop on the third occurrence before scheduling another request. A refusal or cancellation takes precedence, then the repeat guard, then the cap. Reuse the existing turn budget across retries.
@@ -213,8 +221,8 @@ Follow [REF-02](REF-02-runtime-implementation-checklist.md#required-order) and [
 | --- | --- | --- |
 | 1 | `empty_stop_needs_a_verdict` in batch tests, then `src/batch_mode.rs` | Empty model turn and `DONE` with no edit both fail to complete. Local memory clear retains its existing approval and exit behavior. |
 | 2 | `skill_check_round_trip` in `src/skills.rs`, then `task_binding_at_admission` in runtime tests | Legacy entry, known and unknown kinds, a save by an earlier binary, missing task value, malformed scope, path escape and attempted profile change. Load the registry through task admission. Bind one skill to two different renames. |
-| 3 | `verified_mutation_requires_readback` in edit loop tests | Pre-existing dirt, previous pulse, no-op, external overwrite and reverted change fail. One admitted edit passes. Verify the native check and command counters stay zero on a mismatch. |
-| 4 | `scoped_rename_after_line_shift` in edit loop tests | Insert a line above `patched`. Reject the old declaration or use inside it. Allow `had_ending`, comments, strings and an adjacent function with `had_end`. Reject removed or duplicated anchors. Approve the same rename in an adjacent function and require its line as the failure. Accept the exact rename. Count zero spawned processes. |
+| 3 | `verified_mutation_requires_readback` in edit loop tests | Pre-existing dirt, previous pulse, no-op, external overwrite and reverted change fail. One admitted edit passes. Verify the native check and command counters stay zero on a mismatch. An unmatched `edit_file` followed by an exact edit completes. An approved formatter that changes an edited file refreshes the record and completes. |
+| 4 | `scoped_rename_after_line_shift` in edit loop tests | Insert a line above `patched`. Reject the old declaration or use inside it. Allow `had_ending`, comments, strings and an adjacent function with `had_end`. Reject removed or duplicated anchors. Approve the same rename in an adjacent function and require its line as the failure. Accept the exact rename. Count zero spawned processes. Then script an exact edit with further model replies queued. Require completion with zero further requests, in batch and on `/v1/pulses`. |
 | 5 | `empty_suite_is_not_run` in validation tests | Exercise both runners in a root without inference. Ask a question in a Cargo root and count zero validation commands. Require exit 3 and zero retries. Test all-zero, mixed exits, missing output, timeout, cancellation and large output with a diagnostic at the start. |
 | 6 | `retry_preserves_prefix_and_authority` in runtime tests | Record both serialized APIs. Require a single appended cue, unchanged grants and a fresh model read before another edit. Stop on three equal failures, a varying failure at the cap, refusal and cancellation. A refusal sends zero further model requests. Test a failed hook after a landed edit. |
 | 7 | `one_verdict_across_surfaces` in runtime integration tests | Capture each outcome once. Compare task ID, sequence, body, changed paths, final end, persisted verdict and both process exits. Disconnect and replay. Require zero new requests, writes, commands or approvals. |
@@ -240,16 +248,36 @@ Use the canonical `vex` binary and internal repository only. Record the existing
 
 Freeze a manifest before running. Include source commit and tree, binary and fixture digests, expected whole files and unaffected paths, focused tests, model and tokenizer digests, template, backend build, quantization, sampling parameters, random generator initialization, reasoning mode, OS, CPU threads, slot, cache state, context and output budget. Retain serialized requests, responses, approvals, raw checks and before/after bytes under access control. Record every attempt including interruptions and setup failures.
 
-**Run localization first.** The [recording index](https://github.com/aistar-au/vexcoder/pull/503#issuecomment-8115010805) covers 399 attempts at 8192 context. GPU host L4 ran 360 of them and CPU hosts ran 16. For `461f4742`, both original lines were visible at 21 of 145 first `patch.rs` edits on L4. Of those edits, 132 came before the first prefix change. Some runs saw both lines and still proposed a wrong edit, so grade visibility and the edit separately. Historical rows guide this order. They supply no result for the CPU profile.
+**Why localization ran first.** The [recording index](https://github.com/aistar-au/vexcoder/pull/503#issuecomment-8115010805) covers 399 attempts at 8192 context. GPU host L4 ran 360 of them and CPU hosts ran 16. For `461f4742`, both original lines were visible at 21 of 145 first `patch.rs` edits on L4. Of those edits, 132 came before the first prefix change. Some runs saw both lines and still proposed a wrong edit, so grade visibility and the edit separately. Historical rows guide this order. They supply no result for the CPU profile.
+
+**Stage 1 result.** Snapshot at 2026-12-28 23:56 UTC, with three CPU attempts still open. **Source record needed.** The manifests and the final table belong on [#510](https://github.com/aistar-au/vexcoder/issues/510). Correct this table from that record.
+
+| Hosts | Prompt | Both lines visible | File exact | Completed with a true reply |
+| --- | --- | --- | --- | --- |
+| CPU | Original, including one repeat | 3 of 3 | 3 of 3 | 0 of 3 |
+| CPU | With location | 0 of 2 | 0 of 2 | 0 of 2 |
+| Windows GPU, supporting | Original | 3 of 3 | 3 of 3 | 2 of 3 |
+| Windows GPU, supporting | With location | 3 of 4 | 0 of 4 | 0 of 4 |
+
+- The candidate cannot reach 4 of 4 visible or 3 of 4 exact. Stage 1 is decided.
+- The candidate named lines 32 to 133, which hold 4380 bytes. The client keeps [2500 characters](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/history.rs#L14) of a tool result. Both target lines fit in lines 32 to 48, which hold 765 bytes. This result covers the wide range only. A narrow range is untested.
+- With the original prompt the file became exact and the model kept working. Test the finish before changing retrieval or the edit format.
+
+**Grading.** Record two results for each attempt: whether the file is exact and whether the task finished properly. Three identical failed edits is a model failure and is graded. Only an outside interruption or a setup fault leaves an attempt ungraded. Keep the original manifests and note any regrading beside them.
 
 | Stage | Work | Continue when |
 | --- | --- | --- |
-| 0. Offline | Verify the fixture digests, driver grading, prompt fit and both task texts against scripted responses. Gate work in steps 1 to 6 proceeds alongside on its own branch. | Driver and fixture checks pass. No model requests. |
-| 1. Localization pilot | 16 GiB CPU host, 4096 context, 512 output, `461f4742`, the single `had_end` rename. Control uses the original task text. Candidate adds the resolved function name and line range to that text. Messages and Chat, 901 and 902, one attempt each. Eight attempts in total. | The candidate shows both original lines before the first edit in 4 of 4 attempts and gives at least 3 of 4 exact files, with more exact files than the control. |
-| 2. Confirmation | Repeat the eight attempts unchanged, then run the six-rename task once per API and sampling value on each arm. Sixteen attempts in total. | The first result holds and the candidate finishes more exact renames than the control. |
-| 3. Release sample | Freeze the manifest and run the matrix below. | Steps 1 to 6 pass on the candidate, and a maintainer approves after reviewing stages 1 and 2. |
+| 0. Offline | Verify the fixture digests, driver grading and prompt fit against scripted responses. | Driver and fixture checks pass. No model requests. |
+| 1. Localization pilot | Decided above. | Closed. Post the table on #510. |
+| 2. Finish comparison | Original task text, the single `had_end` rename, 4096 context and 512 output on 16 GiB CPU hosts. Compare client `461f4742` with the same client plus the gate. Messages and Chat, 901 and 902. Eight attempts in total. Each pair stays on one host and the starting client alternates. | The gated client gives 4 of 4 exact files and 4 of 4 proper finishes. Stop at the first miss or the first completion with a wrong file. |
+| 3. Six renames | Run the six-rename task once per API and sampling value on both clients. Eight attempts in total. | The gated client completes only exact files and finishes more tasks than the control. |
+| 4. Release sample | Freeze the manifest and run the matrix below. | Steps 1 to 6 pass on the candidate, and a maintainer approves after reviewing stages 2 and 3. |
 
-These limits are proposals for review. If visibility reaches 4 of 4 and exact files stay below 3 of 4, move to the edit representation arm. If visibility stays low, correct retrieval and return to stage 0. Repeat an unchanged configuration only for the planned confirmation.
+**Hosts for stage 2.** Five CPU hosts can share the work: two local machines and three cloud machines with 4 cores and 16 GiB. Give four hosts one pair each and keep the fifth as a spare. Every host uses the model file with SHA-256 `7add73b0607b498f79157a5f4e4ccddc14ad7afd61d76655e064e1e92476267e`, 11331542176 bytes, and server source `b73db588`. Record server and client digests, processor, memory and swap for each host. Compare results within a pair. Compare times only within a host.
+
+**Entry to stage 2.** The gate passes the step 3 and 4 tests above, and a test branch combines #503 with #513. On `a1c963f6` and `461f4742` that merge conflicts in five Rust files. The driver runs on every host without private paths or addresses.
+
+These limits are proposals for review. If the file is wrong with both lines visible, move to the edit representation arm. If the lines are absent before the first edit, correct retrieval and return to stage 0. Repeat an unchanged configuration only for a planned confirmation.
 
 **Cost.** The release sample needs 160 attempts per arm: 20 per cell, two windows, two cache conditions and two rounds. A baseline and a candidate need 320, including 64 six-rename attempts. Recorded CPU attempts at 8192 took roughly 6 to 34 minutes each, so those 64 alone would take about 6 to 36 hours.
 
