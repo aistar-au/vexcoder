@@ -1,4 +1,6 @@
+use super::ToolOperator;
 use anyhow::{Context, Result};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
@@ -20,8 +22,151 @@ pub(crate) struct LocatedRead {
 const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 
 #[derive(Debug, Default)]
-struct PulseLedger {
+pub(crate) struct PulseLedger {
     entries: Vec<LocatedRead>,
+    writes: BTreeMap<String, Receipt>,
+}
+
+// Write receipts are scoped to the driving task. They never populate the
+// process read cache or authorize a subsequent edit.
+#[derive(Debug)]
+pub(crate) struct ApprovedWrite {
+    path: String,
+    before: Option<String>,
+    intended: Option<String>,
+}
+
+#[derive(Debug)]
+struct Receipt {
+    call: String,
+    original: Option<String>,
+    expected: Option<String>,
+    identity: Option<Identity>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Identity {
+    canonical: PathBuf,
+    fingerprint: FileFingerprint,
+    #[cfg(unix)]
+    inode: u64,
+}
+
+fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
+    let Some(file) = op.existing_path(path)? else {
+        return Ok(None);
+    };
+    let canonical = std::fs::canonicalize(&file)?;
+    anyhow::ensure!(
+        canonical == op.working_dir().canonicalize()?.join(path),
+        "Unstable write path {path}"
+    );
+    Ok(Some(Identity {
+        canonical,
+        fingerprint: file_fingerprint(&file)?,
+        #[cfg(unix)]
+        inode: std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(file)?),
+    }))
+}
+
+impl PulseLedger {
+    pub(crate) fn proposal(
+        op: &ToolOperator,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> Result<Vec<ApprovedWrite>> {
+        let field = |key: &str| input[key].as_str().context("Missing approved field");
+        let load = |path: &str| -> Result<ApprovedWrite> {
+            identity(op, path)?;
+            Ok(ApprovedWrite {
+                path: path.into(),
+                before: op.read_file_if_exists(path)?,
+                intended: None,
+            })
+        };
+        if name == "rename_file" {
+            let from = load(field("old_path")?)?;
+            let mut to = load(field("new_path")?)?;
+            to.intended = from.before.clone();
+            return Ok(vec![from, to]);
+        }
+        if !matches!(name, "apply_patch" | "write_file" | "edit_file") {
+            return Ok(Vec::new());
+        }
+        let mut write = load(field("path")?)?;
+        write.intended = Some(if name == "edit_file" {
+            op.edited_content(
+                &write.path,
+                write.before.as_deref().context("Missing edit file")?,
+                field("old_str")?,
+                field("new_str")?,
+            )?
+        } else {
+            field("content")?.to_owned()
+        });
+        Ok(vec![write])
+    }
+
+    pub(crate) fn record(
+        &mut self,
+        op: &ToolOperator,
+        call: &str,
+        writes: Vec<ApprovedWrite>,
+    ) -> Result<()> {
+        for write in writes {
+            let original = if let Some(previous) = self.writes.remove(&write.path) {
+                anyhow::ensure!(
+                    previous.expected == write.before,
+                    "Stale edit for {}",
+                    write.path
+                );
+                previous.original
+            } else {
+                write.before
+            };
+            let receipt = Receipt {
+                call: call.to_owned(),
+                original,
+                expected: write.intended,
+                identity: identity(op, &write.path)?,
+            };
+            self.writes.insert(write.path, receipt);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn readback(
+        &self,
+        root: &Path,
+        baseline: &BTreeMap<String, String>,
+    ) -> Result<bool> {
+        let op = ToolOperator::new(root.into());
+        let mut changed = false;
+        for (path, receipt) in &self.writes {
+            let actual = op.read_file_if_exists(path)?;
+            anyhow::ensure!(
+                actual == receipt.expected && identity(&op, path)? == receipt.identity,
+                "Readback mismatch for {path} after {}",
+                receipt.call
+            );
+            if !baseline.is_empty() {
+                anyhow::ensure!(
+                    baseline.get(path) == receipt.original.as_ref() && baseline.contains_key(path),
+                    "Unexpected or stale edit to {path}"
+                );
+            }
+            changed |= actual != receipt.original;
+        }
+        for (path, original) in baseline {
+            if !self.writes.contains_key(path) {
+                anyhow::ensure!(
+                    op.read_file(path)? == *original,
+                    "Unrecorded change to {path}"
+                );
+            }
+        }
+        Ok(changed)
+    }
 }
 
 fn global_pulse_ledger() -> &'static Mutex<PulseLedger> {

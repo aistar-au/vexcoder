@@ -96,6 +96,7 @@ pub enum PulseToolPolicy {
 
 pub struct ConversationManager {
     pub(super) client: Arc<ApiClient>,
+    pub(crate) ledger: crate::tools::pulse_ledger::PulseLedger,
     pub(super) dispatch_counter: std::sync::atomic::AtomicU32,
     pub(super) tool_operator: ToolOperator,
     pub(super) mcp_registry: Option<Arc<McpRegistry>>,
@@ -139,6 +140,7 @@ impl ConversationManager {
     ) -> Self {
         Self {
             client: Arc::new(client),
+            ledger: Default::default(),
             dispatch_counter: Default::default(),
             tool_operator: operator,
             mcp_registry: None,
@@ -224,6 +226,7 @@ impl ConversationManager {
     pub fn new_mock(client: ApiClient, tool_operator_responses: HashMap<String, String>) -> Self {
         Self {
             client: Arc::new(client),
+            ledger: Default::default(),
             dispatch_counter: Default::default(),
             tool_operator: ToolOperator::new(std::env::temp_dir()),
             mcp_registry: None,

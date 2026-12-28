@@ -113,6 +113,8 @@ impl EditLoop {
         let validation_suite = ValidationSuite::for_task(&root)?;
         let runner = DefaultCommandRunner::new();
 
+        let mut ledger = crate::tools::pulse_ledger::PulseLedger::default();
+        self.last_validation_result = None;
         let mut retry_context = String::new();
         for pulse in 0..self.max_turns {
             if cancel.is_cancelled() {
@@ -133,13 +135,14 @@ impl EditLoop {
                 self.max_turns
             ));
 
-            let turn = ctx.drive_edit_turn(message, read_only).await?;
-            let patch_applied = turn.patch_applied;
+            let turn = ctx.drive_edit_turn(message, read_only, ledger).await?;
+            ledger = turn.ledger;
 
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
             }
 
+            let patch_applied = ledger.readback(&root, &task.original)?;
             if read_only {
                 anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
                 anyhow::ensure!(turn.answered, "Missing diagnostic answer");
@@ -160,6 +163,7 @@ impl EditLoop {
             let validation_result = validation_suite
                 .run_in_dir_with_sandbox(&runner, &self.sandbox, Some(&root))
                 .await?;
+            ledger.readback(&root, &task.original)?;
             self.set_last_validation_result(validation_result.clone());
 
             if validation_result.passed {

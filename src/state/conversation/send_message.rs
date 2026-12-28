@@ -768,6 +768,14 @@ impl ConversationManager {
                             continue;
                         }
 
+                        let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+                            .then(|| {
+                                crate::tools::pulse_ledger::PulseLedger::proposal(
+                                    &self.tool_operator,
+                                    call.name(),
+                                    call.input(),
+                                )
+                            });
                         let tool_requires_approval =
                             require_tool_approval || tool_requires_confirmation(&name);
 
@@ -826,6 +834,11 @@ impl ConversationManager {
                             )
                             .await;
 
+                        if result.is_ok()
+                            && let Some(proposal) = proposal
+                        {
+                            self.ledger.record(&self.tool_operator, &id, proposal?)?;
+                        }
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot
                         {

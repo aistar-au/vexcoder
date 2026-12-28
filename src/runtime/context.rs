@@ -14,7 +14,7 @@ pub struct RuntimeContext {
 }
 
 pub(crate) struct EditTurnResult {
-    pub patch_applied: bool,
+    pub ledger: crate::tools::pulse_ledger::PulseLedger,
     pub answered: bool,
 }
 
@@ -212,6 +212,7 @@ impl RuntimeContext {
         &self,
         input: String,
         read_only: bool,
+        ledger: crate::tools::pulse_ledger::PulseLedger,
     ) -> anyhow::Result<EditTurnResult> {
         let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
         let conversation = Arc::clone(&self.conversation);
@@ -220,6 +221,7 @@ impl RuntimeContext {
         let input_for_estimate = input.clone();
         let send_handle = tokio::spawn(async move {
             let mut mgr = conversation.lock().await;
+            mgr.ledger = ledger;
             let result = mgr
                 .send_message_with_policy(
                     input,
@@ -228,8 +230,11 @@ impl RuntimeContext {
                     None,
                 )
                 .await;
-            let patch_applied = mgr.current_turn_has_successful_mutation();
-            (result, patch_applied, mgr.take_last_turn_tokens())
+            (
+                result,
+                std::mem::take(&mut mgr.ledger),
+                mgr.take_last_turn_tokens(),
+            )
         });
 
         while let Some(update) = delta_rx.recv().await {
@@ -237,7 +242,7 @@ impl RuntimeContext {
         }
 
         match send_handle.await {
-            Ok((Ok(response), patch_applied, usage)) => {
+            Ok((Ok(response), ledger, usage)) => {
                 if let Ok(mut tokens) = self.session_tokens.lock() {
                     tokens.record_pulse(normalize_turn_tokens(
                         &input_for_estimate,
@@ -246,7 +251,7 @@ impl RuntimeContext {
                     ));
                 }
                 Ok(EditTurnResult {
-                    patch_applied,
+                    ledger,
                     answered: !response.trim().is_empty(),
                 })
             }

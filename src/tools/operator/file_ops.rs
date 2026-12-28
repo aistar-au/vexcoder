@@ -139,6 +139,18 @@ impl ToolOperator {
         }
         let content = fs::read_to_string(&resolved).context("Failed to read file for edit")?;
 
+        let replacement = self.edited_content(path, &content, old_str, new_str)?;
+        fs::write(resolved, replacement).context("Failed to edit file")
+    }
+
+    pub(crate) fn edited_content(
+        &self,
+        path: &str,
+        content: &str,
+        old_str: &str,
+        new_str: &str,
+    ) -> Result<String> {
+        let resolved = self.resolve_path(path)?;
         if old_str.trim().is_empty() {
             bail!("edit_file requires a non-empty old_str");
         }
@@ -165,12 +177,11 @@ impl ToolOperator {
         }
         if occurrences == 1 {
             let new_content = content.replacen(old_str, new_str, 1);
-            return fs::write(resolved, new_content).context("Failed to edit file");
+            return Ok(new_content);
         }
 
-        if let Some(anchored) = anchored_unique_replacement(&resolved, &content, old_str, new_str)?
-        {
-            return fs::write(resolved, anchored).context("Failed to edit file");
+        if let Some(anchored) = anchored_unique_replacement(&resolved, content, old_str, new_str)? {
+            return Ok(anchored);
         }
 
         bail!(
