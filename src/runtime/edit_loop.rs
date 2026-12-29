@@ -348,9 +348,7 @@ impl EditLoop {
                     "{notice}"
                 );
                 let output = result
-                    .outputs
-                    .iter()
-                    .find(|o| o.exit_code != 0)
+                    .retry_failure()
                     .ok_or_else(|| anyhow::anyhow!("Missing failed command"))?;
                 (
                     FailureKey::Validation {

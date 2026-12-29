@@ -279,3 +279,5 @@ fn retry_uses_the_first_diagnostic_before_output_is_shortened() {
         assert!(notice.chars().count() <= 300);
     }
 }
+
+mod diagnostics;

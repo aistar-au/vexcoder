@@ -22,12 +22,32 @@ pub(super) fn bounded_notice(text: &str) -> String {
 // Cargo writes progress to stderr even when the test reports its failure on stdout.
 fn first_diagnostic<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
     let mut fallback = None;
+    let mut warning = false;
     for line in stderr
         .lines()
         .chain(stdout.lines())
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
+        if line.starts_with("warning:")
+            || line.starts_with("warning[")
+            || line.contains(": warning: ")
+        {
+            warning = true;
+            continue;
+        }
+        // Skip the location, source excerpt and notes for the preceding warning.
+        if warning
+            && (["-->", ":::", "note:", "help:", "= "]
+                .iter()
+                .any(|prefix| line.starts_with(prefix))
+                || line
+                    .trim_start_matches(|c: char| c.is_ascii_digit() || c.is_whitespace())
+                    .starts_with('|'))
+        {
+            continue;
+        }
+        warning = false;
         if line.starts_with("error: test failed, to rerun")
             || line.starts_with("test result: FAILED")
             || (line.starts_with("test ") && line.ends_with(" ... FAILED"))
@@ -42,6 +62,10 @@ fn first_diagnostic<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
             "Running ",
             "Fresh ",
             "Building ",
+            "Downloading ",
+            "Downloaded ",
+            "Updating ",
+            "Blocking waiting for file lock",
         ]
         .iter()
         .any(|prefix| line.starts_with(prefix))
@@ -136,6 +160,29 @@ struct ValidateConfig {
     commands: Vec<ValidationCommand>,
 }
 
+impl ValidationOutput {
+    fn diagnostic(&self) -> Option<&str> {
+        self.first_diagnostic
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| first_diagnostic(&self.stderr_tail, &self.stdout_tail))
+    }
+}
+
+impl ValidationResult {
+    // Keep the retry message and the repeat count on the same command.
+    pub(super) fn retry_failure(&self) -> Option<&ValidationOutput> {
+        let mut failures = self.outputs.iter().filter(|output| output.exit_code != 0);
+        let first = failures.next()?;
+        if first.diagnostic().is_some() {
+            return Some(first);
+        }
+        failures
+            .find(|output| output.diagnostic().is_some())
+            .or(Some(first))
+    }
+}
+
 impl ValidationSuite {
     pub(crate) fn collect_outputs(&self, outputs: Vec<ValidationOutput>) -> ValidationResult {
         let passed = !self.commands.is_empty()
@@ -207,19 +254,18 @@ impl ValidationSuite {
         }
 
         let failures = result.outputs.iter().filter(|o| o.exit_code != 0).count();
-        let Some(first) = result.outputs.iter().find(|o| o.exit_code != 0) else {
+        let Some(first) = result.retry_failure() else {
             return "Validation result missing.".into();
         };
-        let diagnostic = first
-            .first_diagnostic
-            .as_deref()
-            .or_else(|| first_diagnostic(&first.stderr_tail, &first.stdout_tail))
-            .unwrap_or("");
+        let diagnostic = first.diagnostic().unwrap_or("");
         let noun = if failures == 1 { "check" } else { "checks" };
-        bounded_notice(&format!(
-            "Exit {}. {failures} {noun} failed. {}. {diagnostic}",
-            first.exit_code, first.label
-        ))
+        bounded_notice(
+            format!(
+                "Exit {}. {failures} {noun} failed. {}. {diagnostic}",
+                first.exit_code, first.label
+            )
+            .trim_end(),
+        )
     }
 
     pub fn infer_from_repo(root: &Path) -> Self {
