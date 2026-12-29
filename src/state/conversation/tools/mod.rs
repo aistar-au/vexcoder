@@ -289,6 +289,19 @@ impl ConversationManager {
                         ..Done::default()
                     });
                 }
+                if task_name == "list_files" {
+                    let (text, confirmed_read) = task_executor.list_entries(
+                        first_tool_string(&task_input, &["path", "dir", "directory", "root"]),
+                        first_tool_usize(&task_input, &["max_entries", "max_results", "limit"])
+                            .unwrap_or(100),
+                    )?;
+                    return Ok(Done {
+                        room: admitted.map(|reader| reader.keep(text.capacity())),
+                        text,
+                        confirmed_read,
+                        ..Done::default()
+                    });
+                }
                 if let Some(inputs) = &inputs {
                     let key = task_input["key"].as_str().unwrap_or_default();
                     let found = compare(&task_executor, inputs, key)?;
@@ -385,7 +398,7 @@ impl ConversationManager {
 
         // A nonempty page counts only when accepted. A missing or empty
         // file has no lines to offer. A queued or failed read supplies neither.
-        if name == "read_file"
+        if matches!(name, "read_file" | "list_files")
             && let Some(path) = input["path"].as_str()
             && (confirmed_read
                 || tool_result

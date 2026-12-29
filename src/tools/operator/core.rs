@@ -8,6 +8,11 @@ use super::super::pulse_ledger::PulseLedger;
 use super::super::workspace_ignore::WorkspaceIgnore;
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 
+pub(crate) struct WriteKeys {
+    files: Vec<PathBuf>,
+    folder: bool,
+}
+
 impl ToolOperator {
     pub(super) fn begin_write(&self) -> Result<()> {
         #[cfg(test)]
@@ -107,12 +112,14 @@ impl ToolOperator {
         }
     }
 
-    pub(crate) fn write_keys(&self, input: &serde_json::Value) -> Result<Vec<PathBuf>> {
-        ["path", "old_path", "new_path"]
+    pub(crate) fn write_keys(&self, input: &serde_json::Value) -> Result<WriteKeys> {
+        let files = ["path", "old_path", "new_path"]
             .iter()
             .filter_map(|key| input[*key].as_str())
             .map(|path| self.file_key(path))
-            .collect()
+            .collect::<Result<Vec<_>>>()?;
+        let folder = input["old_path"].is_string() && files.first().is_some_and(|p| p.is_dir());
+        Ok(WriteKeys { files, folder })
     }
 
     #[cfg(test)]
@@ -121,11 +128,10 @@ impl ToolOperator {
     }
 
     // A started write can still hold the device. Use only the saved keys here.
-    pub(crate) fn mark_uncertain(&self, files: &[PathBuf]) {
+    pub(crate) fn mark_uncertain(&self, keys: &WriteKeys) {
         let mut reads = self.reads();
-        for file in files {
-            reads.invalidate(file);
-            reads.uncertain.insert(file.clone());
+        for file in &keys.files {
+            reads.mark_uncertain(file, keys.folder);
         }
     }
 

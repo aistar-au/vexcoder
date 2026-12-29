@@ -204,3 +204,43 @@ async fn missing_source_recovers_only_after_the_late_move_ends() -> Result<()> {
     assert!(m.tool_operator.needs_read("b.rs"));
     Ok(())
 }
+
+#[tokio::test]
+async fn unknown_folder_move_protects_both_trees_until_each_path_is_checked() -> Result<()> {
+    let dir = TempDir::new()?;
+    fs::create_dir_all(dir.path().join("src/nested"))?;
+    for path in ["src/a.rs", "src/nested/b.rs"] {
+        fs::write(dir.path().join(path), "old\nkeep\n")?;
+    }
+    let mut m = manager(&dir);
+    let input = json!({"old_path":"src","new_path":"lib"});
+    m.tool_operator.uncertain_write(&input);
+    fs::rename(dir.path().join("src"), dir.path().join("lib"))?;
+    fs::create_dir(dir.path().join("src"))?;
+    fs::write(dir.path().join("src/a.rs"), "old\nkeep\n")?;
+    for path in ["src/a.rs", "lib/a.rs", "lib/nested/b.rs"] {
+        let refusal = m.tool_operator.edit_file(path, "old", "new").unwrap_err();
+        assert!(refusal.to_string().contains("read_file"), "{refusal}");
+    }
+    assert!(!m.tool_operator.needs_read("library/a.rs"));
+    for folder in ["src", "lib"] {
+        assert!(m.tool_operator.needs_read(folder));
+        let list = checked_read("list", "list_files", json!({"path":folder}))?;
+        m.execute_with_evidence(
+            &mut Produced::default(),
+            &list,
+            Duration::from_secs(3),
+            None,
+        )
+        .await?;
+        assert!(!m.tool_operator.needs_read(folder));
+        let path = format!("{folder}/a.rs");
+        assert!(m.tool_operator.needs_read(&path));
+        read(&mut m, json!({"path":path})).await?;
+        m.tool_operator.edit_file(&path, "old", "new")?;
+        assert!(m.tool_operator.needs_read("lib/nested/b.rs"));
+    }
+    m.tool_operator.uncertain_write(&input);
+    assert!(m.tool_operator.needs_read("lib/a.rs"));
+    Ok(())
+}

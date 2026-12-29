@@ -323,11 +323,20 @@ impl ToolOperator {
     }
 
     pub fn list_files(&self, path: Option<&str>, max_entries: usize) -> Result<String> {
+        self.list_entries(path, max_entries).map(|(text, _)| text)
+    }
+
+    pub(crate) fn list_entries(
+        &self,
+        path: Option<&str>,
+        max_entries: usize,
+    ) -> Result<(String, bool)> {
         let root = self.resolve_optional_path(path)?;
         let limit = max_entries.clamp(1, 2000);
         let mut entries = Vec::new();
 
-        if root.is_file() {
+        let is_file = root.is_file();
+        if is_file {
             entries.push(self.to_workspace_relative_display(&root));
         } else {
             let mut entries_in_dir: Vec<_> = fs::read_dir(&root)
@@ -359,11 +368,12 @@ impl ToolOperator {
             }
         }
 
-        if entries.is_empty() {
-            Ok("(no files found)".to_string())
+        let text = if entries.is_empty() {
+            "(no files found)".to_string()
         } else {
-            Ok(entries.join("\n"))
-        }
+            entries.join("\n")
+        };
+        Ok((text, !is_file))
     }
 }
 
