@@ -13,7 +13,7 @@ pub struct MockApiClient {
 }
 
 impl MockApiClient {
-    #[cfg(all(test, unix))]
+    #[cfg(test)]
     pub(crate) fn remaining(&self) -> usize {
         self.responses.lock().unwrap().len()
     }
