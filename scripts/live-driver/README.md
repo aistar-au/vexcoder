@@ -23,7 +23,7 @@ The gated client gets the task as a policy table with the original text in `inst
 python3 scripts/live-driver/run.py stage0 ~/live-out --client CONTROL/vex --gated-client GATED/vex
 ```
 
-It plays 56 scripted tasks, eleven scenes with one rename and three with six, on both APIs and both clients. It checks every grade, the approvals, the text that the model gets, the sampling value, the added files, a validation that fails or is too slow, the stop after three identical failed edits and the wait for an idle slot. A quick command stands for the focused test here. It must end with `56 of 56`.
+It plays 60 scripted tasks, thirteen scenes with one rename and three with six, on both APIs and both clients. It checks every grade, the approvals, the text that the model gets, the sampling value, the added files, a validation that fails or is too slow, the stop after three identical failed edits and the wait for an idle slot. A quick command stands for the focused test here. It must end with `60 of 60`.
 
 `the client sent no model request` on every gated row means that this client refuses the policy, for example because it does not know `instruction`.
 
@@ -56,6 +56,7 @@ python3 scripts/live-driver/run.py stage2 ~/live-out --client CONTROL/vex --gate
 - Before the first attempt it runs the focused test in two new worktrees and writes both times to `build.json`. The first time is cold only if `target` in the output folder and any compiler cache are empty. The run does not start if the test fails or takes 300 seconds. Attempts share that build folder.
 - Before each attempt it checks the window, server source, chat template and model file name, waits for an idle slot and empties it. The model digest is checked once at the start.
 - `--server-pid` adds the memory of the server to the record.
+- `--client-ends` never stops the gated client for three identical failed edits, so the record shows how that client ends the task. `identical_failures` still notes them. The control keeps the stop.
 - A file named `STOP` in the output folder ends the run before the next attempt.
 - An attempt ends after 45 minutes. Two setup faults in a row end the run. So does the first gated attempt that completes with a wrong file.
 - An existing cell folder is never replaced. A cell that failed before its start has no folder and can run later.

@@ -203,8 +203,8 @@ class Guard:
             (Path(trial) / "interrupt-404").touch()
 
 
-def pulse(project, trial, url, client, extra, started, allowed):
-    """One task over the local API. `allowed` decides each approval."""
+def pulse(project, trial, url, client, extra, started, allowed, client_ends=False):
+    """One task over the local API. `allowed` decides each approval. With `client_ends` a third identical failed edit is noted only."""
     key = secrets.token_hex(24)
     (project.root / ".vex").mkdir(exist_ok=True)
     (project.root / ".vex/config.toml").write_text(f'model_url = "{url}"\nmodel_name = "local/default"\n')
@@ -239,8 +239,9 @@ def pulse(project, trial, url, client, extra, started, allowed):
                     say.update(dict(type="approve_capability", scope="once") if good else dict(type="deny_capability"))
                     ask(base + "approve", key, say)
                 if guard.observe(signal):
-                    (trial / "third-failure").touch()
-                    guard.interrupt(ask, base, key, trial)
+                    (trial / ("identical-failures" if client_ends else "third-failure")).touch()
+                    if not client_ends:
+                        guard.interrupt(ask, base, key, trial)
                 if signal["type"] == "pulse_end":
                     break
         finally:
@@ -263,7 +264,7 @@ def numbers(rounds):
     return dict(turns=len(rounds), server=sums)
 
 
-def trial(folder, make_project, base, model, api, seed, client, extra, started, allowed, grade):
+def trial(folder, make_project, base, model, api, seed, client, extra, started, allowed, grade, client_ends=False):
     """Runs one attempt into a new folder. An exception is a setup fault, and its text is kept."""
     folder.mkdir(parents=True)
     result, start, project = {}, time.monotonic(), None
@@ -272,7 +273,7 @@ def trial(folder, make_project, base, model, api, seed, client, extra, started, 
             project = make_project(Path(room).resolve(), base)
             put(folder / "task.json", dict(words=project.words, paths=project.paths, before=project.before))
             with relay(folder, api, model, seed, project) as (url, rounds):
-                signals, proposals = pulse(project, folder, url, client, extra, started, allowed)
+                signals, proposals = pulse(project, folder, url, client, extra, started, allowed, client_ends)
             put(folder / "proposals.json", proposals)
             need(rounds, "the client sent no model request. See pulse.jsonl. A gated client must accept the task policy.")
             result.update(grade(project, folder, signals), **numbers(rounds))

@@ -263,7 +263,7 @@ def grade(fixture, arm, project, folder, signals):
     reply, requests = first_exact(folder, fixture.goal_digests, exact), len(list(folder.glob("round-*")))
     return dict(file_exact=exact, finished_properly=finished, wrong_completion=wrong_completion,
                 requests_after_exact=None if reply is None else requests - reply, graded=guard or end != "cancelled",
-                nothing_else=alone, claimed_done=done, done_true=exact if done else None, end=end, guard_stop=guard,
+                identical_failures=guard or (folder / "identical-failures").exists(), nothing_else=alone, claimed_done=done, done_true=exact if done else None, end=end, guard_stop=guard,
                 late_interrupt_404=(folder / "interrupt-404").exists(), first_exact_reply=reply,
                 first_wrong=first_wrong(fixture, signals, done, exact, finished, guard), visible=visibility(folder, fixture.wanted) if fixture.name == "one" else None,
                 renames_exact=sum(fixture.renamed({file: raw.decode(errors="replace") for file, raw in now.items()})), renames=len(fixture.renames),
@@ -319,8 +319,10 @@ class Sampler(threading.Thread):
                     swap_peak_mib=max(swap, default=None), available_low_mib=min(column("available"), default=None), samples=len(self.rows))
 
 
-def attempt(out, fixture, url, clients, api, seed, arm, server_pid=None, setup={}, check=None):
-    """One cell into a new folder, with a manifest and its digest. An existing folder is never replaced."""
+def attempt(out, fixture, url, clients, api, seed, arm, server_pid=None, setup={}, check=None, client_ends=False):
+    """One cell into a new folder, with a manifest and its digest. An existing folder is never replaced.
+    With `client_ends` the driver never stops the gated client for identical failed edits. The control keeps that stop."""
+    client_ends = client_ends and arm == "gated"
     dest, client = out / f"{api}-{seed}-{arm}", clients[arm]
     files, env = gate_files(check or fixture.check) if arm == "gated" else {}, cargo(out)
     need(not dest.exists(), f"{dest} exists. Attempts are never replaced.")
@@ -331,12 +333,12 @@ def attempt(out, fixture, url, clients, api, seed, arm, server_pid=None, setup={
     project = lambda room, base: h.Project(room, base, PIN, TREE, SOURCES, fixture.paths, fixture.tasks[arm], files, env)
     allowed = lambda tool, args: tool == "edit_file" and isinstance(args, dict) and args.get("path") in fixture.paths
     result = h.trial(dest / "record", project, fixture.base, url, api, seed, client, fixture.settings, sampler.began, allowed,
-                     lambda *facts: grade(fixture, arm, *facts))
+                     lambda *facts: grade(fixture, arm, *facts), client_ends)
     if "error" in result:
         result.update(graded=False, file_exact=None, finished_properly=None)
     result.update(api=api, seed=seed, arm=arm, started=began, memory=sampler.peaks())
     result["files"] = {str(path.relative_to(dest)): sha(path.read_bytes()) for path in sorted(dest.rglob("*")) if path.is_file()}
-    result["setup"] = dict(client_sha256=sha(Path(client).read_bytes()), fixture=PIN, tree=TREE, sources=SOURCES, task=fixture.name, environment=fixture.settings, window=WINDOW,
+    result["setup"] = dict(client_sha256=sha(Path(client).read_bytes()), fixture=PIN, tree=TREE, sources=SOURCES, task=fixture.name, environment=fixture.settings, window=WINDOW, client_ends=client_ends,
                            output=OUTPUT, task_sha256=sha(fixture.tasks[arm].encode()), text_sha256=sha(fixture.text_given.encode()),
                            added_files={name: sha(text.encode()) for name, text in files.items()}, system=f"{os.uname().sysname} {os.uname().machine}",
                            driver={path.name: sha(path.read_bytes()) for path in sorted(Path(__file__).parent.glob("*.py"))}, **setup)

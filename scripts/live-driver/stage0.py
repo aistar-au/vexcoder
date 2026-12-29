@@ -32,6 +32,9 @@ def scenes(fixture):
                       (True, True, "call 2", 4, 1), (False, False, "call 2", None, None)),
         "guard": ([read(32, 20), *three, read(32, 20)], True, (False, False, "call 2", None, None), "same"),
         "exact_then_guard": ([*both, *three, read(32, 20)], True, (True, False, "call 4", 3, 5), (True, True, None, 3, 0)),
+        # Here the driver does not stop the gated client, so it recovers or ends the task itself.
+        "own_end": ([read(32, 20), *three, read(32, 20)], True, None, (False, False, "call 2", None, None)),
+        "own_recovery": ([read(32, 20), *three, *both[1:]], True, None, (True, True, "call 2", 9, 0)),
         "check_fails": (both, True, (True, True, None, 3, 1), (True, False, "end: exact file, task failed", 3, 2)),
         "check_too_slow": (both, True, (True, True, None, 3, 1), (True, False, "end: exact file, task failed", 3, 0)),
     }
@@ -145,14 +148,15 @@ def check(out, fixtures, clients):
         command = dict(check_fails=("false", [], 300), check_too_slow=("sleep", ["20"], 1)).get(name, ("touch", [str(mark)], 300))
         server = scripted.serve(api, calls, p.WINDOW)
         try:
-            result = p.attempt(folder / name, fixture, f"http://127.0.0.1:{server.server_port}", clients, api, seed, arm, check=command)
+            result = p.attempt(folder / name, fixture, f"http://127.0.0.1:{server.server_port}", clients, api, seed, arm, check=command, client_ends=name.startswith("own_"))
         finally:
             server.shutdown()
         if "error" in result:
             return job, [result["error"]]
         said = result["first_wrong"]
         place = [body.get("seed") if api == "chat" else (body.get("extra_params") or {}).get("seed") for body in server.bodies]
-        tests = dict(visible=visible is None or result["visible"]["both"] == visible, renames=result["renames_exact"] == len(fixture.renames) if exact else result["renames_exact"] < len(fixture.renames), file_exact=result["file_exact"] == exact, finished_properly=result["finished_properly"] == finished,
+        own = name.startswith("own_")
+        tests = dict(ended_itself=not own or (result["end"] != "cancelled" and result["identical_failures"] and not result["guard_stop"]), visible=visible is None or result["visible"]["both"] == visible, renames=result["renames_exact"] == len(fixture.renames) if exact else result["renames_exact"] < len(fixture.renames), file_exact=result["file_exact"] == exact, finished_properly=result["finished_properly"] == finished,
                      first_exact_reply=result["first_exact_reply"] == reply, requests_after_exact=result["requests_after_exact"] == after or (result["guard_stop"] and (result["requests_after_exact"] or 0) >= (after or 0)),
                      graded=result["graded"], guard_stop=result["guard_stop"] == ("guard" in name and not finished), nothing_else=result["nothing_else"],
                      wrong_completion=not result["wrong_completion"], first_wrong=(said or "").startswith(wrong) if wrong else said is None,
@@ -160,7 +164,7 @@ def check(out, fixtures, clients):
                      checked=mark.exists() == (arm == "gated" and finished))
         return job, [f"{test}: {json.dumps(result.get(test))}" for test, ok in tests.items() if not ok]
     with cf.ThreadPoolExecutor(4) as lanes:
-        rows = list(lanes.map(one, [(name, api, arm) for name in known for api in h.ENDPOINTS for arm in p.ARMS]))
+        rows = list(lanes.map(one, [(name, api, arm) for name in known for api in h.ENDPOINTS for arm in p.ARMS if arm == "gated" or known[name][2]]))
     for job, bad in rows:
         print("ok  " if not bad else "FAIL", *job, *bad)
     good = sum(not bad for _, bad in rows)

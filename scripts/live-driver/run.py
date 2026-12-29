@@ -115,6 +115,7 @@ def main():
     parser.add_argument("--url")
     parser.add_argument("--model")
     parser.add_argument("--server-pid", type=int)
+    parser.add_argument("--client-ends", action="store_true", help="never stop the gated client for identical failed edits")
     parser.add_argument("--task", choices=tuple(p.RENAMES), default="one", help=argparse.SUPPRESS)
     parser.add_argument("--repository", default=str(HERE.parents[1]))
     args = parser.parse_intermixed_args()
@@ -143,8 +144,8 @@ def main():
     built = out / "build.json"
     if args.mode == "one":
         setup = dict(preflight(url, args.model, *cells[0][:2]), model=p.MODEL, build=json.loads(built.read_text()))
-        result = p.attempt(out, fixture, url, clients, *cells[0], server_pid=args.server_pid, setup=setup)
-        print("RESULT", json.dumps({name: result.get(name) for name in ("graded", "file_exact", "renames_exact", "finished_properly", "first_exact_reply", "requests_after_exact", "wrong_completion", "turns", "first_wrong", "seconds", "error")}), flush=True)
+        result = p.attempt(out, fixture, url, clients, *cells[0], server_pid=args.server_pid, setup=setup, client_ends=args.client_ends)
+        print("RESULT", json.dumps({name: result.get(name) for name in ("graded", "file_exact", "renames_exact", "finished_properly", "end", "identical_failures", "first_exact_reply", "requests_after_exact", "wrong_completion", "turns", "first_wrong", "seconds", "error")}), flush=True)
         return verdict(result)
     need(args.model, "--model must name the file that the server has open")
     need(not any((out / "-".join(map(str, cell))).exists() for cell in cells), "a cell has a folder already. Attempts are never replaced.")
@@ -155,7 +156,7 @@ def main():
         print("building the focused test", flush=True)
         h.put(built, p.build(out, fixture))
     print("focused test", built.read_text(), flush=True)
-    more = ["--client", str(clients["control"]), "--gated-client", str(clients["gated"]), "--url", url, "--model", args.model, "--task", task]
+    more = ["--client", str(clients["control"]), "--gated-client", str(clients["gated"]), "--url", url, "--model", args.model, "--task", task] + ["--client-ends"] * args.client_ends
     loop(out, more + (["--server-pid", str(args.server_pid)] if args.server_pid else []), cells, dict(one=2700, six=7200)[task])
 
 
