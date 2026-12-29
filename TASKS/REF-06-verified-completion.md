@@ -264,7 +264,7 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 - The location named lines 32 to 133, which hold 4380 bytes. The client keeps [2500 characters](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/history.rs#L14) of a tool result. Both target lines fit in lines 32 to 48, which hold 765 bytes. A narrow range is untested.
 - With the original prompt, the deciding CPU files were exact after reply 9 and the model kept working until reply 27 or 29. Every file that became exact stayed exact. Test the finish next. One GPU row left the rename incomplete, so an exact file is not assured either.
 
-**Stage 2 result.** Client `461f4742` ran against the gated client `007e2110` on three cloud CPU hosts. All eight attempts are graded.
+**Stage 2 result.** Client `461f4742` ran against the gated client `007e2110` on three cloud CPU hosts. All eight attempts are graded. The [table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8171028697) on #510 holds every row.
 
 | Client | File exact | Finished properly | Requests after exact | Wrong completions |
 | --- | --- | --- | --- | --- |
@@ -276,7 +276,7 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 - All four gated attempts first proposed lines 39 and 48 as adjacent text, and the client refused that edit. Both 902 attempts recovered. Both 901 attempts repeated it three times and stopped before the gate was reached.
 - The two clients differed in more than the gate. The gated edit route adds [676 characters of coding instructions](https://github.com/aistar-au/vexcoder/blob/007e21104635dc42a95ab790478cfd3d04ee74e5/src/runtime/context.rs#L210-L224) to the system prompt. Read this result as prompt and gate combined.
 
-**Stage 2 repeat.** Client `0c3a5335` is `007e2110` with the control's system prompt. On both APIs its complete first request equals the control's, byte for byte. Four gated attempts ran, each on the host of its pair, and are compared with the recorded control attempts.
+**Stage 2 repeat.** Client `0c3a5335` is `007e2110` with the control's system prompt. On both APIs its complete first request equals the control's, byte for byte. Four gated attempts ran, each on the host of its pair, and are compared with the recorded control attempts. A [second table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8171519892) holds the rows.
 
 | Client | File exact | Finished properly | Requests after exact | Wrong completions |
 | --- | --- | --- | --- | --- |
