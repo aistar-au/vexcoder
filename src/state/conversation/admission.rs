@@ -1,5 +1,6 @@
-//! Admits a request only when it fits the window. History is cut here and nowhere else, and
-//! only when the prompt would not fit: an unchanged start of the prompt is read once.
+//! Record history cuts here, before sending the request. A cut can remove
+//! a refused rename or make room in the context window.
+mod refused;
 use super::ConversationManager;
 use super::history::message_contains_tool_result;
 use super::old_reads::{clear_old_reads, remove_old_reads};
@@ -49,6 +50,7 @@ impl ConversationManager {
             limit = limit.min(refused.saturating_sub(1));
         }
         let before = self.api_messages.len();
+        let rename_cut = self.cut_refused_renames(question);
         let (mut question, mut cleared) = (question, false);
         let mut history = self.counted_history();
         let more = wanted.min(budget.window / 2).saturating_sub(budget.output);
@@ -107,7 +109,7 @@ impl ConversationManager {
             }
         }
         let after = self.api_messages.len();
-        let cut = (cleared || after != before).then_some((before, after));
+        let cut = (rename_cut || cleared || after != before).then_some((before, after));
         self.prompt_log.window_cuts += usize::from(cut.is_some());
         #[cfg(test)]
         super::observations::admitted(self, observed, cut);
@@ -129,7 +131,13 @@ impl ConversationManager {
     }
 
     pub(super) fn counted_history(&self) -> usize {
-        self.api_messages.iter().map(counted_message).sum()
+        self.api_messages.iter().map(counted_message).sum::<usize>()
+            + self
+                .prompt_log
+                .result_lists
+                .values()
+                .map(|list| token_count(list))
+                .sum::<usize>()
     }
 
     /// Old reads go first, and whole exchanges, the oldest first, when that gives too little. Half

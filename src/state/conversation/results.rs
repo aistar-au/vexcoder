@@ -223,6 +223,17 @@ impl RoundResults {
         self.items.iter().map(of).sum()
     }
 
+    pub(super) fn only_refused(
+        &self,
+        refused: &std::collections::BTreeMap<String, String>,
+    ) -> bool {
+        self.items.len() == refused.len()
+            && self
+                .items
+                .iter()
+                .all(|i| i.is_error && refused.contains_key(&i.id))
+    }
+
     fn joined(&self) -> String {
         let texts: Vec<&str> = self.items.iter().map(|item| item.text.as_str()).collect();
         texts.join("\n\n")
@@ -618,6 +629,14 @@ impl ConversationManager {
     /// reason for an edit any more, and its text is let go.
     pub(super) fn follow_history(&mut self) {
         let messages = &self.api_messages;
+        self.prompt_log.result_lists.retain(|id, _| {
+            messages.iter().any(|message| {
+                let Content::Blocks(blocks) = &message.content else { return false };
+                blocks.iter().any(|block| {
+                    matches!(block, ContentBlock::ToolResult { tool_use_id, .. } if tool_use_id == id)
+                })
+            })
+        });
         self.comparisons.follow(messages);
         self.read_pages.known.retain(|read| {
             messages

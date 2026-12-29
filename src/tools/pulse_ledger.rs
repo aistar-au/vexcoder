@@ -54,6 +54,8 @@ pub(crate) struct PulseLedger {
     retry_reads: Option<BTreeMap<PathBuf, (usize, FileFingerprint)>>,
     pub(crate) denied_call: Option<String>,
     pub(crate) partial_edits: std::collections::BTreeSet<String>,
+    pub(crate) refused_renames: BTreeMap<String, String>,
+    pub(crate) seen_refusals: std::collections::BTreeSet<usize>,
     entries: Vec<Entry>,
     /// Files of which an entry had to go. What is left of them no longer tells every line seen.
     incomplete: Vec<PathBuf>,

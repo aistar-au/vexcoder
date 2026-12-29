@@ -43,7 +43,24 @@ impl FileChecks {
         self.last_rename = None;
         let (index, notice) = self.remaining(ledger, Some(path), preferred, prefix)?;
         self.last_rename = Some(index);
-        if output.is_some() && preferred.is_none_or(|wanted| wanted == index) {
+        if output.is_none() {
+            if let Some(list) = notice
+                .strip_prefix(prefix)
+                .and_then(|s| s.strip_prefix('\n'))
+                && list.lines().nth(1).is_some()
+            {
+                let count = if ledger.seen_refusals.insert(index) {
+                    HIT_LIMIT
+                } else {
+                    1
+                };
+                ledger.refused_renames.insert(
+                    id.into(),
+                    list.lines().take(count + 1).collect::<Vec<_>>().join("\n"),
+                );
+            }
+        } else if preferred.is_none_or(|wanted| wanted == index) {
+            ledger.seen_refusals.remove(&index);
             ledger.partial_edits.insert(id.to_owned());
         }
         Some(notice)

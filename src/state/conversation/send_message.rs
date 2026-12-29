@@ -50,6 +50,8 @@ impl ConversationManager {
         if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
             self.ledger = Default::default();
         }
+        self.prompt_log.question_list = None;
+        self.ledger.refused_renames.clear();
         self.tool_operator.begin_pulse();
         // The targeted study opts in by registry or explicit window. Preserve
         // full-profile handoff and the P03 transport bounds on other sessions.

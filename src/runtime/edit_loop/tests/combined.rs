@@ -121,7 +121,7 @@ async fn paged_retry_needs_a_delivered_read() {
             );
         } else {
             assert!(
-                last.contains(r"Nothing changed in a.rs.\nRename `a` to `b` in these lines, one line per edit:\n1: fn f(){let b=0;use_it(a);}") && last.contains(r#""is_error":true"#),
+                last.contains(r"Rename `a` to `b` in these lines, one line per edit:\n1: fn f(){let b=0;use_it(a);}") && !last.contains("Nothing changed in a.rs."),
                 "{last}"
             );
             assert_eq!(

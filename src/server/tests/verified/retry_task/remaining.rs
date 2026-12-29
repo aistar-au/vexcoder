@@ -41,13 +41,34 @@ async fn refused_edit_lists_the_remaining_lines() {
             ),
         ];
         let (requests, signals) = run(root, api, task, replies).await;
-        for request in &requests[1..] {
+        for (i, request) in requests[1..].iter().enumerate() {
+            let listed = if i == 0 {
+                BOTH
+            } else {
+                BOTH.lines().next().unwrap()
+            };
+            let view = user_text(request);
+            assert!(
+                view.ends_with(&format!("{SHORT}\n{listed}")),
+                "{api:?} {view}"
+            );
+            assert_eq!(view.matches(SHORT).count(), 1);
+            assert!(!request.to_string().contains("Nothing changed"));
             assert_eq!(
-                result(request),
-                format!("Nothing changed in a.rs.\n{SHORT}\n{BOTH}"),
-                "{api:?}"
+                request["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|m| m["role"] == "assistant")
+                    .count(),
+                0
             );
         }
+        let refused: Vec<_> = signals
+            .iter()
+            .filter(|s| s["type"] == "tool_call_failed")
+            .collect();
+        assert_eq!(refused.len(), 3, "{signals:?}");
         assert_eq!(signals.last().unwrap()["status"], "completed");
     }
 }
@@ -98,11 +119,11 @@ async fn notice_prefers_old_str_then_declaration_order() {
         let (requests, _) = run(root, api, task, replies).await;
         let second = "Rename `c` to `d` in these lines, one line per edit:\n2: let c=1;";
         assert!(
-            result(&requests[1]).ends_with(second),
+            user_text(&requests[1]).ends_with(second),
             "{}",
-            result(&requests[1])
+            user_text(&requests[1])
         );
-        assert!(result(&requests[2]).ends_with(&format!("{SHORT}\n3: let a=0;")));
+        assert!(user_text(&requests[2]).ends_with(&format!("{SHORT}\n3: let a=0;")));
         assert!(result(&requests[3]).ends_with(second));
     }
 }
@@ -183,10 +204,8 @@ async fn retry_refusal_lists_lines_without_granting_a_read() {
             ),
         ];
         let (requests, signals) = run(root, api, task, replies).await;
-        assert_eq!(
-            result(&requests[2]),
-            format!("Nothing changed in a.rs.\n{SHORT}\n{BOTH}")
-        );
+        assert!(user_text(&requests[2]).ends_with(&format!("{SHORT}\n{BOTH}")));
+        assert!(signals.iter().any(|s| s["type"] == "tool_call_failed"));
         assert_eq!(signals.last().unwrap()["status"], "completed");
     }
 }
@@ -230,3 +249,4 @@ async fn exact_lines_share_the_available_notice_space() {
         );
     }
 }
+mod clearing;

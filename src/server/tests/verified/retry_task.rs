@@ -163,7 +163,7 @@ async fn cleared_edits_stay_distinct_in_a_4096_token_window() {
                     text.contains("- edit_file: a.rs -> partly done: `let a=0;` to `let b=0;`"),
                     "{protocol:?} {text}"
                 );
-                assert!(text.contains("- edit_file: a.rs -> failed or outcome unknown: `use_it(missing);` to `use_it(b);`"),"{text}");
+                assert!(!text.contains("use_it(missing);"), "{text}");
                 assert!(
                     text.contains("- edit_file: a.rs -> done: `use_it(a);` to `use_it(b);`"),
                     "{text}"
