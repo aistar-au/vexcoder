@@ -31,6 +31,12 @@ pub(super) fn cut(manager: &mut ConversationManager) {
 // Each native turn in this fixture has one tool. Inspect both wire shapes by call ID.
 pub(super) async fn sent(reader: &Reader, id: &str) -> String {
     let [messages, chat] = ApiClient::sent_messages(&reader.manager.api_messages).await;
+    let calls = messages.iter().filter(|m| {
+        let call = &m["content"][0];
+        call["type"] == "tool_use" && call["id"] == id
+    });
+    let functions = chat.iter().filter(|m| m["tool_calls"][0]["id"] == id);
+    assert_eq!((calls.count(), functions.count()), (1, 1));
     let blocks: Vec<_> = messages
         .iter()
         .map(|m| &m["content"][0])
@@ -134,4 +140,56 @@ async fn a_read_in_the_text_protocol_gets_its_text_too() {
         sent.contains("let line_20 = 20;") && !sent.contains("let line_21 = 21;"),
         "{sent}"
     );
+}
+
+#[tokio::test]
+async fn serialized_pages_preserve_every_byte_across_a_forced_cut() {
+    let prefix: String = (1..=40).map(|n| format!("line {n}: λ\r\n")).collect();
+    let source = format!("{prefix}start:{}\r\nlast\tline", "字é".repeat(900));
+    for cap in [1200, 600, 300] {
+        let mut reader = Reader::new("a.rs", &source);
+        reader.ask(1);
+        let first = reader.read(1, 40);
+        reader.manager.admit_request(0, 0).unwrap();
+        let page = sent(&reader, &first).await;
+        let mut bytes = payload(&page).to_owned();
+        assert_eq!(bytes, prefix);
+        reader.answered();
+
+        let mut input = json!({"path":"a.rs", "offset":next_offset(&page).unwrap()});
+        let mut visited = std::collections::HashSet::new();
+        let mut continued = false;
+        loop {
+            assert!(visited.insert(input.to_string()), "repeated continuation");
+            let id = reader.call(input).unwrap();
+            reader.manager.shorten_new_results(0, cap);
+            if visited.len() == 1 {
+                cut(&mut reader.manager);
+                assert_eq!(sent(&reader, &first).await, CLEARED);
+            } else {
+                reader.manager.admit_request(0, 0).unwrap();
+            }
+            let page = sent(&reader, &id).await;
+            let part = payload(&page);
+            assert!(!part.is_empty() && page.chars().count() <= cap);
+            assert!(
+                source[bytes.len()..].starts_with(part),
+                "gap at byte {}",
+                bytes.len()
+            );
+            bytes.push_str(part);
+            reader.answered();
+            input = match (next_cursor(&page), next_offset(&page)) {
+                (Some(cursor), None) => {
+                    continued = true;
+                    json!({"cursor":cursor})
+                }
+                (None, Some(offset)) => json!({"path":"a.rs","offset":offset}),
+                (None, None) => break,
+                _ => panic!("multiple continuations"),
+            };
+        }
+        assert!(continued);
+        assert_eq!(bytes.as_bytes(), source.as_bytes());
+    }
 }
