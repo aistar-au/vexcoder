@@ -1,4 +1,5 @@
 """Minimum independent #502 coverage for the chosen comparison. No inference."""
+import json
 from itertools import product
 from corpus import workload
 from effects import verify_case
@@ -40,7 +41,16 @@ def coverage(rows, root):
     explicit = any("host" in r for r in rows) or (root/"profiles").exists() or (root/"profile.json").exists()
     frozen = profiles(root) if explicit else {}
     single = None
+    shared = None
     for data in frozen.values():
+        if not all(data.get(key) for key in ("backend", "template", "sampling")):
+            raise ValueError("missing comparison settings")
+        settings = {k: v for k, v in data.items()
+                    if k not in ("host", "cpu", "gpu", "memory_bytes")}
+        encoded = json.dumps(settings, sort_keys=True, allow_nan=False)
+        if shared is not None and encoded != shared:
+            raise ValueError("different comparison settings")
+        shared = encoded
         arms = data.get("builds", {})
         if (set(arms) != set(REVISIONS) or not all(map(digest, arms.values()))
                 or len(set(arms.values())) != len(REVISIONS)):

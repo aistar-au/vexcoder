@@ -74,15 +74,42 @@ class HostChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown profile"):
             self.grade(unknown=True)
 
-    def cells(self):
+    def cells(self, **west):
         rows = claimed()
         for i, host in enumerate(("east", "west")):
-            builds = {rev: str(i*2+n+1)*64 for n, rev in enumerate(repairs.REVISIONS)}
-            profile = self.freeze(host, builds=builds)
+            builds = {rev: str(n+1)*64 for n, rev in enumerate(repairs.REVISIONS)}
+            fields = dict(template="plain", sampling={"temperature":0}, backend="local",
+                          cpu=host, memory_bytes=(16+i)*2**30, builds=builds)
+            if i:
+                fields.update(west)
+            profile = self.freeze(host, **fields)
             for row in rows[2*i:2*i+2] + (rows[4:] if i else []):
                 row.update(host=host, binary_digest=builds[row["revision"]], profile_digest=profile)
                 repair(self.root, row)
         return rows
+
+    def changed_profile(self, **fields):
+        rows = self.cells(**fields)
+        with self.assertRaisesRegex(ValueError, "comparison settings"):
+            repairs.coverage(rows, self.root)
+
+    def test_repair_template_must_match(self):
+        self.changed_profile(template="different")
+
+    def test_repair_backend_must_match(self):
+        self.changed_profile(backend="different")
+
+    def test_repair_sampling_must_match(self):
+        self.changed_profile(sampling={"temperature":1})
+
+    def test_repair_builds_must_match(self):
+        self.changed_profile(builds={k: str(i+5)*64 for i,k in enumerate(repairs.REVISIONS)})
+
+    def test_repair_extra_setting_must_match(self):
+        self.changed_profile(seed=902)
+
+    def test_repair_missing_setting_is_refused(self):
+        self.changed_profile(backend=None)
 
     def test_repair_pairs_on_two_hosts(self):
         rows = self.cells()
