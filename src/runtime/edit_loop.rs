@@ -1,6 +1,7 @@
 mod admission;
 mod native;
-use admission::{Admission, Intent};
+pub(crate) use admission::Admission;
+use admission::Intent;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use tokio_util::sync::CancellationToken;
@@ -122,7 +123,7 @@ impl EditLoop {
         if cancel.is_cancelled() {
             return Ok(EditLoopOutcome::Cancelled);
         }
-        let task = Admission::load(&self.working_dir, &instruction)?;
+        let task = std::sync::Arc::new(Admission::load(&self.working_dir, &instruction)?);
         ctx.emit_transcript_line(task.description());
         let read_only = task.intent == Intent::ReadOnly;
         if crate::workspace::find_repo_root(&self.working_dir).is_some() {
@@ -172,7 +173,7 @@ impl EditLoop {
             ));
 
             let turn = ctx
-                .drive_edit_turn(message, read_only, ledger, cancel)
+                .drive_edit_turn(message, read_only, ledger, task.clone(), cancel)
                 .await;
 
             if cancel.is_cancelled() {

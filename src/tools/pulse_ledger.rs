@@ -193,6 +193,52 @@ impl PulseLedger {
         Ok(())
     }
 
+    pub(crate) fn command_snapshot(
+        &self,
+        op: &ToolOperator,
+        baseline: &BTreeMap<String, String>,
+    ) -> Result<Vec<ApprovedWrite>> {
+        self.readback(op.working_dir(), baseline)?;
+        let mut files = Vec::new();
+        for path in self
+            .writes
+            .keys()
+            .chain(baseline.keys().filter(|p| !self.writes.contains_key(*p)))
+        {
+            let before = match self.writes.get(path) {
+                Some(receipt) => receipt.expected.clone(),
+                None => baseline.get(path).cloned(),
+            };
+            files.push(ApprovedWrite {
+                path: path.clone(),
+                before,
+                intended: None,
+            });
+        }
+        Ok(files)
+    }
+
+    pub(crate) fn command_changes(
+        &self,
+        op: &ToolOperator,
+        files: Vec<ApprovedWrite>,
+    ) -> Result<Vec<ApprovedWrite>> {
+        let mut changes = Vec::new();
+        for mut file in files {
+            file.intended = op.read_file_if_exists(&file.path)?;
+            let after = identity(op, &file.path)?;
+            if file.intended != file.before
+                || self
+                    .writes
+                    .get(&file.path)
+                    .is_some_and(|prior| after != prior.identity)
+            {
+                changes.push(file);
+            }
+        }
+        Ok(changes)
+    }
+
     pub(crate) fn record(
         &mut self,
         op: &ToolOperator,

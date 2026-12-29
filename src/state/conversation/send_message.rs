@@ -26,6 +26,24 @@ impl ConversationManager {
         turn_tool_policy: PulseToolPolicy,
         shared_prefix_context: Option<String>,
     ) -> Result<String> {
+        self.send_turn(
+            content,
+            stream_delta_tx,
+            turn_tool_policy,
+            shared_prefix_context,
+            None,
+        )
+        .await
+    }
+
+    pub(crate) async fn send_turn(
+        &mut self,
+        content: String,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        turn_tool_policy: PulseToolPolicy,
+        shared_prefix_context: Option<String>,
+        task: Option<&crate::runtime::edit_loop::Admission>,
+    ) -> Result<String> {
         self.last_turn_tokens = PulseTokens::default();
         clear_pulse_ledger();
         if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
@@ -845,6 +863,16 @@ impl ConversationManager {
                             self.ledger
                                 .check_before_dispatch(&self.tool_operator, writes)?;
                         }
+                        let command = if call.name() == "run_command"
+                            && let Some(task) = task
+                        {
+                            Some(
+                                self.ledger
+                                    .command_snapshot(&self.tool_operator, &task.original)?,
+                            )
+                        } else {
+                            None
+                        };
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut evidence = None;
@@ -894,7 +922,13 @@ impl ConversationManager {
                         if result.is_ok()
                             && let Some(proposal) = proposal
                         {
-                            self.ledger.record(&self.tool_operator, &id, proposal)?;
+                            let writes = match command {
+                                Some(files) => {
+                                    self.ledger.command_changes(&self.tool_operator, files)?
+                                }
+                                None => proposal,
+                            };
+                            self.ledger.record(&self.tool_operator, &id, writes)?;
                         }
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot

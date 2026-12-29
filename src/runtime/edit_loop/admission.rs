@@ -49,10 +49,10 @@ pub(super) enum Scope {
     },
 }
 
-pub(super) struct Admission {
-    pub intent: Intent,
+pub(crate) struct Admission {
+    pub(super) intent: Intent,
     pub skill: Option<SkillEntry>,
-    pub bindings: Vec<Binding>,
+    pub(super) bindings: Vec<Binding>,
     pub original: BTreeMap<String, String>,
 }
 

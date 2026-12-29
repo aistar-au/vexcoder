@@ -213,6 +213,7 @@ impl RuntimeContext {
         input: String,
         read_only: bool,
         ledger: crate::tools::pulse_ledger::PulseLedger,
+        task: Arc<super::edit_loop::Admission>,
         cancel: &CancellationToken,
     ) -> anyhow::Result<EditTurnResult> {
         let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
@@ -224,11 +225,12 @@ impl RuntimeContext {
             let mut mgr = conversation.lock().await;
             mgr.ledger = ledger;
             let result = mgr
-                .send_message_with_policy(
+                .send_turn(
                     input,
                     Some(&delta_tx),
                     PulseToolPolicy::EditLoop { read_only },
                     None,
+                    Some(&task),
                 )
                 .await;
             (
