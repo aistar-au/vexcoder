@@ -245,3 +245,42 @@ async fn served_refuses_missing_original_identifier_before_any_request() {
         }
     }
 }
+
+#[tokio::test]
+async fn round_limit_refuses_a_final_write_on_both_protocols() {
+    let _lock = crate::test_support::ENV_LOCK.lock().await;
+    for protocol in APIS {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        let input = declared_rename(root);
+        let before = std::fs::read(root.join("a.rs")).unwrap();
+        let mut replies: Vec<_> = (1..=12)
+            .map(|offset| {
+                tool_reply(
+                    protocol,
+                    &format!("read-{offset}"),
+                    "read_file",
+                    json!({"path":"a.rs","offset":offset}),
+                )
+            })
+            .collect();
+        replies.push(tool_reply(
+            protocol,
+            "late",
+            "apply_patch",
+            json!({"path":"a.rs","content":EXACT}),
+        ));
+        let (_, frames) = scripted(root, protocol, input, replies).await;
+        let signals: Vec<_> = frames.iter().map(|frame| &frame["signal"]).collect();
+        assert_eq!(std::fs::read(root.join("a.rs")).unwrap(), before);
+        assert!(!signals.iter().any(|s| s["type"] == "approval_request"));
+        assert!(
+            signals
+                .iter()
+                .any(|s| s["type"] == "max_turns_reached" && s["max_turns"] == 12),
+            "{signals:?}"
+        );
+        assert_eq!(signals.last().unwrap()["status"], "failed");
+        assert!(!root.join("checks").exists());
+    }
+}

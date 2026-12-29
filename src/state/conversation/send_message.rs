@@ -444,8 +444,17 @@ impl ConversationManager {
                 });
                 continue;
             }
-            if let Some(message) = calls.correction_failed(&tool_use_blocks, &mut correction_budget)
-            {
+            let limit = final_answer_attempted
+                && matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+                && !tool_use_blocks.is_empty();
+            let refusal = if limit {
+                Some(format!(
+                    "Tool round limit reached ({max_tool_rounds}). No call ran."
+                ))
+            } else {
+                calls.correction_failed(&tool_use_blocks, &mut correction_budget)
+            };
+            if let Some(message) = refusal {
                 for block in &tool_use_blocks {
                     if let ContentBlock::ToolUse { id, .. } = block {
                         self.set_tool_call_status(id, ToolStatus::Cancelled, stream_delta_tx);
@@ -453,16 +462,25 @@ impl ConversationManager {
                             StreamBlock::ToolResult {
                                 evidence: None,
                                 tool_call_id: id.clone(),
-                                output: calls
-                                    .checked(id)
-                                    .err()
-                                    .unwrap_or("The correction failed before dispatch")
-                                    .to_owned(),
+                                output: if limit {
+                                    message.clone()
+                                } else {
+                                    calls
+                                        .checked(id)
+                                        .err()
+                                        .unwrap_or("The correction failed before dispatch")
+                                        .to_owned()
+                                },
                                 is_error: true,
                             },
                             stream_delta_tx,
                         );
                     }
+                }
+                if limit {
+                    self.ledger.round_limit = Some(max_tool_rounds as u32);
+                    self.finish_turn_doc(PulseOutcome::MaxTurnsReached, turn_tokens);
+                    return Ok(message);
                 }
                 self.finish_turn_doc(
                     PulseOutcome::Failed {

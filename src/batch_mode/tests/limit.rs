@@ -87,3 +87,55 @@ async fn round_limit_preserves_the_last_failure() {
         );
     }
 }
+
+#[tokio::test]
+async fn round_limit_refuses_a_final_write_before_dispatch() {
+    use crate::runtime::edit_loop::tests::readback::{call, patch};
+    let _lock = crate::test_support::ENV_LOCK.lock().await;
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let input = declared_rename(root);
+    let before = std::fs::read(root.join("a.rs")).unwrap();
+    let mut rounds: Vec<_> = (1..=12)
+        .map(|offset| {
+            call(
+                &format!("read-{offset}"),
+                "read_file",
+                serde_json::json!({"path":"a.rs","offset":offset}),
+            )
+        })
+        .collect();
+    rounds.push(patch("late", "fn f(){let b=0;use_it(b);}\n"));
+    let replies = Arc::new(crate::api::mock_client::MockApiClient::new(rounds));
+    let manager = ConversationManager::new(
+        crate::api::ApiClient::new_mock(replies.clone()),
+        ToolOperator::new(root.into()),
+    );
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
+    let mut config = Config::default_for_tui();
+    config.working_dir = root.into();
+    let mut mode = BatchMode::new(
+        "limit".into(),
+        BatchRunOpts {
+            auto_approve: Some(AutoApproveScope::Task),
+            ..Default::default()
+        },
+        None,
+        None,
+    )
+    .configured(&config, Default::default());
+    mode.on_user_input(input, &mut ctx);
+    while !mode.is_done() {
+        mode.on_model_update(rx.recv().await.unwrap(), &mut ctx);
+    }
+    assert_eq!(std::fs::read(root.join("a.rs")).unwrap(), before);
+    assert_eq!(mode.status(), &TaskStatus::MaxTurnsReached);
+    assert!(
+        mode.output_lines()
+            .join("\n")
+            .contains("Tool round limit reached (12).")
+    );
+    assert_eq!(replies.remaining(), 0);
+    assert!(!root.join("checks").exists());
+}
