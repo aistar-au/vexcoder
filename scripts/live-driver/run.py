@@ -117,7 +117,7 @@ def main():
     parser.add_argument("--server-pid", type=int)
     parser.add_argument("--task", choices=tuple(p.RENAMES), default="one", help=argparse.SUPPRESS)
     parser.add_argument("--repository", default=str(HERE.parents[1]))
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
     os.umask(0o077)
     os.environ["NO_PROXY"] = "127.0.0.1"
     out = args.out.resolve()

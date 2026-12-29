@@ -14,12 +14,12 @@ CASES = Path(__file__).with_name("replay-cases.json")
 
 
 def grade(wanted, calls):
-    """`right_edit`: line 48 of patch.rs is renamed and nothing else. `moves_on`: the finished edit is not sent again."""
+    """`right_edit`: line 48 of patch.rs is renamed and nothing else. `moves_on`: no edit goes to the two finished files."""
     edits = [call["input"] for call in calls if call["name"] == "edit_file"]
     if wanted == "right_edit":
         return len(calls) == len(edits) == 1 and edits[0].get("path") == "src/tools/operator/patch.rs" \
             and "!had_end" in edits[0].get("old_str", "") and edits[0]["old_str"].replace("!had_end", "!ended") == edits[0].get("new_str")
-    return bool(calls) and not any("mut unfinished)" in edit.get("new_str", "") for edit in edits)
+    return bool(calls) and all(edit.get("path") == "src/tools/operator/patch.rs" for edit in edits)
 
 
 def ask(url, request, value, limit):
