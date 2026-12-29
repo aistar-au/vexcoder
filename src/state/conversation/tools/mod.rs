@@ -200,6 +200,7 @@ impl ConversationManager {
         self.run_http_hooks(HookTrigger::PreTool, &tool_name, input, tool_timeout)
             .await?;
 
+        let mut confirmed_read = false;
         let tool_result = if produced.compared.is_some() {
             Ok(String::new())
         } else if name == "run_command" {
@@ -274,7 +275,17 @@ impl ConversationManager {
                 if let Some((path, start)) = place {
                     let page = task_executor.read_page(&path, &start, most)?;
                     return Ok(Done {
+                        confirmed_read: page.empty_file(),
                         page: Some(Box::new(page)),
+                        ..Done::default()
+                    });
+                }
+                if task_name == "read_file" {
+                    let (text, confirmed_read) = routing::read_range(&task_executor, &task_input)?;
+                    return Ok(Done {
+                        room: admitted.map(|reader| reader.keep(text.capacity())),
+                        text,
+                        confirmed_read,
                         ..Done::default()
                     });
                 }
@@ -338,6 +349,7 @@ impl ConversationManager {
             match ended {
                 Ok(join_result) => match join_result {
                     Ok(result) => result.map(|done| {
+                        confirmed_read = done.confirmed_read;
                         produced.room = done.room;
                         produced.compared = done.compared;
                         produced.page = done.page;
@@ -371,6 +383,17 @@ impl ConversationManager {
                 .await?;
         }
 
+        // A nonempty page counts only when accepted. A missing or empty
+        // file has no lines to offer. A queued or failed read supplies neither.
+        if name == "read_file"
+            && let Some(path) = input["path"].as_str()
+            && (confirmed_read
+                || tool_result
+                    .as_ref()
+                    .is_err_and(|e| e.is::<crate::tools::operator::MissingRead>()))
+        {
+            self.tool_operator.read_again(path);
+        }
         tool_result
     }
 
@@ -569,6 +592,7 @@ type Turn = Arc<dyn Send + Sync>;
 
 #[derive(Default)]
 struct Done {
+    confirmed_read: bool,
     text: String,
     page: Option<Box<FilePage>>,
     compared: Option<Compared>,

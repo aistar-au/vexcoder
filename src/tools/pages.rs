@@ -263,6 +263,10 @@ fn page(
 }
 
 impl FilePage {
+    pub(crate) fn empty_file(&self) -> bool {
+        self.len == 0
+    }
+
     /// Both buffers already hold a reservation in the task budget.
     #[cfg(test)]
     pub(crate) fn reserved(&self) -> usize {

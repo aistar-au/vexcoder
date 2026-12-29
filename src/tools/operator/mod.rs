@@ -3,6 +3,7 @@ pub(crate) use approval::ApprovedWrite;
 mod core;
 mod edit;
 mod file_ops;
+pub(crate) use file_ops::MissingRead;
 mod patch;
 pub(crate) use patch::check_patch;
 mod git_ops;

@@ -10,6 +10,20 @@ use crate::tools::memory::Room;
 use crate::tools::pages::{self, FilePage, Start};
 use crate::tools::source::{Version, stable};
 
+/// Only a missing file at the read itself confirms absence.
+#[derive(Debug, thiserror::Error)]
+#[error("Failed to read file")]
+pub(crate) struct MissingRead;
+
+fn opened<T>(result: std::io::Result<T>) -> Result<T> {
+    match result {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(error).context(MissingRead)
+        }
+        other => other.context("Failed to read file"),
+    }
+}
+
 /// The longest file that is changed. A change has all of the old and the new text in memory.
 const MOST_CHANGED: usize = 4 * 1024 * 1024;
 /// So much memory does a change need for each byte and for each line of the file.
@@ -62,6 +76,16 @@ impl ToolOperator {
         offset: Option<usize>,
         limit: Option<usize>,
     ) -> Result<String> {
+        self.read_range(path, offset, limit).map(|(text, _)| text)
+    }
+
+    /// The flag records whether the read covered text or found an empty file.
+    pub(crate) fn read_range(
+        &self,
+        path: &str,
+        offset: Option<usize>,
+        limit: Option<usize>,
+    ) -> Result<(String, bool)> {
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
@@ -72,7 +96,7 @@ impl ToolOperator {
         if offset == 0 || limit == Some(0) {
             bail!("read_file: offset and limit begin at 1");
         }
-        let file = fs::File::open(&resolved).context("Failed to read file")?;
+        let file = opened(fs::File::open(&resolved))?;
         let mut selected = Vec::new();
         let mut total = 0;
         for line in BufReader::with_capacity(crate::tools::source::PIECE, file).lines() {
@@ -84,8 +108,9 @@ impl ToolOperator {
             }
         }
         if offset > total {
-            return Ok(format!(
-                "(file has {total} lines, offset {offset} is past end)"
+            return Ok((
+                format!("(file has {total} lines, offset {offset} is past end)"),
+                total == 0,
             ));
         }
         let end = offset - 1 + selected.len();
@@ -94,7 +119,7 @@ impl ToolOperator {
         } else {
             String::new()
         };
-        Ok(format!("{}{}", header, selected.join("\n")))
+        Ok((format!("{}{}", header, selected.join("\n")), true))
     }
 
     pub(crate) fn read_page(&self, path: &str, start: &Start, room: usize) -> Result<FilePage> {
@@ -103,7 +128,7 @@ impl ToolOperator {
         if resolved.is_dir() {
             bail!("read_file expected a file path, got a directory: {path}");
         }
-        let resolved = resolved.canonicalize().context("Failed to read file")?;
+        let resolved = opened(resolved.canonicalize())?;
         self.ensure_path_is_within_workspace(&resolved)?;
         #[cfg(test)]
         crate::test_support::reads::observe(&resolved);

@@ -103,3 +103,104 @@ fn unknown_new_file_uses_the_real_folder() -> Result<()> {
     }
     Ok(())
 }
+
+fn recovery_reader(dir: &TempDir, paged: bool) -> ConversationManager {
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))).with_read_profile(
+        crate::config::ReadProfile {
+            targeted: paged,
+            ..Default::default()
+        },
+    );
+    client.set_server_info(crate::api::client::ServerInfo {
+        n_ctx: 8192,
+        ..Default::default()
+    });
+    assert_eq!(client.targeted_reads(), paged);
+    ConversationManager::new(client, ToolOperator::new(dir.path().into()))
+}
+
+#[tokio::test]
+async fn missing_file_read_restores_creation_after_unknown_write() -> Result<()> {
+    for paged in [false, true] {
+        let dir = TempDir::new()?;
+        let mut m = recovery_reader(&dir, paged);
+        m.tool_operator.uncertain_write(&json!({"path":"a.rs"}));
+        let error = read(&mut m, json!({"path":"a.rs"})).await.unwrap_err();
+        assert!(error.to_string().contains("Failed to read file"), "{error}");
+        assert!(!m.tool_operator.needs_read("a.rs"), "paged={paged}");
+        m.tool_operator.write_file("a.rs", "restored")?;
+        assert_eq!(fs::read_to_string(dir.path().join("a.rs"))?, "restored");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn empty_file_read_restores_writes_after_unknown_write() -> Result<()> {
+    for paged in [false, true] {
+        let dir = TempDir::new()?;
+        fs::write(dir.path().join("a.rs"), "")?;
+        let mut m = recovery_reader(&dir, paged);
+        m.tool_operator.uncertain_write(&json!({"path":"a.rs"}));
+        read(&mut m, json!({"path":"a.rs"})).await?;
+        assert!(!m.tool_operator.needs_read("a.rs"), "paged={paged}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn failed_or_out_of_range_read_keeps_the_mark() -> Result<()> {
+    for paged in [false, true] {
+        let dir = TempDir::new()?;
+        let file = dir.path().join("a.rs");
+        let mut m = recovery_reader(&dir, paged);
+        fs::write(&file, [0xff])?;
+        m.tool_operator.uncertain_write(&json!({"path":"a.rs"}));
+        assert!(read(&mut m, json!({"path":"a.rs"})).await.is_err());
+        assert!(m.tool_operator.needs_read("a.rs"));
+        fs::write(&file, "content")?;
+        read(&mut m, json!({"path":"a.rs","offset":8})).await?;
+        assert!(m.tool_operator.needs_read("a.rs"));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn missing_source_recovers_only_after_the_late_move_ends() -> Result<()> {
+    let dir = TempDir::new()?;
+    fs::write(dir.path().join("a.rs"), "old")?;
+    let mut m = manager(&dir);
+    let (release, resume) = std::sync::mpsc::channel();
+    let resume = std::sync::Mutex::new(resume);
+    m.tool_operator.after_claim = Some(Arc::new(move || {
+        let _ = resume.lock().unwrap().recv_timeout(Duration::from_secs(8));
+    }));
+    let args = json!({"old_path":"a.rs","new_path":"b.rs"});
+    let approved = m.tool_operator.approval_files("rename_file", &args)?;
+    let call = checked_read("move", "rename_file", args)?;
+    let wait = Duration::from_millis(250);
+    let error = m
+        .execute_approved(&mut Produced::default(), &call, wait, None, approved)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("unknown"), "{error}");
+    let input = json!({"path":"a.rs"});
+    let blocked = checked_read("blocked", "read_file", input.clone())?;
+    let mut produced = Produced::default();
+    let error = m
+        .execute_with_evidence(&mut produced, &blocked, wait, None)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("did not start"), "{error}");
+    m.complete_call(
+        CompletedToolCall::new("blocked", "read_file", &input, Err(error), produced),
+        &mut RoundResults::new(true, 2048),
+        None,
+    );
+    assert!(m.tool_operator.needs_read("a.rs"));
+    release.send(())?;
+    assert!(read(&mut m, input).await.is_err());
+    assert_eq!(fs::read_to_string(dir.path().join("b.rs"))?, "old");
+    assert!(!m.tool_operator.needs_read("a.rs"));
+    assert!(m.tool_operator.needs_read("b.rs"));
+    Ok(())
+}
