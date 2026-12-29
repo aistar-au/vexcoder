@@ -1,6 +1,7 @@
 """Deterministic raw exchanges for the offline checker tests."""
 import difflib
 import json
+from recordings import read
 from corpus import PATHS, RULES, digest, records, read_case, substitute, workload
 
 
@@ -152,3 +153,29 @@ def repair(root, row):
     put(folder, "checks.json", [dict(test=t, count=1, exit=0) for t in tests])
     row["turns"] = trial.turns
     return folder
+
+
+def seal(folder):
+    """Freeze the exact fixture bytes independently of the scorecard."""
+    manifest = read(folder/"recording.json")
+    manifest["files"] = {p.relative_to(folder).as_posix(): digest(p.read_bytes())
+                         for p in folder.rglob("*") if p.is_file()
+                         and p not in (folder/"attempt.json", folder/"recording.json")}
+    put(folder, "recording.json", manifest)
+    run = read(folder/"attempt.json")
+    run["manifest_sha256"] = digest((folder/"recording.json").read_bytes())
+    put(folder, "attempt.json", run)
+
+
+def record(folder, receipt, number):
+    start = 1_800_000_000_000_000_000 + number*10_000_000_000
+    key = f"recording-{number}"
+    put(folder, "attempt.json", receipt)
+    put(folder, "recording.json", dict(id=key, started_ns=start, assignment=receipt["assignment"]["id"],
+                                      profile=receipt["profile"], build=receipt["build"], slot=1))
+    for i in range(receipt["costs"]["turns"]):
+        put(folder/f"round-{i:02}", "exchange.json",
+            dict(id=f"{key}-{i}", recording=key, started_ns=start+i+1, ordinal=i))
+    put(folder, "verdict.json", dict(recording=key, assignment=receipt["assignment"]["id"],
+                                     status="verified"))
+    seal(folder)

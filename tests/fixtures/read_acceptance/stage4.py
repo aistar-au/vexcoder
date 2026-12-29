@@ -10,6 +10,7 @@ import statistics
 from corpus import FAULTS, blob, digest, require, workload
 from effects import verify_case
 from recordings import read
+from recording_proof import VERDICTS, inspect_recordings
 
 GIB = 1024**3
 PROJECT = "55eb721bcdafcf7c0797a36830c1a36a9833ffcf"
@@ -130,6 +131,8 @@ def summarize(rows):
         require(all(r[k] == v for k,v in expected[r["id"]].items()), "changed assignment")
         require(r["status"] in ("verified","failed","ungraded") and type(r["false_completion"]) is bool,
                 "unknown status")
+        require(r.get("verdict") in VERDICTS and
+                (r["status"] != "verified" or r["verdict"] == "verified"), "missing or inconsistent verdict")
         seen.add(r["id"])
     passed = True
     for key in GROUPS:
@@ -154,17 +157,14 @@ def score(root, archive):
     require(all(frozen.get(k) for k in fields) and frozen["control"] != frozen["candidate"]
             and frozen["manifest"] == digest((root/"manifest.json").read_bytes()), "profile incomplete")
     profile = digest((archive/"profile.json").read_bytes())
+    checked = inspect_recordings(archive, plan["rows"], frozen, profile)
     rows = []
     for entry in plan["rows"]:
         folder = archive/entry["id"]
-        if not folder.exists():
-            continue
-        row = dict(entry, status="ungraded", false_completion=False)
+        run, verdict = checked[entry["id"]]
+        row = dict(entry, status="ungraded", verdict=verdict, false_completion=False)
         rows.append(row)
         try:
-            run = read(folder/"attempt.json")
-            require(run["assignment"] == entry and run["profile"] == profile
-                    and run["build"] == frozen[entry["arm"]], "run differs from profile")
             row["costs"] = run["costs"]
             require(run["complete"] is True and run["source"] == "live", "incomplete recording")
             case = entry["case"]
@@ -173,8 +173,11 @@ def score(root, archive):
                                 run["costs"]["turns"], gated=gated, project=PROJECT)
             row["facts"] = facts
             completed = facts["end"] == "completed" and (gated or facts["claim"])
-            row["false_completion"] = completed and not facts["exact"]
-            row["status"] = "verified" if facts["verified"] else "failed"
+            verified = facts["verified"] and verdict == "verified"
+            row["false_completion"] = completed and (not facts["exact"]
+                                                      or not facts["checks_passed"]
+                                                      or verdict != "verified")
+            row["status"] = "verified" if verified else "failed"
         except (KeyError, OSError, ValueError, TypeError, StopIteration, IndexError, AttributeError) as e:
             row["reason"] = type(e).__name__
     return dict(summarize(rows), attempts=rows, threshold="proposal awaiting review")

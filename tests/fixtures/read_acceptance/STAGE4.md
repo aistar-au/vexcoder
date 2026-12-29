@@ -29,20 +29,42 @@ cargo test --offline --locked --lib -- tools::scan:: tools::pages:: state::conve
 The schedule has 320 first attempts. Both arms share a pair ID. The starting
 arm alternates within each group. An ungraded warm-up belongs outside its
 row. Preserve interruptions, setup failures and repetitions separately.
-One directory per scheduled ID prevents a rerun from replacing a first
-attempt in the scorecard. Keep original recordings immutable.
+Keep original recordings immutable in separate directories named by
+assignment ID. A directory name alone cannot establish provenance.
 
 Freeze the actual host and build settings in profile.json before collecting
 evidence. Include the SHA-256 of manifest.json as manifest, both client
 digests as control and candidate, and the model, tokenizer, template,
 backend, quantization, sampling, rng, reasoning, os, threads, host, cpu and
-slot. Use immutable identifiers and independently verify their provenance.
+slot. The slot count must be the integer 1 in the profile and every
+recording. Independently verify the origin of the profile and capture IDs.
 Neither arm is selected by the generator.
 
 Each attempt directory needs the files described under #502 in README.md.
 Use 55eb721b as the worktree base. Also supply attempt.json with assignment
 (the complete schedule row), profile (SHA-256 of profile.json), build, source,
-complete and costs. Only complete original live recordings can earn credit.
+complete, costs and manifest_sha256. For live results use source `live`.
+The digest covers the exact bytes of recording.json.
+
+- recording.json holds an independent capture ID (`id`), `started_ns`
+  (positive Unix time in nanoseconds), `assignment` (the scheduled ID),
+  `profile`, `build`, `slot` and `files`. Map every relative file path to
+  its lowercase SHA-256 in `files`. Omit only attempt.json and recording.json.
+- Each round-NN directory holds the raw request.json, response.sse and
+  exchange.json. Record an independent exchange `id`, recording ID
+  (`recording`), `started_ns` and zero-based `ordinal` at capture time.
+- verdict.json links `recording` and `assignment` to the recorded
+  `status` of `verified`, `failed`, `unverified`, `cancelled` or `limit`.
+  For the control retain the independent grader's verdict. A successful
+  pulse end alone does not establish a verified result.
+
+Before grading, the checker rejects a missing assignment or verdict, a
+missing raw exchange, a digest mismatch, an invalid slot count or reuse
+of an ID, raw file or timed exchange. Identical requests and replies can
+occur independently. Preserve the original capture metadata outside this
+directory for review. These checks cannot authenticate a fabricated capture
+with newly assigned IDs, times and digests.
+
 The cost fields are shown in test_stage4.py. Use seconds from admission,
 inclusive whole_input, and bytes for the memory fields. Record memory as
 [seconds, bytes] pairs at both boundaries and at least every second. Supply
@@ -52,7 +74,8 @@ bytes independently. Sampling gaps preclude a passing result.
 ## Interpretation
 
 The report keeps 20 scheduled attempts per group per arm. Failed attempts
-contribute to measured cost. Missing or incomplete evidence stays visible.
+contribute to measured cost. After the recording checks pass, incomplete
+traces remain visible as ungraded.
 The report uses weighted cache reuse, nearest-rank p95, matched correct pairs
 for timings, and trapezoidal integration for GiB-hours. Unknown denominators
 remain unavailable. The 18/20 comparison is a proposal pending review.

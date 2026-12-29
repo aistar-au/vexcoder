@@ -34,7 +34,7 @@ class Scorecard(unittest.TestCase):
 
     def test_denominator_and_weighted_cost(self):
         rows = list(s.schedule())
-        samples = [dict(r, status="verified", costs=costs(), false_completion=False) for r in rows[:4]]
+        samples = [dict(r, status="verified", verdict="verified", costs=costs(), false_completion=False) for r in rows[:4]]
         samples[1]["costs"].update(whole_input=800, cache_read=50)
         samples[2]["status"] = "failed"
         score = s.summarize(samples)
@@ -50,7 +50,7 @@ class Scorecard(unittest.TestCase):
             s.summarize(samples+samples[:1])
 
     def test_failed_attempt_cost_and_limits(self):
-        rows = [dict(r, status="verified", costs=costs(), false_completion=False) for r in s.schedule()]
+        rows = [dict(r, status="verified", verdict="verified", costs=costs(), false_completion=False) for r in s.schedule()]
         self.assertTrue(s.summarize(rows)["proposal_met"])
         rows[1]["status"]="failed"
         self.assertFalse(s.summarize(rows)["proposal_met"])
@@ -86,8 +86,13 @@ class Scorecard(unittest.TestCase):
             receipt["costs"]["turns"] = row["turns"]
             put(folder,"attempt.json",receipt)
             folder = folder.rename(root/entry["id"])
+            from samples import record, seal
+            from unittest.mock import patch
+            record(folder, receipt, 1)
             def grade():
-                return s.score(fixtures,root)["attempts"][0]
+                seal(folder)
+                with patch.object(s, "validate", return_value={"rows":[entry]}):
+                    return s.score(fixtures,root)["attempts"][0]
             self.assertEqual(grade()["status"],"verified")
             state = s.read(folder/"state.json")
             for side in state.values():

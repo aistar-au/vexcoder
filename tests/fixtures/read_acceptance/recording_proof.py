@@ -1,0 +1,109 @@
+"""Check the identity and integrity of each recording before grading any attempt."""
+from corpus import digest, require
+from recordings import read, response
+
+VERDICTS = ("verified", "failed", "unverified", "cancelled", "limit")
+
+
+def one_slot(record):
+    count = record.get("slot")
+    require(type(count) is int and count == 1, "expected one recorded server slot")
+
+
+def identifier(record):
+    key = record["id"]
+    require(isinstance(key, str) and key.strip() and key == key.strip(), "missing capture ID")
+    return key
+
+
+def start(record):
+    value = record["started_ns"]
+    require(type(value) is int and value > 0, "missing recording start")
+    return value
+
+
+def remember(seen, key):
+    require(key not in seen, "reused recording or exchange")
+    seen.add(key)
+
+
+def files(folder):
+    result = {}
+    require(folder.is_dir() and not folder.is_symlink(), "missing or linked recording")
+    for path in folder.rglob("*"):
+        require(not path.is_symlink(), "linked recording file")
+        if path.is_dir():
+            continue
+        require(path.is_file(), "invalid recording file")
+        name = path.relative_to(folder).as_posix()
+        if name not in ("attempt.json", "recording.json"):
+            result[name] = digest(path.read_bytes())
+    return result
+
+
+def exchange(folder, index, recording, api, hashes, seen):
+    path = folder/f"round-{index:02}"
+    item = read(path/"exchange.json")
+    require(item["recording"] == recording and type(item["ordinal"]) is int
+            and item["ordinal"] == index, "exchange belongs to another recording or round")
+    remember(seen, ("exchange", identifier(item)))
+    raw = []
+    for name in ("request.json", "response.sse"):
+        file = path/name
+        info = file.stat()
+        require(info.st_size > 0, "empty exchange")
+        remember(seen, ("file", info.st_dev, info.st_ino))
+        raw.append(hashes[file.relative_to(folder).as_posix()])
+    # Independent captures can have identical payloads, even on the request side.
+    when = start(item)
+    remember(seen, ("exchange bytes", when, *raw))
+    messages = read(path/"request.json")["messages"]
+    require(isinstance(messages, list) and messages, "missing request messages")
+    response((path/"response.sse").read_bytes(), api)
+    return when, tuple(raw)
+
+
+def recording(folder, entry, frozen, profile, seen):
+    hashes = files(folder)
+    run = read(folder/"attempt.json")
+    require(run["assignment"] == entry and run["profile"] == profile
+            and run["build"] == frozen[entry["arm"]], "run differs from profile")
+    require(run["source"] == "live", "expected a live recording")
+    manifest = folder/"recording.json"
+    require(run["manifest_sha256"] == digest(manifest.read_bytes()), "recording digest mismatch")
+    record = read(manifest)
+    require(record["files"] == hashes, "recorded file digest or inventory mismatch")
+    require(record["profile"] == profile and record["build"] == run["build"]
+            and record["assignment"] == entry["id"], "recording assignment mismatch")
+    one_slot(record)
+    key = identifier(record)
+    remember(seen, ("recording", key))
+    verdict = read(folder/"verdict.json")
+    require(verdict["recording"] == key and verdict["assignment"] == entry["id"]
+            and verdict["status"] in VERDICTS,
+            "missing or unrelated verdict")
+    turns = run["costs"]["turns"]
+    require(type(turns) is int and turns > 0 and len(list(folder.glob("round-*"))) == turns,
+            "wrong number of exchanges")
+    when = start(record)
+    previous = when
+    raw = []
+    for index in range(turns):
+        instant, pair = exchange(folder, index, key, entry["protocol"], hashes, seen)
+        require(instant >= previous, "exchange out of order")
+        previous = instant
+        raw.append(pair)
+    remember(seen, ("recording bytes", when, tuple(raw)))
+    return run, verdict["status"]
+
+
+def inspect_recordings(archive, entries, frozen, profile):
+    one_slot(frozen)
+    seen, checked = set(), {}
+    for entry in entries:
+        key = entry["id"]
+        try:
+            checked[key] = recording(archive/key, entry, frozen, profile, seen)
+        except (KeyError, OSError, ValueError, TypeError, IndexError, AttributeError) as error:
+            raise ValueError(f"Invalid evidence for {key} ({error})") from error
+    return checked
