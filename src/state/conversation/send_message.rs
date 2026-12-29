@@ -836,7 +836,11 @@ impl ConversationManager {
                             continue;
                         }
 
-                        let proposal = proposal.transpose()?;
+                        let (proposal, edit_error) = match proposal.transpose() {
+                            Ok(writes) => (writes, None),
+                            Err(error) if call.name() == "edit_file" => (None, Some(error)),
+                            Err(error) => return Err(error),
+                        };
                         if let Some(writes) = &proposal {
                             self.ledger
                                 .check_before_dispatch(&self.tool_operator, writes)?;
@@ -844,14 +848,17 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut evidence = None;
-                        let result = self
-                            .execute_with_evidence(
+                        let result = if let Some(error) = edit_error {
+                            Err(error)
+                        } else {
+                            self.execute_with_evidence(
                                 &mut evidence,
                                 call,
                                 tool_timeout,
                                 stream_delta_tx,
                             )
-                            .await;
+                            .await
+                        };
 
                         if let Err(error) = &result
                             && let Some(post) = error.downcast_ref::<PostHookFailure>()
