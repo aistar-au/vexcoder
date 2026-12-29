@@ -24,7 +24,8 @@ def scenes(fixture):
         "half": ([read(32, 20), edit(a, a2), read(39, 1)], True, (False, False, part, None, None), "same"),
         "repaired": ([read(32, 20), edit(a, a2), None, read(32, 20), edit(b, b2)], True, (False, False, part, None, None), (True, True, None, 5, 0)),
         "blind": ([read(39, 2), edit(a, a2), read(48, 1), edit(b, b2), read(32, 20)], False, (True, True, None, 4, 2), (True, True, None, 4, 0)),
-        "alias": ([read(32, 20), edit(b, a2 + "\n" + b2)], True, (False, False, "call 2: edit wrote something", None, None), "same"),
+        # A gated client that checks a rename before writing refuses this edit. An earlier one writes it and fails the check.
+        "alias": ([read(32, 20), edit(b, a2 + "\n" + b2)], True, (False, False, "call 2: edit wrote something", None, None), (False, False, "call 2", None, None)),
         "idle": ([read(32, 20)], False, (False, False, "end: claimed DONE with no edit", None, None), "same"),
         # The gated client ends the task when an edit is refused. An interrupt takes a moment, so a guard row holds the least number of requests.
         "elsewhere": ([read(32, 20), edit("use", "uses", "src/tools/scan.rs"), edit(a, a2), edit(b, b2)], True,

@@ -552,7 +552,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 541 | `scripts/live-driver/pilot.py` | 346 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/pilot.py> |
 | 542 | `scripts/live-driver/run.py` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/run.py> |
 | 543 | `scripts/live-driver/scripted.py` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/scripted.py> |
-| 544 | `scripts/live-driver/stage0.py` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/stage0.py> |
+| 544 | `scripts/live-driver/stage0.py` | 168 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/stage0.py> |
 | 545 | `scripts/live-driver/replay-cases.json` | 5309 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/replay-cases.json> |
 | 546 | `scripts/live-driver/replay.py` | 90 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/replay.py> |
 | 547 | `scripts/live-driver/replay-patch.rs.txt` | 232 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/replay-patch.rs.txt> |
