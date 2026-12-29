@@ -24,7 +24,7 @@ impl MockStreamProducer for Script {
     }
 }
 
-pub(super) fn call(id: &str, name: &str, input: serde_json::Value) -> Vec<String> {
+pub(crate) fn call(id: &str, name: &str, input: serde_json::Value) -> Vec<String> {
     [
         json!({"type":"message_start","message":{"id":id,"type":"message","role":"assistant","model":"mock","content":[],"usage":{"input_tokens":1,"output_tokens":1}}}),
         json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":id,"name":name,"input":input}}),
@@ -34,7 +34,7 @@ pub(super) fn call(id: &str, name: &str, input: serde_json::Value) -> Vec<String
     ].into_iter().map(|v|format!("event: {}\ndata: {v}",v["type"].as_str().unwrap())).collect()
 }
 
-pub(super) fn patch(id: &str, text: &str) -> Vec<String> {
+pub(crate) fn patch(id: &str, text: &str) -> Vec<String> {
     call(id, "apply_patch", json!({"path":"a.rs","content":text}))
 }
 
