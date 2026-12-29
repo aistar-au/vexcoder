@@ -820,8 +820,19 @@ impl ConversationManager {
                                     call.input(),
                                 )
                             });
-                        let tool_requires_approval =
-                            require_tool_approval || tool_requires_confirmation(&name);
+                        let failed_preview = proposal.as_ref().is_some_and(Result::is_err)
+                            && checks.as_ref().is_some_and(|state| {
+                                ["path", "old_path", "new_path"].iter().any(|key| {
+                                    input[*key]
+                                        .as_str()
+                                        .and_then(|path| {
+                                            self.tool_operator.workspace_key(path).ok()
+                                        })
+                                        .is_some_and(|path| state.baseline().contains_key(&path))
+                                })
+                            });
+                        let tool_requires_approval = !failed_preview
+                            && (require_tool_approval || tool_requires_confirmation(&name));
 
                         if tool_requires_approval && self.ledger.denied_call.is_none() {
                             self.set_tool_call_status(
@@ -838,7 +849,7 @@ impl ConversationManager {
                             true
                         };
 
-                        if approved {
+                        if approved && !failed_preview {
                             self.set_tool_call_status(&id, ToolStatus::Executing, stream_delta_tx);
                         } else {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
