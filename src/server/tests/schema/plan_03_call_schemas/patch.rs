@@ -1,21 +1,19 @@
 use super::*;
+use fixture::Action;
 
 const SOURCE: &str = "fn keep() {}\n";
 
-async fn check(task: &str, input: Value, decision: Option<bool>, after: &str) {
+async fn check(task: &str, input: Value, action: Action<'_>, after: &str) {
     for api in [ModelProtocol::MessagesV1, ModelProtocol::ChatCompat] {
         let raw = reply(api, false, "", Some(&input.to_string()), false)
             .replace("read_file", "apply_patch");
-        let data = fixture::capture_change(
-            api,
-            false,
-            raw,
-            SOURCE,
-            after,
-            decision == Some(true),
-            Some(task),
-        )
-        .await;
+        let data =
+            fixture::capture_change(api, false, raw, SOURCE, after, action, Some(task)).await;
+        let decision = match action {
+            Action::Refuse(_) => None,
+            Action::Deny => Some(false),
+            Action::Approve | Action::ReplaceAndApprove(_) => Some(true),
+        };
         let calls = data.signals("tool_call_started");
         assert_eq!(calls.len(), 1);
         let first = &data.frames[0];
@@ -33,7 +31,7 @@ async fn check(task: &str, input: Value, decision: Option<bool>, after: &str) {
         if let Some(allow) = decision {
             assert_eq!(resolutions[0]["approved"], allow);
         }
-        let result = if decision == Some(true) {
+        let result = if matches!(action, Action::Approve) {
             "tool_call_completed"
         } else {
             "tool_call_failed"
@@ -41,14 +39,13 @@ async fn check(task: &str, input: Value, decision: Option<bool>, after: &str) {
         let ends = data.signals(result);
         assert_eq!(ends.len(), 1);
         assert_eq!(ends[0]["tool_call_id"], calls[0]["tool_call_id"]);
-        if input["content"] == SOURCE {
-            assert!(
-                ends[0]["output"]
-                    .as_str()
-                    .unwrap()
-                    .contains("already matches a.rs")
-            );
-        }
+        let reason = match action {
+            Action::Refuse(reason) => reason,
+            Action::ReplaceAndApprove(_) => "does not fit a.rs",
+            _ => continue,
+        };
+        let output = ends[0]["output"].as_str().unwrap();
+        assert!(output.contains(reason), "{api:?} {output}");
     }
 }
 
@@ -58,7 +55,7 @@ async fn unchanged_patch_content_needs_no_approval() {
     check(
         "unchanged-content",
         json!({"path":"a.rs","content":SOURCE}),
-        None,
+        Action::Refuse("already matches a.rs"),
         SOURCE,
     )
     .await;
@@ -69,7 +66,7 @@ async fn context_only_patch_needs_no_approval() {
     check(
         "context-only",
         json!({"path":"a.rs","patch":"@@ -1 +1 @@\n fn keep() {}\n"}),
-        None,
+        Action::Refuse("changes nothing"),
         SOURCE,
     )
     .await;
@@ -79,13 +76,38 @@ async fn context_only_patch_needs_no_approval() {
 async fn valid_patch_respects_denial_and_final_newline() {
     let without_newline = SOURCE.trim_end_matches('\n');
     let input = json!({"path":"a.rs","content":without_newline});
-    check("denied-change", input.clone(), Some(false), SOURCE).await;
-    check("final-newline", input, Some(true), without_newline).await;
+    check("denied-change", input.clone(), Action::Deny, SOURCE).await;
+    check("final-newline", input, Action::Approve, without_newline).await;
     check(
         "changed-hunk",
         json!({"path":"a.rs","patch":"@@ -1 +1 @@\n-fn keep() {}\n+fn changed() {}\n"}),
-        Some(true),
+        Action::Approve,
         "fn changed() {}\n",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn mismatched_hunk_needs_no_approval() {
+    // Scripted edit missing-hunk/1/tx_1_0001 at a.rs.
+    check(
+        "missing-hunk",
+        json!({"path":"a.rs","patch":"@@ -1 +1 @@\n-fn absent() {}\n+fn changed() {}\n"}),
+        Action::Refuse("does not fit a.rs"),
+        SOURCE,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn approved_hunk_is_checked_again_after_a_concurrent_change() {
+    // Scripted edit changed-during-review/1/tx_1_0001 at a.rs.
+    let replacement = "fn elsewhere() {}\n";
+    check(
+        "changed-during-review",
+        json!({"path":"a.rs","patch":"@@ -1 +1 @@\n-fn keep() {}\n+fn changed() {}\n"}),
+        Action::ReplaceAndApprove(replacement),
+        replacement,
     )
     .await;
 }

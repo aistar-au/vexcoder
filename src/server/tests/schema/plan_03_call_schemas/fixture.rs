@@ -29,7 +29,24 @@ pub(super) async fn capture(
     json_fallback: bool,
     response: String,
 ) -> Capture {
-    capture_change(protocol, json_fallback, response, FILE, FILE, false, None).await
+    capture_change(
+        protocol,
+        json_fallback,
+        response,
+        FILE,
+        FILE,
+        Action::Deny,
+        None,
+    )
+    .await
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Action<'a> {
+    Refuse(&'a str),
+    Deny,
+    Approve,
+    ReplaceAndApprove(&'a str),
 }
 
 pub(super) async fn capture_change(
@@ -38,7 +55,7 @@ pub(super) async fn capture_change(
     response: String,
     before: &str,
     after: &str,
-    approve: bool,
+    action: Action<'_>,
     task: Option<&str>,
 ) -> Capture {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -116,7 +133,10 @@ pub(super) async fn capture_change(
             let value = serde_json::to_value(frame).unwrap();
             if value["signal"]["type"] == "approval_request" {
                 let mut approval = json!({"type":"deny_capability","task_id":value["task_id"],"request_id":value["request_id"],"capability":value["signal"]["capability"]});
-                if approve {
+                if let Action::ReplaceAndApprove(text) = action {
+                    std::fs::write(&file, text).unwrap();
+                }
+                if matches!(action, Action::Approve | Action::ReplaceAndApprove(_)) {
                     approval["type"] = json!("approve_capability");
                     approval["scope"] = json!("once");
                 }

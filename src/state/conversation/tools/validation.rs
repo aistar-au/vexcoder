@@ -1,6 +1,6 @@
 use super::*;
 
-/// Compare the current bytes just before approval, after any earlier calls in this round.
+/// Check the proposal against the current file after earlier calls in this round.
 pub(in crate::state::conversation) fn check_patch_content(
     tools: &ToolOperator,
     call: &CheckedCall,
@@ -10,12 +10,16 @@ pub(in crate::state::conversation) fn check_patch_content(
     if call.name() != "apply_patch" {
         return Ok(());
     }
-    let Some(content) = call.input()["content"].as_str() else {
-        return Ok(());
-    };
     let path = call.input()["path"]
         .as_str()
         .context("Missing patch path")?;
+    if let Some(patch) = call.input()["patch"].as_str() {
+        // Routing prepares a fresh proposal after approval in case the file changes.
+        return tools.propose_unified_patch(path, patch).map(drop);
+    }
+    let content = call.input()["content"]
+        .as_str()
+        .context("Missing patch content")?;
     let Some(file) = tools.existing_path(path)? else {
         return Ok(());
     };
