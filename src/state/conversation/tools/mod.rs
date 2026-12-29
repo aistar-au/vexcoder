@@ -35,6 +35,12 @@ use self::index::{CODEBASE_INDEX, build_codebase_index, refresh_codebase_index};
 static HOOK_WARNINGS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 static RUN_COMMAND_SESSION_IDS: AtomicU64 = AtomicU64::new(1 << 63);
 
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "The write started, but its result is unknown. Read the file again with read_file before editing."
+)]
+pub(super) struct UnknownWrite;
+
 fn emit_hook_warning(message: String) {
     eprintln!("{message}");
     #[cfg(all(test, not(windows)))]
@@ -186,6 +192,10 @@ impl ConversationManager {
             }
         }
 
+        // Wait for an earlier writer before starting hooks or non-file tools.
+        if self.file_tools.try_read().is_err() {
+            drop(self.alone_or_with_readers(name, tool_timeout).await?);
+        }
         let tool_name = name.to_string();
         self.run_hooks(HookTrigger::PreTool, &tool_name, input, stream_delta_tx)
             .await?;
@@ -289,25 +299,35 @@ impl ConversationManager {
             });
 
             let waiting = task.abort_handle();
-            let ended = tokio::time::timeout(tool_timeout, &mut task);
-            tokio::pin!(ended);
-            let ended = tokio::select! {
+            let deadline = tokio::time::Instant::now() + tool_timeout;
+            let first = tokio::select! {
                 biased;
-                ended = &mut ended => ended,
+                result = tokio::time::timeout_at(deadline, &mut task) => Some(result),
                 _ = self.cancel.cancelled() => {
-                    // Stops it only while it still waits for its thread.
                     waiting.abort();
-                    ended.await
+                    if write_claim.as_ref().is_some_and(|c| c.load(Ordering::Acquire)) {
+                        None
+                    } else {
+                        Some(tokio::time::timeout_at(deadline, &mut task).await)
+                    }
                 }
             };
-            // The deadline and the final write share a single claim. Once the
-            // operation has claimed it, publish its actual result after it settles.
-            let ended = if ended.is_err()
-                && write_claim.is_some_and(|claim| claim.swap(true, Ordering::AcqRel))
-            {
-                Ok(task.await)
-            } else {
-                ended
+            // A deadline before the claim prevents the write. After the claim
+            // the worker keeps its turn even if this second wait ends first.
+            let ended = match first {
+                Some(Ok(joined)) => Ok(joined),
+                Some(Err(limit))
+                    if !write_claim.is_some_and(|c| c.swap(true, Ordering::AcqRel)) =>
+                {
+                    Err(limit)
+                }
+                _ => match tokio::time::timeout(tool_timeout, task).await {
+                    Ok(joined) => Ok(joined),
+                    Err(_) => {
+                        self.tool_operator.uncertain_write(input);
+                        return Err(UnknownWrite.into());
+                    }
+                },
             };
             match ended {
                 Ok(join_result) => match join_result {

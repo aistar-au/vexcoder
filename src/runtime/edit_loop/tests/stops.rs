@@ -208,3 +208,68 @@ timeout_secs = 1
     assert_eq!(message, "Validation timed out after 1s. Check: slow check.");
     assert!(!message.contains("Exit -1"));
 }
+
+#[tokio::test]
+async fn unknown_write_stops_the_edit_task_before_validation() {
+    use crate::state::StreamBlock;
+    use std::time::Duration;
+    let lock = crate::test_support::ENV_LOCK.lock().await;
+    let _restore = crate::test_support::EnvRestore::capture(&lock, "VEX_TOOL_TIMEOUT_SECS");
+    lock.set_var("VEX_TOOL_TIMEOUT_SECS", "2");
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    round::validation(root);
+    std::fs::write(root.join("a.rs"), "original").unwrap();
+    let mut files = crate::tools::ToolOperator::new(root.into());
+    let (release, resume) = std::sync::mpsc::channel();
+    let resume = std::sync::Mutex::new(resume);
+    files.after_claim = Some(Arc::new(move || {
+        let _ = resume.lock().unwrap().recv_timeout(Duration::from_secs(8));
+    }));
+    let replies = MockApiClient::new(vec![
+        patch("held", "approved"),
+        patch("later", "unexpected"),
+    ]);
+    let client = ApiClient::new_mock(Arc::new(replies.clone()));
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let cancel = CancellationToken::new();
+    let mut ctx = RuntimeContext::new(ConversationManager::new(client, files), tx, cancel.clone());
+    let mut driver = EditLoop::new("write".into()).with_working_dir(root.into());
+    let updates = tokio::spawn(async move {
+        let mut results = Vec::new();
+        while let Some(update) = rx.recv().await {
+            match update {
+                UiUpdate::ToolApprovalRequest(request) => request.response_tx.send(true).unwrap(),
+                UiUpdate::StreamBlockStart {
+                    block:
+                        StreamBlock::ToolResult {
+                            output, is_error, ..
+                        },
+                    ..
+                } => results.push((output, is_error)),
+                _ => {}
+            }
+        }
+        results
+    });
+    let outcome = tokio::time::timeout(
+        Duration::from_secs(6),
+        driver.run("Edit a.rs".into(), &mut ctx, &cancel),
+    )
+    .await;
+    release.send(()).unwrap();
+    drop(ctx);
+    let error = outcome.unwrap().unwrap_err().to_string();
+    assert!(error.contains("unknown"), "{error}");
+    assert_eq!(updates.await.unwrap(), [(error, true)]);
+    assert_eq!(replies.remaining(), 1);
+    assert!(driver.last_validation_result().is_none());
+    assert!(!root.join("checks").exists());
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while std::fs::read(root.join("a.rs")).unwrap() != b"approved" {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+}

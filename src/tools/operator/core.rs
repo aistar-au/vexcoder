@@ -20,6 +20,10 @@ impl ToolOperator {
         {
             bail!("The tool timed out before the write.");
         }
+        #[cfg(test)]
+        if let Some(after_claim) = &self.after_claim {
+            after_claim();
+        }
         Ok(())
     }
 
@@ -46,6 +50,8 @@ impl ToolOperator {
             stopped: None,
             #[cfg(test)]
             before_piece: None,
+            #[cfg(test)]
+            after_claim: None,
             #[cfg(test)]
             before_persist: None,
         }
@@ -82,7 +88,34 @@ impl ToolOperator {
 
     /// Nothing that was read counts any more.
     pub(crate) fn forget_reads(&mut self) {
+        let uncertain = std::mem::take(&mut self.reads().uncertain);
         self.reads = Default::default();
+        self.reads().uncertain = uncertain;
+    }
+
+    // The device may still be writing. Revoke authority without touching it.
+    pub(crate) fn uncertain_write(&self, input: &serde_json::Value) {
+        let mut reads = self.reads();
+        for path in ["path", "old_path", "new_path"]
+            .iter()
+            .filter_map(|key| input[*key].as_str())
+        {
+            let file = self.canonical_working_dir.join(path.trim());
+            reads.invalidate(&file);
+            reads.uncertain.insert(file);
+        }
+    }
+
+    pub(crate) fn needs_read(&self, path: &str) -> bool {
+        self.reads()
+            .uncertain
+            .contains(&self.canonical_working_dir.join(path.trim()))
+    }
+
+    pub(crate) fn read_again(&self, path: &str) {
+        self.reads()
+            .uncertain
+            .remove(&self.canonical_working_dir.join(path.trim()));
     }
 
     pub(crate) fn reads(&self) -> MutexGuard<'_, PulseLedger> {

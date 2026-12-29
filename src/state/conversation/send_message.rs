@@ -755,7 +755,9 @@ impl ConversationManager {
             } else {
                 for block in tool_use_blocks {
                     if let ContentBlock::ToolUse {id, name, input, ..} = block {
-                        self.unless_cancelled().await;
+                        if write_failure.is_none() {
+                            self.unless_cancelled().await;
+                        }
                         let checked = if write_failure.is_some() {
                             Err("Call skipped after a write conflict.")
                         } else {
@@ -988,7 +990,7 @@ impl ConversationManager {
                         };
 
                         if let Err(error) = &result
-                            && error.is::<crate::tools::pulse_ledger::WriteConflict>()
+                            && (error.is::<crate::tools::pulse_ledger::WriteConflict>() || error.is::<UnknownWrite>())
                         {
                             write_failure = Some(error.to_string());
                         }

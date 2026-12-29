@@ -36,6 +36,8 @@ pub struct ToolOperator {
     #[cfg(test)]
     pub(crate) before_piece: Option<BeforePiece>,
     #[cfg(test)]
+    pub(crate) after_claim: Option<Arc<dyn Fn() + Send + Sync>>,
+    #[cfg(test)]
     pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 

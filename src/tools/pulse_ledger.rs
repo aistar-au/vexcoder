@@ -59,6 +59,8 @@ pub(crate) struct PulseLedger {
     pulse: u64,
     writes: BTreeMap<String, Receipt>,
     turn_reads: BTreeMap<PathBuf, DeliveredRead>,
+    /// A started write whose result was unavailable needs a fresh read.
+    pub(super) uncertain: std::collections::BTreeSet<PathBuf>,
     retrying: bool,
     pub(crate) denied_call: Option<String>,
     // When the next refusal supplies a newer list, keep the successful edit receipt.
@@ -114,6 +116,9 @@ impl PulseLedger {
     pub(crate) fn accept(&mut self) {
         for entry in &mut self.entries {
             if entry.state == State::Offered {
+                if !entry.delivery.shown.is_empty() {
+                    self.uncertain.remove(&entry.delivery.path);
+                }
                 entry.state = State::Accepted(self.pulse);
             }
         }
@@ -410,6 +415,9 @@ impl PulseLedger {
     }
 
     pub(crate) fn has_current_read(&self, op: &ToolOperator, path: &str) -> bool {
+        if op.needs_read(path) {
+            return false;
+        }
         let Ok(Some(file)) = op.existing_path(path) else {
             return false;
         };
@@ -458,6 +466,9 @@ impl PulseLedger {
         };
         for key in keys {
             let path = input[key].as_str()?;
+            if op.needs_read(path) {
+                return Some(read_before_editing(path));
+            }
             let Ok(Some(file)) = op.existing_path(path) else {
                 continue;
             };

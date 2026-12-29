@@ -69,6 +69,9 @@ impl ToolOperator {
         new_str: &str,
         missing: impl FnOnce(&str) -> Option<SeparatedRename>,
     ) -> Result<PreparedEdit> {
+        if self.needs_read(path) {
+            bail!(read_before_editing(path));
+        }
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("edit_file expected a file path, got a directory: {path}");
