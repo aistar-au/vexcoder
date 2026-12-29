@@ -189,6 +189,7 @@ async fn instruction_names_every_binding_before_dispatch() {
     );
 }
 
+mod approval;
 mod stops;
 
 #[test]

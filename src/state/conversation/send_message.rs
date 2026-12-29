@@ -644,6 +644,7 @@ impl ConversationManager {
                 return Ok(assistant_text_for_history);
             }
 
+            let mut write_failure = None;
             let mut tool_result_blocks = Vec::new();
             let mut text_protocol_tool_results = Vec::new();
             if should_parallelize_tool_round(&tool_use_blocks, require_tool_approval)
@@ -720,7 +721,12 @@ impl ConversationManager {
                         id, name, input, ..
                     } = block
                     {
-                        let call = match calls.checked(&id) {
+                        let checked = if write_failure.is_some() {
+                            Err("Call skipped after a write conflict.")
+                        } else {
+                            calls.checked(&id)
+                        };
+                        let call = match checked {
                             Ok(call) => call,
                             Err(reason) => {
                                 self.set_tool_call_status(
@@ -861,10 +867,11 @@ impl ConversationManager {
                             Ok(writes) => (writes, None),
                             Err(error) => (None, Some(error)),
                         };
-                        if let Some(writes) = &proposal {
+                        let conflict = proposal.as_ref().and_then(|writes| {
                             self.ledger
-                                .check_before_dispatch(&self.tool_operator, writes)?;
-                        }
+                                .check_before_dispatch(&self.tool_operator, writes)
+                                .err()
+                        });
                         let command = if call.name() == "run_command"
                             && let Some(task) = checks.as_ref()
                         {
@@ -878,7 +885,10 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut evidence = None;
-                        let result = if let Some(error) = proposal_error {
+                        let result = if let Some(error) = conflict {
+                            write_failure = Some(error.to_string());
+                            Err(error)
+                        } else if let Some(error) = proposal_error {
                             Err(error)
                         } else {
                             self.execute_with_evidence(
@@ -1010,6 +1020,16 @@ impl ConversationManager {
                     content: Content::Text(text_protocol_tool_results.join("\n\n")),
                     cache_hint: None,
                 });
+            }
+            if let Some(message) = write_failure {
+                self.last_turn_tokens = turn_tokens;
+                self.finish_turn_doc(
+                    PulseOutcome::Failed {
+                        message: message.clone(),
+                    },
+                    turn_tokens,
+                );
+                anyhow::bail!(message);
             }
             if let Some(id) = &self.ledger.denied_call {
                 let message = format!("Approval denied for call {id}");
