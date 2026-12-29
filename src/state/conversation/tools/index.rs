@@ -63,8 +63,11 @@ pub(super) fn refresh_codebase_index(rel_path: &str, workspace_root: &Path, conf
     let Ok(root) = workspace_root.canonicalize() else {
         return;
     };
+    // A directory move changes every path under the destination. Rebuild
+    // each view on demand so its own filters apply to the new paths.
+    let invalidate = !config.enabled || root.join(rel_path.trim()).is_dir();
     if let Ok(mut cache) = indexes.lock() {
-        if !config.enabled {
+        if invalidate {
             cache.retain(|entry| entry.root != root);
             return;
         }

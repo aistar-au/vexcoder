@@ -217,3 +217,39 @@ fn workspace_index_refreshes_each_view_with_its_own_exclusions() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn moving_a_directory_refreshes_nested_files_in_both_search_views() -> Result<()> {
+    let temp = TempDir::new()?;
+    let nested = temp.path().join("before/nested");
+    std::fs::create_dir_all(&nested)?;
+    std::fs::write(nested.join("item.rs"), "pub fn moved_symbol() {}\n")?;
+    std::fs::write(temp.path().join("other.rs"), "pub fn moved_symbol() {}\n")?;
+    let operator = ToolOperator::new(temp.path().into());
+    let filtered = crate::config::SearchConfig {
+        exclude: vec!["other.rs".into()],
+        ..Default::default()
+    };
+    let query = json!({"query":"moved_symbol"});
+    let views = || -> Result<_> {
+        Ok([
+            call_tool_routing(&operator, "codebase_search", &query)?,
+            call_tool_routing_with_config(&operator, "codebase_search", &query, &filtered)?,
+        ])
+    };
+    for (i, view) in views()?.iter().enumerate() {
+        assert!(view.contains("before/nested/item.rs"), "{view}");
+        assert_eq!(view.contains("other.rs"), i == 0);
+    }
+    call_tool_routing(
+        &operator,
+        "rename_file",
+        &json!({"old_path":"before","new_path":"after"}),
+    )?;
+    for (i, view) in views()?.iter().enumerate() {
+        assert!(!view.contains("before/nested/item.rs"), "{view}");
+        assert!(view.contains("after/nested/item.rs"), "{view}");
+        assert_eq!(view.contains("other.rs"), i == 0);
+    }
+    Ok(())
+}
