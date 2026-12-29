@@ -28,6 +28,8 @@ Build the reference server program from source `b73db588`. `MODEL_SERVER` below 
 MODEL_SERVER -m model.gguf --alias local/default --host 127.0.0.1 --port 8080 -np 1 -c 4096 --cache-prompt --cache-reuse 0 --cache-ram 0 --no-context-shift --jinja --seed 800 --device none -ngl 0
 ```
 
+**Messages ignores the sampling value of a request.** This server source passes it on for Chat only. For Messages it uses the value of `--seed`. Start the server with `--seed 901` for the Messages 901 cells and again with `--seed 902` for the Messages 902 cells. Otherwise both give the same replies, as in stage 1. The manifest records the server's own value under `server_sampling`.
+
 Then let the server count the tokens of the stage 0 requests. This generates nothing.
 
 ```bash

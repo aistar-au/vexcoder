@@ -45,7 +45,7 @@ def preflight(url, model):
     # One token of unrelated text empties the slot, so no attempt starts with the prefix of the one before.
     reset = http(url, "completion", dict(prompt=f"Pebbles beside a stream. {time.time_ns()}", n_predict=1, temperature=0, seed=71, cache_prompt=True, stream=False), 120)
     need(reset["tokens_predicted"] == 1, "slot reset")
-    names = ("temperature", "top_k", "top_p", "min_p", "repeat_penalty")
+    names = ("temperature", "top_k", "top_p", "min_p", "repeat_penalty", "seed")
     return dict(server_build=props["build_info"], template=p.TEMPLATE, server_sampling={name: settings["params"].get(name) for name in names})
 
 
