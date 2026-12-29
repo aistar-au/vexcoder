@@ -168,10 +168,7 @@ async fn refusal_keeps_the_reason_and_both_names_when_lines_are_long() {
         assert!(refusal.starts_with(&format!(
             "Read a.rs with read_file before editing.\nLines 2 and 4 are apart.\n{SHORT}"
         )));
-        assert!(
-            refusal.contains("let a=0;") && refusal.contains("use_it(a);"),
-            "{refusal}"
-        );
+        assert!(refusal.ends_with("\n2\n4"), "{refusal}");
         assert!(user_text(&requests[1]).ends_with(refusal));
         assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), source);
         assert!(!root.join("checks").exists());

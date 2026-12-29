@@ -18,6 +18,14 @@ const READ: &str = "Read src/tools/operator/patch.rs with read_file before editi
 const REASON: &str = "Line 328 is outside the requested function.";
 const FINISHED: &str = "The rename of last in next is finished.";
 
+// Windows Messages 901, 04180531, task-edit/1/tx_15_0001.
+// Manifest SHA-256 7a410b29ca21279145bb831cccc9016275bbc3d837cb2d21cf79f5912de559dc.
+const RECORDED: &str = r"Updated snippet in src/tools/pages.rs at line 304.
+Next, in src/tools/operator/patch.rs: rename had_end to ended in these lines, one line per edit:
+39:     let had_end = old.last().is_none_…
+48: … next, mut open_end) = (0, !had_end);
+Read src/tools/operator/patch.rs with read_file before editing.";
+
 fn change(api: ModelProtocol, source: &str, n: usize) -> String {
     let (path, old, new, _, rows) = RULES[n];
     let first = rows[0];
@@ -107,16 +115,26 @@ async fn replay(api: ModelProtocol, read: bool) {
     );
     let updated = result(&prompts[success]);
     assert!(updated.starts_with("Updated snippet"), "{updated}");
+    if !read {
+        assert_eq!(RECORDED.chars().count(), 297);
+        assert_eq!(updated.lines().next(), RECORDED.lines().next());
+        assert_ne!(updated, RECORDED, "task-edit/1/tx_15_0001");
+    }
     for text in [updated, refusal] {
         assert!(text.contains(NEXT), "{text}");
         assert_eq!(text.contains(READ), !read, "{text}");
         assert!(text.chars().count() <= 300, "{text}");
         for n in [39, 48] {
-            assert!(
-                text.lines()
-                    .any(|s| s.starts_with(&format!("{n}: ")) && s.contains("had_end")),
-                "{text}"
-            );
+            let full = files.patch_source.lines().nth(n - 1).unwrap();
+            let row = text
+                .lines()
+                .find(|s| s.starts_with(&n.to_string()))
+                .unwrap();
+            let exact = format!("{n}: {full}");
+            assert!(row == n.to_string() || row == exact, "{row}");
+            if read && text == updated {
+                assert_eq!(row, exact);
+            }
         }
     }
     let later = &prompts[success + 1];
@@ -142,7 +160,7 @@ async fn replay(api: ModelProtocol, read: bool) {
 }
 
 #[tokio::test]
-async fn finished_pages_rename_points_to_unread_patch_after_refusal() {
+async fn tx_15_0001_next_file_lists_exact_lines_or_numbers() {
     for api in APIS {
         replay(api, false).await;
     }
@@ -211,7 +229,8 @@ async fn next_file_follows_declaration_order_and_preserves_long_names() {
         );
         assert!(notice.contains(&format!("{old} to {new}")), "{notice}");
         assert!(
-            notice.contains("1: ") && notice.chars().count() <= 300,
+            notice.lines().any(|s| s == "1" || s.starts_with("1: "))
+                && notice.chars().count() <= 300,
             "{notice}"
         );
         assert!(result(&prompts[3]).contains("Next, in b.rs:"));

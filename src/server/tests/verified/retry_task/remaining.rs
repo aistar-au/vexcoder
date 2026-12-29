@@ -161,12 +161,7 @@ async fn cut_off_notice_keeps_three_distinct_lines_and_the_name() {
         assert!(notice.chars().count() <= 300);
         let listed: Vec<_> = notice.split(SHORT).last().unwrap().trim().lines().collect();
         assert_eq!(listed.len(), 3);
-        for (i, line) in listed.iter().enumerate() {
-            assert!(
-                line.starts_with(&format!("{}: ", i + 2)) && line.contains("use_it(a, a)"),
-                "{line}"
-            );
-        }
+        assert_eq!(listed, ["2", "3", "4"]);
     }
 }
 

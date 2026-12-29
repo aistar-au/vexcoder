@@ -8,7 +8,7 @@ use serde_json::Value;
 
 struct Remaining<'a> {
     index: usize,
-    lines: Vec<(usize, &'a str, usize)>,
+    lines: Vec<(usize, &'a str)>,
 }
 
 impl FileChecks {
@@ -80,7 +80,7 @@ impl FileChecks {
             prefix
         };
         let needs_read = next_file && !ledger.has_current_read(op, &binding.file);
-        let render = |rows: &[(usize, &str, usize)]| {
+        let render = |rows: &[(usize, &str)]| {
             if next_file {
                 format_next(
                     prefix,
@@ -145,7 +145,7 @@ impl FileChecks {
             };
             let mut lines = Vec::new();
             for (range, n) in identifiers(source, b, scope, &tree) {
-                if lines.last().is_some_and(|&(line, _, _)| line == n) {
+                if lines.last().is_some_and(|&(line, _)| line == n) {
                     continue;
                 }
                 let before = source[..range.start]
@@ -154,7 +154,7 @@ impl FileChecks {
                     .unwrap_or_default();
                 let start = range.start - before.len();
                 let line = source[start..].lines().next().unwrap_or_default();
-                lines.push((n, line, before.chars().count()));
+                lines.push((n, line));
                 if lines.len() == HIT_LIMIT {
                     break;
                 }
@@ -167,7 +167,7 @@ impl FileChecks {
     }
 }
 
-fn format_lines(prefix: &str, b: &Binding, lines: &[(usize, &str, usize)]) -> String {
+fn format_lines(prefix: &str, b: &Binding, lines: &[(usize, &str)]) -> String {
     let mut text = String::new();
     if !prefix.is_empty() {
         text.push_str(prefix);
@@ -183,14 +183,14 @@ fn format_lines(prefix: &str, b: &Binding, lines: &[(usize, &str, usize)]) -> St
         "Rename `{}` to `{}` in these lines, one line per edit:",
         b.identifier, b.replacement
     ));
-    append_lines(text, b, lines, 300)
+    append_lines(text, lines, 300)
 }
 
 fn format_next(
     prefix: &str,
     finished: Option<&Binding>,
     b: &Binding,
-    lines: &[(usize, &str, usize)],
+    lines: &[(usize, &str)],
     needs_read: bool,
 ) -> Option<String> {
     let mut text = format!("{prefix}\n");
@@ -214,10 +214,7 @@ fn format_next(
         b.file, b.identifier, b.replacement
     );
     let guidance = " in these lines, one line per edit";
-    let minimum: usize = lines
-        .iter()
-        .map(|(n, _, _)| format!("\n{n}: ").len() + 1)
-        .sum();
+    let minimum = number_space(lines);
     let fits = |s: &str| s.chars().count() + minimum <= 300;
     let intro = text.len();
     text.push_str(&heading);
@@ -238,54 +235,39 @@ fn format_next(
             text = format!("{prefix}\n");
         }
         text.push_str(&action);
-        return fits(&text).then(|| append_lines(text, b, lines, 300));
+        return fits(&text).then(|| append_lines(text, lines, 300));
     }
-    let mut notice = append_lines(text, b, lines, 300 - read.chars().count());
+    let mut notice = append_lines(text, lines, 300 - read.chars().count());
     notice.push_str(&read);
     Some(notice)
 }
 
-fn append_lines(
-    mut text: String,
-    b: &Binding,
-    lines: &[(usize, &str, usize)],
-    budget: usize,
-) -> String {
-    let mut room = budget.saturating_sub(text.chars().count());
-    for (n, _, _) in lines {
-        room = room.saturating_sub(format!("\n{n}: ").len());
-    }
-    // Allocate short lines first so a longer line stays exact whenever it fits.
-    let mut lengths: Vec<_> = lines
-        .iter()
-        .map(|(_, line, _)| line.chars().count())
-        .collect();
-    lengths.sort_unstable();
-    let mut limit = 0;
-    for (i, count) in lengths.into_iter().enumerate() {
-        limit = room / (lines.len() - i);
-        if count >= limit {
+fn number_space(lines: &[(usize, &str)]) -> usize {
+    lines.iter().map(|(n, _)| 1 + n.to_string().len()).sum()
+}
+
+fn append_lines(text: String, lines: &[(usize, &str)], budget: usize) -> String {
+    // Reserve every line number, then fit complete source lines shortest first.
+    let available = budget.saturating_sub(number_space(lines));
+    let mut text: String = text.chars().take(available).collect();
+    let mut room = available - text.chars().count();
+    let mut order: Vec<_> = lines.iter().enumerate().collect();
+    order.sort_by_key(|(_, (_, line))| line.chars().count());
+    let mut show = vec![false; lines.len()];
+    for (i, (_, line)) in order {
+        let cost = 2 + line.chars().count();
+        if cost > room {
             break;
         }
-        room -= count;
+        show[i] = true;
+        room -= cost;
     }
-    for &(n, line, at) in lines {
-        let count = line.chars().count();
-        let shown = if count <= limit {
-            line.to_owned()
-        } else if limit < 3 {
-            "…".into()
-        } else {
-            let width = limit - 2;
-            let start = (at + b.identifier.chars().count() / 2)
-                .saturating_sub(width / 2)
-                .min(count - width);
-            let part: String = line.chars().skip(start).take(width).collect();
-            let left = if start > 0 { "…" } else { "" };
-            let right = if start + width < count { "…" } else { "" };
-            format!("{left}{part}{right}")
-        };
-        text.push_str(&format!("\n{n}: {shown}"));
+    for ((n, line), full) in lines.iter().zip(show) {
+        text.push_str(&format!("\n{n}"));
+        if full {
+            text.push_str(": ");
+            text.push_str(line);
+        }
     }
-    text.chars().take(budget).collect()
+    text
 }
