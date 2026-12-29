@@ -58,6 +58,7 @@ pub enum EditLoopOutcome {
         validate_passed: bool,
     },
     MaxTurnsReached {
+        limit: u32,
         last_error: Option<String>,
     },
     RepeatedFailure {
@@ -237,6 +238,12 @@ impl EditLoop {
             if ledger.denied_call.is_some() {
                 return Ok(EditLoopOutcome::ApprovalDenied);
             }
+            if let Some(limit) = ledger.round_limit {
+                return Ok(EditLoopOutcome::MaxTurnsReached {
+                    limit,
+                    last_error: Some(format!("Tool round limit reached ({limit}).")),
+                });
+            }
             let patch_applied = ledger.readback(&root, &task.original)?;
             if read_only {
                 anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
@@ -335,7 +342,10 @@ impl EditLoop {
             message = super::validation::bounded_notice(&notice);
             last_error = Some(message.clone());
         }
-        Ok(EditLoopOutcome::MaxTurnsReached { last_error })
+        Ok(EditLoopOutcome::MaxTurnsReached {
+            limit: self.max_turns.into(),
+            last_error,
+        })
     }
 
     pub fn check_workspace_dirty(root: &Path, paths: &[PathBuf]) -> Result<bool> {

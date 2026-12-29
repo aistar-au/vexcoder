@@ -27,6 +27,7 @@ pub(crate) struct PulseLedger {
     writes: BTreeMap<String, Receipt>,
     retry_reads: Option<BTreeMap<PathBuf, (usize, FileFingerprint)>>,
     pub(crate) denied_call: Option<String>,
+    pub(crate) round_limit: Option<u32>,
 }
 
 // Write receipts are scoped to the driving task. They never populate the

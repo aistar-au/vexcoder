@@ -144,6 +144,7 @@ impl ConversationManager {
                             ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
                         );
                     }
+                    self.ledger.round_limit = Some(max_tool_rounds as u32);
                     self.finish_turn_doc(PulseOutcome::MaxTurnsReached, PulseTokens::default());
                     return Ok(msg);
                 }
