@@ -13,10 +13,17 @@ pub struct RuntimeContext {
     session_tokens: Arc<StdMutex<SessionTokens>>,
 }
 
+#[derive(PartialEq, Eq)]
+pub(crate) enum EditReply {
+    Answered,
+    Empty,
+    CutOff,
+}
+
 pub(crate) struct EditTurnResult {
     pub ledger: crate::tools::pulse_ledger::PulseLedger,
     pub checks: super::edit_loop::FileChecks,
-    pub answered: bool,
+    pub reply: EditReply,
     pub round_limit: Option<u32>,
 }
 
@@ -294,7 +301,15 @@ impl RuntimeContext {
             .supervise_turn(send_handle, cancel, files, delta_tx, delta_rx)
             .await
         {
-            Ok((Ok(response), ledger, checks, usage, round_limit)) => {
+            Ok((result, ledger, checks, usage, round_limit)) => {
+                let (response, reply) = match result {
+                    Ok(text) if text.trim().is_empty() => (text, EditReply::Empty),
+                    Ok(text) => (text, EditReply::Answered),
+                    Err(error) if error.is::<super::edit_loop::CutOffEdit>() => {
+                        (String::new(), EditReply::CutOff)
+                    }
+                    Err(error) => return Err(error),
+                };
                 if let Ok(mut tokens) = self.session_tokens.lock() {
                     tokens.record_pulse(normalize_turn_tokens(
                         &input_for_estimate,
@@ -305,11 +320,10 @@ impl RuntimeContext {
                 Ok(EditTurnResult {
                     ledger,
                     checks,
-                    answered: !response.trim().is_empty(),
+                    reply,
                     round_limit,
                 })
             }
-            Ok((Err(e), _, _, _, _)) => Err(e),
             Err(e) => Err(anyhow::anyhow!("edit pulse task failed: {e}")),
         }
     }
