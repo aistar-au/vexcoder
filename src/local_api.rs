@@ -810,3 +810,6 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+mod stdio;
