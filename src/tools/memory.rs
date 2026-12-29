@@ -99,11 +99,12 @@ impl Room {
                     .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
                         used.checked_add(more).filter(|used| *used <= most)
                     });
-            if taken.is_err() {
+            let Ok(previous) = taken else {
                 bail!(
                     "memory_full: the results that are kept leave no room for {bytes} bytes. Nothing was read or changed. Ask for less, or begin a new task."
                 );
-            }
+            };
+            super::measurement::held(previous + more);
             self.bytes = bytes;
         } else {
             self.follow(bytes);
@@ -119,7 +120,9 @@ impl Room {
     pub(crate) fn follow(&mut self, bytes: usize) {
         let used = &self.budget.used;
         if bytes >= self.bytes {
-            used.fetch_add(bytes - self.bytes, Ordering::AcqRel);
+            let more = bytes - self.bytes;
+            let previous = used.fetch_add(more, Ordering::AcqRel);
+            super::measurement::held(previous + more);
         } else {
             used.fetch_sub(self.bytes - bytes, Ordering::AcqRel);
         }

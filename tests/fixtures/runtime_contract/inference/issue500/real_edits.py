@@ -317,7 +317,7 @@ def pulse(project, trial, url, extra, started):
         child, port = on_a_free_port(launch, lambda port: ask(f"http://127.0.0.1:{port}/v1/tasks", key, timeout=1), 25)
         base = f"http://127.0.0.1:{port}/v1/"
         try:
-            started(child.pid)
+            finished = started(child.pid)
             start = time.monotonic()
             task = dict(type="submit_input", task_id="task-edit", request_id="r1", input=project.words)
             for line in ask(base + "pulses", key, task, stream=True, timeout=LIMIT):
@@ -347,6 +347,8 @@ def pulse(project, trial, url, extra, started):
                     say.update(dict(type="approve_capability", scope="once") if good else dict(type="deny_capability"))
                     ask(base + "approve", key, say)
                 if signal["type"] == "pulse_end":
+                    if finished is not None:
+                        finished()
                     break
         finally:
             child.terminate()

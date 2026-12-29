@@ -8,6 +8,7 @@ again is the warm one. The order of the arms turns with the seed, and everything
 (2). A number that nobody reported is null. Nothing here says that something is faster: `compare`
 prints a paired difference only where both answers are right.
 """
+import ctypes
 import contextlib, json, os, platform, shlex, statistics, subprocess as sp, sys, threading, time, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -123,6 +124,66 @@ def requests(folder):
     return dict(attempts=len(rows), **{name: total(name) for name in names}, rewrites=sum(len(row["rewrites"]) for row in rows))
 
 
+def disk_bytes(pid):
+    """Storage reads charged to this process, including its other local I/O."""
+    try:
+        if LINUX:
+            for line in Path(f"/proc/{pid}/io").read_text().splitlines():
+                if line.startswith("read_bytes:"):
+                    return int(line.split()[1])
+        elif sys.platform == "darwin":
+            # rusage_info_v2 from sys/resource.h
+            class Usage(ctypes.Structure):
+                _fields_ = [("uuid", ctypes.c_ubyte * 16), ("earlier", ctypes.c_uint64 * 16),
+                            ("disk_read", ctypes.c_uint64), ("disk_write", ctypes.c_uint64)]
+            usage = Usage()
+            query = ctypes.CDLL("/usr/lib/libproc.dylib").proc_pid_rusage
+            if query(pid, 2, ctypes.byref(usage)) == 0:
+                return usage.disk_read
+    except (AttributeError, OSError, ValueError):
+        pass
+    return None
+
+
+class Counters:
+    """One fresh client per trial. A pulse without its end has no measurements."""
+    def __init__(self, pids):
+        self.pids = pids
+        self.pid = self.before = self.after = None
+        self.complete = False
+
+    def start(self, pid):
+        self.pid = self.pids["vex"] = pid
+        self.before = disk_bytes(pid)
+        return self.finish
+
+    def finish(self):
+        self.after = disk_bytes(self.pid)
+        self.complete = True
+
+    def collect(self, folder):
+        archive = folder / "read-counters.json"
+        if self.pid is not None:
+            edits.put(archive, dict(pid=self.pid, before=self.before, after=self.after, complete=self.complete))
+        elif archive.exists():
+            raw = json.loads(archive.read_text())
+            self.pid, self.before, self.after, self.complete = (raw[k] for k in ("pid", "before", "after", "complete"))
+        row = dict(bytes_scanned=None, os_disk_reads=None, retained_bytes=None, peak_read_bytes=None)
+        if not self.complete:
+            return row
+        if self.before is not None and self.after is not None and 0 <= self.before <= self.after:
+            row["os_disk_reads"] = self.after - self.before
+        log = folder / "vex.log"
+        if log.exists():
+            with log.open(errors="replace") as stream:
+                reports = [line.split()[1:] for line in stream if line.startswith("VEX_READ_METRICS ")]
+            if len(reports) == 1 and len(reports[0]) == 4 and all(n.isdecimal() for n in reports[0]):
+                pid, scanned, kept, peak = map(int, reports[0])
+                if pid == self.pid and kept <= peak:
+                    row.update(bytes_scanned=scanned, retained_bytes=kept, peak_read_bytes=peak)
+        return row
+
+
 def pair(out, base, kind, task, protocol, readers):
     folder = out / f"{task[0]}-{kind}" / f"{protocol}-{readers}"
     done = folder / "pair.json"
@@ -130,18 +191,19 @@ def pair(out, base, kind, task, protocol, readers):
         return json.loads(done.read_text())
     folder.mkdir(parents=True)
     rows = []
-    extra = dict(VEX_READ_WORKERS=str(readers), VEX_CONTEXT_TOKENS=os.environ.get("CONTEXT", "4096"), VEX_TOOLS=os.environ.get("TOOLS", "targeted"))
+    extra = dict(VEX_READ_METRICS="1", VEX_READ_WORKERS=str(readers), VEX_CONTEXT_TOKENS=os.environ.get("CONTEXT", "4096"), VEX_TOOLS=os.environ.get("TOOLS", "targeted"))
     with serving(folder, task[0]) as (url, pid):
         for heat in ("cold", "warm"):
             watch = Watch(pid)
+            counters = Counters(watch.pids)
             try:
-                result = edits.trial(folder / heat, base, url, kind, task, protocol, extra, lambda vex: watch.pids.update(vex=vex))
+                result = edits.trial(folder / heat, base, url, kind, task, protocol, extra, counters.start)
             finally:
                 memory = watch.end()
             trial = folder / heat / f"{task[0]}-{kind}" / protocol
             row = dict(kind=kind, seed=task[0], protocol=protocol, readers=readers, heat=heat, **memory)
             row.update({name: result.get(name) for name in ("fulfilled", "false_success", "error", "seconds", "turns", "request_bytes", "server", "answer")})
-            row.update(calls=len(result.get("calls") or []), requests=requests(trial), bytes_scanned=None, os_disk_reads=None, retained_bytes=None)
+            row.update(calls=len(result.get("calls") or []), requests=requests(trial), **counters.collect(trial))
             row["first_useful_seconds"] = useful(trial, task, kind) if "error" not in result else None
             rows.append(row)
     edits.put(done, rows)

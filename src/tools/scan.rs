@@ -3,7 +3,6 @@
 use super::source::{PIECE, stable};
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder};
 use anyhow::{Context, Result, bail};
-use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -240,7 +239,7 @@ impl Literal {
 }
 
 /// The line that begins at `began`, or its part around `found` when it is long.
-fn shown(file: &mut File, began: u64, found: u64) -> Result<String> {
+fn shown(file: &mut (impl Read + Seek), began: u64, found: u64) -> Result<String> {
     let half = (MOST_SHOWN / 2) as u64;
     let from = if found - began < half {
         began

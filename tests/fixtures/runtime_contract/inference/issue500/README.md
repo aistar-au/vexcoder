@@ -131,7 +131,19 @@ no cache in memory. It runs cold and warm, one and two readers, both protocols, 
 everything twice. `VEX_READ_WORKERS=1` gives one reader. `COUNT=1` asks the server for the tokens of
 each request by the count of its protocol.
 
-Not measured here, and null in the rows: bytes read by the operating system, bytes that a reader
-looked at, and bytes that are kept for each task. Not run yet: the matrix with a real model on a
-machine with 16 GB, the shortfall of the first request against 2,048 tokens, and the token IDs of
-the template. Nothing in this record says that a build is faster, or that a model answers better.
+Each trial starts a fresh client with `VEX_READ_METRICS=1`. The matrix records bytes
+from one pulse. Keep `vex.log` and `read-counters.json` together for readback.
+
+- `bytes_scanned` counts bytes returned by stable source reads, including repeated
+  reads after a seek or a file change.
+- `retained_bytes` measures the read budget still in use at pulse end.
+  `peak_read_bytes` includes temporary reservations made while the pulse runs.
+- `os_disk_reads` measures storage bytes charged to the client process from submission
+  through pulse end. The collector uses `read_bytes` in the process I/O record on Linux
+  and `ri_diskio_bytesread` on Darwin. Other client I/O contributes to this count.
+  Unavailable measurements remain null. A measured zero is valid.
+
+Run `VEX=/path/to/vex SOURCE=/path/to/repository python3 -m unittest test_matrix`
+from this directory for the scripted checks. The source repository must contain
+`c7041a7b`. The 16 GB comparison, the first request against 2,048 tokens and the
+template token IDs still need live evidence.

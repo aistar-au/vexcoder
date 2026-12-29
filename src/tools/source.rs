@@ -144,7 +144,10 @@ pub(crate) fn head(path: &Path, most: usize) -> Result<Head> {
 
 /// Reads a file that is the same before and after. It is no promise about a writer that is fast
 /// enough to leave length and time as they were in between.
-pub(crate) fn stable<T>(path: &Path, read: impl Fn(&mut File) -> Result<T>) -> Result<T> {
+pub(crate) fn stable<T>(
+    path: &Path,
+    read: impl Fn(&mut super::measurement::Measured<'_>) -> Result<T>,
+) -> Result<T> {
     for _ in 0..ATTEMPTS {
         // Opening a pipe would wait for somebody who writes.
         let named = std::fs::metadata(path).context("Failed to read file")?;
@@ -153,7 +156,7 @@ pub(crate) fn stable<T>(path: &Path, read: impl Fn(&mut File) -> Result<T>) -> R
         }
         let mut file = File::open(path).context("Failed to read file")?;
         let before = file.metadata()?;
-        let result = read(&mut file);
+        let result = read(&mut super::measurement::Measured(&mut file));
         let after = file.metadata()?;
         // The name can lead to another file by now.
         let named = std::fs::metadata(path);

@@ -209,6 +209,7 @@ impl LocalApiMode {
     }
 
     fn end_pulse(shared: &mut LocalApiTaskShared, end: &UiUpdate) {
+        crate::tools::measurement::finish();
         let envelopes = shared.normalizer.wrap_update(end);
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = None;
@@ -228,6 +229,7 @@ impl RuntimeMode for LocalApiMode {
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = None;
         shared.quit.store(false, Ordering::SeqCst);
+        crate::tools::measurement::begin();
         let start = shared.normalizer.start_pulse(1, Some(input.clone()));
         Self::emit_envelopes(&mut shared, vec![start]);
         drop(shared);
