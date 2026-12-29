@@ -378,7 +378,16 @@ impl ConversationManager {
                 .as_ref()
                 .err()
                 .map_or_else(|| "Unknown tool error".to_string(), ToString::to_string);
-            if self.client.targeted_reads() && matches!(name, "edit_file" | "apply_patch") {
+            if self.client.targeted_reads() && name == "edit_file" {
+                // The normal excerpt keeps both the location and the advice at the end.
+                let reminder = if error.contains("read_file") {
+                    ""
+                } else {
+                    "\nUse read_file."
+                };
+                return format!("Tool {name} failed. {error}{reminder}");
+            }
+            if self.client.targeted_reads() && name == "apply_patch" {
                 // The paired call already carries the proposal. Keep the failure visible after a cut.
                 return format!(
                     "Tool {name} failed. {}\nUse read_file. Keep each snippet or hunk contiguous.",

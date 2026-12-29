@@ -91,27 +91,28 @@ impl ToolOperator {
         room.grow(places(&content, &old).count() * size_of::<usize>())?;
         let places: Vec<usize> = places(&content, &old).collect();
         let at = match places[..] {
-            [] => match differing_line(&content, old_str) {
-                Some(line) => bail!(
-                    "old_str was not found in {path}. {} Copy one contiguous snippet, including intervening lines.",
-                    line.told("old_str")
-                ),
-                None => {
-                    if !new.trim().is_empty() {
-                        let mut found = self::places(&content, &new);
-                        if let (Some(at), None) = (found.next(), found.next()) {
-                            let line = line_of(&content, at);
-                            let limit = new.lines().count();
-                            bail!(
-                                "old_str was not found in {path}. new_str already appears once. Nothing changed. Verify with read_file offset={line}, limit={limit}."
-                            );
-                        }
+            [] => {
+                // Shared context can match even when the replacement is already present.
+                if !new.trim().is_empty() {
+                    let mut found = self::places(&content, &new);
+                    if let (Some(at), None) = (found.next(), found.next()) {
+                        let line = line_of(&content, at);
+                        let limit = new.lines().count();
+                        bail!(
+                            "This change may already be in {path} at line {line}. Nothing changed. Check it with read_file offset={line}, limit={limit}. If it is there, go to the next change."
+                        );
                     }
-                    bail!(
-                        "old_str was not found in {path}. Find the place with search_files and read it before the edit."
-                    )
                 }
-            },
+                if let Some(line) = differing_line(&content, old_str) {
+                    bail!(
+                        "old_str was not found in {path}. {} Send a shorter edit with only the lines that change, copied exactly. Edit separate places one at a time.",
+                        line.told("old_str")
+                    );
+                }
+                bail!(
+                    "old_str was not found in {path}. Find the place with search_files and read it before the edit."
+                )
+            }
             [at] => at,
             _ => match shown_once(
                 &self.reads().reads(&resolved, &version),
