@@ -1,6 +1,7 @@
 """Independent before and expected bytes. Only read immutable local Git objects."""
 from functools import lru_cache
 from hashlib import sha256
+import os
 import gzip
 import json
 from pathlib import Path
@@ -42,8 +43,10 @@ def digest(data):
 
 @lru_cache(None)
 def blob(revision, path):
-    return subprocess.check_output(["git", "--no-lazy-fetch", "show", revision + ":" + path],
-                                   cwd=Path(__file__).resolve().parent)
+    # Older Git versions also honour the empty transport allowlist.
+    env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+    return subprocess.check_output(["git", "show", revision + ":" + path],
+                                   cwd=Path(__file__).resolve().parent, env=env)
 
 
 def once(text, old, new):
