@@ -733,21 +733,26 @@ impl ConversationManager {
                             continue;
                         }
 
-                        if let Some(test_only_guard) =
+                        if let Some(reason) =
                             tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)
+                                .or_else(|| {
+                                    check_patch_content(&self.tool_operator, call)
+                                        .err()
+                                        .map(|error| error.to_string())
+                                })
                         {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
                                     evidence: None,
                                     tool_call_id: id.clone(),
-                                    output: test_only_guard.clone(),
+                                    output: reason.clone(),
                                     is_error: true,
                                 },
                                 stream_delta_tx,
                             );
-                            emit_text_update(stream_delta_tx, test_only_guard.to_string());
-                            round.refuse(id,&name,&test_only_guard);
+                            emit_text_update(stream_delta_tx, reason.to_string());
+                            round.refuse(id,&name,&reason);
                             continue;
                         }
 

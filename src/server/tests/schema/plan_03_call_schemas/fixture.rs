@@ -29,12 +29,24 @@ pub(super) async fn capture(
     json_fallback: bool,
     response: String,
 ) -> Capture {
+    capture_change(protocol, json_fallback, response, FILE, FILE, false, None).await
+}
+
+pub(super) async fn capture_change(
+    protocol: ModelProtocol,
+    json_fallback: bool,
+    response: String,
+    before: &str,
+    after: &str,
+    approve: bool,
+    task: Option<&str>,
+) -> Capture {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let workspace = tempfile::tempdir().unwrap();
     let file = workspace.path().join("a.rs");
     let other = workspace.path().join("b.rs");
-    std::fs::write(&file, FILE).unwrap();
+    std::fs::write(&file, before).unwrap();
     std::fs::write(&other, "inert").unwrap();
     let reads = crate::test_support::reads::Count::start(&file);
     let inert = crate::test_support::reads::Count::start(&other);
@@ -86,12 +98,13 @@ pub(super) async fn capture(
             .body(Body::from(v.to_string()))
             .unwrap()
     };
+    let mut submit = json!({"type":"submit_input","request_id":"r","input":"hello"});
+    if let Some(id) = task {
+        submit["task_id"] = json!(id);
+    }
     let response = router
         .clone()
-        .oneshot(request(
-            "/v1/pulses",
-            json!({"type":"submit_input","request_id":"r","input":"hello"}),
-        ))
+        .oneshot(request("/v1/pulses", submit))
         .await
         .unwrap();
     assert_eq!(response.status(), 200);
@@ -102,7 +115,11 @@ pub(super) async fn capture(
         for frame in parser.process(&chunk.unwrap()).unwrap() {
             let value = serde_json::to_value(frame).unwrap();
             if value["signal"]["type"] == "approval_request" {
-                let approval = json!({"type":"deny_capability","task_id":value["task_id"],"request_id":value["request_id"],"capability":value["signal"]["capability"]});
+                let mut approval = json!({"type":"deny_capability","task_id":value["task_id"],"request_id":value["request_id"],"capability":value["signal"]["capability"]});
+                if approve {
+                    approval["type"] = json!("approve_capability");
+                    approval["scope"] = json!("once");
+                }
                 router
                     .clone()
                     .oneshot(request("/v1/approve", approval))
@@ -114,7 +131,7 @@ pub(super) async fn capture(
     }
     server.abort();
     parser.finish().unwrap();
-    assert_eq!(std::fs::read(&file).unwrap(), FILE.as_bytes());
+    assert_eq!(std::fs::read(&file).unwrap(), after.as_bytes());
     assert_eq!(std::fs::read(&other).unwrap(), b"inert");
     assert_eq!(inert.get(), 0, "a suppressed call ran");
     let requests = std::mem::take(&mut *requests.lock().unwrap());
