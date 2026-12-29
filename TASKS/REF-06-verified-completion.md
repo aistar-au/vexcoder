@@ -284,7 +284,7 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 
 **Server memory.** Start every host with `--no-repack`. On one 16 GiB cloud host this lowered private server memory from 6994 to 535 MiB, and one short request ran no slower. That leaves room for the validation command.
 
-**Entry to stage 2.** The gate passes the step 3 and 4 tests above, and a test branch combines #503 with #513. On `5395fc10` and `461f4742` that merge conflicts in five Rust files. The driver runs on every host without private paths or addresses.
+**Entry to stage 2.** The gate passes the step 3 and 4 tests above, and a test branch combines #503 with #513. On `5395fc10` and `461f4742` that merge conflicts in six Rust files. The driver runs on every host without private paths or addresses.
 
 These limits are proposals for review. If the file is wrong with both lines visible, move to the edit representation arm. If the lines are absent before the first edit, correct retrieval and return to stage 0. Repeat an unchanged configuration only for a planned confirmation.
 
