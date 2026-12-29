@@ -46,6 +46,8 @@ impl ToolOperator {
         }
         self.recheck_approval()?;
         fs::write(&resolved, edited).context("Failed to edit file")?;
+        #[cfg(test)]
+        crate::test_support::reads::observe_edit(&resolved);
         self.reads().invalidate(&resolved);
         Ok(line)
     }

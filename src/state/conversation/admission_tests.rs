@@ -153,7 +153,7 @@ fn cleared_edit_notes_bound_both_sides_of_a_long_change() {
 #[test]
 fn a_long_path_leaves_room_for_the_edit() {
     let input = serde_json::json!({"path":format!("src/{}scan.rs","module/".repeat(32)), "old_str":"let open = 1;", "new_str":"let unfinished = 1;"});
-    let entry = call_entry("edit_file", Some(&input), true, false).unwrap();
+    let entry = call_entry("edit_file", Some(&input), true, false, true).unwrap();
     assert!(entry.chars().count() <= ENTRY_CHARS, "{entry}");
     assert!(
         entry.contains(
@@ -173,4 +173,48 @@ fn cleared_unequal_edits_do_not_pair_unrelated_lines() {
         edit_entry("keep\nextra\nlast", "keep\nlast", true),
         "- edit_file: src/tools/scan.rs -> failed or outcome unknown"
     );
+}
+
+pub(super) fn earlier_edit(failed: bool) -> ConversationManager {
+    let mut messages = vec![message("user", "Earlier task")];
+    let mut pair = round(1, "edit_file", "private result", failed);
+    let Content::Blocks(blocks) = &mut pair[0].content else {
+        unreachable!()
+    };
+    let ContentBlock::ToolUse { input, .. } = &mut blocks[0] else {
+        unreachable!()
+    };
+    *input = serde_json::json!({
+        "path":"src/item.rs",
+        "old_str":"private source\nold_value()",
+        "new_str":"private replacement\nnew_value()"
+    });
+    messages.extend(pair);
+    messages.push(message("assistant", "word ".repeat(9000)));
+    messages.push(message("user", QUESTION));
+    messages.extend(round(2, "read_file", "current", false));
+    manager(8192, messages)
+}
+
+#[test]
+fn a_previous_edit_note_leaves_its_source_in_the_finished_task() {
+    let mut question = message("user", "Earlier");
+    add_note(
+        &mut question,
+        vec![edit_entry("private line", "new value", false)],
+    );
+    let mut history = manager(
+        8192,
+        vec![
+            question,
+            message("assistant", "word ".repeat(9000)),
+            message("user", QUESTION),
+        ],
+    );
+    history.admit_request(2, 0).unwrap();
+    let Content::Text(text) = &history.api_messages[0].content else {
+        panic!("missing question")
+    };
+    assert!(text.contains("- edit_file: src/tools/scan.rs -> done"));
+    assert!(!text.contains("private line") && !text.contains("new value"));
 }

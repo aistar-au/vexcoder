@@ -195,19 +195,9 @@ async fn last_line() {
         status[i] = Error;
     }
     assert_eq!(f.last_line.responses.len(), 22);
-    let decisions = [8, 11, 13, 15, 17, 20, 22].map(|n| {
-        (
-            n,
-            if matches!(n, 11 | 13) {
-                "apply_patch"
-            } else {
-                "edit_file"
-            },
-            Decision::Allow,
-        )
-    });
+    let decisions = [8, 15, 17, 20, 22].map(|n| (n, "edit_file", Decision::Allow));
     // Replay the complete answers only and interrupt after the last refusal.
-    replay(
+    let run = replay(
         f.last_line,
         &[(PAGES, &bad, &wrong)],
         &f.support,
@@ -216,6 +206,20 @@ async fn last_line() {
         &status,
     )
     .await;
+    // Both patches still expect the line replaced by the approved edit at request 8.
+    for id in [
+        "recorded-repair/1/tx_11_0001",
+        "recorded-repair/1/tx_13_0001",
+    ] {
+        assert!(
+            run.envelopes.iter().any(|e| matches!(&e.signal,
+                RuntimeSignal::ToolCallFailed { tool_call_id, output, .. }
+                if format!("{}/{}/{tool_call_id}", e.task_id, e.pulse) == id
+                    && output.contains("does not fit src/tools/pages.rs")
+            )),
+            "{id}"
+        );
+    }
 }
 
 // A read after a requested change must not suppress the approval or write early.

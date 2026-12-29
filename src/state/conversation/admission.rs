@@ -225,11 +225,16 @@ impl ConversationManager {
             part.extend_from_slice(intact);
         }
 
-        let mut entries =
-            removed_entries_except(&messages[..earlier], retain, &self.ledger.partial_edits);
+        let mut entries = removed_entries_except(
+            &messages[..earlier],
+            retain,
+            retain.unwrap_or(earlier),
+            &self.ledger.partial_edits,
+        );
         entries.extend(removed_entries_except(
             &removed,
             None,
+            0,
             &self.ledger.partial_edits,
         ));
         entries.extend(removed_reads(&removed));
@@ -315,17 +320,19 @@ pub(super) fn is_result_text(text: &str) -> bool {
 /// What the model must still know: earlier requests, and calls that may have changed something.
 #[cfg(test)]
 fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
-    removed_entries_except(messages, None, &Default::default())
+    removed_entries_except(messages, None, 0, &Default::default())
 }
 
 fn removed_entries_except(
     messages: &[ApiMessage],
     retained: Option<usize>,
+    active_from: usize,
     partial: &std::collections::BTreeSet<String>,
 ) -> Vec<String> {
     let mut entries = Vec::new();
     let mut calls: Vec<(&str, &str, Option<&serde_json::Value>)> = Vec::new();
     for (index, message) in messages.iter().enumerate() {
+        let active = index >= active_from;
         match &message.content {
             Content::Text(text) if message.role == "assistant" => {
                 calls = text
@@ -342,6 +349,7 @@ fn removed_entries_except(
                         input,
                         result.starts_with("tool_error "),
                         false,
+                        active,
                     ));
                 }
             }
@@ -350,7 +358,16 @@ fn removed_entries_except(
                 let (asked, note) = text.split_once(NOTE).unwrap_or((text, ""));
                 // What an earlier pulse has read does not matter any more.
                 let kept = note.lines().filter(|line| !line.ends_with(READ_REMOVED));
-                entries.extend(kept.map(str::to_string));
+                // An earlier cut may already have put the change in a note.
+                entries.extend(kept.map(|line| {
+                    if !active
+                        && line.starts_with("- edit_file: ")
+                        && let Some((outcome, _)) = line.split_once(": `")
+                    {
+                        return outcome.to_owned();
+                    }
+                    line.to_owned()
+                }));
                 if retained != Some(index) {
                     entries.push(format!("- asked: {}", first_line(request_in(asked))));
                 }
@@ -382,6 +399,7 @@ fn removed_entries_except(
                                     input,
                                     failed,
                                     partial.contains(tool_use_id),
+                                    active,
                                 ));
                             }
                         }
@@ -442,6 +460,7 @@ fn call_entry(
     input: Option<&serde_json::Value>,
     failed: bool,
     partial: bool,
+    active: bool,
 ) -> Option<String> {
     if is_readonly_tool(name) {
         return None;
@@ -456,7 +475,10 @@ fn call_entry(
     let path = input
         .and_then(|args| args["path"].as_str())
         .unwrap_or_default();
-    let Some((old, new)) = input.filter(|_| name == "edit_file").and_then(first_change) else {
+    let Some((old, new)) = input
+        .filter(|_| active && name == "edit_file")
+        .and_then(first_change)
+    else {
         let label = if path.is_empty() {
             name.to_owned()
         } else {

@@ -261,3 +261,37 @@ fn only_the_active_edit_instruction_survives_in_full() {
     assert!(!text(1).contains("Earlier details"));
     assert!(!text(1).contains("- asked: Current"));
 }
+
+#[tokio::test]
+async fn cleared_edit_notes_keep_only_path_and_outcome_on_both_apis() {
+    for (failed, outcome) in [(false, "done"), (true, "failed or outcome unknown")] {
+        let mut manager = super::tests::earlier_edit(failed);
+        let admitted = manager.admit_request(4, 0).unwrap();
+        assert_eq!(admitted.cut, Some((7, 3)));
+        let expected = format!("- edit_file: src/item.rs -> {outcome}");
+        for wire in crate::api::ApiClient::sent_messages(&manager.api_messages).await {
+            let question = wire.iter().find(|m| m["role"] == "user").unwrap()["content"]
+                .as_str()
+                .unwrap();
+            assert!(question.starts_with(QUESTION));
+            let entries = question
+                .split_once(NOTE)
+                .unwrap()
+                .1
+                .lines()
+                .collect::<Vec<_>>();
+            assert_eq!(entries, ["- asked: Earlier task", expected.as_str()]);
+            // The system instructions may name the edit fields. Their values stay private.
+            let serialized = serde_json::to_string(&wire).unwrap();
+            for hidden in [
+                "private source",
+                "old_value",
+                "private replacement",
+                "new_value",
+                "private result",
+            ] {
+                assert!(!serialized.contains(hidden), "{hidden}");
+            }
+        }
+    }
+}

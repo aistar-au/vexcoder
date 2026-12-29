@@ -244,6 +244,7 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
                 patch,
             )
             .map_err(|error| error.to_string())?,
+            (None, Some("")) => return Err("apply_patch requires non-empty content".into()),
             (None, Some(_)) => {}
             _ => return Err("supply exactly one of patch or content".into()),
         },
