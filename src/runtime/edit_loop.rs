@@ -11,14 +11,21 @@ use crate::runtime::ModelBackendKind;
 use crate::types::ModelProfile;
 
 use super::command::DefaultCommandRunner;
-use super::context::RuntimeContext;
+use super::context::{EditReply, RuntimeContext};
 use super::task_state::TaskId;
 use super::validation::{ValidationResult, ValidationSuite};
+
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "The last edit was cut off and nothing changed. Send a shorter edit with only the lines that change."
+)]
+pub(crate) struct CutOffEdit;
 
 #[derive(Hash, PartialEq, Eq)]
 enum FailureKey {
     // The task, declared bindings and original bytes stay fixed for this run.
     Missing,
+    CutOff,
     Native {
         binding: usize,
         reason: native::Reason,
@@ -278,14 +285,19 @@ impl EditLoop {
             let patch_applied = ledger.readback(&root, &task.original)?;
             if read_only {
                 anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
-                anyhow::ensure!(turn.answered, "Missing diagnostic answer");
+                anyhow::ensure!(
+                    turn.reply == EditReply::Answered,
+                    "Missing diagnostic answer"
+                );
                 return Ok(EditLoopOutcome::FinishedUnverified);
             }
             #[cfg(test)]
             {
                 self.native_runs = checks.runs;
             }
-            let (key, notice) = if !patch_applied {
+            let (key, notice) = if turn.reply == EditReply::CutOff {
+                (FailureKey::CutOff, CutOffEdit.to_string())
+            } else if !patch_applied {
                 (
                     FailureKey::Missing,
                     "No workspace changes recorded. Task remains incomplete.".into(),

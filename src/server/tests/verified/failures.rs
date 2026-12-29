@@ -1,6 +1,6 @@
 use super::*;
 
-fn done(protocol: ModelProtocol) -> String {
+pub(super) fn done(protocol: ModelProtocol) -> String {
     if protocol == ModelProtocol::ChatCompat {
         return "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"DONE\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".into();
     }

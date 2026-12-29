@@ -382,7 +382,25 @@ impl ConversationManager {
                                     "That tool call was incomplete or not valid, so it did not run. Send it again.",
                                 )
                             }
-                            Some(CallRecovery::Cut) if !cut_call => {
+                            Some(CallRecovery::Cut { edit: true })
+                                if matches!(
+                                    turn_tool_policy,
+                                    PulseToolPolicy::EditLoop { read_only: false }
+                                ) && checks.is_some()
+                                    && !final_answer_attempted =>
+                            {
+                                // No calls ran. The edit loop counts this attempt.
+                                accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
+                                let error = crate::runtime::edit_loop::CutOffEdit;
+                                self.finish_turn_doc(
+                                    PulseOutcome::Failed {
+                                        message: error.to_string(),
+                                    },
+                                    turn_tokens,
+                                );
+                                return Err(error.into());
+                            }
+                            Some(CallRecovery::Cut { .. }) if !cut_call => {
                                 cut_call = true;
                                 Some(
                                     "The output limit cut the tool call before it ran. Send a complete, smaller call.",
@@ -401,7 +419,7 @@ impl ConversationManager {
                             Some(CallRecovery::BrokenWritten) => super::StreamFailure {
                                code, message:"The written tool call was invalid again. Check the server's chat template for this model.".into(),
                             },
-                            Some(CallRecovery::Cut) => super::StreamFailure {
+                            Some(CallRecovery::Cut { .. }) => super::StreamFailure {
                                code:"incomplete_tool_call".into(), message:"The output limit interrupted another call. No call ran.".into(),
                             },
                             _ => super::StreamFailure {code,message},

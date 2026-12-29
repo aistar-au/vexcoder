@@ -5,6 +5,7 @@ use crate::app::runtime_tokio::{net::TcpListener, spawn};
 use crate::local_api::declared_rename;
 use futures::StreamExt;
 use serde_json::json;
+mod cut;
 mod failures;
 
 const APIS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];
@@ -181,4 +182,19 @@ fn check_declared(root: &std::path::Path, verify: bool, prompts: &[Value], frame
         std::fs::read_to_string(root.join("checks")).unwrap(),
         "checked\n"
     );
+}
+
+fn user_text(request: &Value) -> String {
+    request["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["role"] == "user")
+        .filter_map(|m| {
+            m["content"]
+                .as_str()
+                .or_else(|| m["content"][0]["text"].as_str())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }

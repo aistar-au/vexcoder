@@ -218,6 +218,15 @@ impl Calls {
         !self.native.is_empty()
     }
 
+    pub(super) fn has_file_edit(&self) -> bool {
+        self.native.values().any(|call| {
+            matches!(
+                call.name.as_str(),
+                "edit_file" | "apply_patch" | "write_file" | "rename_file"
+            )
+        })
+    }
+
     pub(super) fn has_candidates(&self) -> bool {
         self.has_native() || !self.written.is_empty() || self.written_fault.is_some()
     }
