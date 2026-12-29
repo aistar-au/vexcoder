@@ -69,6 +69,16 @@ async fn scripted(
     replies: Vec<String>,
 ) -> (Vec<Value>, Vec<Value>) {
     let expected = replies.len();
+    scripted_with_count(root, protocol, input, replies, expected).await
+}
+
+async fn scripted_with_count(
+    root: &std::path::Path,
+    protocol: ModelProtocol,
+    input: String,
+    replies: Vec<String>,
+    expected: usize,
+) -> (Vec<Value>, Vec<Value>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();
@@ -181,4 +191,57 @@ fn check_declared(root: &std::path::Path, verify: bool, prompts: &[Value], frame
         std::fs::read_to_string(root.join("checks")).unwrap(),
         "checked\n"
     );
+}
+
+const BEFORE: &str =
+    "fn f(){\nlet a=0;use_it(a);let lost_count=\"lost\"; // lost\n}\nfn other(){let lost=1;}\n";
+const AFTER: &str =
+    "fn f(){\nlet b=0;use_it(b);let lost_count=\"lost\"; // lost\n}\nfn other(){let lost=1;}\n";
+
+fn with_missing_name(policy: &str, scope: &str) -> String {
+    let both = policy.replace("Rename a to b", "Rename a to b and lost to found");
+    format!(
+        "{both}\n[[task.bindings]]\nfile='a.rs'\nidentifier='lost'\nreplacement='found'\nscope={{ {scope} }}"
+    )
+}
+
+const SCOPES: [(&str, &str); 2] = [
+    ("function='f'", "function f"),
+    ("first=2,last=2,before='fn f(){',after='}'", "lines 2-2"),
+];
+
+#[tokio::test]
+async fn served_refuses_missing_original_identifier_before_any_request() {
+    for protocol in APIS {
+        for (scope, label) in SCOPES {
+            let workspace = tempfile::tempdir().unwrap();
+            let root = workspace.path();
+            let policy = with_missing_name(&declared_rename(root), scope);
+            std::fs::write(root.join("a.rs"), BEFORE).unwrap();
+            let reply = tool_reply(
+                protocol,
+                "first",
+                "apply_patch",
+                json!({"path":"a.rs","content":AFTER}),
+            );
+            let (requests, frames) =
+                scripted_with_count(root, protocol, policy, vec![reply], 0).await;
+            assert!(requests.is_empty());
+            assert_eq!(frames.last().unwrap()["signal"]["status"], "failed");
+            let reason = format!("Missing identifier lost in a.rs ({label})");
+            assert!(
+                frames.iter().any(|e| e["signal"]["message"]
+                    .as_str()
+                    .is_some_and(|s| s.contains(&reason))),
+                "{frames:?}"
+            );
+            assert!(
+                !frames
+                    .iter()
+                    .any(|e| e["signal"]["type"] == "approval_request")
+            );
+            assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), BEFORE);
+            assert!(!root.join("checks").exists());
+        }
+    }
 }

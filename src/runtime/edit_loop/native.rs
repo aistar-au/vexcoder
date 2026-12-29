@@ -139,7 +139,7 @@ impl Admission {
     }
 }
 
-fn identifiers(
+pub(super) fn identifiers(
     source: &str,
     binding: &Binding,
     scope: Range<usize>,

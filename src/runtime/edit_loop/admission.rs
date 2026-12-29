@@ -144,7 +144,22 @@ impl Admission {
                 }
                 std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
             };
-            binding.scope.resolve(source, true, &parse(source)?)?;
+            let tree = parse(source)?;
+            let scope = binding.scope.resolve(source, true, &tree)?;
+            if super::native::identifiers(source, binding, scope, &tree)
+                .next()
+                .is_none()
+            {
+                let location = match &binding.scope {
+                    Scope::Function { function } => format!("function {function}"),
+                    Scope::Range { first, last, .. } => format!("lines {first}-{last}"),
+                };
+                anyhow::bail!(
+                    "Missing identifier {} in {} ({location})",
+                    binding.identifier,
+                    binding.file
+                );
+            }
         }
         Ok(Self {
             instruction: task.instruction,
