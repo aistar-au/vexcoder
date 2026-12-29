@@ -115,3 +115,110 @@ async fn approved_command_refreshes_edited_file() {
         }
     }
 }
+
+#[rstest::rstest]
+#[tokio::test]
+async fn rejected_write_paths_return_tool_errors(
+    #[values("write_file", "apply_patch", "rename_file")] tool: &str,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("workspace");
+    std::fs::create_dir(&root).unwrap();
+    let outside = dir.path().join("outside.rs");
+    std::fs::write(&outside, "protected").unwrap();
+    std::fs::write(root.join("source.rs"), "unchanged").unwrap();
+    std::fs::write(root.join("a.rs"), "original").unwrap();
+    let input = if tool == "rename_file" {
+        json!({"old_path":"source.rs","new_path":"../outside.rs"})
+    } else {
+        json!({"path":"../outside.rs","content":"forbidden"})
+    };
+    let (mut ctx, script) = scripted(
+        &root,
+        vec![
+            call("bad", tool, input),
+            patch("fixed", "fn b() {}\n"),
+            vec![],
+        ],
+        None,
+        true,
+    );
+    let result = EditLoop::new("paths".into())
+        .with_working_dir(root.clone())
+        .with_max_turns(1)
+        .run("Rename".into(), &mut ctx, &CancellationToken::new())
+        .await;
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "protected");
+    assert_eq!(
+        std::fs::read_to_string(root.join("source.rs")).unwrap(),
+        "unchanged"
+    );
+    assert!(
+        matches!(result, Ok(EditLoopOutcome::Success { .. })),
+        "{tool}: {result:?}"
+    );
+    let requests = script.requests.lock().unwrap();
+    let reply = serde_json::to_value(requests[1].last().unwrap()).unwrap();
+    assert_eq!(reply["content"][0]["tool_use_id"], "bad");
+    assert_eq!(reply["content"][0]["is_error"], true);
+    assert!(reply.to_string().contains("outside.rs"), "{reply}");
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.rs")).unwrap(),
+        "fn b() {}\n"
+    );
+}
+
+#[test]
+fn approval_and_stale_writes_are_stops() {
+    use crate::tools::{ToolOperator, pulse_ledger::PulseLedger};
+    let dir = tempfile::tempdir().unwrap();
+    let op = ToolOperator::new(dir.path().into());
+    let path = dir.path().join("a.rs");
+    std::fs::write(&path, "original").unwrap();
+    let proposal = || {
+        PulseLedger::proposal(
+            &op,
+            "apply_patch",
+            &json!({"path":"a.rs","content":"edited"}),
+        )
+        .unwrap()
+    };
+    let mut ledger = PulseLedger::default();
+    let first = proposal();
+    std::fs::write(&path, "edited").unwrap();
+    assert!(
+        ledger
+            .check_before_dispatch(&op, &first)
+            .unwrap_err()
+            .to_string()
+            .contains("File changed during approval")
+    );
+    ledger.record(&op, "first", first).unwrap();
+    std::fs::write(&path, "external").unwrap();
+    assert!(
+        ledger
+            .check_before_dispatch(&op, &proposal())
+            .unwrap_err()
+            .to_string()
+            .contains("Stale write")
+    );
+}
+
+#[test]
+fn retry_read_belongs_to_the_task() {
+    use crate::tools::{ToolOperator, pulse_ledger::PulseLedger};
+    let dir = tempfile::tempdir().unwrap();
+    let op = ToolOperator::new(dir.path().into());
+    let path = dir.path().join("a.rs");
+    std::fs::write(&path, "original").unwrap();
+    let input = json!({"path":"a.rs"});
+    let mut ledger = PulseLedger::default();
+    ledger.begin_retry();
+    let rendered = op.read_file_range("a.rs", None, None).unwrap();
+    ledger.delivered_read(&op, 1, &input, &rendered);
+    assert!(rendered.contains("original"));
+    assert!(ledger.retry_guard(&op, 1, "apply_patch", &input).is_some());
+    assert!(ledger.retry_guard(&op, 2, "apply_patch", &input).is_none());
+    std::fs::write(&path, "external change").unwrap();
+    assert!(ledger.retry_guard(&op, 2, "apply_patch", &input).is_some());
+}

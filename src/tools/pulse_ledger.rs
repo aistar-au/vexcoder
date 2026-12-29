@@ -99,13 +99,17 @@ impl PulseLedger {
         op: &ToolOperator,
         round: usize,
         input: &serde_json::Value,
+        output: &str,
     ) {
         if let Some(reads) = &mut self.retry_reads
             && let Some(path) = input["path"].as_str()
             && let Ok(Some(file)) = op.existing_path(path)
-            && let Some(proof) = find_pulse_read(&file)
+            && !output.is_empty()
+            && !output.starts_with("(file has ")
+            && input["limit"].as_u64() != Some(0)
+            && let Ok(stamp) = file_fingerprint(&file)
         {
-            reads.insert(file, (round, proof.fingerprint));
+            reads.insert(file, (round, stamp));
         }
     }
 

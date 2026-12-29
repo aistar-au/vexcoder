@@ -665,9 +665,11 @@ impl ConversationManager {
                         input,
                         result,
                     } = completed;
-                    if result.is_ok() && name == "read_file" {
+                    if name == "read_file"
+                        && let Ok(output) = &result
+                    {
                         self.ledger
-                            .delivered_read(&self.tool_operator, rounds, &input);
+                            .delivered_read(&self.tool_operator, rounds, &input, output);
                     }
 
                     let final_status = if result.is_err() {
@@ -854,10 +856,9 @@ impl ConversationManager {
                             continue;
                         }
 
-                        let (proposal, edit_error) = match proposal.transpose() {
+                        let (proposal, proposal_error) = match proposal.transpose() {
                             Ok(writes) => (writes, None),
-                            Err(error) if call.name() == "edit_file" => (None, Some(error)),
-                            Err(error) => return Err(error),
+                            Err(error) => (None, Some(error)),
                         };
                         if let Some(writes) = &proposal {
                             self.ledger
@@ -876,7 +877,7 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut evidence = None;
-                        let result = if let Some(error) = edit_error {
+                        let result = if let Some(error) = proposal_error {
                             Err(error)
                         } else {
                             self.execute_with_evidence(
@@ -915,9 +916,15 @@ impl ConversationManager {
                             );
                             anyhow::bail!(message);
                         }
-                        if result.is_ok() && name == "read_file" {
-                            self.ledger
-                                .delivered_read(&self.tool_operator, rounds, call.input());
+                        if name == "read_file"
+                            && let Ok(output) = &result
+                        {
+                            self.ledger.delivered_read(
+                                &self.tool_operator,
+                                rounds,
+                                call.input(),
+                                output,
+                            );
                         }
                         if result.is_ok()
                             && let Some(proposal) = proposal
