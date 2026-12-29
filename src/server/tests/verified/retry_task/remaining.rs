@@ -48,6 +48,16 @@ async fn refused_edit_lists_the_remaining_lines() {
                 BOTH.lines().next().unwrap()
             };
             let view = user_text(request);
+            let reason = [
+                "old_str was not found in a.rs.",
+                "old_str and new_str are identical.",
+                "This change may already be in a.rs at line 2.",
+            ][i];
+            assert!(
+                view.contains(&format!("{reason}\n{SHORT}")),
+                "{api:?} {view}"
+            );
+            assert!(!view.contains("are apart."));
             assert!(
                 view.ends_with(&format!("{SHORT}\n{listed}")),
                 "{api:?} {view}"
@@ -204,7 +214,9 @@ async fn retry_refusal_lists_lines_without_granting_a_read() {
             ),
         ];
         let (requests, signals) = run(root, api, task, replies).await;
-        assert!(user_text(&requests[2]).ends_with(&format!("{SHORT}\n{BOTH}")));
+        assert!(user_text(&requests[2]).ends_with(&format!(
+            "Read a.rs with read_file before editing.\n{SHORT}\n{BOTH}"
+        )));
         assert!(signals.iter().any(|s| s["type"] == "tool_call_failed"));
         assert_eq!(signals.last().unwrap()["status"], "completed");
     }
@@ -251,3 +263,4 @@ async fn exact_lines_share_the_available_notice_space() {
 }
 mod apart;
 mod clearing;
+mod had_end;

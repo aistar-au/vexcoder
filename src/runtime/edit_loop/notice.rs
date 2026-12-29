@@ -5,6 +5,11 @@ use super::native::{HIT_LIMIT, identifiers};
 use crate::tools::pulse_ledger::PulseLedger;
 use serde_json::Value;
 
+struct Remaining<'a> {
+    index: usize,
+    lines: Vec<(usize, &'a str, usize)>,
+}
+
 impl FileChecks {
     fn preferred(&self, path: &str, old: &str) -> Option<usize> {
         self.task.bindings.iter().position(|b| {
@@ -27,38 +32,35 @@ impl FileChecks {
         ledger: &mut PulseLedger,
         id: &str,
         input: &Value,
-        output: Option<&str>,
+        output: Result<&str, String>,
     ) -> Option<String> {
         let path = input["path"].as_str()?;
         let old = input["old_str"].as_str().unwrap_or_default();
         let preferred = self.preferred(path, old);
-        let refused;
-        let prefix = match output {
-            Some(text) => text,
-            None => {
-                refused = format!("Nothing changed in {path}.");
-                &refused
-            }
+        let prefix = match &output {
+            Ok(text) => *text,
+            // Keep the reason but omit the longer advice for ordinary edits.
+            Err(reason) => reason.split_inclusive(". ").next()?.trim_end(),
         };
         self.last_rename = None;
-        let (index, notice) = self.remaining(ledger, Some(path), preferred, prefix)?;
+        let Remaining { index, lines } = self.remaining(ledger, Some(path), preferred)?;
+        let binding = &self.task.bindings[index];
+        let notice = format_lines(prefix, binding, &lines);
+        let cut = if output.is_err() {
+            // The full result stays in the record. Repeated refusals show
+            // just the first remaining line, with the reason on every cut.
+            Some(if ledger.seen_refusals.contains(&index) {
+                format_lines(prefix, binding, &lines[..1])
+            } else {
+                notice.clone()
+            })
+        } else {
+            None
+        };
         self.last_rename = Some(index);
-        if output.is_none() {
-            if let Some(list) = notice
-                .strip_prefix(prefix)
-                .and_then(|s| s.strip_prefix('\n'))
-                && list.lines().nth(1).is_some()
-            {
-                let count = if ledger.seen_refusals.insert(index) {
-                    HIT_LIMIT
-                } else {
-                    1
-                };
-                ledger.refused_renames.insert(
-                    id.into(),
-                    list.lines().take(count + 1).collect::<Vec<_>>().join("\n"),
-                );
-            }
+        if let Some(cut) = cut {
+            ledger.seen_refusals.insert(index);
+            ledger.refused_renames.insert(id.into(), cut);
         } else if preferred.is_none_or(|wanted| wanted == index) {
             ledger.seen_refusals.remove(&index);
             ledger.partial_edits.insert(id.to_owned());
@@ -67,17 +69,16 @@ impl FileChecks {
     }
 
     pub(super) fn retry(&self, ledger: &PulseLedger, prefix: &str) -> Option<String> {
-        self.remaining(ledger, None, self.last_rename, prefix)
-            .map(|(_, text)| text)
+        let Remaining { index, lines } = self.remaining(ledger, None, self.last_rename)?;
+        Some(format_lines(prefix, &self.task.bindings[index], &lines))
     }
 
-    fn remaining(
-        &self,
-        ledger: &PulseLedger,
+    fn remaining<'a>(
+        &'a self,
+        ledger: &'a PulseLedger,
         path: Option<&str>,
         preferred: Option<usize>,
-        prefix: &str,
-    ) -> Option<(usize, String)> {
+    ) -> Option<Remaining<'a>> {
         let bindings = &self.task.bindings;
         let order = preferred
             .into_iter()
@@ -109,7 +110,7 @@ impl FileChecks {
                 }
             }
             if !lines.is_empty() {
-                return Some((index, format_lines(prefix, b, &lines)));
+                return Some(Remaining { index, lines });
             }
         }
         None
@@ -121,6 +122,12 @@ fn format_lines(prefix: &str, b: &Binding, lines: &[(usize, &str, usize)]) -> St
     if !prefix.is_empty() {
         text.push_str(prefix);
         text.push('\n');
+    }
+    for pair in lines.windows(2) {
+        let (first, second) = (pair[0].0, pair[1].0);
+        if second > first + 1 {
+            text.push_str(&format!("Lines {first} and {second} are apart.\n"));
+        }
     }
     text.push_str(&format!(
         "Rename `{}` to `{}` in these lines, one line per edit:",

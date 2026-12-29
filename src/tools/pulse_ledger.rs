@@ -209,6 +209,16 @@ pub(crate) struct FileFingerprint {
     pub(crate) modified: SystemTime,
 }
 
+/// A valid separated rename still needs a current read of each proposed line.
+pub(crate) enum SeparatedRename {
+    NeedsRead,
+    Ready { edited: String, line: usize },
+}
+
+pub(crate) fn read_before_editing(path: &str) -> String {
+    format!("Read {path} with read_file before editing.")
+}
+
 // Write receipts are scoped to the driving task. They never populate the
 // process read cache or authorize a subsequent edit.
 #[derive(Debug, Clone)]
@@ -243,12 +253,15 @@ struct Identity {
 pub(crate) struct WriteConflict(String);
 
 impl ApprovedWrite {
-    pub(crate) fn separated_edit(&self, path: &str, source: &str) -> Option<(String, usize)> {
+    pub(crate) fn separated_edit(&self, path: &str, source: &str) -> Option<SeparatedRename> {
         let line = self.separated_line?;
         if self.path != path || self.before.as_deref() != Some(source) {
             return None;
         }
-        Some((self.intended.clone()?, line))
+        Some(SeparatedRename::Ready {
+            edited: self.intended.clone()?,
+            line,
+        })
     }
 
     pub(crate) fn separated_preview(&self) -> Option<String> {
@@ -396,7 +409,7 @@ impl PulseLedger {
                 })
             });
             if !delivered {
-                return Some(format!("Read {path} with read_file before editing."));
+                return Some(read_before_editing(path));
             }
         }
         None
@@ -415,7 +428,7 @@ impl PulseLedger {
         op: &ToolOperator,
         name: &str,
         input: &serde_json::Value,
-        missing: impl FnOnce(&str) -> Option<(String, usize)>,
+        missing: impl FnOnce(&str) -> Option<SeparatedRename>,
     ) -> Result<Vec<ApprovedWrite>> {
         let field = |key: &str| input[key].as_str().context("Missing approved field");
         let load = |path: &str| -> Result<ApprovedWrite> {
@@ -446,9 +459,11 @@ impl PulseLedger {
                     if write.before.as_deref() != Some(source) {
                         return None;
                     }
-                    let (edited, line) = missing(source)?;
-                    write.separated_line = Some(line);
-                    Some((edited, line))
+                    let rename = missing(source)?;
+                    if let SeparatedRename::Ready { line, .. } = &rename {
+                        write.separated_line = Some(*line);
+                    }
+                    Some(rename)
                 },
             )?
         } else if name == "apply_patch"

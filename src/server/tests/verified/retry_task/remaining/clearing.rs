@@ -37,7 +37,7 @@ async fn refused_edits_leave_the_read_pair_and_record_both_cuts() {
                 assert!(
                     serde_json::to_string(&record.before)
                         .unwrap()
-                        .contains("Nothing changed")
+                        .contains("old_str was not found in a.rs.")
                 );
             }
             assert!(!requests[i].to_string().contains("Nothing changed"));
@@ -57,7 +57,10 @@ async fn refused_edits_leave_the_read_pair_and_record_both_cuts() {
                 BOTH.lines().next().unwrap()
             };
             let shown = result(&requests[i]);
-            assert!(shown.ends_with(&format!("{SHORT}\n{lines}")), "{shown}");
+            assert!(
+                shown.ends_with(&format!("old_str was not found in a.rs.\n{SHORT}\n{lines}")),
+                "{shown}"
+            );
             assert_eq!(shown.matches(SHORT).count(), 1);
         }
         assert_eq!(signals.last().unwrap()["status"], "completed");

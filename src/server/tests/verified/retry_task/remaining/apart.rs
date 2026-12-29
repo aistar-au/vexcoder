@@ -116,7 +116,10 @@ async fn separated_rename_needs_every_line_read_and_preserves_line_endings() {
             ],
         )
         .await;
-        assert!(result(&requests[2]).contains(SHORT));
+        assert!(
+            result(&requests[2])
+                .contains("Read a.rs with read_file before editing.\nLines 2 and 4 are apart.")
+        );
         assert_eq!(
             events
                 .iter()
@@ -129,5 +132,48 @@ async fn separated_rename_needs_every_line_read_and_preserves_line_endings() {
             std::fs::read_to_string(root.join("a.rs")).unwrap(),
             text.replace("let a", "let b").replace("(a)", "(b)")
         );
+    }
+}
+
+#[tokio::test]
+async fn refusal_keeps_the_reason_and_both_names_when_lines_are_long() {
+    for api in APIS {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let task = declared_rename(root);
+        let prefix = format!("    /*{}*/ ", "é".repeat(240));
+        let old = format!("{prefix}let a=0;\n{prefix}use_it(a);");
+        let new = old.replace("let a", "let b").replace("(a)", "(b)");
+        let source = format!("fn f(){{\n{}\n}}\n", old.replace('\n', "\n    keep();\n"));
+        std::fs::write(root.join("a.rs"), &source).unwrap();
+        let (requests, events) = run(
+            root,
+            api,
+            task,
+            vec![
+                edit(api, "early", &old, &new),
+                done(api),
+                done(api),
+                done(api),
+            ],
+        )
+        .await;
+        let refusal = events
+            .iter()
+            .find(|s| s["type"] == "tool_call_failed")
+            .unwrap()["output"]
+            .as_str()
+            .unwrap();
+        assert!(refusal.chars().count() <= 300);
+        assert!(refusal.starts_with(&format!(
+            "Read a.rs with read_file before editing.\nLines 2 and 4 are apart.\n{SHORT}"
+        )));
+        assert!(
+            refusal.contains("let a=0;") && refusal.contains("use_it(a);"),
+            "{refusal}"
+        );
+        assert!(user_text(&requests[1]).ends_with(refusal));
+        assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), source);
+        assert!(!root.join("checks").exists());
     }
 }

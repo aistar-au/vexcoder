@@ -759,7 +759,7 @@ impl ConversationManager {
                             Err(reason) => {
                                 let notice = checks.as_deref_mut()
                                     .filter(|_| name == "edit_file" && write_failure.is_none())
-                                    .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, None));
+                                    .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, Err(reason.to_owned())));
                                 let reason = notice.as_deref().unwrap_or(reason);
                                 self.set_tool_call_status(
                                     &id,
@@ -801,7 +801,7 @@ impl ConversationManager {
                         if let Some(read_only_guard) = guard {
                             let read_only_guard = checks.as_deref_mut()
                                 .filter(|_| name == "edit_file")
-                                .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, None))
+                                .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, Err(read_only_guard.clone())))
                                 .unwrap_or(read_only_guard);
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
@@ -1006,7 +1006,7 @@ impl ConversationManager {
                             && let Some(checks) = checks.as_deref_mut()
                         {
                             completed.rename_notice = checks.edit_feedback(
-                                &mut self.ledger, &id, &input, completed.result.as_deref().ok(),
+                                &mut self.ledger, &id, &input, completed.result.as_deref().map_err(ToString::to_string),
                             );
                         }
                         if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {

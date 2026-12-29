@@ -2,7 +2,11 @@
 use super::FileChecks;
 use super::admission::parse;
 use super::native::identifiers;
-use crate::tools::{ToolOperator, pulse_ledger::PulseLedger, source::Version};
+use crate::tools::{
+    ToolOperator,
+    pulse_ledger::{PulseLedger, SeparatedRename},
+    source::Version,
+};
 use serde_json::Value;
 
 impl FileChecks {
@@ -12,7 +16,7 @@ impl FileChecks {
         ledger: &PulseLedger,
         input: &Value,
         source: &str,
-    ) -> Option<(String, usize)> {
+    ) -> Option<SeparatedRename> {
         let path = input["path"].as_str()?;
         let original = self.task.original.get(path)?;
         if source != ledger.current(path, original) {
@@ -46,8 +50,6 @@ impl FileChecks {
             if lines.last().is_some_and(|&(n, _, _)| n >= row) {
                 return None;
             }
-            op.reads()
-                .covering(&file, &version, &(range.start as u64..range.end as u64))?;
             lines.push((row, range, after));
         }
         let tree = parse(source).ok()?;
@@ -76,11 +78,23 @@ impl FileChecks {
                     .replace_range(span.start - start..span.end - start, &binding.replacement);
             }
             if expected.iter().zip(&lines).all(|(a, (_, _, b))| a == b) {
+                let reads = op.reads();
+                if lines.iter().any(|(_, range, _)| {
+                    reads
+                        .covering(&file, &version, &(range.start as u64..range.end as u64))
+                        .is_none()
+                }) {
+                    return Some(SeparatedRename::NeedsRead);
+                }
+                drop(reads);
                 let mut edited = source.to_owned();
                 for (span, _) in edits.iter().rev() {
                     edited.replace_range(span.clone(), &binding.replacement);
                 }
-                return Some((edited, lines[*first].0 + 1));
+                return Some(SeparatedRename::Ready {
+                    edited,
+                    line: lines[*first].0 + 1,
+                });
             }
         }
         None

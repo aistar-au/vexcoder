@@ -2,7 +2,7 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
 
-use super::super::pulse_ledger::LocatedRead;
+use super::super::pulse_ledger::{LocatedRead, SeparatedRename, read_before_editing};
 use super::super::source::Version;
 use super::ToolOperator;
 
@@ -55,7 +55,7 @@ impl ToolOperator {
         path: &str,
         old: &str,
         new: &str,
-        missing: impl FnOnce(&str) -> Option<(String, usize)>,
+        missing: impl FnOnce(&str) -> Option<SeparatedRename>,
     ) -> Result<String> {
         Ok(self.prepare_edit(path, old, new, missing)?.edited)
     }
@@ -65,7 +65,7 @@ impl ToolOperator {
         path: &str,
         old_str: &str,
         new_str: &str,
-        missing: impl FnOnce(&str) -> Option<(String, usize)>,
+        missing: impl FnOnce(&str) -> Option<SeparatedRename>,
     ) -> Result<PreparedEdit> {
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
@@ -109,7 +109,10 @@ impl ToolOperator {
         let places: Vec<usize> = places(&content, &old).collect();
         let at = match places[..] {
             [] => {
-                if let Some((edited, line)) = missing(&content) {
+                if let Some(rename) = missing(&content) {
+                    let SeparatedRename::Ready { edited, line } = rename else {
+                        bail!(read_before_editing(path));
+                    };
                     return Ok(PreparedEdit {
                         resolved,
                         version,
