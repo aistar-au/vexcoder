@@ -217,3 +217,61 @@ async fn provider_error_with_finish_never_releases_a_pending_call() {
     assert_eq!(data.signals("error").len(), 1);
     assert_eq!(data.frames.last().unwrap()["signal"]["status"], "failed");
 }
+
+#[tokio::test]
+async fn issue_507_provider_id_is_inbound_only() {
+    for api in [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1] {
+        for fallback in [false, true] {
+            let mut response = reply(api, fallback, "", Some(ARGS), false);
+            if api == ModelProtocol::ChatCompat {
+                response = response.replace(
+                    r#"{"choices":"#,
+                    r#"{"id":"reply","model":"small","choices":"#,
+                );
+                assert!(response.contains(r#""id":"reply""#));
+                assert!(fallback || response.ends_with("data: [DONE]\n\n"));
+            }
+            let data = capture(api, fallback, response).await;
+            let expected = if fallback {
+                vec![(true, false), (false, false), (true, false), (false, false)]
+            } else {
+                vec![(true, false), (true, false)]
+            };
+            assert_eq!(data.attempts, expected, "{api:?} fallback={fallback}");
+            let starts = data.signals("tool_call_started");
+            let results = data.signals("tool_call_completed");
+            assert_eq!(
+                (data.reads, data.requests.len(), starts.len(), results.len()),
+                (1, 2, 1, 1)
+            );
+            assert_eq!(starts[0]["tool_name"], "read_file");
+            assert_eq!(starts[0]["arguments"], json!({"path":"a.rs","limit":2}));
+            assert_eq!(starts[0]["tool_call_id"], results[0]["tool_call_id"]);
+            assert_eq!(results[0]["output"], OUTPUT);
+            assert_eq!(data.frames.last().unwrap()["signal"]["status"], "completed");
+            let history = data.requests[1]["messages"].as_array().unwrap();
+            let assistant = history.iter().find(|m| m["role"] == "assistant").unwrap();
+            let result = history.last().unwrap();
+            if api == ModelProtocol::MessagesV1 {
+                let call = assistant["content"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|b| b["type"] == "tool_use")
+                    .unwrap();
+                assert_eq!(call["id"], ID);
+                assert_eq!(call["input"], starts[0]["arguments"]);
+                assert_eq!(result["content"][0]["tool_use_id"], ID);
+            } else {
+                let call = &assistant["tool_calls"][0];
+                assert_eq!(call["id"], ID);
+                assert_eq!(
+                    serde_json::from_str::<Value>(call["function"]["arguments"].as_str().unwrap())
+                        .unwrap(),
+                    starts[0]["arguments"]
+                );
+                assert_eq!(result["tool_call_id"], ID);
+            }
+        }
+    }
+}
