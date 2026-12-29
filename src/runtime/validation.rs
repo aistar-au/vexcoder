@@ -113,13 +113,8 @@ impl ValidationSuite {
     where
         R: CommandRunner + ?Sized,
     {
-        let futures: Vec<_> = self
-            .commands
-            .iter()
-            .map(|command| run_validation_command(command, runner, working_dir))
-            .collect();
-
-        Ok(self.collect_outputs(futures::future::join_all(futures).await))
+        self.run_in_dir_with_sandbox(runner, &crate::runtime::PassthroughSandbox, working_dir)
+            .await
     }
 
     pub async fn run_in_dir_with_sandbox<R, S>(
@@ -132,15 +127,11 @@ impl ValidationSuite {
         R: CommandRunner + ?Sized,
         S: SandboxDriver + ?Sized,
     {
-        let futures: Vec<_> = self
-            .commands
-            .iter()
-            .map(|command| {
-                run_validation_command_with_sandbox(command, runner, sandbox, working_dir)
-            })
-            .collect();
-
-        Ok(self.collect_outputs(futures::future::join_all(futures).await))
+        let mut outputs = Vec::with_capacity(self.commands.len());
+        for command in &self.commands {
+            outputs.push(run_validation_command(command, runner, sandbox, working_dir).await);
+        }
+        Ok(self.collect_outputs(outputs))
     }
 
     pub fn format_for_retry(&self, result: &ValidationResult) -> String {
@@ -262,13 +253,15 @@ impl ValidationSuite {
     }
 }
 
-async fn run_validation_command<R>(
+async fn run_validation_command<R, S>(
     command: &ValidationCommand,
     runner: &R,
+    sandbox: &S,
     working_dir: Option<&Path>,
 ) -> ValidationOutput
 where
     R: CommandRunner + ?Sized,
+    S: SandboxDriver + ?Sized,
 {
     let timeout_secs = normalize_timeout(command.timeout_secs);
 
@@ -284,55 +277,10 @@ where
         };
     }
 
-    let req = CommandRequest {
-        program: command.program.clone(),
-        args: command.args.clone(),
-        working_dir: working_dir.map(Path::to_path_buf),
-    };
-
-    let result = timeout(Duration::from_secs(timeout_secs), runner.run_one_shot(req)).await;
-    match result {
-        Ok(Ok(output)) => command_output(command, output),
-        Ok(Err(error)) => {
-            let (stderr_tail, stderr_tail_limited) =
-                truncate_tail_bytes(&error.to_string(), VALIDATION_TAIL_BYTES);
-            ValidationOutput {
-                label: command.label.clone(),
-                exit_code: -1,
-                first_diagnostic: None,
-                stdout_tail: String::new(),
-                stderr_tail,
-                stdout_tail_limited: false,
-                stderr_tail_limited,
-            }
-        }
-        Err(_) => ValidationOutput {
-            label: command.label.clone(),
-            exit_code: -1,
-            first_diagnostic: None,
-            stdout_tail: String::new(),
-            stderr_tail: format!("validation command timed out after {}s", timeout_secs),
-            stdout_tail_limited: false,
-            stderr_tail_limited: false,
-        },
-    }
-}
-
-async fn run_validation_command_with_sandbox<R, S>(
-    command: &ValidationCommand,
-    runner: &R,
-    sandbox: &S,
-    working_dir: Option<&Path>,
-) -> ValidationOutput
-where
-    R: CommandRunner + ?Sized,
-    S: SandboxDriver + ?Sized,
-{
-    let timeout_secs = normalize_timeout(command.timeout_secs);
     let base_request = CommandRequest {
         program: command.program.clone(),
         args: command.args.clone(),
-        working_dir: working_dir.map(|dir| dir.to_path_buf()),
+        working_dir: working_dir.map(Path::to_path_buf),
     };
     let wrapped_request = match sandbox.wrap(base_request) {
         Ok(req) => req,
@@ -357,15 +305,19 @@ where
 
     match result {
         Ok(Ok(result)) => command_output(command, result),
-        Ok(Err(error)) => ValidationOutput {
-            label: command.label.clone(),
-            exit_code: -1,
-            first_diagnostic: None,
-            stdout_tail: String::new(),
-            stderr_tail: error.to_string(),
-            stdout_tail_limited: false,
-            stderr_tail_limited: false,
-        },
+        Ok(Err(error)) => {
+            let (stderr_tail, stderr_tail_limited) =
+                truncate_tail_bytes(&error.to_string(), VALIDATION_TAIL_BYTES);
+            ValidationOutput {
+                label: command.label.clone(),
+                exit_code: -1,
+                first_diagnostic: None,
+                stdout_tail: String::new(),
+                stderr_tail,
+                stdout_tail_limited: false,
+                stderr_tail_limited,
+            }
+        }
         Err(_) => ValidationOutput {
             label: command.label.clone(),
             exit_code: -1,
