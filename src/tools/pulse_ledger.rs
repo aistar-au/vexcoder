@@ -63,6 +63,28 @@ struct Identity {
 pub(crate) struct WriteConflict(String);
 
 impl ApprovedWrite {
+    pub(crate) fn proposed_change(&self) -> (&str, Option<&str>, Option<&str>) {
+        (&self.path, self.before.as_deref(), self.intended.as_deref())
+    }
+
+    pub(crate) fn aliases(&self, op: &ToolOperator, path: &str) -> Result<bool> {
+        let Some(before) = &self.before_identity else {
+            return Ok(false);
+        };
+        let Some(other) = identity(op, path)? else {
+            return Ok(false);
+        };
+        #[cfg(unix)]
+        if before.device_and_inode == other.device_and_inode {
+            return Ok(true);
+        }
+        #[cfg(windows)]
+        if before.volume_and_index == other.volume_and_index {
+            return Ok(true);
+        }
+        Ok(before.canonical == other.canonical)
+    }
+
     pub(crate) fn recheck(&self, op: &ToolOperator) -> Result<()> {
         let conflict = || WriteConflict(self.path.clone());
         anyhow::ensure!(

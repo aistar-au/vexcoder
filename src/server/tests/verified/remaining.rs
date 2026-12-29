@@ -1,6 +1,8 @@
 use super::failures::done;
 use super::*;
 
+mod proposal;
+
 fn edit(api: ModelProtocol, id: &str, old: &str, new: &str) -> String {
     tool_reply(
         api,

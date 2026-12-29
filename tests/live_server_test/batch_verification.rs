@@ -21,8 +21,18 @@ const EXACT: &str = "fn f(){let b=0;use_it(b);}\n";
 
 fn reply(patch: Option<&str>) -> String {
     let (delta, finish) = if let Some(content) = patch {
-        let args = json!({"path":"a.rs","content":content});
-        let call = json!({"index":0,"id":"change","type":"function","function":{"name":"apply_patch","arguments":args.to_string()}});
+        // An approved command reaches the disk check even when the proposal
+        // check would refuse a direct edit with these bytes.
+        let (name, args) = if content == WRONG {
+            #[cfg(windows)]
+            let args = json!({"command":"cmd","args":["/C","copy","/Y","/B","wrong.txt","a.rs"]});
+            #[cfg(not(windows))]
+            let args = json!({"command":"cp","args":["wrong.txt","a.rs"]});
+            ("run_command", args)
+        } else {
+            ("apply_patch", json!({"path":"a.rs","content":content}))
+        };
+        let call = json!({"index":0,"id":"change","type":"function","function":{"name":name,"arguments":args.to_string()}});
         (json!({"tool_calls":[call]}), "tool_calls")
     } else {
         (json!({"content":"DONE"}), "stop")
@@ -55,6 +65,9 @@ async fn check_failure(content: &'static str, exec: bool, expected: &str, count:
     std::fs::write(root.join(".agents/skills/registry.toml"),
         "[[skills]]\nname='rename'\nversion='1'\nsource='workspace'\npath='rename'\nchecks=[{kind='absent_identifier'},{kind='rename_only'}]").unwrap();
     std::fs::write(root.join("a.rs"), "fn f(){let a=0;use_it(a);}\n").unwrap();
+    if content == WRONG {
+        std::fs::write(root.join("wrong.txt"), content).unwrap();
+    }
     std::fs::create_dir(root.join(".vex")).unwrap();
     std::fs::write(
         root.join(".vex/config.toml"),

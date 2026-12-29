@@ -83,19 +83,9 @@ impl Admission {
                         hits.entry(token.1).or_insert(index);
                     }
                 }
-                if has(CheckKind::RenameOnly) {
-                    let Ok(then) = b.scope.resolve(original, true, old) else {
-                        return Some(unresolved());
-                    };
-                    for (range, _) in identifiers(original, b, then, old) {
-                        let edit = (range.end, b.replacement.as_str());
-                        if edits
-                            .insert(range.start, edit)
-                            .is_some_and(|prior| prior != edit)
-                        {
-                            return Some(unresolved());
-                        }
-                    }
+                if has(CheckKind::RenameOnly) && add_rename(&mut edits, original, b, old).is_none()
+                {
+                    return Some(unresolved());
                 }
             }
             if let Some((_, &binding)) = hits.first_key_value() {
@@ -145,6 +135,27 @@ impl Admission {
         }
         None
     }
+}
+
+pub(super) type Substitutions<'a> = BTreeMap<usize, (usize, &'a str)>;
+
+pub(super) fn add_rename<'a>(
+    edits: &mut Substitutions<'a>,
+    original: &str,
+    binding: &'a Binding,
+    tree: &tree_sitter::Tree,
+) -> Option<Range<usize>> {
+    let scope = binding.scope.resolve(original, true, tree).ok()?;
+    for (range, _) in identifiers(original, binding, scope.clone(), tree) {
+        let edit = (range.end, binding.replacement.as_str());
+        if edits
+            .insert(range.start, edit)
+            .is_some_and(|prior| prior != edit)
+        {
+            return None;
+        }
+    }
+    Some(scope)
 }
 
 pub(super) fn identifiers(

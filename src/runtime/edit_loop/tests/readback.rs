@@ -38,6 +38,21 @@ pub(crate) fn patch(id: &str, text: &str) -> Vec<String> {
     call(id, "apply_patch", json!({"path":"a.rs","content":text}))
 }
 
+// Exercise readback independently of the direct write proposal check.
+pub(crate) fn approved_copy(root: &Path, id: &str, text: &str) -> Vec<String> {
+    call(id, "run_command", copy_input(root, id, text))
+}
+
+pub(crate) fn copy_input(root: &Path, id: &str, text: &str) -> serde_json::Value {
+    let file = format!("{id}.txt");
+    std::fs::write(root.join(&file), text).unwrap();
+    #[cfg(windows)]
+    let input = json!({"command":"cmd","args":["/C","copy","/Y","/B",file,"a.rs"]});
+    #[cfg(not(windows))]
+    let input = json!({"command":"cp","args":[file,"a.rs"]});
+    input
+}
+
 pub(super) fn scripted(
     root: &Path,
     responses: Vec<Vec<String>>,

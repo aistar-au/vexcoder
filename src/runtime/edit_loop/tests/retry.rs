@@ -1,4 +1,4 @@
-use super::readback::{patch, scripted};
+use super::readback::{approved_copy, patch, scripted};
 use super::*;
 
 #[tokio::test]
@@ -144,7 +144,8 @@ async fn distinct_revisions_reach_the_cap() {
             "read_file",
             serde_json::json!({"path":"a.rs"}),
         ));
-        responses.push(patch(
+        responses.push(approved_copy(
+            root,
             &format!("change{n}"),
             &format!("fn f(){{let b={n};use_it(a);}}"),
         ));

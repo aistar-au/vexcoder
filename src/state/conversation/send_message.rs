@@ -844,16 +844,48 @@ impl ConversationManager {
                             continue;
                         }
 
-                        let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
-                            .then(|| {
-                                crate::tools::pulse_ledger::PulseLedger::proposal(
+                        let mut proposal =
+                            matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }).then(
+                                || {
+                                    crate::tools::pulse_ledger::PulseLedger::proposal(
+                                        &self.tool_operator,
+                                        call.name(),
+                                        call.input(),
+                                    )
+                                },
+                            );
+                        let failed_preview = match (checks.as_ref(), proposal.as_ref()) {
+                            (Some(state), Some(Ok(writes)))
+                                if self.ledger.denied_call.is_none() =>
+                            {
+                                match state.rename_refusal(
                                     &self.tool_operator,
-                                    call.name(),
-                                    call.input(),
-                                )
-                            });
-                        let tool_requires_approval =
-                            require_tool_approval || tool_requires_confirmation(&name);
+                                    &self.ledger,
+                                    writes,
+                                ) {
+                                    Ok(None) => false,
+                                    Ok(Some(reason)) => {
+                                        proposal = Some(Err(anyhow::anyhow!(reason)));
+                                        true
+                                    }
+                                    Err(error) => {
+                                        write_failure = Some(error.to_string());
+                                        proposal = Some(Err(error));
+                                        true
+                                    }
+                                }
+                            }
+                            (Some(state), Some(Err(_))) => {
+                                ["path", "old_path", "new_path"].iter().any(|key| {
+                                    input[*key]
+                                        .as_str()
+                                        .is_some_and(|path| state.baseline().contains_key(path))
+                                })
+                            }
+                            _ => false,
+                        };
+                        let tool_requires_approval = !failed_preview
+                            && (require_tool_approval || tool_requires_confirmation(&name));
 
                         if tool_requires_approval && self.ledger.denied_call.is_none() {
                             self.set_tool_call_status(
@@ -870,7 +902,7 @@ impl ConversationManager {
                             true
                         };
 
-                        if approved {
+                        if approved && !failed_preview {
                             self.set_tool_call_status(&id, ToolStatus::Executing, stream_delta_tx);
                         } else {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);

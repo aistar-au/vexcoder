@@ -23,6 +23,11 @@ fn patch(protocol: ModelProtocol, id: &str, content: &str) -> String {
     )
 }
 
+fn wrong_bytes(root: &std::path::Path, protocol: ModelProtocol, content: &str) -> String {
+    let input = crate::runtime::edit_loop::tests::readback::copy_input(root, "wrong", content);
+    tool_reply(protocol, "wrong", "run_command", input)
+}
+
 fn assert_failed(frames: &[Value], reason: &str) {
     assert_eq!(
         frames.last().unwrap()["signal"]["status"],
@@ -51,7 +56,11 @@ async fn rejected(content: &str, reason: &str) {
         let input = declared_rename(root);
         std::fs::write(root.join(".vex/validate.toml"),
             "[[commands]]\nlabel='fixture'\nprogram='sh'\nargs=['-c','echo ran >> checks; echo error: wrong result; exit 7']\n").unwrap();
-        let mut replies = vec![patch(protocol, "change", content)];
+        let mut replies = vec![if content == EXACT {
+            patch(protocol, "change", content)
+        } else {
+            wrong_bytes(root, protocol, content)
+        }];
         replies.extend(vec![done(protocol); if content == EXACT { 2 } else { 3 }]);
         let (_, frames) = scripted(root, protocol, input, replies).await;
         assert_failed(&frames, reason);
@@ -149,7 +158,7 @@ async fn served_stops_on_the_third_identical_failure() {
         let root = workspace.path();
         let input = declared_rename(root);
         let replies = vec![
-            patch(protocol, "wrong", WRONG),
+            wrong_bytes(root, protocol, WRONG),
             done(protocol),
             done(protocol),
             done(protocol),

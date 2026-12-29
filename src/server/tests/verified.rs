@@ -185,6 +185,19 @@ fn check_declared(root: &std::path::Path, verify: bool, prompts: &[Value], frame
     );
 }
 
+async fn run(
+    root: &std::path::Path,
+    protocol: ModelProtocol,
+    input: String,
+    replies: Vec<String>,
+) -> (Vec<Value>, Vec<Value>) {
+    let (requests, frames) = scripted(root, protocol, input, replies).await;
+    (
+        requests,
+        frames.into_iter().map(|mut f| f["signal"].take()).collect(),
+    )
+}
+
 fn user_text(request: &Value) -> String {
     request["messages"]
         .as_array()

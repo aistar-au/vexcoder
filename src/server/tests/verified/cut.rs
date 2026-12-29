@@ -1,19 +1,6 @@
 use super::failures::done;
 use super::*;
 
-async fn run(
-    root: &std::path::Path,
-    protocol: ModelProtocol,
-    input: String,
-    replies: Vec<String>,
-) -> (Vec<Value>, Vec<Value>) {
-    let (requests, frames) = scripted(root, protocol, input, replies).await;
-    (
-        requests,
-        frames.into_iter().map(|mut f| f["signal"].take()).collect(),
-    )
-}
-
 const CUT_NOTICE: &str = "The last edit was cut off and nothing changed. Send a shorter edit with only the lines that change.";
 
 fn cut_edit(protocol: ModelProtocol) -> String {
