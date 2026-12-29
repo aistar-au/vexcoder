@@ -98,7 +98,7 @@ fn notice(prompt: &Value) -> &str {
 #[tokio::test]
 async fn served_repairs_one_remaining_match_then_ends_at_once() {
     const PARTIAL: &str = "fn f(){let b=0;use_it(a);}\n";
-    const NOTICE: &str = "Remaining match at a.rs:1. Read the current function before editing.";
+    const NOTICE: &str = "Rename `a` to `b` at a.rs:1. Read the current function before editing.";
     for protocol in APIS {
         let workspace = tempfile::tempdir().unwrap();
         let root = workspace.path();
