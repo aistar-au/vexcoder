@@ -1,4 +1,4 @@
-use super::readback::{approved_copy, call, patch, scripted};
+use super::readback::{call, patch, scripted};
 use super::*;
 use serde_json::json;
 
@@ -88,7 +88,7 @@ async fn approved_command_refreshes_edited_file() {
         let (mut ctx, _) = scripted(
             root,
             vec![
-                approved_copy(root, "edit", "fn f(){let b = 0;}\n"),
+                super::readback::approved_copy(root, "edit", "fn f(){let b = 0;}\n"),
                 format,
                 vec![],
             ],
