@@ -708,7 +708,7 @@ impl ConversationManager {
                     .await;
 
                 for completed in completed_calls {
-                    if completed.name=="read_file" && let Ok(output)=&completed.result {
+                    if !admitted_history && completed.name=="read_file" && let Ok(output)=&completed.result {
                         self.ledger.delivered_read(&self.tool_operator,rounds,&completed.input,output);
                     }
                     self.complete_call(completed,&mut round,stream_delta_tx);
@@ -751,7 +751,7 @@ impl ConversationManager {
                         {
                             Some(format!("{name} is unavailable during a read-only task"))
                         } else if retrying {
-                            self.ledger.retry_guard(&self.tool_operator, rounds, call.name(), call.input())
+                            self.ledger.retry_guard(&self.tool_operator, rounds, admitted_history, call.name(), call.input())
                         } else if !review_edit {
                             mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
                         } else {
@@ -902,7 +902,7 @@ impl ConversationManager {
                             );
                             anyhow::bail!(message);
                         }
-                        if name == "read_file"
+                        if !admitted_history && name == "read_file"
                             && let Ok(output) = &result
                         {
                             self.ledger.delivered_read(

@@ -200,130 +200,6 @@ impl PulseLedger {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn version(text: &str) -> Version {
-        Version::of_bytes(text.as_bytes(), &Default::default())
-    }
-
-    fn part(call: &str, path: &str, text: &str, shown: Range<u64>) -> Delivery {
-        Delivery {
-            call: call.into(),
-            path: path.into(),
-            version: version(text),
-            lines: (1, 3),
-            shown,
-        }
-    }
-
-    #[test]
-    fn a_part_counts_from_the_accepted_answer_until_it_leaves_the_prompt() {
-        let mut ledger = PulseLedger::default();
-        let path = Path::new("a");
-        let shown = |ledger: &PulseLedger| {
-            let mut reads = ledger.reads(path, &version("alpha"));
-            assert!(reads.len() <= 1);
-            reads.pop().map(|read| read.shown)
-        };
-        ledger.offer(part("one", "a", "alpha", 0..5));
-        assert_eq!(
-            shown(&ledger),
-            Some(None),
-            "seen, and no reason for an edit"
-        );
-        // The prompt had less room.
-        ledger.offer(part("one", "a", "alpha", 0..2));
-        ledger.accept();
-        assert_eq!(shown(&ledger), Some(Some(0..2)));
-        assert!(ledger.has(path, &version("alpha"), &(0..2)));
-        assert!(!ledger.has(path, &version("alpha"), &(0..3)));
-        assert!(!ledger.has(path, &version("bravo"), &(0..2)));
-        assert!(ledger.changed(path, &version("bravo")));
-        assert!(ledger.reads(path, &version("bravo")).is_empty());
-        assert!(ledger.reads(Path::new("b"), &version("alpha")).is_empty());
-
-        ledger.offer_all_again();
-        assert_eq!(shown(&ledger), Some(None));
-        ledger.accept();
-        assert_eq!(shown(&ledger.next_pulse()), Some(None), "another pulse");
-        assert!(!ledger.next_pulse().has(path, &version("alpha"), &(0..2)));
-        ledger.revoke("one");
-        ledger.accept();
-        assert_eq!(shown(&ledger), Some(None), "nothing brings it back");
-    }
-
-    #[test]
-    fn a_request_that_failed_gives_no_reason_for_an_edit() {
-        let mut ledger = PulseLedger::default();
-        ledger.offer(part("one", "a", "alpha", 0..5));
-        ledger.drop_offered();
-        ledger.accept();
-        let read = &ledger.reads(Path::new("a"), &version("alpha"))[0];
-        assert_eq!(read.shown, None);
-    }
-
-    /// Two parts with the same lines are two parts.
-    #[test]
-    fn a_shorter_part_of_the_same_lines_changes_no_other_call() {
-        let mut ledger = PulseLedger::default();
-        ledger.offer(part("one", "a", "alpha", 0..5));
-        ledger.offer(part("two", "a", "alpha", 0..5));
-        ledger.offer(part("two", "a", "alpha", 0..1));
-        ledger.accept();
-        ledger.revoke("two");
-        let reads = ledger.reads(Path::new("a"), &version("alpha"));
-        let shown: Vec<_> = reads.into_iter().map(|read| read.shown).collect();
-        assert_eq!(shown, [Some(0..5), None]);
-    }
-
-    #[test]
-    fn test_pulse_ledger_evicts_oldest_when_capped() {
-        let mut ledger = PulseLedger::default();
-        for index in 0..MAX_PULSE_LEDGER_ENTRIES + 1 {
-            let path = if index < 2 {
-                "twice".into()
-            } else {
-                format!("{index}")
-            };
-            ledger.offer(part(&index.to_string(), &path, "a", 0..1));
-        }
-        ledger.accept();
-        // One of the two is gone, so the other does not tell every line that was seen.
-        assert!(ledger.reads(Path::new("twice"), &version("a")).is_empty());
-        for index in 2..MAX_PULSE_LEDGER_ENTRIES + 1 {
-            let path = index.to_string();
-            assert_eq!(ledger.reads(Path::new(&path), &version("a")).len(), 1);
-        }
-    }
-
-    #[test]
-    fn the_auxiliary_set_is_bounded_and_cannot_restore_proof_on_overflow() {
-        let mut ledger = PulseLedger::default();
-        let limit = MAX_PULSE_LEDGER_ENTRIES;
-        for n in 0..=limit {
-            ledger.offer(part(&n.to_string(), &format!("file-{n}"), "a", 0..1));
-        }
-        ledger.accept();
-        let (count, bytes) = ledger.incomplete_stats();
-        assert_eq!(count, 1);
-        assert!(bytes >= size_of::<PathBuf>() + "file-0".len());
-        assert!(ledger.reads(Path::new("file-0"), &version("a")).is_empty());
-        for n in limit + 1..=limit * 2 {
-            ledger.offer(part(&n.to_string(), &format!("file-{n}"), "a", 0..1));
-        }
-        ledger.accept();
-        let (count, bytes) = ledger.incomplete_stats();
-        assert_eq!(count, limit);
-        assert!(bytes >= limit * size_of::<PathBuf>());
-        let last = format!("file-{}", 2 * limit);
-        assert!(ledger.reads(Path::new(&last), &version("a")).is_empty());
-        assert!(!ledger.has(Path::new(&last), &version("a"), &(0..1)));
-        assert_eq!(ledger.next_pulse().incomplete_stats().0, limit);
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FileFingerprint {
     pub(crate) len: u64,
@@ -414,10 +290,28 @@ impl PulseLedger {
         }
     }
 
+    // A page counts only after an answer to the request that carried it.
+    fn has_current_page(op: &ToolOperator, file: &Path) -> bool {
+        let Ok(file) = file.canonicalize() else {
+            return false;
+        };
+        if op.ensure_path_is_within_workspace(&file).is_err() {
+            return false;
+        }
+        let Ok(now) = Version::of(&file, op.memory(), &|| op.go_on()) else {
+            return false;
+        };
+        op.reads()
+            .reads(&file, &now)
+            .iter()
+            .any(|read| read.shown.as_ref().is_some_and(|span| !span.is_empty()))
+    }
+
     pub(crate) fn retry_guard(
         &self,
         op: &ToolOperator,
         round: usize,
+        paged: bool,
         name: &str,
         input: &serde_json::Value,
     ) -> Option<String> {
@@ -429,11 +323,17 @@ impl PulseLedger {
         };
         for key in keys {
             let path = input[key].as_str()?;
-            if let Ok(Some(file)) = op.existing_path(path)
-                && !reads.get(&file).is_some_and(|(seen, stamp)| {
+            let Ok(Some(file)) = op.existing_path(path) else {
+                continue;
+            };
+            let delivered = if paged {
+                Self::has_current_page(op, &file)
+            } else {
+                reads.get(&file).is_some_and(|(seen, stamp)| {
                     *seen < round && file_fingerprint(&file).ok() == Some(*stamp)
                 })
-            {
+            };
+            if !delivered {
                 return Some(format!("Read {path} with read_file before editing."));
             }
         }
@@ -622,4 +522,165 @@ pub(crate) fn file_fingerprint(path: &Path) -> Result<FileFingerprint> {
         len: metadata.len(),
         modified,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn version(text: &str) -> Version {
+        Version::of_bytes(text.as_bytes(), &Default::default())
+    }
+
+    fn part(call: &str, path: &str, text: &str, shown: Range<u64>) -> Delivery {
+        Delivery {
+            call: call.into(),
+            path: path.into(),
+            version: version(text),
+            lines: (1, 3),
+            shown,
+        }
+    }
+
+    #[test]
+    fn retry_requires_a_current_nonempty_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut op = ToolOperator::new(dir.path().into());
+        std::fs::write(dir.path().join("a"), "alpha").unwrap();
+        let input = serde_json::json!({"path":"a"});
+        let file = dir.path().join("a").canonicalize().unwrap();
+        let mut ledger = PulseLedger::default();
+        ledger.begin_retry();
+        let blocked = |op: &ToolOperator| {
+            ledger
+                .retry_guard(op, 2, true, "edit_file", &input)
+                .is_some()
+        };
+        let page = |shown| Delivery {
+            path: file.clone(),
+            ..part("one", "a", "alpha", shown)
+        };
+        op.reads().offer(page(0..0));
+        op.reads().accept();
+        assert!(blocked(&op));
+        op.reads().offer(page(0..5));
+        assert!(blocked(&op));
+        op.reads().accept();
+        assert!(!blocked(&op));
+        std::fs::write(&file, "bravo").unwrap();
+        assert!(blocked(&op));
+        std::fs::write(&file, "alpha").unwrap();
+        op.reads().revoke("one");
+        assert!(blocked(&op));
+        op.reads().offer(page(0..5));
+        op.reads().accept();
+        assert!(!blocked(&op));
+        op.begin_pulse();
+        assert!(blocked(&op));
+    }
+
+    #[test]
+    fn a_part_counts_from_the_accepted_answer_until_it_leaves_the_prompt() {
+        let mut ledger = PulseLedger::default();
+        let path = Path::new("a");
+        let shown = |ledger: &PulseLedger| {
+            let mut reads = ledger.reads(path, &version("alpha"));
+            assert!(reads.len() <= 1);
+            reads.pop().map(|read| read.shown)
+        };
+        ledger.offer(part("one", "a", "alpha", 0..5));
+        assert_eq!(
+            shown(&ledger),
+            Some(None),
+            "seen, and no reason for an edit"
+        );
+        // The prompt had less room.
+        ledger.offer(part("one", "a", "alpha", 0..2));
+        ledger.accept();
+        assert_eq!(shown(&ledger), Some(Some(0..2)));
+        assert!(ledger.has(path, &version("alpha"), &(0..2)));
+        assert!(!ledger.has(path, &version("alpha"), &(0..3)));
+        assert!(!ledger.has(path, &version("bravo"), &(0..2)));
+        assert!(ledger.changed(path, &version("bravo")));
+        assert!(ledger.reads(path, &version("bravo")).is_empty());
+        assert!(ledger.reads(Path::new("b"), &version("alpha")).is_empty());
+
+        ledger.offer_all_again();
+        assert_eq!(shown(&ledger), Some(None));
+        ledger.accept();
+        assert_eq!(shown(&ledger.next_pulse()), Some(None), "another pulse");
+        assert!(!ledger.next_pulse().has(path, &version("alpha"), &(0..2)));
+        ledger.revoke("one");
+        ledger.accept();
+        assert_eq!(shown(&ledger), Some(None), "nothing brings it back");
+    }
+
+    #[test]
+    fn a_request_that_failed_gives_no_reason_for_an_edit() {
+        let mut ledger = PulseLedger::default();
+        ledger.offer(part("one", "a", "alpha", 0..5));
+        ledger.drop_offered();
+        ledger.accept();
+        let read = &ledger.reads(Path::new("a"), &version("alpha"))[0];
+        assert_eq!(read.shown, None);
+    }
+
+    /// Two parts with the same lines are two parts.
+    #[test]
+    fn a_shorter_part_of_the_same_lines_changes_no_other_call() {
+        let mut ledger = PulseLedger::default();
+        ledger.offer(part("one", "a", "alpha", 0..5));
+        ledger.offer(part("two", "a", "alpha", 0..5));
+        ledger.offer(part("two", "a", "alpha", 0..1));
+        ledger.accept();
+        ledger.revoke("two");
+        let reads = ledger.reads(Path::new("a"), &version("alpha"));
+        let shown: Vec<_> = reads.into_iter().map(|read| read.shown).collect();
+        assert_eq!(shown, [Some(0..5), None]);
+    }
+
+    #[test]
+    fn test_pulse_ledger_evicts_oldest_when_capped() {
+        let mut ledger = PulseLedger::default();
+        for index in 0..MAX_PULSE_LEDGER_ENTRIES + 1 {
+            let path = if index < 2 {
+                "twice".into()
+            } else {
+                format!("{index}")
+            };
+            ledger.offer(part(&index.to_string(), &path, "a", 0..1));
+        }
+        ledger.accept();
+        // One of the two is gone, so the other does not tell every line that was seen.
+        assert!(ledger.reads(Path::new("twice"), &version("a")).is_empty());
+        for index in 2..MAX_PULSE_LEDGER_ENTRIES + 1 {
+            let path = index.to_string();
+            assert_eq!(ledger.reads(Path::new(&path), &version("a")).len(), 1);
+        }
+    }
+
+    #[test]
+    fn the_auxiliary_set_is_bounded_and_cannot_restore_proof_on_overflow() {
+        let mut ledger = PulseLedger::default();
+        let limit = MAX_PULSE_LEDGER_ENTRIES;
+        for n in 0..=limit {
+            ledger.offer(part(&n.to_string(), &format!("file-{n}"), "a", 0..1));
+        }
+        ledger.accept();
+        let (count, bytes) = ledger.incomplete_stats();
+        assert_eq!(count, 1);
+        assert!(bytes >= size_of::<PathBuf>() + "file-0".len());
+        assert!(ledger.reads(Path::new("file-0"), &version("a")).is_empty());
+        for n in limit + 1..=limit * 2 {
+            ledger.offer(part(&n.to_string(), &format!("file-{n}"), "a", 0..1));
+        }
+        ledger.accept();
+        let (count, bytes) = ledger.incomplete_stats();
+        assert_eq!(count, limit);
+        assert!(bytes >= limit * size_of::<PathBuf>());
+        let last = format!("file-{}", 2 * limit);
+        assert!(ledger.reads(Path::new(&last), &version("a")).is_empty());
+        assert!(!ledger.has(Path::new(&last), &version("a"), &(0..1)));
+        assert_eq!(ledger.next_pulse().incomplete_stats().0, limit);
+    }
 }

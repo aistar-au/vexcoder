@@ -44,13 +44,23 @@ pub(super) fn scripted(
     overwrite: Option<&str>,
     approve: bool,
 ) -> (RuntimeContext, Arc<Script>) {
+    scripted_with_profile(root, responses, overwrite, approve, Default::default())
+}
+
+pub(super) fn scripted_with_profile(
+    root: &Path,
+    responses: Vec<Vec<String>>,
+    overwrite: Option<&str>,
+    approve: bool,
+    profile: crate::config::ReadProfile,
+) -> (RuntimeContext, Arc<Script>) {
     let script = Arc::new(Script {
         inner: MockApiClient::new(responses),
         requests: Mutex::default(),
         overwrite: overwrite.map(|s| (root.join("a.rs"), s.to_string())),
     });
     let manager = ConversationManager::new(
-        ApiClient::new_mock(script.clone()),
+        ApiClient::new_mock(script.clone()).with_read_profile(profile),
         crate::tools::ToolOperator::new(root.into()),
     );
     let (tx, mut rx) = mpsc::unbounded_channel();
