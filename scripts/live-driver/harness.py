@@ -45,9 +45,9 @@ def base_repository(out, repository, pin):
 class Project:
     """A disposable worktree of the pinned tree, and everything about it that must not change."""
 
-    def __init__(self, room, base, pin, tree, sources, path, words, files={}, env={}):
-        """`files` are added to the worktree and stay out of the check for unchanged files."""
-        self.root, home, self.path, self.words, self.added = room / "repo", room / "home", path, words, tuple(files)
+    def __init__(self, room, base, pin, tree, sources, paths, words, files={}, env={}):
+        """`paths` are the files that the task may change. `files` are added to the worktree and stay out of the check for unchanged files."""
+        self.root, home, self.paths, self.words, self.added = room / "repo", room / "home", tuple(paths), words, tuple(files)
         home.mkdir()
         self.env = dict(PATH=os.environ["PATH"], HOME=str(home), XDG_CONFIG_HOME=str(home), GIT_CONFIG_GLOBAL="/dev/null",
                         GIT_CONFIG_NOSYSTEM="1", LC_ALL="C.UTF-8", TZ="UTC", **env)
@@ -65,13 +65,13 @@ class Project:
         return sp.run(["git", *args], cwd=self.root, env=self.env, capture_output=True, check=True).stdout
 
     def digest(self):
-        return sha((self.root / self.path).read_bytes())
+        return {path: sha((self.root / path).read_bytes()) for path in self.paths}
 
     def state(self):
         skip = [":(exclude)" + name for name in (".vex", *self.added)]
         status = self.git("status", "--porcelain", "--", ".", *skip).decode().splitlines()
         return dict(head=self.git("rev-parse", "HEAD").decode().strip(), index=self.git("write-tree").decode().strip(),
-                    mode=(self.root / self.path).stat().st_mode, sha256=self.digest(), status=status)
+                    mode={path: (self.root / path).stat().st_mode for path in self.paths}, sha256=self.digest(), status=status)
 
 
 @contextlib.contextmanager
@@ -101,7 +101,7 @@ def relay(trial, api, model, seed, project):
                 folder = trial / f"round-{len(rounds):02}"
                 folder.mkdir()
                 rounds.append(folder)
-                put(folder / "state-before.json", {project.path: project.digest()})
+                put(folder / "state-before.json", project.digest())
                 (folder / "request.json").write_bytes(raw)
                 body = with_seed(api, json.loads(raw), seed)
                 own = ("host", "connection", "content-length", "accept-encoding", "transfer-encoding")
@@ -270,7 +270,7 @@ def trial(folder, make_project, base, model, api, seed, client, extra, started, 
     with tempfile.TemporaryDirectory() as room:
         try:
             project = make_project(Path(room).resolve(), base)
-            put(folder / "task.json", dict(words=project.words, path=project.path, before=project.before))
+            put(folder / "task.json", dict(words=project.words, paths=project.paths, before=project.before))
             with relay(folder, api, model, seed, project) as (url, rounds):
                 signals, proposals = pulse(project, folder, url, client, extra, started, allowed)
             put(folder / "proposals.json", proposals)

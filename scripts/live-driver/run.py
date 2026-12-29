@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """run.py stage0 OUT --client VEX --gated-client VEX
 run.py stage2 OUT --client VEX --gated-client VEX --url http://127.0.0.1:PORT --model FILE [--server-pid N] [CELL ...]
+run.py stage3 OUT ...the same options, for the six-rename task
 run.py fit OUT --url http://127.0.0.1:PORT
 
 See README.md. A CELL is api-seed-client, such as messages-901-gated. Without one, all eight run in order."""
@@ -71,7 +72,7 @@ def verdict(result):
     return 1 if "error" in result else 3 if result["wrong_completion"] else 0
 
 
-def loop(out, args, cells, limit=2700):
+def loop(out, args, cells, limit):
     """One attempt at a time, each in its own process. Two setup faults in a row or one completion with a wrong file end the run."""
     faults = 0
     for number, cell in enumerate(cells, 1):
@@ -106,7 +107,7 @@ def loop(out, args, cells, limit=2700):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=("stage0", "stage2", "fit", "one"))
+    parser.add_argument("mode", choices=("stage0", "stage2", "stage3", "fit", "one"))
     parser.add_argument("out", type=Path)
     parser.add_argument("cells", nargs="*")
     parser.add_argument("--client")
@@ -114,6 +115,7 @@ def main():
     parser.add_argument("--url")
     parser.add_argument("--model")
     parser.add_argument("--server-pid", type=int)
+    parser.add_argument("--task", choices=tuple(p.RENAMES), default="one", help=argparse.SUPPRESS)
     parser.add_argument("--repository", default=str(HERE.parents[1]))
     args = parser.parse_args()
     os.umask(0o077)
@@ -128,10 +130,12 @@ def main():
     clients = dict(control=Path(args.client).resolve(), gated=Path(args.gated_client).resolve())
     need(len({sha(path.read_bytes()) for path in clients.values()}) == 2, "both clients are the same program")
     out.mkdir(parents=True, exist_ok=True)
-    fixture = p.Fixture(h.base_repository(out, args.repository, p.PIN))
+    task = dict(stage2="one", stage3="six").get(args.mode, args.task)
+    base = h.base_repository(out, args.repository, p.PIN)
+    fixture = p.Fixture(base, task)
     if args.mode == "stage0":
         import stage0
-        return stage0.check(out, fixture, clients)
+        return stage0.check(out, {name: p.Fixture(base, name) for name in p.RENAMES}, clients)
     known = {"-".join(map(str, cell)): cell for cell in p.plan()}
     need(set(args.cells) <= set(known), "unknown cell")
     cells = [known[name] for name in args.cells or known]
@@ -140,17 +144,19 @@ def main():
     if args.mode == "one":
         setup = dict(preflight(url, args.model, *cells[0][:2]), model=p.MODEL, build=json.loads(built.read_text()))
         result = p.attempt(out, fixture, url, clients, *cells[0], server_pid=args.server_pid, setup=setup)
-        print("RESULT", json.dumps({name: result.get(name) for name in ("graded", "file_exact", "finished_properly", "first_exact_reply", "requests_after_exact", "wrong_completion", "turns", "first_wrong", "seconds", "error")}), flush=True)
+        print("RESULT", json.dumps({name: result.get(name) for name in ("graded", "file_exact", "renames_exact", "finished_properly", "first_exact_reply", "requests_after_exact", "wrong_completion", "turns", "first_wrong", "seconds", "error")}), flush=True)
         return verdict(result)
     need(args.model, "--model must name the file that the server has open")
     need(not any((out / "-".join(map(str, cell))).exists() for cell in cells), "a cell has a folder already. Attempts are never replaced.")
     the_model(args.model)
-    if not built.exists():
+    if built.exists():
+        need(json.loads(built.read_text())["command"] == [fixture.check[0], *fixture.check[1]], "this folder belongs to another stage")
+    else:
         print("building the focused test", flush=True)
         h.put(built, p.build(out, fixture))
     print("focused test", built.read_text(), flush=True)
-    more = ["--client", str(clients["control"]), "--gated-client", str(clients["gated"]), "--url", url, "--model", args.model]
-    loop(out, more + (["--server-pid", str(args.server_pid)] if args.server_pid else []), cells)
+    more = ["--client", str(clients["control"]), "--gated-client", str(clients["gated"]), "--url", url, "--model", args.model, "--task", task]
+    loop(out, more + (["--server-pid", str(args.server_pid)] if args.server_pid else []), cells, dict(one=2700, six=7200)[task])
 
 
 if __name__ == "__main__":

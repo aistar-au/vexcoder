@@ -1,6 +1,6 @@
 # Live driver
 
-Runs stage 2 of [REF-06](../../TASKS/REF-06-verified-completion.md), section F, the finish comparison, against a model server on this machine. The task renames one local variable. Two clients get the same original text. `control` is client `461f4742`. `gated` is the same client plus the gate of #513. The driver of stage 1, which compared two prompts, is this folder at `438f96ff`.
+Runs stages 2 and 3 of [REF-06](../../TASKS/REF-06-verified-completion.md), section F, against a model server on this machine. The stage 2 task renames one local variable. The stage 3 task makes six such renames in three files. Two clients get the same original text. `control` is client `461f4742`. `gated` is the same client plus the gate of #513. The driver of stage 1, which compared two prompts, is this folder at `438f96ff`.
 
 It needs Linux or macOS, Git, Python 3.11 or later, the Rust toolchain and both built clients. The driver itself opens connections only to `127.0.0.1` and writes only to the folder that you name. The first test build can download crates into the usual Cargo folder.
 
@@ -15,7 +15,7 @@ Build each client in its own worktree. The control is `461f474200b04178b3215fc3b
 The gated client gets the task as a policy table with the original text in `instruction`. Its worktree also gets two files, which stay out of the check for unchanged files:
 
 - `.agents/skills/registry.toml` declares the `rename` skill with `absent_identifier` and `rename_only`.
-- `.vex/validate.toml` holds one command, `cargo test --locked --lib patch`, with a limit of 300 seconds.
+- `.vex/validate.toml` holds one command, `cargo test --locked --lib patch`, with a limit of 300 seconds. For stage 3 the same command takes the filters `tools::scan`, `tools::pages` and `patch`, so one build serves all three.
 
 ## 2. Stage 0, without a model
 
@@ -23,7 +23,7 @@ The gated client gets the task as a policy table with the original text in `inst
 python3 scripts/live-driver/run.py stage0 ~/live-out --client CONTROL/vex --gated-client GATED/vex
 ```
 
-It plays 44 scripted tasks, eleven scenes on both APIs and both clients. It checks every grade, the approvals, the text that the model gets, the sampling value, the added files, a validation that fails or is too slow, the stop after three identical failed edits and the wait for an idle slot. A quick command stands for the focused test here. It must end with `44 of 44`.
+It plays 56 scripted tasks, eleven scenes with one rename and three with six, on both APIs and both clients. It checks every grade, the approvals, the text that the model gets, the sampling value, the added files, a validation that fails or is too slow, the stop after three identical failed edits and the wait for an idle slot. A quick command stands for the focused test here. It must end with `56 of 56`.
 
 `the client sent no model request` on every gated row means that this client refuses the policy, for example because it does not know `instruction`.
 
@@ -60,18 +60,21 @@ python3 scripts/live-driver/run.py stage2 ~/live-out --client CONTROL/vex --gate
 - An attempt ends after 45 minutes. Two setup faults in a row end the run. So does the first gated attempt that completes with a wrong file.
 - An existing cell folder is never replaced. A cell that failed before its start has no folder and can run later.
 
+**Stage 3.** Use `stage3` in place of `stage2`, with a new output folder. The cells have the same names. The task text is that of the locked #502 fixture. Both clients get 64 tool rounds, the most that the client allows, and an attempt ends after two hours. The three wanted files are computed from the fixture and compared whole.
+
 ## 5. Results
 
 Each cell folder has `manifest.json`, its SHA-256, a memory record and all requests and replies.
 
 | Field | Meaning |
 | --- | --- |
-| `file_exact` | The file has exactly the wanted bytes and nothing else changed. |
+| `file_exact` | Every file of the task has exactly the wanted bytes and nothing else changed. |
+| `renames_exact` | How many of the renames have the wanted text on all their lines. |
 | `finished_properly` | Control: the file is exact, the task completed and the last answer was DONE. Gated: the file is exact and the task completed. |
 | `wrong_completion` | The gated client completed the task with a wrong file. |
 | `first_exact_reply` | The model reply, counted from 1, after which the file first was exact. |
 | `requests_after_exact` | Model requests sent after that reply. The gated client should have 0. |
-| `visible` | Whether both original lines were in the request that led to the first proposed edit. |
+| `visible` | Whether both original lines were in the request that led to the first proposed edit. Stage 2 only. |
 | `graded` | False only after an outside interruption or a setup fault. |
 | `guard_stop` | Three identical failed edits. This is a graded failure. |
 
@@ -79,5 +82,5 @@ The records hold the prompts and the source text of the fixture. They also hold 
 
 ## Limits
 
-- The driver allows only `edit_file` on the fixture file. The gated client ends its task when an edit is refused, while the control continues.
+- The driver allows only `edit_file` on the files of the task. The gated client ends its task when an edit is refused, while the control continues.
 - The memory record holds the client and the server. The compiler of the focused test shows only in the free memory of the machine.

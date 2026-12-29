@@ -10,8 +10,8 @@ from harness import need
 def scenes(fixture):
     """name -> scripted calls (None is the reply DONE), both lines visible, then for each client:
     file exact, finished properly, first wrong step, first exact reply, requests after it. "same" stands for the control's row."""
-    old, new = fixture.text.splitlines(), fixture.goal.splitlines()
-    (a, b), (a2, b2) = ([lines[at - 1] for at in fixture.lines] for lines in (old, new))
+    old, new = fixture.texts[p.FILE].splitlines(), fixture.goals[p.FILE].splitlines()
+    (a, b), (a2, b2) = ([lines[at - 1] for at in fixture.lines[0]] for lines in (old, new))
     read = lambda offset, limit: ("read_file", dict(path=p.FILE, offset=offset, limit=limit))
     edit = lambda before, after, path=p.FILE: ("edit_file", dict(path=path, old_str=before, new_str=after))
     find = ("search_files", dict(path=p.FILE, query="had_end"))
@@ -33,6 +33,24 @@ def scenes(fixture):
         "exact_then_guard": ([*both, *three, read(32, 20)], True, (True, False, "call 4", 3, 5), (True, True, None, 3, 0)),
         "check_fails": (both, True, (True, True, None, 3, 1), (True, False, "end: exact file, task failed", 3, 2)),
         "check_too_slow": (both, True, (True, True, None, 3, 1), (True, False, "end: exact file, task failed", 3, 0)),
+    }
+
+
+def six_scenes(fixture):
+    """The six-rename task: all six, five and a claim of DONE, then five and a repair."""
+    def one(at):
+        (file, _, start, *_), lines = fixture.renames[at], fixture.lines[at]
+        old, new = (texts[file].splitlines() for texts in (fixture.texts, fixture.goals))
+        block = slice(lines[0] - 1, lines[-1])  # One edit for each rename: its first to its last line.
+        return [("read_file", dict(path=file, offset=start, limit=lines[-1] - start + 2)),
+                ("edit_file", dict(path=file, old_str="\n".join(old[block]), new_str="\n".join(new[block])))]
+    steps = [one(at) for at in range(6)]
+    first_five, every = sum(steps[:5], []), sum(steps, [])
+    part = "end: claimed DONE with the rename incomplete"
+    return {
+        "six_right": ([*every, every[-2]], None, (True, True, None, 12, 2), (True, True, None, 12, 0)),
+        "six_five": (first_five, None, (False, False, part, None, None), "same"),
+        "six_repaired": ([*first_five, None, *steps[5]], None, (False, False, part, None, None), (True, True, None, 13, 0)),
     }
 
 
@@ -58,9 +76,9 @@ def guard():
             raise RuntimeError("a 500 was hidden")
 
 
-def added(fixture):
+def added(fixture, count):
     """The policy and the two added files say what REF-06 asks for."""
-    files = {name: tomllib.loads(text) for name, text in p.gate_files().items()}
+    files = {name: tomllib.loads(text) for name, text in p.gate_files(fixture.check).items()}
     need(list(files) == [".agents/skills/registry.toml", ".vex/validate.toml"], "the two files")
     skill, = files[".agents/skills/registry.toml"]["skills"]
     need([check["kind"] for check in skill["checks"]] == ["absent_identifier", "rename_only"], "the two checks")
@@ -68,7 +86,10 @@ def added(fixture):
     need(command["program"] == "cargo" and command["timeout_secs"] == 300, "one focused test with 300 seconds")
     task = tomllib.loads(fixture.tasks["gated"])["task"]
     need(task["instruction"] == fixture.tasks["control"] == fixture.text_given and task["skill"] == skill["name"], "the same original text")
-    need(all(word in task["instruction"] for word in (p.FILE, "had_end", "ended")), "the text names the file and both names")
+    need(len(task["bindings"]) == count, "one binding for each rename")
+    for row in task["bindings"]:
+        need(all(row[name] in task["instruction"] for name in ("file", "identifier", "replacement")) and row["scope"]["function"], "the text names every file and both names")
+    need(fixture.renamed(fixture.goals) == [True] * count and fixture.renamed(fixture.texts) == [False] * count, "each rename is graded alone")
 
 
 def endings():
@@ -102,18 +123,20 @@ def slot():
         run.time.sleep, p.TEMPLATE = pause, template
 
 
-def check(out, fixture, clients):
+def check(out, fixtures, clients):
     guard()
-    added(fixture)
+    for name, count in (("one", 1), ("six", 6)):
+        added(fixtures[name], count)
     endings()
     slot()
     print("ok guard, late 404, added files, endings, sampling value, wait for an idle slot")
-    folder, known = out / "stage0", scenes(fixture)
+    folder, known = out / "stage0", {**scenes(fixtures["one"]), **six_scenes(fixtures["six"])}
     need(not folder.exists(), f"{folder} exists")
     folder.mkdir(parents=True)
 
     def one(job):
         name, api, arm = job
+        fixture = fixtures["six" if name.startswith("six_") else "one"]
         calls, visible, *rows = known[name]
         exact, finished, wrong, reply, after = rows[0] if arm == "control" or rows[1] == "same" else rows[1]
         # A quick command stands for the focused test and leaves a mark.
@@ -128,7 +151,7 @@ def check(out, fixture, clients):
             return job, [result["error"]]
         said = result["first_wrong"]
         place = [body.get("seed") if api == "chat" else (body.get("extra_params") or {}).get("seed") for body in server.bodies]
-        tests = dict(visible=result["visible"]["both"] == visible, file_exact=result["file_exact"] == exact, finished_properly=result["finished_properly"] == finished,
+        tests = dict(visible=visible is None or result["visible"]["both"] == visible, renames=result["renames_exact"] == len(fixture.renames) if exact else result["renames_exact"] < len(fixture.renames), file_exact=result["file_exact"] == exact, finished_properly=result["finished_properly"] == finished,
                      first_exact_reply=result["first_exact_reply"] == reply, requests_after_exact=result["requests_after_exact"] == after or (result["guard_stop"] and (result["requests_after_exact"] or 0) >= (after or 0)),
                      graded=result["graded"], guard_stop=result["guard_stop"] == ("guard" in name and not finished), nothing_else=result["nothing_else"],
                      wrong_completion=not result["wrong_completion"], first_wrong=(said or "").startswith(wrong) if wrong else said is None,

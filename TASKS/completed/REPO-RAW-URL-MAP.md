@@ -546,10 +546,10 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 535 | `src/wire.rs` | 133 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire.rs> |
 | 536 | `tests/fixtures/runtime_contract/messages-cuts.json` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-cuts.json> |
 | 537 | `tests/live_server_test/argument_limit.rs` | 295 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
-| 538 | `scripts/live-driver/README.md` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/README.md> |
+| 538 | `scripts/live-driver/README.md` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/README.md> |
 | 539 | `scripts/live-driver/fit.py` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/fit.py> |
 | 540 | `scripts/live-driver/harness.py` | 286 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/harness.py> |
-| 541 | `scripts/live-driver/pilot.py` | 306 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/pilot.py> |
-| 542 | `scripts/live-driver/run.py` | 157 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/run.py> |
-| 543 | `scripts/live-driver/scripted.py` | 66 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/scripted.py> |
-| 544 | `scripts/live-driver/stage0.py` | 144 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/stage0.py> |
+| 541 | `scripts/live-driver/pilot.py` | 346 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/pilot.py> |
+| 542 | `scripts/live-driver/run.py` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/run.py> |
+| 543 | `scripts/live-driver/scripted.py` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/scripted.py> |
+| 544 | `scripts/live-driver/stage0.py` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/stage0.py> |

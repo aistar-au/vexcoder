@@ -1,4 +1,4 @@
-"""The finish comparison of TASKS/REF-06 section F, stage 2: one rename of `had_end`, with and without the gate in the client."""
+"""The comparisons of TASKS/REF-06 section F, with and without the gate in the client: stage 2 is one rename, stage 3 is six."""
 import contextlib, datetime, json, os, re, subprocess as sp, sys, tempfile, threading, time
 from pathlib import Path
 import harness as h
@@ -15,10 +15,18 @@ TEMPLATE = "87710339d25b4e789c1d723f93c91ee861a86d305bb3d20a845536f251d6ea8a"
 SERVER = "b73db588"
 WINDOW, OUTPUT = 4096, 512
 # Limits on kept history stay at the client's own defaults.
-CLIENT_ENV = dict(VEX_CONTEXT_TOKENS=str(WINDOW), VEX_MAX_TOKENS=str(OUTPUT), VEX_TOOLS="targeted", VEX_MAX_TOOL_ROUNDS="40", VEX_READ_WORKERS="1")
+ROUNDS = {"one": "40", "six": "64"}  # tool rounds of one task, the same for both clients. The client allows 64 at most.
+CLIENT_ENV = dict(VEX_CONTEXT_TOKENS=str(WINDOW), VEX_MAX_TOKENS=str(OUTPUT), VEX_TOOLS="targeted", VEX_READ_WORKERS="1")
 ARMS = ("control", "gated")
 CHECK_LIMIT = 300  # seconds, above a cold build
-CHECK = ("cargo", ["test", "--locked", "--lib", "patch"], CHECK_LIMIT)
+# One command for three suites: one build, and nothing runs beside it.
+CHECKS = {"one": ("cargo", ["test", "--locked", "--lib", "patch"], CHECK_LIMIT),
+          "six": ("cargo", ["test", "--locked", "--lib", "--", "tools::scan", "tools::pages", "patch"], CHECK_LIMIT)}
+# file, function, its line, old name, new name
+SIX = (("src/tools/scan.rs", "size", 298, "open", "unfinished"), ("src/tools/pages.rs", "last_line", 277, "ends", "line_ends"),
+       (FILE, "patched", 32, "had_end", "ended"), ("src/tools/scan.rs", "line", 278, "before", "seen_before"),
+       ("src/tools/pages.rs", "next", 303, "last", "final_line"), ("src/tools/scan.rs", "shown", 243, "half", "around"))
+RENAMES = {"one": SIX[2:3], "six": SIX}
 REGISTRY = """[[skills]]
 name = "rename"
 version = "1"
@@ -35,22 +43,27 @@ REST = ("rename the local variable `had_end` to `ended`, its declaration and eve
         "Read the function with read_file, change it with edit_file, then read the changed lines again. Change nothing else. When it is done, reply only DONE.")
 
 
-def policy(instruction):
+SIX_REST = ("For each one: read that function with read_file, change it with edit_file, then read the changed lines again before you go on. "
+            "Change nothing else. When all six are done, reply only DONE.")
+SIX_TEXT = "347a5d1aded06d58538824d23f8b71401d6cfb27e22efef9d220305544e384c3"  # digest of the task text in the locked #502 fixture
+
+
+def policy(instruction, renames):
     """The task for the gated client. A JSON string without control characters is also a TOML string."""
     return f"""[task]
 intent = "edit"
 skill = "rename"
 instruction = {json.dumps(instruction)}
-
+""" + "".join(f"""
 [[task.bindings]]
-file = "{FILE}"
-identifier = "had_end"
-replacement = "ended"
-scope = {{ function = "patched" }}
-"""
+file = "{file}"
+identifier = "{old}"
+replacement = "{new}"
+scope = {{ function = "{function}" }}
+""" for file, function, _, old, new in renames)
 
 
-def gate_files(check=CHECK):
+def gate_files(check=CHECKS["one"]):
     program, args, limit = check
     return {".agents/skills/registry.toml": REGISTRY,
             ".vex/validate.toml": f"""[[commands]]
@@ -67,13 +80,13 @@ def cargo(out):
     return dict(CARGO_HOME=place("CARGO_HOME", ".cargo"), RUSTUP_HOME=place("RUSTUP_HOME", ".rustup"), CARGO_TARGET_DIR=str(out / "target"))
 
 
-def build(out, fixture, check=CHECK):
+def build(out, fixture, check=None):
     """The focused test in two new worktrees: cold, then as an attempt finds it. Both must pass within the limit."""
-    program, args, limit = check
+    program, args, limit = check or fixture.check
     seconds = []
     for _ in range(2):
         with tempfile.TemporaryDirectory() as room:
-            project = h.Project(Path(room).resolve(), fixture.base, PIN, TREE, SOURCES, FILE, "", env=cargo(out))
+            project = h.Project(Path(room).resolve(), fixture.base, PIN, TREE, SOURCES, fixture.paths, "", env=cargo(out))
             try:
                 start = time.monotonic()
                 ran = sp.run([program, *args], cwd=project.root, env=project.env, capture_output=True, text=True, timeout=1800)
@@ -87,23 +100,48 @@ def build(out, fixture, check=CHECK):
 
 
 class Fixture:
-    """Everything that the pinned bytes give: the wanted file, the two lines and the task."""
+    """Everything that the pinned bytes give: the wanted files, the lines to change and the task."""
 
-    def __init__(self, base):
-        self.base = base
-        raw = (base / FILE).read_bytes()
-        need(sha(raw) == SOURCES[FILE], "fixture digest")
-        self.text = raw.decode()
-        self.goal = re.sub(r"\bhad_end\b", "ended", self.text)
-        lines = self.text.splitlines()
-        first = next(at for at, line in enumerate(lines) if re.search(r"\bfn patched\b", line))
-        last = next(at for at in range(first, len(lines)) if lines[at] == "}")
-        hits = [at for at, line in enumerate(lines) if re.search(r"\bhad_end\b", line)]
-        need(len(hits) == 2 and first < hits[0] < hits[1] < last, "had_end lines")
-        self.lines = [at + 1 for at in hits]
-        self.wanted = [lines[at].strip() for at in hits]
-        self.text_given = f"Do this one small change:\n1. {FILE}: {REST}"
-        self.tasks = {"control": self.text_given, "gated": policy(self.text_given)}
+    def __init__(self, base, name="one"):
+        self.base, self.name, self.renames = base, name, RENAMES[name]
+        self.check, self.settings = CHECKS[name], dict(CLIENT_ENV, VEX_MAX_TOOL_ROUNDS=ROUNDS[name])
+        self.paths = tuple(dict.fromkeys(file for file, *_ in self.renames))
+        self.texts, self.lines, self.wanted = {}, [], []
+        for file in self.paths:
+            raw = (base / file).read_bytes()
+            need(sha(raw) == SOURCES[file], "fixture digest " + file)
+            self.texts[file] = raw.decode()
+        goals = {file: text.splitlines(True) for file, text in self.texts.items()}
+        for file, function, start, old, new in self.renames:
+            lines = self.texts[file].splitlines()
+            head = lines[start - 1]
+            need(re.search(rf"\bfn {function}\b", head), f"{function} is not at line {start}")
+            close = head[:len(head) - len(head.lstrip())] + "}"
+            last = next(at for at in range(start, len(lines)) if lines[at] == close)
+            hits = [at for at in range(start - 1, last) if re.search(rf"\b{old}\b", lines[at])]
+            need(len(hits) >= 2, f"{old} lines")
+            for at in hits:
+                goals[file][at] = re.sub(rf"\b{old}\b", new, goals[file][at])
+            self.lines.append([at + 1 for at in hits])
+            self.wanted += [lines[at].strip() for at in hits]
+        self.goals = {file: "".join(lines) for file, lines in goals.items()}
+        self.goal_digests = {file: sha(text.encode()) for file, text in self.goals.items()}
+        if name == "one":
+            self.text_given = f"Do this one small change:\n1. {FILE}: {REST}"
+        else:
+            self.text_given = "Do these six small changes one after the other, in this order:\n" + "".join(
+                f"{at}. {file}, function `{function}` (line {start}): rename the local variable `{old}` to `{new}`, its declaration and every use.\n"
+                for at, (file, function, start, old, new) in enumerate(self.renames, 1)) + SIX_REST
+            need(sha(self.text_given.encode()) == SIX_TEXT, "the six-rename text differs from the locked fixture")
+        self.tasks = {"control": self.text_given, "gated": policy(self.text_given, self.renames)}
+
+    def renamed(self, now):
+        """For each rename, whether all of its lines have the wanted text. `now` maps files to their text."""
+        rows = []
+        for (file, *_), lines in zip(self.renames, self.lines):
+            have, want = now[file].splitlines(), self.goals[file].splitlines()
+            rows.append(len(have) == len(want) and all(have[at - 1] == want[at - 1] for at in lines))
+        return rows
 
 
 def plan():
@@ -155,18 +193,17 @@ def visibility(folder, wanted):
     return dict(first_edit_reply=None, declaration=False, use=False, both=False)
 
 
-def first_exact(folder, goal, exact):
-    """The number of the reply, counted from 1, after which the file first had the wanted bytes."""
+def first_exact(folder, goals, exact):
+    """The number of the reply, counted from 1, after which every file first had the wanted bytes."""
     places = sorted(folder.glob("round-*"))
     for done, place in enumerate(places):
-        if json.loads((place / "state-before.json").read_text())[FILE] == goal:
+        if json.loads((place / "state-before.json").read_text()) == goals:
             return done
     return len(places) if exact else None
 
 
 def first_wrong(fixture, signals, done, exact, finished, guard):
-    current, started, number = fixture.text, {}, 0
-    old, new = fixture.text.splitlines(True), fixture.goal.splitlines(True)
+    current, started, number = dict(fixture.texts), {}, 0
     for signal in signals:
         if signal["type"] == "tool_call_started":
             started[signal["tool_call_id"]] = signal
@@ -178,16 +215,16 @@ def first_wrong(fixture, signals, done, exact, finished, guard):
         if failed:
             return f"call {number}: {name} refused or failed: {signal.get('output', '')[:140]}"
         if name in ("edit_file", "apply_patch"):
-            before = args.get("old_str") or ""
-            if name != "edit_file" or current.count(before) != 1:
+            before, file = args.get("old_str") or "", args.get("path")
+            if name != "edit_file" or file not in current or current[file].count(before) != 1:
                 return f"call {number}: {name} applied, effect not reconstructed"
-            current = current.replace(before, args.get("new_str") or "", 1)
-            now = current.splitlines(True)
+            current[file] = current[file].replace(before, args.get("new_str") or "", 1)
+            old, new, now = (text.splitlines(True) for text in (fixture.texts[file], fixture.goals[file], current[file]))
             if len(now) != len(old) or any(line not in pair for line, *pair in zip(now, old, new)):
                 return f"call {number}: edit wrote something other than the rename"
     if exact:
         return None if finished else "end: exact file, " + ("three identical failed edits" if guard else "no DONE" if signals[-1].get("status") == "completed" else "task " + str(signals[-1].get("status")))
-    return "end: " + ("claimed DONE" if done else "stopped") + " with " + ("no edit" if current == fixture.text else "the rename incomplete")
+    return "end: " + ("claimed DONE" if done else "stopped") + " with " + ("no edit" if current == fixture.texts else "the rename incomplete")
 
 
 def answer_of(signals):
@@ -215,19 +252,22 @@ def grade(fixture, arm, project, folder, signals):
     """Two results: the file is exact, and the task finished properly. Three identical failed edits are a graded failure."""
     first = json.loads((folder / "round-00/request.json").read_bytes())
     need(user_text(first) == fixture.text_given, "the model did not get the original text alone")
-    now, after, before = (project.root / FILE).read_bytes(), project.state(), project.before
-    (folder / "final.rs").write_bytes(now)
+    now, after, before = {file: (project.root / file).read_bytes() for file in fixture.paths}, project.state(), project.before
+    for file, raw in now.items():
+        (folder / ("final-" + Path(file).name)).write_bytes(raw)
     (folder / "actual.patch").write_bytes(project.git("diff", "--binary"))
-    alone = all(after[name] == before[name] for name in ("head", "index", "mode")) and all(line[3:] == FILE for line in after["status"])
-    exact, done = alone and now == fixture.goal.encode(), answer_of(signals).strip("`. ") == "DONE"
+    alone = all(after[name] == before[name] for name in ("head", "index", "mode")) and all(line[3:] in fixture.paths for line in after["status"])
+    exact, done = alone and {file: sha(raw) for file, raw in now.items()} == fixture.goal_digests, answer_of(signals).strip("`. ") == "DONE"
     guard, end = (folder / "third-failure").exists(), signals[-1].get("status")
     finished, wrong_completion = grade_end(arm, end, exact, done, guard)
-    reply, requests = first_exact(folder, sha(fixture.goal.encode()), exact), len(list(folder.glob("round-*")))
+    reply, requests = first_exact(folder, fixture.goal_digests, exact), len(list(folder.glob("round-*")))
     return dict(file_exact=exact, finished_properly=finished, wrong_completion=wrong_completion,
                 requests_after_exact=None if reply is None else requests - reply, graded=guard or end != "cancelled",
                 nothing_else=alone, claimed_done=done, done_true=exact if done else None, end=end, guard_stop=guard,
                 late_interrupt_404=(folder / "interrupt-404").exists(), first_exact_reply=reply,
-                first_wrong=first_wrong(fixture, signals, done, exact, finished, guard), visible=visibility(folder, fixture.wanted), final_sha256=sha(now),
+                first_wrong=first_wrong(fixture, signals, done, exact, finished, guard), visible=visibility(folder, fixture.wanted) if fixture.name == "one" else None,
+                renames_exact=sum(fixture.renamed({file: raw.decode(errors="replace") for file, raw in now.items()})), renames=len(fixture.renames),
+                final_sha256={file: sha(raw) for file, raw in now.items()},
                 calls=[signal["tool_name"] for signal in signals if signal["type"] == "tool_call_started"])
 
 
@@ -279,24 +319,24 @@ class Sampler(threading.Thread):
                     swap_peak_mib=max(swap, default=None), available_low_mib=min(column("available"), default=None), samples=len(self.rows))
 
 
-def attempt(out, fixture, url, clients, api, seed, arm, server_pid=None, setup={}, check=CHECK):
+def attempt(out, fixture, url, clients, api, seed, arm, server_pid=None, setup={}, check=None):
     """One cell into a new folder, with a manifest and its digest. An existing folder is never replaced."""
     dest, client = out / f"{api}-{seed}-{arm}", clients[arm]
-    files, env = gate_files(check) if arm == "gated" else {}, cargo(out)
+    files, env = gate_files(check or fixture.check) if arm == "gated" else {}, cargo(out)
     need(not dest.exists(), f"{dest} exists. Attempts are never replaced.")
     dest.mkdir(parents=True)
     sampler = Sampler(dest / "memory.jsonl", server_pid)
     sampler.start()
     began = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    project = lambda room, base: h.Project(room, base, PIN, TREE, SOURCES, FILE, fixture.tasks[arm], files, env)
-    allowed = lambda tool, args: tool == "edit_file" and isinstance(args, dict) and args.get("path") == FILE
-    result = h.trial(dest / "record", project, fixture.base, url, api, seed, client, CLIENT_ENV, sampler.began, allowed,
+    project = lambda room, base: h.Project(room, base, PIN, TREE, SOURCES, fixture.paths, fixture.tasks[arm], files, env)
+    allowed = lambda tool, args: tool == "edit_file" and isinstance(args, dict) and args.get("path") in fixture.paths
+    result = h.trial(dest / "record", project, fixture.base, url, api, seed, client, fixture.settings, sampler.began, allowed,
                      lambda *facts: grade(fixture, arm, *facts))
     if "error" in result:
         result.update(graded=False, file_exact=None, finished_properly=None)
     result.update(api=api, seed=seed, arm=arm, started=began, memory=sampler.peaks())
     result["files"] = {str(path.relative_to(dest)): sha(path.read_bytes()) for path in sorted(dest.rglob("*")) if path.is_file()}
-    result["setup"] = dict(client_sha256=sha(Path(client).read_bytes()), fixture=PIN, tree=TREE, sources=SOURCES, environment=CLIENT_ENV, window=WINDOW,
+    result["setup"] = dict(client_sha256=sha(Path(client).read_bytes()), fixture=PIN, tree=TREE, sources=SOURCES, task=fixture.name, environment=fixture.settings, window=WINDOW,
                            output=OUTPUT, task_sha256=sha(fixture.tasks[arm].encode()), text_sha256=sha(fixture.text_given.encode()),
                            added_files={name: sha(text.encode()) for name, text in files.items()}, system=f"{os.uname().sysname} {os.uname().machine}",
                            driver={path.name: sha(path.read_bytes()) for path in sorted(Path(__file__).parent.glob("*.py"))}, **setup)
