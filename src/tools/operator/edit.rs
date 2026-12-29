@@ -21,9 +21,7 @@ impl ToolOperator {
 
     /// Returns the line where the change begins.
     pub(crate) fn edit_file_at(&self, path: &str, old_str: &str, new_str: &str) -> Result<usize> {
-        if self.needs_read(path) {
-            bail!("Read {path} with read_file before editing.");
-        }
+        self.require_known_write_result(path)?;
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("edit_file expected a file path, got a directory: {path}");

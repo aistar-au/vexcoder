@@ -147,6 +147,7 @@ impl ToolOperator {
     }
 
     pub fn write_file(&self, path: &str, content: &str) -> Result<WriteFileOutcome> {
+        self.require_known_write_result(path)?;
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("write_file expected a file path, got a directory: {path}");
@@ -222,6 +223,7 @@ impl ToolOperator {
     }
 
     pub fn apply_patch(&self, pending: PendingPatch) -> Result<()> {
+        self.require_known_write_result(&self.to_workspace_relative_display(&pending.path))?;
         self.ensure_path_is_within_workspace(&pending.path)?;
         let folder = pending.path.parent().unwrap_or(Path::new("."));
         fs::create_dir_all(folder)?;
@@ -263,6 +265,8 @@ impl ToolOperator {
     }
 
     pub fn rename_file(&self, old_path: &str, new_path: &str) -> Result<String> {
+        self.require_known_write_result(old_path)?;
+        self.require_known_write_result(new_path)?;
         let from = self.resolve_path(old_path)?;
         let to = self.resolve_path(new_path)?;
 

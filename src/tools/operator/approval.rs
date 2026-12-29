@@ -57,6 +57,7 @@ impl ApprovedWrite {
     }
 
     fn recheck(&self, op: &ToolOperator) -> Result<()> {
+        op.require_known_write_result(&self.path)?;
         let reason = || {
             format!(
                 "File changed during approval. Read {} with read_file before editing.",
@@ -93,11 +94,9 @@ impl ToolOperator {
         fields
             .iter()
             .map(|key| {
-                ApprovedWrite::capture(
-                    self,
-                    input[*key].as_str().context("Missing file path")?,
-                    &|| self.go_on(),
-                )
+                let path = input[*key].as_str().context("Missing file path")?;
+                self.require_known_write_result(path)?;
+                ApprovedWrite::capture(self, path, &|| self.go_on())
             })
             .collect()
     }

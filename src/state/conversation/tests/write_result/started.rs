@@ -155,3 +155,105 @@ async fn started_writes_return_the_real_result_within_the_extra_limit() -> Resul
     }
     Ok(())
 }
+
+fn affected_paths() -> impl Iterator<Item = (&'static str, serde_json::Value, &'static str)> {
+    cases()
+        .into_iter()
+        .map(|(name, input)| {
+            let path = if name == "write_file" { "b.rs" } else { "a.rs" };
+            (name, input, path)
+        })
+        .chain(std::iter::once((
+            "rename_file",
+            json!({"old_path":"a.rs","new_path":"b.rs"}),
+            "b.rs",
+        )))
+}
+
+#[test]
+fn unknown_write_requires_read_before_approval() -> Result<()> {
+    let dir = TempDir::new()?;
+    fs::write(dir.path().join("a.rs"), "original")?;
+    for (name, input, path) in affected_paths() {
+        let mut op = ToolOperator::new(dir.path().into());
+        op.uncertain_write(&json!({"path":format!("./{path}")}));
+        op.begin_pulse();
+        let error = op.approval_files(name, &input).expect_err(name).to_string();
+        assert!(
+            error.contains("read_file") && error.contains(path),
+            "{name}: {error}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn unknown_write_requires_read_before_every_direct_write() -> Result<()> {
+    for (name, input, path) in affected_paths() {
+        let dir = TempDir::new()?;
+        let a = dir.path().join("a.rs");
+        let b = dir.path().join("b.rs");
+        fs::write(&a, "original\nkeep\n")?;
+        fs::write(&b, "destination")?;
+        let op = ToolOperator::new(dir.path().into());
+        let approved = op.approval_files(name, &input)?;
+        op.uncertain_write(&json!({"path":format!("./{path}")}));
+        let mut manager = ConversationManager::new(
+            ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
+            op,
+        );
+        manager.tool_operator.begin_pulse();
+        let call = checked_read("next", name, input.clone())?;
+        let timeout = Duration::from_secs(3);
+        let error = manager
+            .execute_approved(&mut Produced::default(), &call, timeout, None, approved)
+            .await
+            .expect_err(name)
+            .to_string();
+        assert!(
+            error.contains("read_file") && error.contains(path),
+            "{name}: {error}"
+        );
+        let error = manager
+            .execute_with_evidence(&mut Produced::default(), &call, timeout, None)
+            .await
+            .expect_err(name)
+            .to_string();
+        assert!(
+            error.contains("read_file") && error.contains(path),
+            "{name}: {error}"
+        );
+        assert_eq!(fs::read_to_string(&a)?, "original\nkeep\n");
+        assert_eq!(fs::read_to_string(&b)?, "destination");
+        let args = json!({"path":path});
+        let read = checked_read("fresh", "read_file", args.clone())?;
+        let mut produced = Produced::default();
+        let text = manager
+            .execute_with_evidence(&mut produced, &read, timeout, None)
+            .await?;
+        manager.complete_call(
+            CompletedToolCall::new("fresh", "read_file", &args, Ok(text), produced),
+            &mut RoundResults::new(true, 2048),
+            None,
+        );
+        manager.accept_results();
+        let files = manager.tool_operator.approval_files(name, &input)?;
+        manager
+            .execute_approved(&mut Produced::default(), &call, timeout, None, files)
+            .await?;
+        match name {
+            "rename_file" => {
+                assert!(!a.exists());
+                assert_eq!(fs::read_to_string(&b)?, "original\nkeep\n");
+            }
+            "write_file" => {
+                // Replacing an existing file still needs a patch decision.
+                assert_eq!(fs::read_to_string(&b)?, "destination");
+            }
+            "edit_file" => assert_eq!(fs::read_to_string(&a)?, "approved\nkeep\n"),
+            "apply_patch" => assert_eq!(fs::read_to_string(&a)?, "approved"),
+            _ => unreachable!(),
+        }
+    }
+    Ok(())
+}

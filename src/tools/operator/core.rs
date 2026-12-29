@@ -102,6 +102,13 @@ impl ToolOperator {
             .contains(&self.canonical_working_dir.join(path.trim()))
     }
 
+    pub(super) fn require_known_write_result(&self, path: &str) -> Result<()> {
+        if self.needs_read(path) {
+            bail!("Read {path} with read_file before editing.");
+        }
+        Ok(())
+    }
+
     pub(crate) fn read_again(&self, path: &str) {
         self.reads()
             .uncertain
