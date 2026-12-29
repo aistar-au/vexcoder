@@ -14,7 +14,9 @@ pub struct RuntimeContext {
 }
 
 pub(crate) struct EditTurnResult {
-    pub patch_applied: bool,
+    pub ledger: crate::tools::pulse_ledger::PulseLedger,
+    pub checks: super::edit_loop::FileChecks,
+    pub answered: bool,
 }
 
 impl Clone for RuntimeContext {
@@ -238,27 +240,70 @@ impl RuntimeContext {
         });
     }
 
-    pub(crate) async fn drive_edit_turn(&self, input: String) -> anyhow::Result<EditTurnResult> {
+    pub(crate) async fn drive_edit_turn(
+        &self,
+        input: String,
+        read_only: bool,
+        ledger: crate::tools::pulse_ledger::PulseLedger,
+        mut checks: super::edit_loop::FileChecks,
+        cancel: &CancellationToken,
+    ) -> anyhow::Result<EditTurnResult> {
         let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
         let conversation = Arc::clone(&self.conversation);
         let tx = self.update_tx.clone();
 
+        let input_for_estimate = input.clone();
         let send_handle = tokio::spawn(async move {
             let mut mgr = conversation.lock().await;
+            mgr.ledger = ledger;
             let result = mgr
-                .send_message_with_policy(input, Some(&delta_tx), PulseToolPolicy::Default, None)
+                .send_turn(
+                    input,
+                    Some(&delta_tx),
+                    PulseToolPolicy::EditLoop { read_only },
+                    None,
+                    Some(&mut checks),
+                )
                 .await;
-            let patch_applied = mgr.current_turn_has_successful_mutation();
-            (result, patch_applied)
+            (
+                result,
+                std::mem::take(&mut mgr.ledger),
+                checks,
+                mgr.take_last_turn_tokens(),
+            )
         });
 
-        while let Some(update) = delta_rx.recv().await {
-            forward_conversation_update(update, &tx);
+        loop {
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
+                    send_handle.abort();
+                    let _=send_handle.await;
+                    anyhow::bail!("Edit cancelled");
+                }
+                update=delta_rx.recv()=>match update {
+                    Some(update)=>forward_conversation_update(update,&tx),
+                    None=>break,
+                }
+            }
         }
 
         match send_handle.await {
-            Ok((Ok(_response_text), patch_applied)) => Ok(EditTurnResult { patch_applied }),
-            Ok((Err(e), _)) => Err(e),
+            Ok((Ok(response), ledger, checks, usage)) => {
+                if let Ok(mut tokens) = self.session_tokens.lock() {
+                    tokens.record_pulse(normalize_turn_tokens(
+                        &input_for_estimate,
+                        &response,
+                        usage,
+                    ));
+                }
+                Ok(EditTurnResult {
+                    ledger,
+                    checks,
+                    answered: !response.trim().is_empty(),
+                })
+            }
+            Ok((Err(e), _, _, _)) => Err(e),
             Err(e) => Err(anyhow::anyhow!("edit pulse task failed: {e}")),
         }
     }
@@ -278,6 +323,18 @@ impl RuntimeContext {
             .try_lock()
             .ok()
             .map(|mgr| mgr.messages_for_api().len())
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn test_task_status(&self) -> crate::runtime::task_state::TaskStatus {
+        self.conversation
+            .lock()
+            .await
+            .task_doc()
+            .unwrap()
+            .info
+            .status
+            .clone()
     }
 
     #[cfg(test)]

@@ -9,6 +9,42 @@ use crate::runtime::{CommandRequest, CommandRunner, SandboxDriver};
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
 pub const VALIDATION_TAIL_BYTES: usize = 8_192;
 
+pub(super) fn bounded_notice(text: &str) -> String {
+    let mut chars = text.chars().map(|c| if c.is_control() { ' ' } else { c });
+    let mut out: String = chars.by_ref().take(300).collect();
+    if chars.next().is_some() {
+        out.pop();
+        out.push('…');
+    }
+    out
+}
+
+fn command_output(
+    command: &ValidationCommand,
+    output: crate::runtime::CommandResult,
+) -> ValidationOutput {
+    let first_diagnostic = output
+        .stderr
+        .lines()
+        .chain(output.stdout.lines())
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(bounded_notice);
+    let (stdout_tail, stdout_tail_limited) =
+        truncate_tail_bytes(&output.stdout, VALIDATION_TAIL_BYTES);
+    let (stderr_tail, stderr_tail_limited) =
+        truncate_tail_bytes(&output.stderr, VALIDATION_TAIL_BYTES);
+    ValidationOutput {
+        label: command.label.clone(),
+        exit_code: output.exit_code,
+        first_diagnostic,
+        stdout_tail,
+        stderr_tail,
+        stdout_tail_limited,
+        stderr_tail_limited,
+    }
+}
+
 fn default_timeout_secs() -> u64 {
     DEFAULT_TIMEOUT_SECS
 }
@@ -38,6 +74,7 @@ pub struct ValidationResult {
 pub struct ValidationOutput {
     pub label: String,
     pub exit_code: i32,
+    pub first_diagnostic: Option<String>,
     pub stdout_tail: String,
     pub stderr_tail: String,
     pub stdout_tail_limited: bool,
@@ -50,6 +87,17 @@ struct ValidateConfig {
 }
 
 impl ValidationSuite {
+    pub(crate) fn collect_outputs(&self, outputs: Vec<ValidationOutput>) -> ValidationResult {
+        let passed = !self.commands.is_empty()
+            && outputs.len() == self.commands.len()
+            && self
+                .commands
+                .iter()
+                .zip(&outputs)
+                .all(|(required, output)| required.label == output.label && output.exit_code == 0);
+        ValidationResult { passed, outputs }
+    }
+
     pub async fn run<R>(&self, runner: &R) -> Result<ValidationResult>
     where
         R: CommandRunner + ?Sized,
@@ -65,31 +113,13 @@ impl ValidationSuite {
     where
         R: CommandRunner + ?Sized,
     {
-        if self.commands.is_empty() {
-            return Ok(ValidationResult {
-                passed: true,
-                outputs: Vec::new(),
-            });
-        }
-
         let futures: Vec<_> = self
             .commands
             .iter()
             .map(|command| run_validation_command(command, runner, working_dir))
             .collect();
 
-        let results = futures::future::join_all(futures).await;
-
-        let mut passed = true;
-        let mut outputs = Vec::with_capacity(results.len());
-        for output in results {
-            if output.exit_code != 0 {
-                passed = false;
-            }
-            outputs.push(output);
-        }
-
-        Ok(ValidationResult { passed, outputs })
+        Ok(self.collect_outputs(futures::future::join_all(futures).await))
     }
 
     pub async fn run_in_dir_with_sandbox<R, S>(
@@ -102,13 +132,6 @@ impl ValidationSuite {
         R: CommandRunner + ?Sized,
         S: SandboxDriver + ?Sized,
     {
-        if self.commands.is_empty() {
-            return Ok(ValidationResult {
-                passed: true,
-                outputs: Vec::new(),
-            });
-        }
-
         let futures: Vec<_> = self
             .commands
             .iter()
@@ -117,62 +140,34 @@ impl ValidationSuite {
             })
             .collect();
 
-        let results = futures::future::join_all(futures).await;
-
-        let mut passed = true;
-        let mut outputs = Vec::with_capacity(results.len());
-        for output in results {
-            if output.exit_code != 0 {
-                passed = false;
-            }
-            outputs.push(output);
-        }
-
-        Ok(ValidationResult { passed, outputs })
+        Ok(self.collect_outputs(futures::future::join_all(futures).await))
     }
 
     pub fn format_for_retry(&self, result: &ValidationResult) -> String {
         if result.passed {
-            return "[validation passed]".to_string();
+            return "Validation passed. Exit 0.".into();
         }
 
-        let mut out = String::from("[validation failed]\n");
-        for output in &result.outputs {
-            if output.exit_code == 0 {
-                continue;
-            }
-
-            out.push_str(&format!(
-                "\n[command: {}]\nexit_code: {}\n",
-                output.label, output.exit_code
-            ));
-
-            if !output.stdout_tail.is_empty() {
-                if output.stdout_tail_limited {
-                    out.push_str("[showing last 8192 bytes of stdout]\n");
-                }
-                out.push_str("stdout:\n```text\n");
-                out.push_str(&output.stdout_tail);
-                if !output.stdout_tail.ends_with('\n') {
-                    out.push('\n');
-                }
-                out.push_str("```\n");
-            }
-
-            if !output.stderr_tail.is_empty() {
-                if output.stderr_tail_limited {
-                    out.push_str("[showing last 8192 bytes of stderr]\n");
-                }
-                out.push_str("stderr:\n```text\n");
-                out.push_str(&output.stderr_tail);
-                if !output.stderr_tail.ends_with('\n') {
-                    out.push('\n');
-                }
-                out.push_str("```\n");
-            }
-        }
-
-        out
+        let failures = result.outputs.iter().filter(|o| o.exit_code != 0).count();
+        let Some(first) = result.outputs.iter().find(|o| o.exit_code != 0) else {
+            return "Validation result missing.".into();
+        };
+        let diagnostic = first
+            .first_diagnostic
+            .as_deref()
+            .or_else(|| {
+                first
+                    .stderr_tail
+                    .lines()
+                    .chain(first.stdout_tail.lines())
+                    .find(|line| !line.is_empty())
+            })
+            .unwrap_or("");
+        let noun = if failures == 1 { "check" } else { "checks" };
+        bounded_notice(&format!(
+            "Exit {}. {failures} {noun} failed. {}. {diagnostic}",
+            first.exit_code, first.label
+        ))
     }
 
     pub fn infer_from_repo(root: &Path) -> Self {
@@ -214,6 +209,24 @@ impl ValidationSuite {
         }
 
         Self { commands }
+    }
+
+    pub(crate) fn for_task(root: &Path) -> Result<Self> {
+        let path = root.join(".vex/validate.toml");
+        if !path.try_exists()? {
+            return Ok(Self::infer_from_repo(root));
+        }
+        let config: ValidateConfig = toml::from_str(&fs::read_to_string(path)?)?;
+        anyhow::ensure!(
+            config
+                .commands
+                .iter()
+                .all(|c| !c.label.trim().is_empty() && !c.program.trim().is_empty()),
+            "Invalid validation command"
+        );
+        Ok(Self {
+            commands: config.commands,
+        })
     }
 
     pub fn load_or_infer(root: &Path) -> Self {
@@ -263,6 +276,7 @@ where
         return ValidationOutput {
             label: command.label.clone(),
             exit_code: -1,
+            first_diagnostic: None,
             stdout_tail: String::new(),
             stderr_tail: "validation command program cannot be empty".to_string(),
             stdout_tail_limited: false,
@@ -278,26 +292,14 @@ where
 
     let result = timeout(Duration::from_secs(timeout_secs), runner.run_one_shot(req)).await;
     match result {
-        Ok(Ok(output)) => {
-            let (stdout_tail, stdout_tail_limited) =
-                truncate_tail_bytes(&output.stdout, VALIDATION_TAIL_BYTES);
-            let (stderr_tail, stderr_tail_limited) =
-                truncate_tail_bytes(&output.stderr, VALIDATION_TAIL_BYTES);
-            ValidationOutput {
-                label: command.label.clone(),
-                exit_code: output.exit_code,
-                stdout_tail,
-                stderr_tail,
-                stdout_tail_limited,
-                stderr_tail_limited,
-            }
-        }
+        Ok(Ok(output)) => command_output(command, output),
         Ok(Err(error)) => {
             let (stderr_tail, stderr_tail_limited) =
                 truncate_tail_bytes(&error.to_string(), VALIDATION_TAIL_BYTES);
             ValidationOutput {
                 label: command.label.clone(),
                 exit_code: -1,
+                first_diagnostic: None,
                 stdout_tail: String::new(),
                 stderr_tail,
                 stdout_tail_limited: false,
@@ -307,6 +309,7 @@ where
         Err(_) => ValidationOutput {
             label: command.label.clone(),
             exit_code: -1,
+            first_diagnostic: None,
             stdout_tail: String::new(),
             stderr_tail: format!("validation command timed out after {}s", timeout_secs),
             stdout_tail_limited: false,
@@ -337,6 +340,7 @@ where
             return ValidationOutput {
                 label: command.label.clone(),
                 exit_code: -1,
+                first_diagnostic: None,
                 stdout_tail: String::new(),
                 stderr_tail: error.to_string(),
                 stdout_tail_limited: false,
@@ -352,23 +356,11 @@ where
     .await;
 
     match result {
-        Ok(Ok(result)) => {
-            let (stdout_tail, stdout_tail_limited) =
-                truncate_tail_bytes(&result.stdout, VALIDATION_TAIL_BYTES);
-            let (stderr_tail, stderr_tail_limited) =
-                truncate_tail_bytes(&result.stderr, VALIDATION_TAIL_BYTES);
-            ValidationOutput {
-                label: command.label.clone(),
-                exit_code: result.exit_code,
-                stdout_tail,
-                stderr_tail,
-                stdout_tail_limited,
-                stderr_tail_limited,
-            }
-        }
+        Ok(Ok(result)) => command_output(command, result),
         Ok(Err(error)) => ValidationOutput {
             label: command.label.clone(),
             exit_code: -1,
+            first_diagnostic: None,
             stdout_tail: String::new(),
             stderr_tail: error.to_string(),
             stdout_tail_limited: false,
@@ -377,6 +369,7 @@ where
         Err(_) => ValidationOutput {
             label: command.label.clone(),
             exit_code: -1,
+            first_diagnostic: None,
             stdout_tail: String::new(),
             stderr_tail: format!("timed out after {}s", timeout_secs),
             stdout_tail_limited: false,

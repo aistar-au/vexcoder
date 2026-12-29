@@ -28,7 +28,28 @@ impl ConversationManager {
         turn_tool_policy: PulseToolPolicy,
         shared_prefix_context: Option<String>,
     ) -> Result<String> {
+        self.send_turn(
+            content,
+            stream_delta_tx,
+            turn_tool_policy,
+            shared_prefix_context,
+            None,
+        )
+        .await
+    }
+
+    pub(crate) async fn send_turn(
+        &mut self,
+        content: String,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        turn_tool_policy: PulseToolPolicy,
+        shared_prefix_context: Option<String>,
+        mut checks: Option<&mut crate::runtime::edit_loop::FileChecks>,
+    ) -> Result<String> {
         self.last_turn_tokens = PulseTokens::default();
+        if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
+            self.ledger = Default::default();
+        }
         self.tool_operator.begin_pulse();
         // The targeted study opts in by registry or explicit window. Preserve
         // full-profile handoff and the P03 transport bounds on other sessions.
@@ -54,8 +75,8 @@ impl ConversationManager {
         let mut correction_budget = CorrectionBudget::default();
         let mut broken_written = false;
         let mut cut_call = false;
-        let requires_tool_evidence =
-            core_policy.request_requires_tool_evidence(&original_user_input);
+        let requires_tool_evidence = !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+            && core_policy.request_requires_tool_evidence(&original_user_input);
         let limits = resolve_history_limits(self.client.is_local_endpoint());
         let tool_timeout = resolve_tool_timeout(self.client.is_local_endpoint());
         let max_tool_rounds = resolve_max_tool_rounds(self.client.is_local_endpoint());
@@ -75,12 +96,14 @@ impl ConversationManager {
         let mut turn_tokens = PulseTokens::default();
         let mut overflow_retry_count = 0usize;
         let mut preserve_current_user_on_overflow = false;
-        if !admitted_history {
+        let retrying = self.ledger.retrying();
+        if !retrying && !admitted_history {
             self.condense_old_tool_results(history_keep_turns);
         }
 
         let ctx_window = self.client.context_window_tokens();
-        if (!admitted_history || self.compaction_config.enabled)
+        if !retrying
+            && (!admitted_history || self.compaction_config.enabled)
             && let Some((before, after, _heuristic_content)) =
                 self.run_proactive_compaction(ctx_window, requires_tool_evidence)
         {
@@ -101,7 +124,12 @@ impl ConversationManager {
         loop {
             self.unless_cancelled().await;
             self.advance_round_start();
-            if !admitted_history {
+            if retrying && !admitted_history {
+                anyhow::ensure!(
+                    self.api_messages.len() <= limits.max_api_messages,
+                    "Retry exceeds history budget"
+                );
+            } else if !admitted_history {
                 turn_user_anchor_index = self.prune_message_history_preserving(
                     limits.max_api_messages,
                     turn_user_anchor_index,
@@ -167,7 +195,8 @@ impl ConversationManager {
                     continue;
                 }
                 Err(e)
-                    if !admitted_history
+                    if !retrying
+                        && !admitted_history
                         && overflow_retry_count < 3
                         && crate::api::client::is_context_overflow(&e.to_string()) =>
                 {
@@ -679,6 +708,9 @@ impl ConversationManager {
                     .await;
 
                 for completed in completed_calls {
+                    if completed.name=="read_file" && let Ok(output)=&completed.result {
+                        self.ledger.delivered_read(&self.tool_operator,rounds,&completed.input,output);
+                    }
                     self.complete_call(completed,&mut round,stream_delta_tx);
                 }
             } else {
@@ -714,10 +746,18 @@ impl ConversationManager {
                             && stream_delta_tx.is_some()
                             && self.client.targeted_edits()
                             && matches!(name.as_str(), "edit_file" | "apply_patch");
-                        if !review_edit
-                            && let Some(read_only_guard) =
-                                mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
+                        let guard = if matches!(turn_tool_policy, PulseToolPolicy::EditLoop { read_only: true })
+                            && !crate::api::client::is_readonly_tool(&name)
                         {
+                            Some(format!("{name} is unavailable during a read-only task"))
+                        } else if retrying {
+                            self.ledger.retry_guard(&self.tool_operator, rounds, call.name(), call.input())
+                        } else if !review_edit {
+                            mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
+                        } else {
+                            None
+                        };
+                        if let Some(read_only_guard) = guard {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -751,17 +791,27 @@ impl ConversationManager {
                             continue;
                         }
 
+                        let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+                            .then(|| {
+                                crate::tools::pulse_ledger::PulseLedger::proposal(
+                                    &self.tool_operator,
+                                    call.name(),
+                                    call.input(),
+                                )
+                            });
                         let tool_requires_approval =
                             review_edit || require_tool_approval || tool_requires_confirmation(&name);
 
-                        if tool_requires_approval {
+                        if tool_requires_approval && self.ledger.denied_call.is_none() {
                             self.set_tool_call_status(
                                 &id,
                                 ToolStatus::WaitingApproval,
                                 stream_delta_tx,
                             );
                         }
-                        let approved = if tool_requires_approval {
+                        let approved = if self.ledger.denied_call.is_some() {
+                            false
+                        } else if tool_requires_approval {
                             self.request_tool_approval(call, stream_delta_tx).await
                         } else {
                             true
@@ -774,6 +824,9 @@ impl ConversationManager {
                         }
 
                         if !approved {
+                            if matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
+                                self.ledger.denied_call.get_or_insert_with(|| id.clone());
+                            }
                             let denial = render_tool_denied_message(&name);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -789,18 +842,96 @@ impl ConversationManager {
                             continue;
                         }
 
+                        let (proposal, proposal_error) = match proposal.transpose() {
+                            Ok(writes) => (writes, None),
+                            Err(error) => (None, Some(error)),
+                        };
+                        if let Some(writes) = &proposal {
+                            self.ledger
+                                .check_before_dispatch(&self.tool_operator, writes)?;
+                        }
+                        let command = if call.name() == "run_command"
+                            && let Some(task) = checks.as_ref()
+                        {
+                            Some(
+                                self.ledger
+                                    .command_snapshot(&self.tool_operator, task.baseline())?,
+                            )
+                        } else {
+                            None
+                        };
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut produced = Produced::default();
-                        let result = self
-                            .execute_with_evidence(
+                        let result = if let Some(error) = proposal_error {
+                            Err(error)
+                        } else {
+                            self.execute_with_evidence(
                                 &mut produced,
                                 call,
                                 tool_timeout,
                                 stream_delta_tx,
                             )
-                            .await;
+                            .await
+                        };
 
+                        if let Err(error) = &result
+                            && let Some(post) = error.downcast_ref::<PostHookFailure>()
+                            && matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+                        {
+                            let message = format!("{error:#}");
+                            self.set_tool_call_status(&id, ToolStatus::Complete, stream_delta_tx);
+                            self.push_tool_result_block(
+                                StreamBlock::ToolResult {
+                                    evidence: produced.evidence,
+                                    tool_call_id: id,
+                                    output: post.output.clone(),
+                                    is_error: false,
+                                },
+                                stream_delta_tx,
+                            );
+                            emit_stream_update(
+                                stream_delta_tx,
+                                ConversationStreamUpdate::TranscriptLine(message.clone()),
+                            );
+                            self.finish_turn_doc(
+                                PulseOutcome::Failed {
+                                    message: message.clone(),
+                                },
+                                turn_tokens,
+                            );
+                            anyhow::bail!(message);
+                        }
+                        if name == "read_file"
+                            && let Ok(output) = &result
+                        {
+                            self.ledger.delivered_read(
+                                &self.tool_operator,
+                                rounds,
+                                call.input(),
+                                output,
+                            );
+                        }
+                        if result.is_ok()
+                            && let Some(proposal) = proposal
+                        {
+                            let writes = match command {
+                                Some(files) => {
+                                    self.ledger.command_changes(&self.tool_operator, files)?
+                                }
+                                None => proposal,
+                            };
+                            if !writes.is_empty() {
+                                self.ledger.record(&self.tool_operator, &id, writes)?;
+                                if let Some(checks) = checks.as_deref_mut() {
+                                    crate::runtime::EditLoop::check_after_write(
+                                        checks,
+                                        &self.ledger,
+                                        self.tool_operator.working_dir(),
+                                    )?;
+                                }
+                            }
+                        }
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot
                         {
@@ -815,6 +946,19 @@ impl ConversationManager {
             self.api_messages.push(round.message());
             self.round = round;
             self.count_results();
+            if let Some(id) = &self.ledger.denied_call {
+                let message = format!("Approval denied for call {id}");
+                self.last_turn_tokens = turn_tokens;
+                self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
+                return Ok(String::new());
+            }
+            // Settle the whole response, including any later refusal, before
+            // handing this revision to the loop for validation.
+            if checks.as_ref().is_some_and(|state| state.ready()) {
+                self.last_turn_tokens = turn_tokens;
+                self.finish_turn_doc(PulseOutcome::Completed, turn_tokens);
+                return Ok(String::new());
+            }
             if admitted_history {
                 if self.round_made_progress() {
                     rounds_without_progress = 0;

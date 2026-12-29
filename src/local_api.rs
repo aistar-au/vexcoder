@@ -2,7 +2,6 @@
 use crate::api::ApiClient;
 use crate::app::FacadeSessionTaskRollup;
 use crate::config::Config;
-use crate::runtime::UiUpdate;
 use crate::runtime::context::RuntimeContext;
 use crate::runtime::delta_accumulator::{DeltaAccumulator, PeerDelta};
 use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
@@ -12,6 +11,7 @@ use crate::runtime::json_handoff::{
 };
 use crate::runtime::mode::RuntimeMode;
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, broadcast, mpsc, oneshot};
+use crate::runtime::{EditLoop, EditLoopOutcome, UiUpdate};
 #[cfg(test)]
 use crate::state::ConversationManager;
 use crate::state::PulseToolPolicy;
@@ -21,6 +21,9 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
+
+#[cfg(all(test, unix))]
+pub(crate) use crate::runtime::edit_loop::tests::declared_rename;
 
 const SESSION_TASK_EVENT_BUFFER: usize = 64;
 const PEER_EVENT_BUFFER: usize = 128;
@@ -150,12 +153,34 @@ impl FrontendAdapter<LocalApiMode> for LocalApiFrontend {
 }
 
 pub(crate) struct LocalApiMode {
+    edit_loop: Option<EditLoop>,
     shared: Arc<Mutex<LocalApiTaskShared>>,
 }
 
 impl LocalApiMode {
     pub fn new(shared: Arc<Mutex<LocalApiTaskShared>>) -> Self {
-        Self { shared }
+        Self {
+            shared,
+            edit_loop: None,
+        }
+    }
+
+    pub(crate) fn for_input(
+        mut self,
+        config: &Config,
+        task_id: &str,
+        input: &str,
+    ) -> anyhow::Result<Self> {
+        if EditLoop::has_policy(input) {
+            let (sandbox, _) = crate::runtime::resolve_configured_sandbox(&config.sandbox)?;
+            self.edit_loop = Some(
+                EditLoop::new(task_id.into())
+                    .with_working_dir(config.working_dir.clone())
+                    .with_profile(config.model_profile.clone())
+                    .with_sandbox(sandbox),
+            );
+        }
+        Ok(self)
     }
 
     pub(crate) fn request_approval(
@@ -266,7 +291,16 @@ impl RuntimeMode for LocalApiMode {
         shared.interrupt = ctx.interrupt_token();
         drop(shared);
 
-        ctx.start_pulse_with_system_prompt_and_policy(input, None, PulseToolPolicy::LocalApi, None);
+        if let Some(driver) = &self.edit_loop {
+            ctx.start_edit_loop(driver.clone(), input);
+        } else {
+            ctx.start_pulse_with_system_prompt_and_policy(
+                input,
+                None,
+                PulseToolPolicy::LocalApi,
+                None,
+            );
+        }
     }
 
     fn on_interrupt(&mut self, ctx: &mut RuntimeContext) {
@@ -293,6 +327,44 @@ impl RuntimeMode for LocalApiMode {
                 Self::request_approval(&mut shared, request);
             }
             UiUpdate::ServerMetadata(_) => {}
+            UiUpdate::EditLoopComplete { outcome, .. } => {
+                let end = PulseEndContext::default();
+                let frames =
+                    match outcome {
+                        EditLoopOutcome::Success { .. } => {
+                            shared.turn_completion_pending = true;
+                            Self::complete_turn_if_idle(&mut shared);
+                            return;
+                        }
+                        EditLoopOutcome::FinishedUnverified => shared.normalizer.emit_error(
+                            "verification_not_run".into(),
+                            crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
+                            false,
+                            end,
+                        ),
+                        EditLoopOutcome::Cancelled => shared.normalizer.emit_cancelled(end),
+                        EditLoopOutcome::MaxTurnsReached { .. } => {
+                            let max = self
+                                .edit_loop
+                                .as_ref()
+                                .map_or(0, |driver| u32::from(driver.max_turns));
+                            shared.normalizer.emit_max_turns_reached(max, end)
+                        }
+                        EditLoopOutcome::ApprovalDenied => shared.normalizer.emit_error(
+                            "approval_denied".into(),
+                            "Edit approval denied.".into(),
+                            false,
+                            end,
+                        ),
+                        EditLoopOutcome::RepeatedFailure { notice } => shared
+                            .normalizer
+                            .emit_error("verification_failed".into(), notice, false, end),
+                    };
+                shared.turn_in_progress = false;
+                shared.pending_approvals.clear();
+                shared.quit.store(true, Ordering::SeqCst);
+                Self::emit_envelopes(&mut shared, frames);
+            }
             UiUpdate::PulseComplete => {
                 // A completed join takes precedence over a late interrupt.
                 shared.turn_completion_pending = true;
@@ -315,7 +387,6 @@ impl RuntimeMode for LocalApiMode {
             }
             UiUpdate::CommandSessionAttached { .. }
             | UiUpdate::ToolCallArgumentsUpdated { .. }
-            | UiUpdate::EditLoopComplete { .. }
             | UiUpdate::ContextCompacted { .. } => {}
             UiUpdate::CommandSessionFinished { session_id } => {
                 shared.active_command_sessions.remove(&session_id);

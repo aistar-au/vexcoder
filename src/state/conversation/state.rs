@@ -89,10 +89,14 @@ pub enum PulseToolPolicy {
     #[default]
     Default,
     LocalApi,
+    EditLoop {
+        read_only: bool,
+    },
     TestsOnlyMutations,
 }
 
 pub struct ConversationManager {
+    pub(crate) ledger: crate::tools::pulse_ledger::PulseLedger,
     pub(super) current_round_entry_start: usize,
     pub(super) progress_start: usize,
     pub(super) cancel: tokio_util::sync::CancellationToken,
@@ -150,6 +154,7 @@ impl ConversationManager {
         Self {
             client: Arc::new(client),
             dispatch_counter: Default::default(),
+            ledger: Default::default(),
             current_round_entry_start: 0,
             progress_start: 0,
             cancel: Default::default(),

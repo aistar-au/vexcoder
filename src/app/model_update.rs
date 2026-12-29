@@ -536,31 +536,31 @@ impl TuiMode {
                     active.cancel_pending = false;
                 }
                 match &outcome {
-                    EditLoopOutcome::Success {
-                        patch_applied,
-                        validate_passed,
-                    } => {
-                        self.push_document_notice(
-                            format!("[edit loop complete: patch_applied={patch_applied} validate_passed={validate_passed}]"),
-                            NoticeSeverity::Info,
-                        );
-                    }
+                    EditLoopOutcome::Success { .. } => self
+                        .push_document_notice("State synchronized.".into(), NoticeSeverity::Info),
+                    EditLoopOutcome::FinishedUnverified => self.push_document_notice(
+                        crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
+                        NoticeSeverity::Warning,
+                    ),
                     EditLoopOutcome::MaxTurnsReached { last_error } => {
-                        let msg = last_error
-                            .as_ref()
-                            .map(|e| format!("[edit loop reached max pulses — last error: {e}]"))
-                            .unwrap_or_else(|| "[edit loop reached max pulses]".to_string());
-                        self.push_document_notice(msg, NoticeSeverity::Warning);
+                        let message = last_error.as_ref().map_or_else(
+                            || "Edit attempt limit reached.".into(),
+                            |e| format!("Edit attempt limit reached. {e}"),
+                        );
+                        self.push_document_notice(message, NoticeSeverity::Warning);
+                    }
+                    EditLoopOutcome::RepeatedFailure { notice } => {
+                        self.push_document_notice(notice.clone(), NoticeSeverity::Warning)
                     }
                     EditLoopOutcome::ApprovalDenied => {
                         self.push_document_notice(
-                            "[edit loop aborted: approval denied]".to_string(),
+                            "Edit approval denied.".to_string(),
                             NoticeSeverity::Warning,
                         );
                     }
                     EditLoopOutcome::Cancelled => {
                         self.push_document_notice(
-                            "[edit loop cancelled]".to_string(),
+                            "Edit cancelled.".to_string(),
                             NoticeSeverity::Info,
                         );
                     }
@@ -571,9 +571,16 @@ impl TuiMode {
 
                 if self.task_doc.active_pulse.is_some() {
                     let turn_outcome = match &outcome {
-                        EditLoopOutcome::Success { .. } => PulseOutcome::Completed,
+                        EditLoopOutcome::Success { .. } | EditLoopOutcome::FinishedUnverified => {
+                            PulseOutcome::Completed
+                        }
                         EditLoopOutcome::MaxTurnsReached { .. } => PulseOutcome::MaxTurnsReached,
-                        EditLoopOutcome::ApprovalDenied => PulseOutcome::Cancelled,
+                        EditLoopOutcome::RepeatedFailure { notice } => PulseOutcome::Failed {
+                            message: notice.clone(),
+                        },
+                        EditLoopOutcome::ApprovalDenied => PulseOutcome::Failed {
+                            message: "Edit approval denied".into(),
+                        },
                         EditLoopOutcome::Cancelled => PulseOutcome::Cancelled,
                     };
                     let turn_tokens = ctx.session_tokens_rollup().last_pulse();
@@ -585,6 +592,8 @@ impl TuiMode {
                     );
                     if matches!(outcome, EditLoopOutcome::Success { .. }) {
                         self.task_doc.info.status = TaskStatus::Completed;
+                    } else if outcome == EditLoopOutcome::FinishedUnverified {
+                        self.task_doc.info.status = TaskStatus::FinishedUnverified;
                     }
                     self.persist_task_document();
                     self.reset_turn_capture();

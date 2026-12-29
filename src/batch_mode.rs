@@ -10,7 +10,7 @@ use crate::pulse_evidence::{
     note_changed_files_from_tool_call,
 };
 use crate::runtime::{
-    TaskState, UiUpdate,
+    EditLoop, EditLoopOutcome, TaskState, UiUpdate,
     context::RuntimeContext,
     frontend::{FrontendAdapter, InputOccurrence},
     r#loop::Runtime,
@@ -68,6 +68,7 @@ pub struct BatchResult {
 pub struct BatchMode {
     task_id: TaskId,
     status: TaskStatus,
+    edit_loop: EditLoop,
     turn_in_progress: bool,
     done: bool,
     max_turns: Option<usize>,
@@ -110,7 +111,12 @@ impl BatchMode {
         notes_path: Option<PathBuf>,
         instructions_path: Option<String>,
     ) -> Self {
+        let mut edit_loop = EditLoop::new(task_id.clone());
+        if let Some(limit) = opts.max_turns {
+            edit_loop = edit_loop.with_max_turns(limit.try_into().unwrap_or(u8::MAX));
+        }
         Self {
+            edit_loop,
             task_id,
             status: TaskStatus::Ready,
             turn_in_progress: false,
@@ -131,6 +137,15 @@ impl BatchMode {
             pending_tool_calls: HashMap::new(),
             output_lines: Vec::new(),
         }
+    }
+
+    fn configured(mut self, config: &Config, sandbox: crate::runtime::ConfiguredSandbox) -> Self {
+        self.edit_loop = self
+            .edit_loop
+            .with_working_dir(config.working_dir.clone())
+            .with_profile(config.model_profile.clone())
+            .with_sandbox(sandbox);
+        self
     }
 
     pub fn is_done(&self) -> bool {
@@ -317,7 +332,7 @@ impl RuntimeMode for BatchMode {
         self.status = TaskStatus::Running;
         self.turn_in_progress = true;
         self.current_turn_input = input.clone();
-        ctx.start_pulse(input);
+        ctx.start_edit_loop(self.edit_loop.clone(), input);
     }
 
     fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
@@ -326,13 +341,38 @@ impl RuntimeMode for BatchMode {
             UiUpdate::StreamDelta(text) => {
                 self.current_response.push_str(&text);
             }
-            UiUpdate::PulseComplete => {
-                self.finish_turn(ctx.session_tokens_rollup().last_pulse());
-                if !self.done {
-                    self.status = TaskStatus::Completed;
-                    self.append_summary();
-                    self.done = true;
+            UiUpdate::PulseComplete => self.finish_model_error("Missing completion verdict".into()),
+            UiUpdate::EditLoopComplete { outcome, .. } if self.turn_in_progress => {
+                let notice = match &outcome {
+                    EditLoopOutcome::FinishedUnverified => {
+                        Some(crate::runtime::edit_loop::UNVERIFIED_NOTICE)
+                    }
+                    EditLoopOutcome::Success {
+                        validate_passed: true,
+                        ..
+                    } => Some("Validation passed. Exit 0."),
+                    EditLoopOutcome::RepeatedFailure { notice } => Some(notice.as_str()),
+                    EditLoopOutcome::ApprovalDenied => Some("Edit approval denied."),
+                    _ => None,
+                };
+                if let Some(notice) = notice {
+                    if !self.current_response.is_empty() && !self.current_response.ends_with('\n') {
+                        self.current_response.push('\n');
+                    }
+                    self.current_response.push_str(notice);
                 }
+                self.finish_turn(ctx.session_tokens_rollup().last_pulse());
+                self.status = match outcome {
+                    EditLoopOutcome::Success { .. } => TaskStatus::Completed,
+                    EditLoopOutcome::FinishedUnverified => TaskStatus::FinishedUnverified,
+                    EditLoopOutcome::MaxTurnsReached { .. } => TaskStatus::MaxTurnsReached,
+                    EditLoopOutcome::RepeatedFailure { .. } | EditLoopOutcome::ApprovalDenied => {
+                        TaskStatus::Failed
+                    }
+                    EditLoopOutcome::Cancelled => TaskStatus::Cancelled,
+                };
+                self.append_summary();
+                self.done = true;
             }
             UiUpdate::PulseCancelled => {
                 self.finish_turn(PulseTokens::default());
@@ -501,7 +541,7 @@ pub fn build_batch_runtime(
     let operator = ToolOperator::new(config.working_dir.clone());
     let conversation = ConversationManager::new_with_hooks(client, operator, config.hooks.clone())
         .with_search_config(config.search.clone())
-        .with_sandbox(sandbox)
+        .with_sandbox(sandbox.clone())
         .with_mcp_registry(mcp_registry)
         .with_compaction_config(config.compaction.clone());
 
@@ -512,7 +552,8 @@ pub fn build_batch_runtime(
         opts,
         config.notes_path.clone(),
         instructions_path,
-    );
+    )
+    .configured(config, sandbox);
     let runtime = Runtime::new(mode, update_rx);
 
     Ok((runtime, ctx, task_id))
@@ -576,7 +617,7 @@ pub async fn run_batch(task: String, opts: BatchRunOpts, config: &Config) -> Res
         let conversation =
             ConversationManager::new_with_hooks(client, operator, config.hooks.clone())
                 .with_search_config(config.search.clone())
-                .with_sandbox(sandbox)
+                .with_sandbox(sandbox.clone())
                 .with_mcp_registry(mcp_registry)
                 .with_compaction_config(config.compaction.clone());
 
@@ -587,7 +628,8 @@ pub async fn run_batch(task: String, opts: BatchRunOpts, config: &Config) -> Res
             opts,
             config.notes_path.clone(),
             instructions_path,
-        );
+        )
+        .configured(config, sandbox);
 
         ctx.populate_local_server_info().await;
 

@@ -1,9 +1,13 @@
 //! Which bytes of which files the model was given. A worker writes nothing here. The conversation
 //! offers a part when its result goes into the history, and the part counts only when an answer to
 //! a request with it was accepted. When the result leaves the prompt, the part counts no more.
+use super::ToolOperator;
 use super::source::Version;
+use anyhow::{Context, Result};
+use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 /// A part of a file in one result.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +50,9 @@ const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PulseLedger {
     pulse: u64,
+    writes: BTreeMap<String, Receipt>,
+    retry_reads: Option<BTreeMap<PathBuf, (usize, FileFingerprint)>>,
+    pub(crate) denied_call: Option<String>,
     entries: Vec<Entry>,
     /// Files of which an entry had to go. What is left of them no longer tells every line seen.
     incomplete: Vec<PathBuf>,
@@ -315,4 +322,304 @@ mod tests {
         assert!(!ledger.has(Path::new(&last), &version("a"), &(0..1)));
         assert_eq!(ledger.next_pulse().incomplete_stats().0, limit);
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FileFingerprint {
+    pub(crate) len: u64,
+    pub(crate) modified: SystemTime,
+}
+
+// Write receipts are scoped to the driving task. They never populate the
+// process read cache or authorize a subsequent edit.
+#[derive(Debug, Clone)]
+pub(crate) struct ApprovedWrite {
+    path: String,
+    before: Option<String>,
+    intended: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct Receipt {
+    call: String,
+    original: Option<String>,
+    expected: Option<String>,
+    identity: Option<Identity>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Identity {
+    canonical: PathBuf,
+    fingerprint: FileFingerprint,
+    #[cfg(unix)]
+    inode: u64,
+}
+
+fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
+    let Some(file) = op.existing_path(path)? else {
+        return Ok(None);
+    };
+    let canonical = std::fs::canonicalize(&file)?;
+    anyhow::ensure!(
+        canonical == op.working_dir().canonicalize()?.join(path),
+        "Unstable write path {path}"
+    );
+    Ok(Some(Identity {
+        canonical,
+        fingerprint: file_fingerprint(&file)?,
+        #[cfg(unix)]
+        inode: std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(file)?),
+    }))
+}
+
+impl PulseLedger {
+    pub(crate) fn begin_retry(&mut self) {
+        self.retry_reads = Some(BTreeMap::new());
+    }
+
+    pub(crate) fn retrying(&self) -> bool {
+        self.retry_reads.is_some()
+    }
+
+    pub(crate) fn revision(&self) -> u128 {
+        let mut hash = xxhash_rust::xxh3::Xxh3::new();
+        for (path, receipt) in &self.writes {
+            hash.update(path.as_bytes());
+            hash.update(&[0]);
+            if let Some(expected) = &receipt.expected {
+                hash.update(&[1]);
+                hash.update(expected.as_bytes());
+            }
+            hash.update(&[0]);
+        }
+        hash.digest128()
+    }
+
+    pub(crate) fn delivered_read(
+        &mut self,
+        op: &ToolOperator,
+        round: usize,
+        input: &serde_json::Value,
+        output: &str,
+    ) {
+        if let Some(reads) = &mut self.retry_reads
+            && let Some(path) = input["path"].as_str()
+            && let Ok(Some(file)) = op.existing_path(path)
+            && !output.is_empty()
+            && !output.starts_with("(file has ")
+            && input["limit"].as_u64() != Some(0)
+            && let Ok(stamp) = file_fingerprint(&file)
+        {
+            reads.insert(file, (round, stamp));
+        }
+    }
+
+    pub(crate) fn retry_guard(
+        &self,
+        op: &ToolOperator,
+        round: usize,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> Option<String> {
+        let reads = self.retry_reads.as_ref()?;
+        let keys: &[&str] = match name {
+            "edit_file" | "apply_patch" | "write_file" => &["path"],
+            "rename_file" => &["old_path", "new_path"],
+            _ => return None,
+        };
+        for key in keys {
+            let path = input[key].as_str()?;
+            if let Ok(Some(file)) = op.existing_path(path)
+                && !reads.get(&file).is_some_and(|(seen, stamp)| {
+                    *seen < round && file_fingerprint(&file).ok() == Some(*stamp)
+                })
+            {
+                return Some(format!("Read {path} with read_file before editing."));
+            }
+        }
+        None
+    }
+
+    pub(crate) fn proposal(
+        op: &ToolOperator,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> Result<Vec<ApprovedWrite>> {
+        let field = |key: &str| input[key].as_str().context("Missing approved field");
+        let load = |path: &str| -> Result<ApprovedWrite> {
+            identity(op, path)?;
+            Ok(ApprovedWrite {
+                path: path.into(),
+                before: op.read_file_if_exists(path)?,
+                intended: None,
+            })
+        };
+        if name == "rename_file" {
+            let from = load(field("old_path")?)?;
+            let mut to = load(field("new_path")?)?;
+            to.intended = from.before.clone();
+            return Ok(vec![from, to]);
+        }
+        if !matches!(name, "apply_patch" | "write_file" | "edit_file") {
+            return Ok(Vec::new());
+        }
+        let mut write = load(field("path")?)?;
+        write.intended = Some(if name == "edit_file" {
+            op.preview_edit(&write.path, field("old_str")?, field("new_str")?)?
+        } else if name == "apply_patch"
+            && let Some(patch) = input["patch"].as_str()
+        {
+            op.propose_unified_patch(&write.path, patch)?.new_content
+        } else {
+            field("content")?.to_owned()
+        });
+        Ok(vec![write])
+    }
+
+    pub(crate) fn check_before_dispatch(
+        &self,
+        op: &ToolOperator,
+        writes: &[ApprovedWrite],
+    ) -> Result<()> {
+        for write in writes {
+            let path = &write.path;
+            anyhow::ensure!(
+                op.read_file_if_exists(path)? == write.before,
+                "File changed during approval: {path}"
+            );
+            if let Some(prior) = self.writes.get(path) {
+                anyhow::ensure!(
+                    prior.expected == write.before && identity(op, path)? == prior.identity,
+                    "Stale write to {path}"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn command_snapshot(
+        &self,
+        op: &ToolOperator,
+        baseline: &BTreeMap<String, String>,
+    ) -> Result<Vec<ApprovedWrite>> {
+        self.readback(op.working_dir(), baseline)?;
+        let mut files = Vec::new();
+        for path in self
+            .writes
+            .keys()
+            .chain(baseline.keys().filter(|p| !self.writes.contains_key(*p)))
+        {
+            let before = match self.writes.get(path) {
+                Some(receipt) => receipt.expected.clone(),
+                None => baseline.get(path).cloned(),
+            };
+            files.push(ApprovedWrite {
+                path: path.clone(),
+                before,
+                intended: None,
+            });
+        }
+        Ok(files)
+    }
+
+    pub(crate) fn command_changes(
+        &self,
+        op: &ToolOperator,
+        files: Vec<ApprovedWrite>,
+    ) -> Result<Vec<ApprovedWrite>> {
+        let mut changes = Vec::new();
+        for mut file in files {
+            file.intended = op.read_file_if_exists(&file.path)?;
+            let after = identity(op, &file.path)?;
+            if file.intended != file.before
+                || self
+                    .writes
+                    .get(&file.path)
+                    .is_some_and(|prior| after != prior.identity)
+            {
+                changes.push(file);
+            }
+        }
+        Ok(changes)
+    }
+
+    pub(crate) fn record(
+        &mut self,
+        op: &ToolOperator,
+        call: &str,
+        writes: Vec<ApprovedWrite>,
+    ) -> Result<()> {
+        for write in writes {
+            let original = if let Some(previous) = self.writes.remove(&write.path) {
+                anyhow::ensure!(
+                    previous.expected == write.before,
+                    "Stale edit for {}",
+                    write.path
+                );
+                previous.original
+            } else {
+                write.before
+            };
+            let receipt = Receipt {
+                call: call.to_owned(),
+                original,
+                expected: write.intended,
+                identity: identity(op, &write.path)?,
+            };
+            self.writes.insert(write.path, receipt);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn current<'a>(&'a self, path: &str, original: &'a str) -> &'a str {
+        self.writes.get(path).map_or(original, |receipt| {
+            receipt.expected.as_deref().unwrap_or_default()
+        })
+    }
+
+    pub(crate) fn readback(
+        &self,
+        root: &Path,
+        baseline: &BTreeMap<String, String>,
+    ) -> Result<bool> {
+        let op = ToolOperator::new(root.into());
+        let mut changed = false;
+        for (path, receipt) in &self.writes {
+            let actual = op.read_file_if_exists(path)?;
+            anyhow::ensure!(
+                actual == receipt.expected && identity(&op, path)? == receipt.identity,
+                "Readback mismatch for {path} after {}",
+                receipt.call
+            );
+            if !baseline.is_empty() {
+                anyhow::ensure!(
+                    baseline.get(path) == receipt.original.as_ref() && baseline.contains_key(path),
+                    "Unexpected or stale edit to {path}"
+                );
+            }
+            changed |= actual != receipt.original;
+        }
+        for (path, original) in baseline {
+            if !self.writes.contains_key(path) {
+                anyhow::ensure!(
+                    op.read_file(path)? == *original,
+                    "Unrecorded change to {path}"
+                );
+            }
+        }
+        Ok(changed)
+    }
+}
+
+pub(crate) fn file_fingerprint(path: &Path) -> Result<FileFingerprint> {
+    let metadata = std::fs::metadata(path)
+        .with_context(|| format!("Failed to read metadata for {}", path.display()))?;
+    let modified = metadata
+        .modified()
+        .with_context(|| format!("Failed to read modified time for {}", path.display()))?;
+
+    Ok(FileFingerprint {
+        len: metadata.len(),
+        modified,
+    })
 }
