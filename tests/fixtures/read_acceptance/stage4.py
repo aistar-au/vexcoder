@@ -5,6 +5,7 @@ from pathlib import Path
 import argparse
 import json
 import math
+import re
 import statistics
 
 from corpus import FAULTS, blob, digest, require, workload
@@ -170,6 +171,12 @@ def score(root, archive):
     baseline = next(iter(settings.values()))
     for frozen in settings.values():
         one_slot(frozen)
+        for arm in ARMS:
+            field = arm + "_commit"
+            commit = frozen.get(field)
+            require(isinstance(commit, str) and re.fullmatch("[0-9a-f]{40}", commit)
+                    and commit == baseline.get(field), f"missing or inconsistent {arm} commit")
+        require(frozen["candidate_commit"] != frozen["control_commit"], "identical client commits")
         require(all(frozen.get(k) for k in fields) and frozen["control"] != frozen["candidate"]
                 and frozen["manifest"] == digest((root/"manifest.json").read_bytes()), "profile incomplete")
         require(all(frozen[k] == baseline[k] for k in common), "incompatible host settings")

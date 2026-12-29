@@ -18,6 +18,7 @@ class RecordingProof(unittest.TestCase):
         s.prepare(self.fixtures)
         self.profile = dict(model="a",tokenizer="b",template="c",backend="v1",quantization="q",
                             sampling="fixed",rng="seed",reasoning="off",os="offline",threads=1,
+                            control_commit="1"*40,candidate_commit="2"*40,
                             host="host",slot=1,cpu="cpu",control="1"*64,candidate="2"*64,
                             manifest=s.digest((self.fixtures/"manifest.json").read_bytes()))
         put(self.root,"profile.json", self.profile)

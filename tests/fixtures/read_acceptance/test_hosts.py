@@ -24,14 +24,14 @@ class HostChecks(unittest.TestCase):
         put(self.profiles, path.name, dict(host=host, **fields))
         return stage4.digest(path.read_bytes())
 
-    def grade(self, split=False, unknown=False):
+    def grade(self, split=False, unknown=False, **west):
         fixtures = self.root / "fixtures"
         stage4.prepare(fixtures)
         common = dict(model="m", tokenizer="t", template="t", backend="b", quantization="q",
                       sampling="fixed", rng="seed", reasoning="off", os="local", threads=2,
-                      slot=1, manifest=stage4.digest((fixtures/"manifest.json").read_bytes()))
+                      slot=1, control_commit="1"*40, candidate_commit="2"*40, manifest=stage4.digest((fixtures/"manifest.json").read_bytes()))
         builds = [dict(control="a"*64, candidate="b"*64), dict(control="c"*64, candidate="d"*64)]
-        profiles = [self.freeze(host, cpu=host, **common, **arm)
+        profiles = [self.freeze(host, cpu=host, **(common | (west if host == "west" else {})), **arm)
                     for arm, host in zip(builds, ("east", "west"))]
         entries = [r for r in stage4.schedule() if r["case"] == "range"][:4]
         for i, entry in enumerate(entries):
@@ -53,6 +53,18 @@ class HostChecks(unittest.TestCase):
             self.assertIsNone(group["totals"]["seconds"])
             for host, seconds in [("east", 0.2), ("west", 0.7)]:
                 self.assertEqual(group["by_host"][host]["timing"]["first_useful"]["median"], seconds)
+
+    def test_stage_four_rejects_a_different_candidate_commit(self):
+        with self.assertRaisesRegex(ValueError, "commit"):
+            self.grade(candidate_commit="3"*40)
+
+    def test_stage_four_rejects_a_different_control_commit(self):
+        with self.assertRaisesRegex(ValueError, "commit"):
+            self.grade(control_commit="4"*40)
+
+    def test_stage_four_requires_complete_commit_ids(self):
+        with self.assertRaisesRegex(ValueError, "commit"):
+            self.grade(candidate_commit="12345678")
 
     def test_stage_four_split_pair(self):
         with self.assertRaisesRegex(ValueError, "split pair"):

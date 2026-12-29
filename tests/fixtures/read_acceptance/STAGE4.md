@@ -95,8 +95,13 @@ For several hosts, replace `profile.json` with `profiles/<host>.json`, one file
 per machine. Each attempt identifies the exact profile bytes by SHA-256.
 Both clients in a pair must use the same profile. The model, tokenizer,
 template, backend, quantization, sampling, random number generator, reasoning
-settings and fixture manifest match across hosts. Each host records its own
-client builds, operating system, processor and thread count.
+settings and fixture manifest match across hosts.
+
+Record the distinct source revisions as
+`control_commit` and `candidate_commit` in every profile, including single-host
+archives. Use the same two full lowercase 40-character Git IDs across the sample.
+Each host records its own binary digests in `control` and `candidate`, plus
+its operating system, processor and thread count.
 
 The checker verifies capture identities across the entire archive. Read
 `by_host` for paired timing, elapsed totals and GiB-hours. These fields are
