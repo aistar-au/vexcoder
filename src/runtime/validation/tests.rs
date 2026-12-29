@@ -222,3 +222,60 @@ async fn validation_commands_run_one_at_a_time_in_declared_order() {
     let order = ["start one", "end one", "start two", "end two"];
     assert_eq!(runner.events.into_inner().unwrap(), order.repeat(2));
 }
+
+#[test]
+fn retry_uses_the_first_diagnostic_before_output_is_shortened() {
+    let command = super::ValidationCommand {
+        program: "check".into(),
+        args: vec![],
+        label: "project".into(),
+        timeout_secs: 1,
+    };
+    let progress =
+        "   Compiling sample v0.1.0\n    Finished test profile\n     Running tests/main.rs\n";
+    for (stderr, stdout, expected) in [
+        (
+            format!(
+                "{progress}error[E0425]: missing value\nerror: later\n{}",
+                "尾".repeat(9000)
+            ),
+            String::new(),
+            "error[E0425]: missing value",
+        ),
+        (
+            format!("{progress}error: test failed, to rerun pass --test main\n"),
+            format!(
+                "running 2 tests\ntest first ... ok\ntest other ... FAILED\n\nfailures:\n\n---- other stdout ----\nthread 'other' panicked at a.rs:4\n{}",
+                "尾".repeat(9000)
+            ),
+            "thread 'other' panicked at a.rs:4",
+        ),
+        (
+            "\n".into(),
+            "  custom check found a mismatch\nsecond line".into(),
+            "custom check found a mismatch",
+        ),
+        (
+            "test only ... FAILED\n".into(),
+            String::new(),
+            "test only ... FAILED",
+        ),
+    ] {
+        let output = super::command_output(
+            &command,
+            CommandResult {
+                exit_code: 1,
+                stdout,
+                stderr,
+            },
+        );
+        assert_eq!(output.first_diagnostic.as_deref(), Some(expected));
+        let result = ValidationResult {
+            passed: false,
+            outputs: vec![output],
+        };
+        let notice = ValidationSuite::default().format_for_retry(&result);
+        assert!(notice.ends_with(expected), "{notice}");
+        assert!(notice.chars().count() <= 300);
+    }
+}

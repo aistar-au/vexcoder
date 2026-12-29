@@ -19,17 +19,51 @@ pub(super) fn bounded_notice(text: &str) -> String {
     out
 }
 
+// Cargo writes progress to stderr even when the test reports its failure on stdout.
+fn first_diagnostic<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
+    let mut fallback = None;
+    for line in stderr
+        .lines()
+        .chain(stdout.lines())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if line.starts_with("error: test failed, to rerun")
+            || line.starts_with("test result: FAILED")
+            || (line.starts_with("test ") && line.ends_with(" ... FAILED"))
+        {
+            fallback.get_or_insert(line);
+            continue;
+        }
+        if [
+            "Compiling ",
+            "Checking ",
+            "Finished ",
+            "Running ",
+            "Fresh ",
+            "Building ",
+        ]
+        .iter()
+        .any(|prefix| line.starts_with(prefix))
+            || line == "failures:"
+            || (line.starts_with("---- ") && line.ends_with(" stdout ----"))
+            || (line.starts_with("test ")
+                && (line.ends_with(" ... ok") || line.ends_with(" ... ignored")))
+            || (line.starts_with("running ")
+                && (line.ends_with(" test") || line.ends_with(" tests")))
+        {
+            continue;
+        }
+        return Some(line);
+    }
+    fallback
+}
+
 fn command_output(
     command: &ValidationCommand,
     output: crate::runtime::CommandResult,
 ) -> ValidationOutput {
-    let first_diagnostic = output
-        .stderr
-        .lines()
-        .chain(output.stdout.lines())
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(bounded_notice);
+    let first_diagnostic = first_diagnostic(&output.stderr, &output.stdout).map(bounded_notice);
     let (stdout_tail, stdout_tail_limited) =
         truncate_tail_bytes(&output.stdout, VALIDATION_TAIL_BYTES);
     let (stderr_tail, stderr_tail_limited) =
@@ -179,13 +213,7 @@ impl ValidationSuite {
         let diagnostic = first
             .first_diagnostic
             .as_deref()
-            .or_else(|| {
-                first
-                    .stderr_tail
-                    .lines()
-                    .chain(first.stdout_tail.lines())
-                    .find(|line| !line.is_empty())
-            })
+            .or_else(|| first_diagnostic(&first.stderr_tail, &first.stdout_tail))
             .unwrap_or("");
         let noun = if failures == 1 { "check" } else { "checks" };
         bounded_notice(&format!(
@@ -299,7 +327,10 @@ where
     let timeout_secs = normalize_timeout(command.timeout_secs);
 
     let stopped = |reason: ValidationStop, detail: Option<String>| {
-        let first_diagnostic = detail.as_deref().map(bounded_notice);
+        let first_diagnostic = detail
+            .as_deref()
+            .and_then(|text| first_diagnostic(text, ""))
+            .map(bounded_notice);
         let message = detail.unwrap_or_else(|| reason.to_string());
         let (stderr_tail, stderr_tail_limited) =
             truncate_tail_bytes(&message, VALIDATION_TAIL_BYTES);
