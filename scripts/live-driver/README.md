@@ -91,4 +91,4 @@ The records hold the prompts and the source text of the fixture. They also hold 
 
     python3 scripts/live-driver/replay.py --values 902 903 --out replay.jsonl
 
-`replay-cases.json` holds 15 Messages requests from two stage 3 attempts, Messages 901 with `97b5a023` and with `c49314cb`: the retry, the repeated edit and three refused edits, each as recorded and with proposed wording. `--only refused` runs the refused edits alone. `replay-patch.rs.txt` is the file those edits apply to. Compare results only from the same model file and server build.
+`replay-cases.json` holds 21 Messages requests from two stage 3 attempts, Messages 901 with `97b5a023` and with `c49314cb`: the retry, the repeated edit and three refused edits, each as recorded and with proposed wording. `--only refused` runs the refused edits alone, and `--only hidden` runs them with the refused calls left out of the prompt. "Right but apart" is a correct edit of two lines that are not next to each other in the file. `replay-patch.rs.txt` is the file those edits apply to. Compare results only from the same model file and server build.

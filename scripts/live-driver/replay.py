@@ -24,6 +24,22 @@ def renames_only(old, new):
         a == b or line in (39, 48) and b == a.replace("had_end", "ended") for line, (a, b) in enumerate(zip(before, after), 1))
 
 
+def right_but_apart(calls):
+    """One edit renames line 39 and line 48 correctly, but joins them although other lines lie between."""
+    if len(calls) != 1 or calls[0]["name"] != "edit_file" or calls[0]["input"].get("path") != "src/tools/operator/patch.rs":
+        return False
+    old, new = (calls[0]["input"].get(name, "").split("\n") for name in ("old_str", "new_str"))
+    source, at = SOURCE.read_bytes().decode().replace("\r\n", "\n").split("\n"), 0
+    if len(old) != len(new) or old == new:
+        return False
+    for before, after in zip(old, new):
+        places = [n for n, line in enumerate(source) if n >= at and line == before]
+        if len(places) != 1 or not (before == after or places[0] in (38, 47) and after == before.replace("had_end", "ended")):
+            return False
+        at = places[0] + 1
+    return True
+
+
 def grade(wanted, calls):
     """`right_edit`: line 48 of patch.rs is renamed and nothing else. `moves_on`: no edit goes to the two finished files.
     `right_rename`: a first edit of patch.rs that only renames."""
@@ -64,10 +80,10 @@ def main():
                 start = time.time()
                 reply = ask(f"http://127.0.0.1:{args.port}", case["request"], value, args.limit)
                 calls = [block for block in reply["content"] if block["type"] == "tool_use"]
-                row = dict(case=case["name"], value=value, wanted=case["wanted"], good=grade(case["wanted"], calls), seconds=round(time.time() - start, 1),
+                row = dict(case=case["name"], value=value, wanted=case["wanted"], good=grade(case["wanted"], calls), apart=right_but_apart(calls), seconds=round(time.time() - start, 1),
                            stop=reply.get("stop_reason"), usage=reply.get("usage"), content=reply["content"], cases_sha256=digest)
                 print(json.dumps(row), file=out, flush=True)
-                print(value, "good" if row["good"] else "not good", row["seconds"], case["name"], [call["name"] for call in calls], flush=True)
+                print(value, "good" if row["good"] else "right but apart" if row["apart"] else "not good", row["seconds"], case["name"], [call["name"] for call in calls], flush=True)
 
 
 if __name__ == "__main__":
