@@ -37,6 +37,7 @@ fn command_output(
     ValidationOutput {
         label: command.label.clone(),
         exit_code: output.exit_code,
+        stop_reason: (output.exit_code < 0).then_some(ValidationStop::MissingExit),
         first_diagnostic,
         stdout_tail,
         stderr_tail,
@@ -70,10 +71,25 @@ pub struct ValidationResult {
     pub outputs: Vec<ValidationOutput>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ValidationStop {
+    #[error("timed out after {seconds}s")]
+    Timeout { seconds: u64 },
+    #[error("runner error")]
+    Runner,
+    #[error("sandbox error")]
+    Sandbox,
+    #[error("invalid command")]
+    InvalidCommand,
+    #[error("no exit status")]
+    MissingExit,
+}
+
 #[derive(Debug, Clone)]
 pub struct ValidationOutput {
     pub label: String,
     pub exit_code: i32,
+    pub stop_reason: Option<ValidationStop>,
     pub first_diagnostic: Option<String>,
     pub stdout_tail: String,
     pub stderr_tail: String,
@@ -94,7 +110,11 @@ impl ValidationSuite {
                 .commands
                 .iter()
                 .zip(&outputs)
-                .all(|(required, output)| required.label == output.label && output.exit_code == 0);
+                .all(|(required, output)| {
+                    required.label == output.label
+                        && output.stop_reason.is_none()
+                        && output.exit_code == 0
+                });
         ValidationResult { passed, outputs }
     }
 
@@ -137,6 +157,19 @@ impl ValidationSuite {
     pub fn format_for_retry(&self, result: &ValidationResult) -> String {
         if result.passed {
             return "Validation passed. Exit 0.".into();
+        }
+
+        for output in &result.outputs {
+            if let Some(reason) = output.stop_reason {
+                if let ValidationStop::Timeout { seconds } = reason {
+                    return bounded_notice(&format!(
+                        "Validation timed out after {seconds}s. Check: {}.",
+                        output.label
+                    ));
+                }
+                let detail = output.first_diagnostic.as_deref().unwrap_or("");
+                return bounded_notice(format!("{}. {reason}. {detail}", output.label).trim_end());
+            }
         }
 
         let failures = result.outputs.iter().filter(|o| o.exit_code != 0).count();
@@ -265,16 +298,27 @@ where
 {
     let timeout_secs = normalize_timeout(command.timeout_secs);
 
-    if command.program.trim().is_empty() {
-        return ValidationOutput {
+    let stopped = |reason: ValidationStop, detail: Option<String>| {
+        let first_diagnostic = detail.as_deref().map(bounded_notice);
+        let message = detail.unwrap_or_else(|| reason.to_string());
+        let (stderr_tail, stderr_tail_limited) =
+            truncate_tail_bytes(&message, VALIDATION_TAIL_BYTES);
+        ValidationOutput {
             label: command.label.clone(),
             exit_code: -1,
-            first_diagnostic: None,
+            stop_reason: Some(reason),
+            first_diagnostic,
             stdout_tail: String::new(),
-            stderr_tail: "validation command program cannot be empty".to_string(),
+            stderr_tail,
             stdout_tail_limited: false,
-            stderr_tail_limited: false,
-        };
+            stderr_tail_limited,
+        }
+    };
+    if command.program.trim().is_empty() {
+        return stopped(
+            ValidationStop::InvalidCommand,
+            Some("validation command program cannot be empty".into()),
+        );
     }
 
     let base_request = CommandRequest {
@@ -284,17 +328,7 @@ where
     };
     let wrapped_request = match sandbox.wrap(base_request) {
         Ok(req) => req,
-        Err(error) => {
-            return ValidationOutput {
-                label: command.label.clone(),
-                exit_code: -1,
-                first_diagnostic: None,
-                stdout_tail: String::new(),
-                stderr_tail: error.to_string(),
-                stdout_tail_limited: false,
-                stderr_tail_limited: false,
-            };
-        }
+        Err(error) => return stopped(ValidationStop::Sandbox, Some(error.to_string())),
     };
 
     let result = timeout(
@@ -305,28 +339,13 @@ where
 
     match result {
         Ok(Ok(result)) => command_output(command, result),
-        Ok(Err(error)) => {
-            let (stderr_tail, stderr_tail_limited) =
-                truncate_tail_bytes(&error.to_string(), VALIDATION_TAIL_BYTES);
-            ValidationOutput {
-                label: command.label.clone(),
-                exit_code: -1,
-                first_diagnostic: None,
-                stdout_tail: String::new(),
-                stderr_tail,
-                stdout_tail_limited: false,
-                stderr_tail_limited,
-            }
-        }
-        Err(_) => ValidationOutput {
-            label: command.label.clone(),
-            exit_code: -1,
-            first_diagnostic: None,
-            stdout_tail: String::new(),
-            stderr_tail: format!("timed out after {}s", timeout_secs),
-            stdout_tail_limited: false,
-            stderr_tail_limited: false,
-        },
+        Ok(Err(error)) => stopped(ValidationStop::Runner, Some(error.to_string())),
+        Err(_) => stopped(
+            ValidationStop::Timeout {
+                seconds: timeout_secs,
+            },
+            None,
+        ),
     }
 }
 

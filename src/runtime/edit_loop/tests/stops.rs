@@ -88,3 +88,45 @@ fn replacement_with_identical_bytes_during_approval_stops_dispatch() {
     );
     assert_eq!(fs::read_to_string(path).unwrap(), "original");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn timeout_stops_without_retry_after_a_failed_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
+    std::fs::create_dir(root.join(".vex")).unwrap();
+    std::fs::write(
+        root.join(".vex/validate.toml"),
+        r#"
+[[commands]]
+label = "ordinary failure"
+program = "false"
+[[commands]]
+label = "slow check"
+program = "sleep"
+args = ["3"]
+timeout_secs = 1
+"#,
+    )
+    .unwrap();
+    let (mut ctx, script) = scripted(
+        root,
+        vec![
+            patch("change", "fn b() {}\n"),
+            vec![],
+            patch("retry", "wrong"),
+        ],
+        None,
+        true,
+    );
+    let mut driver = EditLoop::new("check".into()).with_working_dir(root.into());
+    let error = driver
+        .run("Rename".into(), &mut ctx, &CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(script.requests.lock().unwrap().len(), 2);
+    let message = error.to_string();
+    assert_eq!(message, "Validation timed out after 1s. Check: slow check.");
+    assert!(!message.contains("Exit -1"));
+}

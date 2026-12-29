@@ -312,7 +312,10 @@ impl EditLoop {
                     continue;
                 }
                 let notice = validation_suite.format_for_retry(result);
-                anyhow::ensure!(!result.outputs.iter().any(|o| o.exit_code < 0), "{notice}");
+                anyhow::ensure!(
+                    result.outputs.iter().all(|o| o.stop_reason.is_none()),
+                    "{notice}"
+                );
                 let output = result
                     .outputs
                     .iter()

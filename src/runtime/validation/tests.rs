@@ -12,6 +12,7 @@ async fn validation_suite_formats_failure_output_for_retry() {
         outputs: vec![ValidationOutput {
             label: "cargo test".to_string(),
             exit_code: 101,
+            stop_reason: None,
             first_diagnostic: None,
             stdout_tail: String::new(),
             stderr_tail: "assertion failed".to_string(),
@@ -142,6 +143,17 @@ async fn validation_requires_every_output_and_stops_on_timeout() {
         .await
         .unwrap();
     assert!(!timed.passed);
+    assert_eq!(
+        timed.outputs[1].stop_reason,
+        Some(super::ValidationStop::Timeout { seconds: 1 })
+    );
+    assert_eq!(mixed.outputs[1].stop_reason, None);
+    suite.commands[1].program = "missing-command-for-validation-test".into();
+    let unavailable = suite.run(&runner).await.unwrap();
+    assert_eq!(
+        unavailable.outputs[1].stop_reason,
+        Some(super::ValidationStop::Runner)
+    );
     assert!(timed.outputs[1].exit_code < 0 && timed.outputs[1].stderr_tail.contains("timed out"));
 }
 
