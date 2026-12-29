@@ -5,10 +5,10 @@ use crate::types::ApiMessage;
 use serde_json::json;
 use std::sync::Mutex;
 
-pub(super) struct Script {
-    inner: MockApiClient,
+pub(crate) struct Script {
+    pub(super) inner: MockApiClient,
     pub requests: Mutex<Vec<Vec<ApiMessage>>>,
-    overwrite: Option<(PathBuf, String)>,
+    pub(super) overwrite: Option<(PathBuf, String)>,
 }
 
 impl MockStreamProducer for Script {

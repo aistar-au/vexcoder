@@ -14,8 +14,18 @@ fn request(route: &str, body: Value) -> Request<Body> {
         .unwrap()
 }
 
-fn edit_reply() -> String {
+fn edit_reply(protocol: ModelProtocol) -> String {
     let args = json!({"path":"a.rs","content":"fn f(){let b=0;use_it(b);}\n"});
+    if protocol == ModelProtocol::MessagesV1 {
+        return [
+            json!({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"m","content":[]}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"exact","name":"apply_patch","input":{}}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":args.to_string()}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":9}}),
+            json!({"type":"message_stop"})
+        ].into_iter().map(|frame|format!("data: {frame}\n\n")).collect();
+    }
     let call = json!({"index":0,"id":"exact","type":"function","function":{"name":"apply_patch","arguments":args.to_string()}});
     let frame = json!({"choices":[{"index":0,"delta":{"tool_calls":[call]},"finish_reason":null}]});
     let stop = json!({"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]});
@@ -24,15 +34,16 @@ fn edit_reply() -> String {
 
 #[tokio::test]
 async fn served_pulse_stops_after_declared_edit() {
-    run_declared(true).await;
+    run_declared(true, ModelProtocol::ChatCompat).await;
+    run_declared(true, ModelProtocol::MessagesV1).await;
 }
 
 #[tokio::test]
 async fn served_empty_suite_never_reports_success() {
-    run_declared(false).await;
+    run_declared(false, ModelProtocol::ChatCompat).await;
 }
 
-async fn run_declared(verify: bool) {
+async fn run_declared(verify: bool, protocol: ModelProtocol) {
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
     let input = declared_rename(root);
@@ -43,17 +54,26 @@ async fn run_declared(verify: bool) {
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();
     config.model_url = format!("http://{}/model", listener.local_addr().unwrap());
-    config.model_protocol = ModelProtocol::ChatCompat;
+    config.model_protocol = protocol;
     let count = Arc::new(AtomicUsize::new(0));
     let calls = count.clone();
-    let mock=axum::Router::new().route("/model/v1/chat/completions",axum::routing::post(move || {
-        let reply=if calls.fetch_add(1,Ordering::SeqCst)==0 {
-            edit_reply()
-        }else{
+    let prompts = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let capture = prompts.clone();
+    let route = if protocol == ModelProtocol::ChatCompat {
+        "/model/v1/chat/completions"
+    } else {
+        "/model/v1/messages"
+    };
+    let handler = move |axum::Json(payload): axum::Json<Value>| {
+        capture.lock().unwrap().push(payload);
+        let reply = if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            edit_reply(protocol)
+        } else {
             "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"extra\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".into()
         };
-        async move { ([(CONTENT_TYPE,"text/event-stream")],reply) }
-    }));
+        async move { ([(CONTENT_TYPE, "text/event-stream")], reply) }
+    };
+    let mock = axum::Router::new().route(route, axum::routing::post(handler));
     let server = spawn(async move { axum::serve(listener, mock).await.unwrap() });
     let router = build_router(config);
     let response = router
@@ -95,6 +115,21 @@ async fn run_declared(verify: bool) {
         1,
         "extra request after exact edit"
     );
+    let prompts = prompts.lock().unwrap();
+    let user = prompts[0]["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["role"] == "user")
+        .unwrap();
+    let content = &user["content"];
+    if let Some(blocks) = content.as_array() {
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0]["text"], "Rename a to b in a.rs.");
+    } else {
+        assert_eq!(content, "Rename a to b in a.rs.");
+    }
+    assert!(!prompts[0].to_string().contains("[task]"));
     assert_eq!(
         frames.last().unwrap()["signal"]["status"],
         if verify { "completed" } else { "failed" },

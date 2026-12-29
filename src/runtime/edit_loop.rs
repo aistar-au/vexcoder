@@ -207,7 +207,7 @@ impl EditLoop {
             runs: 0,
         };
         let mut attempts = std::collections::HashMap::new();
-        let mut message = instruction;
+        let mut message = task.instruction.clone();
         let mut last_error = None;
         self.max_turns = clamp_turns(self.max_turns);
         for pulse in 0..self.max_turns {

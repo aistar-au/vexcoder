@@ -89,6 +89,7 @@ async fn combine_bindings_and_limit_coordinates() {
     registry(root);
     let source = "fn patched(){\nuse_it(a);\nuse_it(a);\nuse_it(a);\nuse_it(a);\nuse_it(b);\n}\n";
     let mut task = policy("a.rs", "a", "c", "function='patched'");
+    task = task.replace("in a.rs.", "and b to d in a.rs.");
     task.push_str("\n[[task.bindings]]\nfile='a.rs'\nidentifier='b'\nreplacement='d'\nscope={function='patched'}");
     let partial = source.replace("(b)", "(d)");
     for complete in [false, true] {

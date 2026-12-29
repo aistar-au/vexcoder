@@ -56,7 +56,7 @@ fn registry(root: &Path) {
 
 fn policy(file: &str, old: &str, new: &str, scope: &str) -> String {
     format!(
-        "[task]\nintent='edit'\nskill='rename'\n[[task.bindings]]\nfile='{file}'\nidentifier='{old}'\nreplacement='{new}'\nscope={{ {scope} }}"
+        "[task]\nintent='edit'\nskill='rename'\ninstruction='Rename {old} to {new} in {file}.'\n[[task.bindings]]\nfile='{file}'\nidentifier='{old}'\nreplacement='{new}'\nscope={{ {scope} }}"
     )
 }
 
@@ -122,11 +122,69 @@ pub(crate) fn declared_rename(root: &Path) -> String {
 }
 
 #[cfg(unix)]
-pub(crate) fn queued_edits() -> MockApiClient {
-    MockApiClient::new(vec![
-        readback::patch("partial", "fn f(){let b=0;use_it(a);}\n"),
-        readback::patch("complete", "fn f(){let b=0;use_it(b);}\n"),
-        readback::patch("extra", "fn wrong() {}\n"),
-        vec![],
-    ])
+pub(crate) fn queued_edits() -> Arc<readback::Script> {
+    Arc::new(readback::Script {
+        requests: Default::default(),
+        overwrite: None,
+        inner: MockApiClient::new(vec![
+            readback::patch("partial", "fn f(){let b=0;use_it(a);}\n"),
+            readback::patch("complete", "fn f(){let b=0;use_it(b);}\n"),
+            readback::patch("extra", "fn wrong() {}\n"),
+            vec![],
+        ]),
+    })
+}
+
+#[tokio::test]
+async fn instruction_names_every_binding_before_dispatch() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    registry(root);
+    std::fs::write(root.join("a.rs"), "fn f(){let old=0;}").unwrap();
+    std::fs::write(root.join("b.rs"), "fn g(){let first=0;}").unwrap();
+    let task = policy("a.rs", "old", "new", "function='f'");
+    let line = "instruction='Rename old to new in a.rs.'";
+    let two = format!(
+        "{task}\n[[task.bindings]]\nfile='b.rs'\nidentifier='first'\nreplacement='last'\nscope={{function='g'}}"
+    );
+    for invalid in [
+        task.replace(line, ""),
+        task.replace(line, "instruction='   '"),
+        task.replace(line, "instruction='Rename old to new in data.rs.'"),
+        task.replace(line, "instruction='Rename old to new in other/a.rs.'"),
+        task.replace(line, "instruction='Rename old to new in a.rs.bak.'"),
+        task.replace(line, "instruction='Rename older to new in a.rs.'"),
+        task.replace(line, "instruction='Rename old to new_value in a.rs.'"),
+        two.clone(),
+        two.replace("in a.rs.", "in a.rs. Rename first in b.rs."),
+    ] {
+        let (mut ctx, script) = readback::scripted(root, vec![vec![]], None, true);
+        let result = EditLoop::new("instruction".into())
+            .with_working_dir(root.into())
+            .with_max_turns(1)
+            .run(invalid.clone(), &mut ctx, &CancellationToken::new())
+            .await;
+        assert!(result.is_err(), "{invalid}");
+        assert!(script.requests.lock().unwrap().is_empty());
+    }
+    let instruction = "  Rename `old` to new in a.rs. Rename first to last in b.rs.  ";
+    let valid = two.replace(line, &format!("instruction='{instruction}'"));
+    let (mut ctx, script) = readback::scripted(root, vec![vec![], vec![]], None, true);
+    EditLoop::new("two".into())
+        .with_working_dir(root.into())
+        .with_max_turns(2)
+        .run(valid, &mut ctx, &CancellationToken::new())
+        .await
+        .unwrap();
+    let requests = script.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        serde_json::to_value(requests[0].last().unwrap()).unwrap()["content"],
+        instruction
+    );
+    assert!(
+        !serde_json::to_string(&*requests)
+            .unwrap()
+            .contains("[task]")
+    );
 }

@@ -183,7 +183,7 @@ async fn batch_stops_after_declared_edits() {
     let root = workspace.path();
     let input = declared_rename(root);
     let replies = queued_edits();
-    let client = crate::api::ApiClient::new_mock(std::sync::Arc::new(replies.clone()));
+    let client = crate::api::ApiClient::new_mock(replies.clone());
     let conversation = ConversationManager::new(client, ToolOperator::new(root.into()));
     let (tx, mut rx) = mpsc::unbounded_channel();
     let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
@@ -202,7 +202,17 @@ async fn batch_stops_after_declared_edits() {
     while !mode.is_done() {
         mode.on_model_update(rx.recv().await.unwrap(), &mut ctx);
     }
-    assert_eq!(replies.remaining(), 2, "extra request after exact edit");
+    let requests = replies.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2, "extra request after exact edit");
+    assert_eq!(
+        serde_json::to_value(requests[0].last().unwrap()).unwrap()["content"],
+        "Rename a to b in a.rs."
+    );
+    assert!(
+        !serde_json::to_string(&*requests)
+            .unwrap()
+            .contains("[task]")
+    );
     assert_eq!(mode.status(), &TaskStatus::Completed);
     assert!(mode.output_lines()[0].contains("Validation passed. Exit 0."));
     assert_eq!(
@@ -253,7 +263,7 @@ async fn read_only_question_finishes_without_validation() {
         );
         mode.edit_loop = mode.edit_loop.with_working_dir(root.into());
         mode.on_user_input(
-            "[task]\nintent='read_only'\n# What does this project do?".into(),
+            "[task]\nintent='read_only'\ninstruction='What does this project do?'".into(),
             &mut ctx,
         );
         while !mode.is_done() {

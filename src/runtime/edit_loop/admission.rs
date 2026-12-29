@@ -13,6 +13,7 @@ struct Policy {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Task {
+    instruction: String,
     intent: Intent,
     skill: Option<String>,
     #[serde(default)]
@@ -50,6 +51,7 @@ pub(super) enum Scope {
 }
 
 pub(super) struct Admission {
+    pub instruction: String,
     pub(super) intent: Intent,
     pub skill: Option<SkillEntry>,
     pub(super) bindings: Vec<Binding>,
@@ -67,10 +69,15 @@ impl Admission {
         } else {
             Task {
                 intent: Intent::Edit,
+                instruction: input.into(),
                 skill: None,
                 bindings: Vec::new(),
             }
         };
+        ensure!(
+            !task.instruction.trim().is_empty(),
+            "Missing task instruction"
+        );
         let skill = if let Some(name) = task.skill {
             let registry = SkillsRegistry::load(root)?;
             let mut matches = registry.skills.into_iter().filter(|s| s.name == name);
@@ -90,7 +97,25 @@ impl Admission {
         };
         let op = ToolOperator::new(root.into());
         let mut original = BTreeMap::new();
+        let mut words = std::borrow::Cow::Borrowed(task.instruction.as_str());
         for binding in &task.bindings {
+            ensure!(
+                !binding.file.is_empty() && names_file(&task.instruction, &binding.file),
+                "Instruction must name file {}",
+                binding.file
+            );
+            // A file name cannot supply a missing rename operand.
+            words = std::borrow::Cow::Owned(words.replace(&binding.file, " "));
+        }
+        for binding in &task.bindings {
+            for value in [&binding.identifier, &binding.replacement] {
+                ensure!(
+                    words
+                        .split(|c: char| c != '_' && !c.is_alphanumeric())
+                        .any(|token| token == value),
+                    "Instruction must name identifier {value}"
+                );
+            }
             ensure!(
                 task.intent == Intent::Edit,
                 "Rename bindings require edit intent"
@@ -114,6 +139,7 @@ impl Admission {
             binding.scope.resolve(source, true, &parse(source)?)?;
         }
         Ok(Self {
+            instruction: task.instruction,
             intent: task.intent,
             skill,
             bindings: task.bindings,
@@ -138,6 +164,17 @@ impl Admission {
             _ => "File checks not declared.".into(),
         }
     }
+}
+
+fn names_file(text: &str, path: &str) -> bool {
+    let path_char = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '/' | '\\' | '.');
+    text.match_indices(path).any(|(start, _)| {
+        let before = &text[..start];
+        let after = &text[start + path.len()..];
+        // A sentence may end with the path followed by a full stop.
+        let after = after.strip_prefix('.').unwrap_or(after);
+        !before.ends_with(path_char) && !after.starts_with(path_char)
+    })
 }
 
 fn valid_name(value: &str) -> bool {
