@@ -253,8 +253,8 @@ fn matches_name(mut node: tree_sitter::Node, source: &str, requested: &str) -> b
         if let Some(name) = field.and_then(|key| node.child_by_field_name(key)) {
             parts.push(&source[name.byte_range()]);
         }
-        let Some(parent) = node.parent() else { break };
-        node = parent;
+        let Some(outer) = node.parent() else { break };
+        node = outer;
     }
     if !requested.contains("::") {
         return parts.first() == Some(&requested);

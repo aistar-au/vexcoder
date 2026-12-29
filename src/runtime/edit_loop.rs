@@ -17,7 +17,7 @@ use super::validation::{ValidationResult, ValidationSuite};
 
 #[derive(Hash, PartialEq, Eq)]
 enum FailureKey {
-    // The task, declared targets and original bytes are fixed for this run.
+    // The task, declared bindings and original bytes stay fixed for this run.
     Missing,
     Native {
         binding: usize,
