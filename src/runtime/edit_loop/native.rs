@@ -48,12 +48,23 @@ impl Failure {
 
 impl Admission {
     pub(super) fn native_failure(&self, ledger: &PulseLedger) -> Option<Failure> {
+        self.native_failure_for(ledger, None)
+    }
+
+    pub(super) fn native_failure_for(
+        &self,
+        ledger: &PulseLedger,
+        only: Option<&str>,
+    ) -> Option<Failure> {
         let checks = &self.skill.as_ref()?.checks;
         let has = |kind| checks.iter().any(|c| c.kind == kind);
         if checks.is_empty() {
             return None;
         }
         for (file, original) in &self.original {
+            if only.is_some_and(|path| file != path) {
+                continue;
+            }
             let current = ledger.current(file, original);
             let bindings = self
                 .bindings

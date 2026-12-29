@@ -99,6 +99,8 @@ impl ConversationManager {
         let mut overflow_retry_count = 0usize;
         let mut preserve_current_user_on_overflow = false;
         let retrying = self.ledger.retrying();
+        let track_read = !admitted_history
+            && (retrying || checks.as_ref().is_some_and(|c| !c.baseline().is_empty()));
         if !retrying {
             self.edit_instruction = None;
         }
@@ -738,8 +740,8 @@ impl ConversationManager {
                     .await;
 
                 for completed in completed_calls {
-                    if !admitted_history && completed.name=="read_file" && let Ok(output)=&completed.result {
-                        self.ledger.delivered_read(&self.tool_operator,rounds,&completed.input,output);
+                    if track_read && completed.name == "read_file" && let Ok(output) = &completed.result {
+                        self.ledger.delivered_read(&self.tool_operator, rounds, &completed.input, output);
                     }
                     if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
                         self.ledger.delivered_page(rounds, file);
@@ -759,7 +761,7 @@ impl ConversationManager {
                             Err(reason) => {
                                 let notice = checks.as_deref_mut()
                                     .filter(|_| name == "edit_file" && write_failure.is_none())
-                                    .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, Err(reason.to_owned())));
+                                    .and_then(|state| state.edit_feedback(&self.tool_operator, &mut self.ledger, &id, &input, Err(reason.to_owned())));
                                 let reason = notice.as_deref().unwrap_or(reason);
                                 self.set_tool_call_status(
                                     &id,
@@ -801,7 +803,7 @@ impl ConversationManager {
                         if let Some(read_only_guard) = guard {
                             let read_only_guard = checks.as_deref_mut()
                                 .filter(|_| name == "edit_file")
-                                .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, Err(read_only_guard.clone())))
+                                .and_then(|state| state.edit_feedback(&self.tool_operator, &mut self.ledger, &id, &input, Err(read_only_guard.clone())))
                                 .unwrap_or(read_only_guard);
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
@@ -863,7 +865,7 @@ impl ConversationManager {
                                 );
                                 if name == "edit_file" && write_failure.is_none() {
                                     completed.rename_notice = state.rename_feedback(
-                                        &mut self.ledger, &id, &input, &reason, true,
+                                        &self.tool_operator, &mut self.ledger, &id, &input, &reason, true,
                                     );
                                 }
                                 self.complete_call(completed, &mut round, stream_delta_tx);
@@ -993,7 +995,7 @@ impl ConversationManager {
                             );
                             anyhow::bail!(message);
                         }
-                        if !admitted_history && name == "read_file"
+                        if track_read && name == "read_file"
                             && let Ok(output) = &result
                         {
                             self.ledger.delivered_read(
@@ -1035,7 +1037,7 @@ impl ConversationManager {
                             && let Some(checks) = checks.as_deref_mut()
                         {
                             completed.rename_notice = checks.edit_feedback(
-                                &mut self.ledger, &id, &input, completed.result.as_deref().map_err(ToString::to_string),
+                                &self.tool_operator, &mut self.ledger, &id, &input, completed.result.as_deref().map_err(ToString::to_string),
                             );
                         }
                         if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {

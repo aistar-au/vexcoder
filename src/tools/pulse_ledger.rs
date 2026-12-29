@@ -47,12 +47,22 @@ pub(crate) struct LocatedRead {
 
 const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 
+#[derive(Debug, Clone)]
+struct DeliveredRead {
+    round: usize,
+    stamp: FileFingerprint,
+    paged: bool,
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PulseLedger {
     pulse: u64,
     writes: BTreeMap<String, Receipt>,
-    retry_reads: Option<BTreeMap<PathBuf, (usize, FileFingerprint)>>,
+    turn_reads: BTreeMap<PathBuf, DeliveredRead>,
+    retrying: bool,
     pub(crate) denied_call: Option<String>,
+    // When the next refusal supplies a newer list, keep the successful edit receipt.
+    pub(crate) next_file_receipt: Option<(String, String)>,
     pub(crate) partial_edits: std::collections::BTreeSet<String>,
     pub(crate) refused_renames: BTreeMap<String, String>,
     pub(crate) seen_refusals: std::collections::BTreeSet<usize>,
@@ -337,11 +347,12 @@ fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
 
 impl PulseLedger {
     pub(crate) fn begin_retry(&mut self) {
-        self.retry_reads = Some(BTreeMap::new());
+        self.turn_reads.clear();
+        self.retrying = true;
     }
 
     pub(crate) fn retrying(&self) -> bool {
-        self.retry_reads.is_some()
+        self.retrying
     }
 
     pub(crate) fn revision(&self) -> u128 {
@@ -365,24 +376,53 @@ impl PulseLedger {
         input: &serde_json::Value,
         output: &str,
     ) {
-        if let Some(reads) = &mut self.retry_reads
-            && let Some(path) = input["path"].as_str()
+        if let Some(path) = input["path"].as_str()
             && let Ok(Some(file)) = op.existing_path(path)
             && !output.is_empty()
             && !output.starts_with("(file has ")
             && input["limit"].as_u64() != Some(0)
             && let Ok(stamp) = file_fingerprint(&file)
         {
-            reads.insert(file, (round, stamp));
+            self.turn_reads.insert(
+                file,
+                DeliveredRead {
+                    round,
+                    stamp,
+                    paged: false,
+                },
+            );
         }
     }
 
     pub(crate) fn delivered_page(&mut self, round: usize, file: PathBuf) {
-        if let Some(reads) = &mut self.retry_reads
+        if self.retrying
             && let Ok(stamp) = file_fingerprint(&file)
         {
-            reads.insert(file, (round, stamp));
+            self.turn_reads.insert(
+                file,
+                DeliveredRead {
+                    round,
+                    stamp,
+                    paged: true,
+                },
+            );
         }
+    }
+
+    pub(crate) fn has_current_read(&self, op: &ToolOperator, path: &str) -> bool {
+        let Ok(Some(file)) = op.existing_path(path) else {
+            return false;
+        };
+        if let Some(read) = self.turn_reads.get(&file)
+            && !read.paged
+        {
+            return file_fingerprint(&file).ok() == Some(read.stamp);
+        }
+        file.canonicalize().is_ok_and(|p| {
+            op.ensure_path_is_within_workspace(&p).is_ok()
+                && (!self.retrying || self.turn_reads.contains_key(&p))
+                && Self::has_current_page(op, &p)
+        })
     }
 
     // A page counts only after an answer to the request that carried it.
@@ -404,7 +444,9 @@ impl PulseLedger {
         name: &str,
         input: &serde_json::Value,
     ) -> Option<String> {
-        let reads = self.retry_reads.as_ref()?;
+        if !self.retrying {
+            return None;
+        }
         let keys: &[&str] = match name {
             "edit_file" | "apply_patch" | "write_file" => &["path"],
             "rename_file" => &["old_path", "new_path"],
@@ -424,9 +466,9 @@ impl PulseLedger {
                 Some(file)
             };
             let delivered = file.is_some_and(|file| {
-                reads.get(&file).is_some_and(|(seen, stamp)| {
-                    *seen < round
-                        && file_fingerprint(&file).ok() == Some(*stamp)
+                self.turn_reads.get(&file).is_some_and(|read| {
+                    read.round < round
+                        && file_fingerprint(&file).ok() == Some(read.stamp)
                         && (!paged || Self::has_current_page(op, &file))
                 })
             });

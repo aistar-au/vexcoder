@@ -59,17 +59,22 @@ impl ConversationManager {
         self.rewrite_history(RewriteCause::RefusedRename, question..end, |this| {
             this.api_messages.splice(start..start + 2, pair);
             // Attach to the request copy, never to evidence used for read authority.
-            for message in this.api_messages[question + 1..].iter().rev() {
-                if let Content::Blocks(blocks) = &message.content
+            for message in this.api_messages[question + 1..].iter_mut().rev() {
+                if let Content::Blocks(blocks) = &mut message.content
                     && let Some(ContentBlock::ToolResult {
                         tool_use_id,
                         content,
                         ..
                     }) = blocks
-                        .iter()
+                        .iter_mut()
                         .rev()
                         .find(|b| matches!(b, ContentBlock::ToolResult { .. }))
                 {
+                    if let Some((id, receipt)) = &this.ledger.next_file_receipt
+                        && id == tool_use_id
+                    {
+                        content.clone_from(receipt);
+                    }
                     if !content.ends_with(&list) {
                         this.prompt_log
                             .result_lists
