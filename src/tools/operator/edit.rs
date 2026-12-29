@@ -103,6 +103,8 @@ impl ToolOperator {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");
         }
         fs::write(&resolved, edited).context("Failed to edit file")?;
+        #[cfg(test)]
+        crate::test_support::reads::observe_edit(&resolved);
         self.reads().invalidate(&resolved);
         Ok(line_of(&content, at))
     }

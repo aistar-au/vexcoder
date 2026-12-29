@@ -14,6 +14,7 @@ enum Case {
     Deny,
     Cancel,
     Changed,
+    Allow,
 }
 
 fn pulse(root: &Path) -> ConversationManager {
@@ -51,6 +52,7 @@ async fn exercise(case: Case) {
     first.answered();
     let root = first.dir.path().to_owned();
     let file = root.join(PATH);
+    let activity = crate::test_support::reads::Count::start(&file);
     rebuild_codebase_index_for_tests(&root);
     let before = codebase_index_names_for_tests();
     assert_eq!(before.iter().filter(|name| *name == "repeated").count(), 2);
@@ -95,6 +97,7 @@ async fn exercise(case: Case) {
         assert_eq!(fs::read(&file).unwrap(), source.as_bytes());
         assert_eq!(codebase_index_names_for_tests(), before);
 
+        assert_eq!(activity.edits(), 0);
         match case {
             Case::Cancel => {
                 cancel.cancel();
@@ -102,12 +105,17 @@ async fn exercise(case: Case) {
                 assert!(approval.response_tx.send(true).is_err());
                 second.abandon_pulse(PulseOutcome::Cancelled, None);
             }
-            Case::Deny | Case::Changed => {
+            Case::Deny | Case::Changed | Case::Allow => {
                 if case == Case::Changed {
                     expected = source.replace("mod left", "mod west");
                     fs::write(&file, &expected).unwrap();
                 }
-                approval.response_tx.send(case == Case::Changed).unwrap();
+                if case == Case::Allow {
+                    expected =
+                        source.replace("mod right {\nfn repeated", "mod right {\nfn renamed");
+                    assert_ne!(source, expected);
+                }
+                approval.response_tx.send(case != Case::Deny).unwrap();
                 assert_eq!(running.await.unwrap(), "end");
                 let result = second.request_messages();
                 let Content::Blocks(blocks) = &result[4].content else {
@@ -122,17 +130,32 @@ async fn exercise(case: Case) {
                     panic!("expected the edit result")
                 };
                 assert_eq!(tool_use_id, "call_2");
-                assert!(*is_error);
+                assert_eq!(*is_error, case != Case::Allow);
                 if case == Case::Deny {
                     assert!(content.contains("approval denied"), "{content}");
-                } else {
+                } else if case == Case::Changed {
                     assert!(content.contains("must be unique"), "{content}");
                 }
             }
         }
     }
+    assert_eq!(activity.edits(), usize::from(case == Case::Allow));
     assert_eq!(fs::read(file).unwrap(), expected.as_bytes());
-    assert_eq!(codebase_index_names_for_tests(), before);
+    if case == Case::Allow {
+        let names = codebase_index_names_for_tests();
+        for name in ["repeated", "renamed"] {
+            assert_eq!(names.iter().filter(|n| *n == name).count(), 1);
+        }
+        let result = call_tool_routing(
+            &second.tool_operator,
+            "codebase_search",
+            &json!({"query":"renamed"}),
+        )
+        .unwrap();
+        assert!(result.contains("repeat.rs:64-64"), "{result}");
+    } else {
+        assert_eq!(codebase_index_names_for_tests(), before);
+    }
 }
 
 // Other suites warm the process-wide index while an approval is pending.
@@ -163,6 +186,15 @@ async fn two_pulses_keep_cleared_denied_cancelled_and_stale_edits_inert() {
     }
     for case in [Case::Deny, Case::Cancel, Case::Changed] {
         tokio::time::timeout(Duration::from_secs(20), exercise(case))
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn one_approved_edit_refreshes_the_index_at_the_read_occurrence() {
+    if isolated() {
+        tokio::time::timeout(Duration::from_secs(20), exercise(Case::Allow))
             .await
             .unwrap();
     }
