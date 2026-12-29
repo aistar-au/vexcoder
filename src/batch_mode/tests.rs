@@ -174,3 +174,42 @@ fn v1_reader_loses_verification_not_run_in_batch_summary() {
     assert_eq!(skipped.summary.as_ref().unwrap().status, "failed");
     assert_eq!(skipped, failed);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn batch_stops_after_declared_edits() {
+    use crate::runtime::edit_loop::tests::{declared_rename, queued_edits};
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let input = declared_rename(root);
+    let replies = queued_edits();
+    let client = crate::api::ApiClient::new_mock(std::sync::Arc::new(replies.clone()));
+    let conversation = ConversationManager::new(client, ToolOperator::new(root.into()));
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
+    let mut mode = BatchMode::new(
+        "batch".into(),
+        BatchRunOpts {
+            max_turns: Some(1),
+            auto_approve: Some(AutoApproveScope::Task),
+            ..Default::default()
+        },
+        None,
+        None,
+    );
+    mode.edit_loop = mode.edit_loop.with_working_dir(root.into());
+    mode.on_user_input(input, &mut ctx);
+    while !mode.is_done() {
+        mode.on_model_update(rx.recv().await.unwrap(), &mut ctx);
+    }
+    assert_eq!(replies.remaining(), 2, "extra request after exact edit");
+    assert_eq!(mode.status(), &TaskStatus::Completed);
+    assert_eq!(
+        std::fs::read_to_string(root.join("checks")).unwrap(),
+        "checked\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.rs")).unwrap(),
+        "fn f(){let b=0;use_it(b);}\n"
+    );
+}

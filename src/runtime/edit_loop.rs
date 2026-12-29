@@ -1,6 +1,6 @@
 mod admission;
 mod native;
-pub(crate) use admission::Admission;
+use admission::Admission;
 use admission::Intent;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
@@ -65,7 +65,47 @@ pub enum EditLoopOutcome {
     Cancelled,
 }
 
+pub(crate) struct FileChecks {
+    task: std::sync::Arc<Admission>,
+    failure: Option<native::Failure>,
+    ready: bool,
+    #[cfg(test)]
+    runs: usize,
+}
+
+impl FileChecks {
+    pub(crate) fn baseline(&self) -> &std::collections::BTreeMap<String, String> {
+        &self.task.original
+    }
+    pub(crate) fn ready(&self) -> bool {
+        self.ready
+    }
+}
+
 impl EditLoop {
+    pub(crate) fn check_after_write(
+        checks: &mut FileChecks,
+        ledger: &crate::tools::pulse_ledger::PulseLedger,
+        root: &Path,
+    ) -> Result<()> {
+        let task = &checks.task;
+        if task
+            .skill
+            .as_ref()
+            .is_none_or(|skill| skill.checks.is_empty())
+        {
+            return Ok(());
+        }
+        let changed = ledger.readback(root, &task.original)?;
+        #[cfg(test)]
+        {
+            checks.runs += 1;
+        }
+        checks.failure = task.native_failure(ledger);
+        checks.ready = changed && checks.failure.is_none();
+        Ok(())
+    }
+
     pub fn new(task_id: TaskId) -> Self {
         Self {
             task_id,
@@ -133,16 +173,11 @@ impl EditLoop {
             }
             match Self::check_workspace_dirty(&self.working_dir, &[]) {
                 Ok(true) => {
-                    ctx.emit_transcript_line(
-                    "[edit loop warning: workspace has uncommitted changes; proceeding without mutating git state]"
-                        .to_string(),
-                );
+                    ctx.emit_transcript_line("Workspace has uncommitted changes.".to_string());
                 }
                 Ok(false) => {}
                 Err(error) => {
-                    ctx.emit_transcript_line(format!(
-                        "[edit loop warning: skipped workspace-dirty check: {error}]"
-                    ));
+                    ctx.emit_transcript_line(format!("Workspace status unavailable. {error}"));
                 }
             }
         }
@@ -152,6 +187,14 @@ impl EditLoop {
 
         let mut ledger = crate::tools::pulse_ledger::PulseLedger::default();
         self.last_validation_result = None;
+        let mut validated = None;
+        let mut checks = FileChecks {
+            task: task.clone(),
+            failure: None,
+            ready: false,
+            #[cfg(test)]
+            runs: 0,
+        };
         let mut attempts = std::collections::HashMap::new();
         let mut message = instruction;
         let mut last_error = None;
@@ -166,14 +209,10 @@ impl EditLoop {
             if pulse > 0 {
                 ledger.begin_retry();
             }
-            ctx.emit_transcript_line(format!(
-                "[edit loop pulse {}/{}]",
-                pulse + 1,
-                self.max_turns
-            ));
+            ctx.emit_transcript_line(format!("Edit attempt {} of {}.", pulse + 1, self.max_turns));
 
             let turn = ctx
-                .drive_edit_turn(message, read_only, ledger, task.clone(), cancel)
+                .drive_edit_turn(message, read_only, ledger, checks, cancel)
                 .await;
 
             if cancel.is_cancelled() {
@@ -182,6 +221,8 @@ impl EditLoop {
 
             let turn = turn?;
             ledger = turn.ledger;
+            checks = turn.checks;
+            checks.ready = false;
             if ledger.denied_call.is_some() {
                 return Ok(EditLoopOutcome::ApprovalDenied);
             }
@@ -195,15 +236,15 @@ impl EditLoop {
                 });
             }
             #[cfg(test)]
-            if patch_applied {
-                self.native_runs += 1;
+            {
+                self.native_runs = checks.runs;
             }
             let (key, notice) = if !patch_applied {
                 (
                     FailureKey::Missing,
                     "No workspace changes recorded. Task remains incomplete.".into(),
                 )
-            } else if let Some(failure) = task.native_failure(&ledger) {
+            } else if let Some(failure) = &checks.failure {
                 let path = &task.bindings[failure.binding].file;
                 let revision = xxhash_rust::xxh3::xxh3_128(
                     ledger.current(path, &task.original[path]).as_bytes(),
@@ -217,23 +258,31 @@ impl EditLoop {
                     failure.notice(&task),
                 )
             } else {
-                #[cfg(test)]
-                {
-                    self.processes += validation_suite.commands.len();
+                let revision = ledger.revision();
+                if validated != Some(revision) {
+                    #[cfg(test)]
+                    {
+                        self.processes += validation_suite.commands.len();
+                    }
+                    ctx.emit_transcript_line("Running validation.".to_string());
+                    let result = tokio::select! {
+                        biased;
+                        _=cancel.cancelled()=>return Ok(EditLoopOutcome::Cancelled),
+                        result=validation_suite.run_in_dir_with_sandbox(&runner,&self.sandbox,Some(&root))=> result?,
+                    };
+                    ledger.readback(&root, &task.original)?;
+                    if cancel.is_cancelled() {
+                        return Ok(EditLoopOutcome::Cancelled);
+                    }
+                    self.last_validation_result = Some(result);
+                    validated = Some(revision);
                 }
-                ctx.emit_transcript_line("[edit loop: running validation]".to_string());
-                let result = tokio::select! {
-                    biased;
-                    _=cancel.cancelled()=>return Ok(EditLoopOutcome::Cancelled),
-                    result=validation_suite.run_in_dir_with_sandbox(&runner,&self.sandbox,Some(&root))=> result?,
-                };
-                ledger.readback(&root, &task.original)?;
-                if cancel.is_cancelled() {
-                    return Ok(EditLoopOutcome::Cancelled);
-                }
-                let result = self.last_validation_result.insert(result);
+                let result = self
+                    .last_validation_result
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("Missing validation result"))?;
                 if result.passed {
-                    ctx.emit_transcript_line("[edit loop: validation passed]".into());
+                    ctx.emit_transcript_line("Validation passed. Exit 0.".into());
                     if self.stop_on_clean_validate {
                         return Ok(EditLoopOutcome::Success {
                             patch_applied,
@@ -255,7 +304,7 @@ impl EditLoop {
                     FailureKey::Validation {
                         label: output.label.clone(),
                         exit: output.exit_code,
-                        revision: ledger.revision(),
+                        revision,
                     },
                     notice,
                 )
@@ -303,4 +352,4 @@ fn clamp_turns(pulses: u8) -> u8 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -112,3 +112,21 @@ mod rename;
 mod retry;
 
 mod round;
+
+#[cfg(unix)]
+pub(crate) fn declared_rename(root: &Path) -> String {
+    registry(root);
+    round::validation(root);
+    std::fs::write(root.join("a.rs"), "fn f(){let a=0;use_it(a);}\n").unwrap();
+    policy("a.rs", "a", "b", "function='f'")
+}
+
+#[cfg(unix)]
+pub(crate) fn queued_edits() -> MockApiClient {
+    MockApiClient::new(vec![
+        readback::patch("partial", "fn f(){let b=0;use_it(a);}\n"),
+        readback::patch("complete", "fn f(){let b=0;use_it(b);}\n"),
+        readback::patch("extra", "fn wrong() {}\n"),
+        vec![],
+    ])
+}

@@ -50,7 +50,7 @@ async fn mismatched_edit_returns_tool_error() {
 }
 
 #[cfg(unix)]
-fn validation(root: &Path) {
+pub(super) fn validation(root: &Path) {
     std::fs::create_dir_all(root.join(".vex")).unwrap();
     std::fs::write(
         root.join(".vex/validate.toml"),
@@ -107,6 +107,7 @@ async fn approved_command_refreshes_edited_file() {
                 matches!(result, Ok(EditLoopOutcome::Success { .. })),
                 "{result:?}"
             );
+            assert_eq!(driver.native_runs, 2);
             assert_eq!(std::fs::read_to_string(path).unwrap(), "fn f(){let b=0;}\n");
             assert_eq!(
                 std::fs::read_to_string(root.join("checks")).unwrap(),
@@ -221,4 +222,41 @@ fn retry_read_belongs_to_the_task() {
     assert!(ledger.retry_guard(&op, 2, "apply_patch", &input).is_none());
     std::fs::write(&path, "external change").unwrap();
     assert!(ledger.retry_guard(&op, 2, "apply_patch", &input).is_some());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn validation_runs_once_per_declared_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let input = declared_rename(root);
+    std::fs::write(root.join(".vex/validate.toml"),"[[commands]]\nlabel='check'\nprogram='sh'\nargs=['-c','echo checked >> checks && exit 1']\n").unwrap();
+    let (mut ctx, script) = scripted(
+        root,
+        vec![
+            patch("fixed", "fn f(){let b=0;use_it(b);}\n"),
+            vec![],
+            vec![],
+            vec![],
+        ],
+        None,
+        true,
+    );
+    let mut driver = EditLoop::new("repeat".into()).with_working_dir(root.into());
+    let outcome = driver
+        .run(input, &mut ctx, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert!(matches!(outcome, EditLoopOutcome::RepeatedFailure { .. }));
+    assert_eq!(
+        std::fs::read_to_string(root.join("checks")).unwrap(),
+        "checked\n"
+    );
+    let requests = script.requests.lock().unwrap();
+    assert_eq!(requests.len(), 3);
+    assert!(
+        serde_json::to_string(requests[1].last().unwrap())
+            .unwrap()
+            .contains("Exit 1.")
+    );
 }

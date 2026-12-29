@@ -15,6 +15,7 @@ pub struct RuntimeContext {
 
 pub(crate) struct EditTurnResult {
     pub ledger: crate::tools::pulse_ledger::PulseLedger,
+    pub checks: super::edit_loop::FileChecks,
     pub answered: bool,
 }
 
@@ -213,7 +214,7 @@ impl RuntimeContext {
         input: String,
         read_only: bool,
         ledger: crate::tools::pulse_ledger::PulseLedger,
-        task: Arc<super::edit_loop::Admission>,
+        mut checks: super::edit_loop::FileChecks,
         cancel: &CancellationToken,
     ) -> anyhow::Result<EditTurnResult> {
         let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
@@ -230,12 +231,13 @@ impl RuntimeContext {
                     Some(&delta_tx),
                     PulseToolPolicy::EditLoop { read_only },
                     None,
-                    Some(&task),
+                    Some(&mut checks),
                 )
                 .await;
             (
                 result,
                 std::mem::take(&mut mgr.ledger),
+                checks,
                 mgr.take_last_turn_tokens(),
             )
         });
@@ -256,7 +258,7 @@ impl RuntimeContext {
         }
 
         match send_handle.await {
-            Ok((Ok(response), ledger, usage)) => {
+            Ok((Ok(response), ledger, checks, usage)) => {
                 if let Ok(mut tokens) = self.session_tokens.lock() {
                     tokens.record_pulse(normalize_turn_tokens(
                         &input_for_estimate,
@@ -266,10 +268,11 @@ impl RuntimeContext {
                 }
                 Ok(EditTurnResult {
                     ledger,
+                    checks,
                     answered: !response.trim().is_empty(),
                 })
             }
-            Ok((Err(e), _, _)) => Err(e),
+            Ok((Err(e), _, _, _)) => Err(e),
             Err(e) => Err(anyhow::anyhow!("edit pulse task failed: {e}")),
         }
     }

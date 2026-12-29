@@ -49,7 +49,7 @@ pub(super) enum Scope {
     },
 }
 
-pub(crate) struct Admission {
+pub(super) struct Admission {
     pub(super) intent: Intent,
     pub skill: Option<SkillEntry>,
     pub(super) bindings: Vec<Binding>,
@@ -122,16 +122,21 @@ impl Admission {
     }
 
     pub fn description(&self) -> String {
-        let checks = match &self.skill {
-            Some(s) if !s.checks.is_empty() => format!("{} {} {:?}", s.name, s.version, s.checks),
-            _ => "not declared".into(),
-        };
-        format!(
-            "[{:?} checks: {checks}, {} bindings in {} files]",
-            self.intent,
-            self.bindings.len(),
-            self.original.len()
-        )
+        match &self.skill {
+            Some(skill) if !skill.checks.is_empty() => {
+                let names = skill
+                    .checks
+                    .iter()
+                    .map(|check| match check.kind {
+                        crate::skills::CheckKind::AbsentIdentifier => "absent_identifier",
+                        crate::skills::CheckKind::RenameOnly => "rename_only",
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("{} {} requires {names}.", skill.name, skill.version)
+            }
+            _ => "File checks not declared.".into(),
+        }
     }
 }
 

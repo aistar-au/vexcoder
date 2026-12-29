@@ -42,7 +42,7 @@ impl ConversationManager {
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
         turn_tool_policy: PulseToolPolicy,
         shared_prefix_context: Option<String>,
-        task: Option<&crate::runtime::edit_loop::Admission>,
+        mut checks: Option<&mut crate::runtime::edit_loop::FileChecks>,
     ) -> Result<String> {
         self.last_turn_tokens = PulseTokens::default();
         clear_pulse_ledger();
@@ -865,11 +865,11 @@ impl ConversationManager {
                                 .check_before_dispatch(&self.tool_operator, writes)?;
                         }
                         let command = if call.name() == "run_command"
-                            && let Some(task) = task
+                            && let Some(task) = checks.as_ref()
                         {
                             Some(
                                 self.ledger
-                                    .command_snapshot(&self.tool_operator, &task.original)?,
+                                    .command_snapshot(&self.tool_operator, task.baseline())?,
                             )
                         } else {
                             None
@@ -935,7 +935,16 @@ impl ConversationManager {
                                 }
                                 None => proposal,
                             };
-                            self.ledger.record(&self.tool_operator, &id, writes)?;
+                            if !writes.is_empty() {
+                                self.ledger.record(&self.tool_operator, &id, writes)?;
+                                if let Some(checks) = checks.as_deref_mut() {
+                                    crate::runtime::EditLoop::check_after_write(
+                                        checks,
+                                        &self.ledger,
+                                        self.tool_operator.working_dir(),
+                                    )?;
+                                }
+                            }
                         }
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot
@@ -1005,6 +1014,13 @@ impl ConversationManager {
                 let message = format!("Approval denied for call {id}");
                 self.last_turn_tokens = turn_tokens;
                 self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
+                return Ok(String::new());
+            }
+            // Settle the whole response, including any later refusal, before
+            // handing this revision to the loop for validation.
+            if checks.as_ref().is_some_and(|state| state.ready()) {
+                self.last_turn_tokens = turn_tokens;
+                self.finish_turn_doc(PulseOutcome::Completed, turn_tokens);
                 return Ok(String::new());
             }
         }
