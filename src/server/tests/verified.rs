@@ -7,6 +7,8 @@ use futures::StreamExt;
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+mod retry_task;
+
 fn request(route: &str, body: Value) -> Request<Body> {
     Request::post(route)
         .header(CONTENT_TYPE, "application/json")
@@ -16,17 +18,21 @@ fn request(route: &str, body: Value) -> Request<Body> {
 
 fn edit_reply(protocol: ModelProtocol) -> String {
     let args = json!({"path":"a.rs","content":"fn f(){let b=0;use_it(b);}\n"});
+    tool_reply(protocol, "exact", "apply_patch", args)
+}
+
+fn tool_reply(protocol: ModelProtocol, id: &str, name: &str, args: Value) -> String {
     if protocol == ModelProtocol::MessagesV1 {
         return [
             json!({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"m","content":[]}}),
-            json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"exact","name":"apply_patch","input":{}}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":id,"name":name,"input":{}}}),
             json!({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":args.to_string()}}),
             json!({"type":"content_block_stop","index":0}),
             json!({"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":9}}),
             json!({"type":"message_stop"})
         ].into_iter().map(|frame|format!("data: {frame}\n\n")).collect();
     }
-    let call = json!({"index":0,"id":"exact","type":"function","function":{"name":"apply_patch","arguments":args.to_string()}});
+    let call = json!({"index":0,"id":id,"type":"function","function":{"name":name,"arguments":args.to_string()}});
     let frame = json!({"choices":[{"index":0,"delta":{"tool_calls":[call]},"finish_reason":null}]});
     let stop = json!({"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]});
     format!("data: {frame}\n\ndata: {stop}\n\ndata: [DONE]\n\n")
@@ -43,38 +49,37 @@ async fn served_empty_suite_never_reports_success() {
     run_declared(false, ModelProtocol::ChatCompat).await;
 }
 
-async fn run_declared(verify: bool, protocol: ModelProtocol) {
-    let workspace = tempfile::tempdir().unwrap();
-    let root = workspace.path();
-    let input = declared_rename(root);
-    if !verify {
-        std::fs::write(root.join(".vex/validate.toml"), "commands=[]").unwrap();
-    }
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let mut config = Config::default_for_tui();
-    config.working_dir = root.into();
-    config.model_url = format!("http://{}/model", listener.local_addr().unwrap());
-    config.model_protocol = protocol;
+async fn scripted(
+    mut config: Config,
+    protocol: ModelProtocol,
+    input: String,
+    replies: Vec<String>,
+) -> (Vec<Value>, Vec<Value>) {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let route = match protocol {
+        ModelProtocol::ChatCompat => "/model/v1/chat/completions",
+        _ => "/model/v1/messages",
+    };
     let count = Arc::new(AtomicUsize::new(0));
-    let calls = count.clone();
-    let prompts = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let capture = prompts.clone();
-    let route = if protocol == ModelProtocol::ChatCompat {
-        "/model/v1/chat/completions"
-    } else {
-        "/model/v1/messages"
+    let expected = replies.len();
+    let handler = move |axum::Json(body): axum::Json<Value>| {
+        tx.send(body).unwrap();
+        let reply = replies.get(count.fetch_add(1, Ordering::SeqCst)).cloned();
+        async move {
+            match reply {
+                Some(data) => (StatusCode::OK, [(CONTENT_TYPE, "text/event-stream")], data),
+                None => (
+                    StatusCode::BAD_REQUEST,
+                    [(CONTENT_TYPE, "text/plain")],
+                    "Unexpected request".into(),
+                ),
+            }
+        }
     };
-    let handler = move |axum::Json(payload): axum::Json<Value>| {
-        capture.lock().unwrap().push(payload);
-        let reply = if calls.fetch_add(1, Ordering::SeqCst) == 0 {
-            edit_reply(protocol)
-        } else {
-            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"extra\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".into()
-        };
-        async move { ([(CONTENT_TYPE, "text/event-stream")], reply) }
-    };
-    let mock = axum::Router::new().route(route, axum::routing::post(handler));
-    let server = spawn(async move { axum::serve(listener, mock).await.unwrap() });
+    let provider = axum::Router::new().route(route, axum::routing::post(handler));
+    let (server, addr) = crate::test_support::spawn_axum_server(provider).await;
+    config.model_url = format!("http://{addr}/model");
+    config.model_protocol = protocol;
     let router = build_router(config);
     let response = router
         .clone()
@@ -84,10 +89,10 @@ async fn run_declared(verify: bool, protocol: ModelProtocol) {
         ))
         .await
         .unwrap();
-    assert_eq!(response.status(), 200);
+    assert_eq!(response.status(), StatusCode::OK);
     let mut stream = response.into_body().into_data_stream();
     let mut parser = StreamParser::new();
-    let mut frames = Vec::new();
+    let mut signals = Vec::new();
     while let Some(chunk) = tokio::time::timeout(std::time::Duration::from_secs(10), stream.next())
         .await
         .unwrap()
@@ -103,19 +108,33 @@ async fn run_declared(verify: bool, protocol: ModelProtocol) {
                     .oneshot(request("/v1/approve", approval))
                     .await
                     .unwrap();
-                assert_eq!(decision.status(), 200);
+                assert_eq!(decision.status(), StatusCode::OK);
             }
-            frames.push(value);
+            signals.push(signal.clone());
         }
     }
     parser.finish().unwrap();
     server.abort();
+    let requests: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
     assert_eq!(
-        count.load(Ordering::SeqCst),
-        1,
-        "extra request after exact edit"
+        requests.len(),
+        expected,
+        "{protocol:?} {:?}",
+        signals.iter().rev().take(3).collect::<Vec<_>>()
     );
-    let prompts = prompts.lock().unwrap();
+    (requests, signals)
+}
+
+async fn run_declared(verify: bool, protocol: ModelProtocol) {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let input = declared_rename(root);
+    if !verify {
+        std::fs::write(root.join(".vex/validate.toml"), "commands=[]").unwrap();
+    }
+    let mut config = Config::default_for_tui();
+    config.working_dir = root.into();
+    let (prompts, signals) = scripted(config, protocol, input, vec![edit_reply(protocol)]).await;
     let user = prompts[0]["messages"]
         .as_array()
         .unwrap()
@@ -131,19 +150,16 @@ async fn run_declared(verify: bool, protocol: ModelProtocol) {
     }
     assert!(!prompts[0].to_string().contains("[task]"));
     assert_eq!(
-        frames.last().unwrap()["signal"]["status"],
+        signals.last().unwrap()["status"],
         if verify { "completed" } else { "failed" },
-        "{frames:?}"
+        "{signals:?}"
     );
     assert_eq!(
         std::fs::read_to_string(root.join("a.rs")).unwrap(),
         "fn f(){let b=0;use_it(b);}\n"
     );
     if !verify {
-        assert_eq!(
-            frames[frames.len() - 2]["signal"]["code"],
-            "verification_not_run"
-        );
+        assert_eq!(signals[signals.len() - 2]["code"], "verification_not_run");
         assert!(!root.join("checks").exists());
         return;
     }

@@ -97,6 +97,9 @@ impl ConversationManager {
         let mut overflow_retry_count = 0usize;
         let mut preserve_current_user_on_overflow = false;
         let retrying = self.ledger.retrying();
+        if !retrying {
+            self.edit_instruction = None;
+        }
         if !retrying && !admitted_history {
             self.condense_old_tool_results(history_keep_turns);
         }
@@ -166,6 +169,9 @@ impl ConversationManager {
             let mut counted = 0;
             let mut prompt = None;
             if admitted_history {
+                if !retrying && checks.is_some() {
+                    self.edit_instruction = Some(turn_user_anchor_index);
+                }
                 let admitted = self
                     .admit_request(turn_user_anchor_index, 0)
                     .map_err(|error| self.fail(error, turn_tokens))?;

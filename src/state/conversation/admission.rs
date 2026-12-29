@@ -141,7 +141,11 @@ impl ConversationManager {
             .rfind(is_reply)
             .unwrap_or(messages.len());
         let count = |part: &[ApiMessage]| part.iter().map(counted_message).sum::<usize>();
-        let kept = counted_message(&messages[question]) + count(&messages[newest..]);
+        // A retry has its own question. Reserve the original instruction as
+        // well, even if all the exchanges before this notice have to go.
+        let active = self.edit_instruction.filter(|&at| at < question);
+        let reserved = active.map_or(0, |at| counted_message(&messages[at]));
+        let kept = reserved + counted_message(&messages[question]) + count(&messages[newest..]);
         let target = kept + room.saturating_sub(kept) / 2;
         let total = count(messages);
         tracing::debug!(room, kept, target, total, "history cut");
@@ -153,12 +157,17 @@ impl ConversationManager {
                 && !message_contains_tool_result(message)
                 && !matches!(&message.content, Content::Text(text) if is_runtime_instruction(text))
         };
+        let remaining = |end: usize| {
+            let extra = active.filter(|&at| at < end).map_or(0, |_| reserved);
+            total - count(&messages[..end]) + extra
+        };
         let earlier = (0..question)
             .filter(asks)
             .chain([question])
-            .find(|end| total - count(&messages[..*end]) <= target)
+            .find(|&end| remaining(end) <= target)
             .unwrap_or(question);
-        let total = total - count(&messages[..earlier]);
+        let retain = active.filter(|&at| at < earlier);
+        let total = remaining(earlier);
         // This pulse without its newest exchange.
         let first = question + 1;
         let newest = newest.max(first);
@@ -207,7 +216,7 @@ impl ConversationManager {
             part.extend_from_slice(intact);
         }
 
-        let mut entries = removed_entries(&messages[..earlier]);
+        let mut entries = removed_entries_except(&messages[..earlier], retain);
         entries.extend(removed_entries(&removed));
         entries.extend(removed_reads(&removed));
         let changed = earlier > 0 || !removed.is_empty() || start.is_some();
@@ -219,10 +228,22 @@ impl ConversationManager {
         let question = self.rewrite_history(BudgetPrune, from..newest, |this| {
             if changed {
                 this.api_messages.splice(first..newest, part);
-                this.api_messages.drain(..earlier);
+                if let Some(at) = retain {
+                    // Move any earlier notes to the current question so that
+                    // admission can still shorten them independently.
+                    this.api_messages.swap(0, at);
+                    if let Content::Text(text) = &mut this.api_messages[0].content
+                        && let Some(end) = text.find(NOTE)
+                    {
+                        text.truncate(end);
+                    }
+                }
+                this.api_messages
+                    .drain(usize::from(retain.is_some())..earlier);
+                this.edit_instruction = this.edit_instruction.map(|at| at.saturating_sub(earlier));
                 this.results_left_the_prompt();
             }
-            let question = question - earlier;
+            let question = question - earlier + usize::from(retain.is_some());
             add_note(&mut this.api_messages[question], entries);
             question
         });
@@ -279,9 +300,13 @@ pub(super) fn is_result_text(text: &str) -> bool {
 
 /// What the model must still know: earlier requests, and calls that may have changed something.
 fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
+    removed_entries_except(messages, None)
+}
+
+fn removed_entries_except(messages: &[ApiMessage], retained: Option<usize>) -> Vec<String> {
     let mut entries = Vec::new();
     let mut calls: Vec<(String, String)> = Vec::new();
-    for message in messages {
+    for (index, message) in messages.iter().enumerate() {
         match &message.content {
             Content::Text(text) if message.role == "assistant" => {
                 calls = text
@@ -305,7 +330,9 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                 // What an earlier pulse has read does not matter any more.
                 let kept = note.lines().filter(|line| !line.ends_with(READ_REMOVED));
                 entries.extend(kept.map(str::to_string));
-                entries.push(format!("- asked: {}", first_line(request_in(asked))));
+                if retained != Some(index) {
+                    entries.push(format!("- asked: {}", first_line(request_in(asked))));
+                }
             }
             Content::Blocks(blocks) => {
                 for block in blocks {

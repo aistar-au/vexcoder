@@ -236,3 +236,28 @@ fn cut_keeps_the_real_question_or_drops_the_pulse() {
         );
     }
 }
+
+#[test]
+fn only_the_active_edit_instruction_survives_in_full() {
+    let mut messages = vec![
+        message("user", "Finished\nEarlier details"),
+        message("assistant", "Done."),
+        message("user", "Current\nKeep these details"),
+    ];
+    messages.extend(round(1, "read_file", &"word ".repeat(9000), false));
+    messages.push(message("user", "Try again."));
+    let mut history = manager(4096, messages);
+    history.edit_instruction = Some(2);
+    let admitted = history.admit_request(5, 0).unwrap();
+    assert_eq!(admitted.question, 1);
+    assert_eq!(history.edit_instruction, Some(0));
+    let text = |at: usize| match &history.api_messages[at].content {
+        Content::Text(text) => text.as_str(),
+        _ => panic!("expected text"),
+    };
+    assert_eq!(text(0), "Current\nKeep these details");
+    assert!(text(1).starts_with("Try again."));
+    assert!(text(1).contains("- asked: Finished"));
+    assert!(!text(1).contains("Earlier details"));
+    assert!(!text(1).contains("- asked: Current"));
+}
