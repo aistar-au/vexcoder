@@ -287,6 +287,33 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 - Every gated file became exact after reply 10, the same reply as its control. The gated client ended there and the control continued.
 - The missed edits did not recur once the added prompt was removed. This is one task on one model, so stage 3 measures a longer one.
 
+**Stage 3 result.** Client `461f4742` ran against the gated client `97b5a023` on the six-rename task, on three cloud CPU hosts and one local CPU host. All eight attempts are graded. The [table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8173464762) on #510 holds every row.
+
+| Pair | Control, renames exact | Gated, renames exact | How the gated attempt ended |
+| --- | --- | --- | --- |
+| Messages 901 | 5 of 6 | 5 of 6 | One repair attempt, then the 64-round limit with the remaining match recorded |
+| Messages 902 | 2 of 6 | 2 of 6 | The driver stopped it at the third identical failed edit |
+| Chat 901 | 5 of 6 | 5 of 6 | One repair attempt, then the 64-round limit with the remaining match recorded |
+| Chat 902 | 2 of 6 | 2 of 6 | Recorded failure after the output limit cut a second edit |
+
+- **The original limit was not met.** It asked the gated client to complete only exact files and to finish more tasks than the control. Neither client finished a task.
+- No attempt completed with a wrong file.
+- In both 901 pairs the gate named the missed line and started a repair. The history cut had removed the list of six renames by the next request, so the model did not know the change to make.
+- The 902 Messages attempt ended through the driver, so it does not show how the client would have stopped.
+- No six-rename file became exact, so this stage does not show the immediate finish on exact work. The stage 2 repeat shows it for one rename.
+
+**Changed acceptance rule, 2026-12-29.** The maintainer changed the rule for #513 after seeing the stage 3 result. The original limit compared finished tasks, which depends on the edits that the model proposes. #511 states that the completion gate proceeds independently of the repair rate. The original limit and its result stay above and are not regraded.
+
+| Requirement for #513 | Evidence |
+| --- | --- |
+| Exact, validated work ends the task at once, with no further model request. | Scripted runs on every surface. Live: the stage 2 repeat, 4 of 4 on `0c3a5335`. |
+| Incomplete work gets a bounded repair attempt when the rules in section C allow one. Otherwise the task stops and records the reason. | Scripted runs on every surface. Live: a 5 of 6 result is refused, then repaired or stopped, as in both 901 pairs above. |
+| An incorrect completion is never reported. | Zero in every scripted and live run. One occurrence fails #513. |
+
+Repeat the live rows on the final #513 candidate, including the recorded value 902, because the results above come from earlier commits. An attempt that the driver stops does not count as evidence for the second row.
+
+Measure the repair rate separately under #510: repaired tasks divided by the attempts that needed a repair, with the model, wording and history rules named. It does not decide #513. It still counts toward the verified first attempts in the release sample.
+
 **Grading.** Record two results for each attempt: whether the file is exact and whether the task finished properly. Three identical failed edits is a model failure and is graded. Only an outside interruption or a setup fault leaves an attempt ungraded. Keep the original manifests and note any regrading beside them.
 
 | Stage | Work | Continue when |
@@ -294,8 +321,8 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 | 0. Offline | Verify the fixture digests, driver grading and prompt fit against scripted responses. | Driver and fixture checks pass. No model requests. |
 | 1. Localization pilot | Decided above. | Closed. Post the table on #510. |
 | 2. Finish comparison | Closed. Both limits passed in the repeat above. Single `had_end` rename, 4096 context and 512 output on 16 GiB CPU hosts. Compare client `461f4742` with the same client plus the gate. Both send the model the same complete first request. Messages and Chat, 901 and 902. Eight attempts in total. Each pair stays on one host and the starting client alternates. | Every attempt with an exact file on the gated client finishes properly, with no model request after the file first became exact. At least 3 of 4 gated files are exact. Stop at the first completion with a wrong file. |
-| 3. Six renames | Run the six-rename task once per API and sampling value on both clients. Eight attempts in total, with 64 tool rounds for both clients, the most that the client allows. Validate with one command for the scan, pages and patch tests. | The gated client completes only exact files and finishes more tasks than the control. |
-| 4. Release sample | Freeze the manifest and run the matrix below. | Steps 1 to 6 pass on the candidate, and a maintainer approves after reviewing stages 2 and 3. |
+| 3. Six renames | Run the six-rename task once per API and sampling value on both clients. Eight attempts in total, with 64 tool rounds for both clients, the most that the client allows. Validate with one command for the scan, pages and patch tests. | Closed. The original limit was not met: the gated client completes only exact files and finishes more tasks than the control. The changed rule above now decides #513. |
+| 4. Release sample | Freeze the manifest and run the matrix below. | Steps 1 to 6 pass on the candidate, the changed rule above holds, the scorecard rejects reused recordings and missing verdicts, and a maintainer approves after reviewing stages 2 and 3 and the repair rate. |
 
 **Hosts for stage 2.** Five CPU hosts can share the work: two local machines and three cloud machines with 4 cores and 16 GiB. Give four hosts one pair each and keep the fifth as a spare. Every host uses the model file with SHA-256 `7add73b0607b498f79157a5f4e4ccddc14ad7afd61d76655e064e1e92476267e`, 11331542176 bytes, and server source `b73db588`. Record server and client digests, processor, memory and swap for each host. Compare results within a pair. Compare times only within a host.
 
