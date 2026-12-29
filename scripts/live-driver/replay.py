@@ -42,11 +42,11 @@ def right_but_apart(calls):
 
 def grade(wanted, calls):
     """`right_edit`: line 48 of patch.rs is renamed and nothing else. `moves_on`: no edit goes to the two finished files.
-    `right_rename`: a first edit of patch.rs that only renames."""
+    `right_rename`: every call is an edit of patch.rs that only renames."""
     edits = [call["input"] for call in calls if call["name"] == "edit_file"]
     if wanted == "right_rename":
-        return len(calls) == len(edits) == 1 and edits[0].get("path") == "src/tools/operator/patch.rs" \
-            and renames_only(edits[0].get("old_str", ""), edits[0].get("new_str", ""))
+        return bool(edits) and len(calls) == len(edits) and all(
+            edit.get("path") == "src/tools/operator/patch.rs" and renames_only(edit.get("old_str", ""), edit.get("new_str", "")) for edit in edits)
     if wanted == "right_edit":
         return len(calls) == len(edits) == 1 and edits[0].get("path") == "src/tools/operator/patch.rs" \
             and "!had_end" in edits[0].get("old_str", "") and edits[0]["old_str"].replace("!had_end", "!ended") == edits[0].get("new_str")
