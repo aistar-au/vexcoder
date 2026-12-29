@@ -67,6 +67,11 @@ Ignore this section in repository-hosted background sessions.
 - Prefer explicit state over stringly typed control flow.
 - Reuse existing helpers. Avoid speculative refactors.
 - When behavior changes, add or update focused tests.
+- For a failed model edit, never lead with wording. First record the edit ID
+  (`task_id/pulse/tool_call_id`), replay that request, then correct the
+  mechanism. Change the wording last. Keep each edit in its own diagnosis,
+  count and commit. See
+  [ADR-056](adr/ADR-056-identify-each-edit-before-changing-its-wording.md).
 - **`main` is read-only for agents** — never commit, merge, or push to `main`.
   All mutable work must be on a `work/vexcoder-<slug>` feature branch in a
   sandbox worktree. The only permitted `main` operation is sync:

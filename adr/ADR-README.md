@@ -67,6 +67,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-053](ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md) | Ratatui inline viewport and scrollback integrity | Active (implementation pending; #449) |
 | [ADR-054](ADR-054-upstream-sandbox-admission-and-execution-boundary.md) | Upstream sandbox admission and native process isolation | Proposed ([#472](https://github.com/aistar-au/vexcoder/issues/472)) |
 | [ADR-055](ADR-055-runtime-result-ownership.md) | Runtime result ownership across surfaces | Proposed ([#495](https://github.com/aistar-au/vexcoder/issues/495), [implementation checklist](../TASKS/REF-02-runtime-implementation-checklist.md), [audit](../TASKS/REF-02-runtime-direction-audit.md)) |
+| [ADR-056](ADR-056-identify-each-edit-before-changing-its-wording.md) | Identify each edit before changing its wording | Active ([#510](https://github.com/aistar-au/vexcoder/issues/510)) |
 
 ## Top-Level ADRs Pending Archival
 
