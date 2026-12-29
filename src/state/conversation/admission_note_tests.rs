@@ -236,3 +236,54 @@ fn cut_keeps_the_real_question_or_drops_the_pulse() {
         );
     }
 }
+
+#[tokio::test]
+async fn cleared_edit_notes_keep_only_path_and_outcome_on_both_apis() {
+    for (failed, outcome) in [(false, "done"), (true, "failed or outcome unknown")] {
+        let mut messages = vec![message("user", "Earlier task")];
+        let mut pair = round(1, "edit_file", "private result", failed);
+        let Content::Blocks(blocks) = &mut pair[0].content else {
+            unreachable!()
+        };
+        let ContentBlock::ToolUse { input, .. } = &mut blocks[0] else {
+            unreachable!()
+        };
+        *input = serde_json::json!({
+            "path":"src/item.rs",
+            "old_str":"private source\nold_value()",
+            "new_str":"private replacement\nnew_value()"
+        });
+        messages.extend(pair);
+        messages.push(message("assistant", "word ".repeat(9000)));
+        messages.push(message("user", QUESTION));
+        messages.extend(round(2, "read_file", "current", false));
+        let mut manager = manager(8192, messages);
+        let admitted = manager.admit_request(4, 0).unwrap();
+        assert_eq!(admitted.cut, Some((7, 3)));
+        let expected = format!("- edit_file: src/item.rs -> {outcome}");
+        for wire in crate::api::ApiClient::sent_messages(&manager.api_messages).await {
+            let question = wire.iter().find(|m| m["role"] == "user").unwrap()["content"]
+                .as_str()
+                .unwrap();
+            assert!(question.starts_with(QUESTION));
+            let entries = question
+                .split_once(NOTE)
+                .unwrap()
+                .1
+                .lines()
+                .collect::<Vec<_>>();
+            assert_eq!(entries, ["- asked: Earlier task", expected.as_str()]);
+            // The system instructions may name the edit fields. Their values stay private.
+            let serialized = serde_json::to_string(&wire).unwrap();
+            for hidden in [
+                "private source",
+                "old_value",
+                "private replacement",
+                "new_value",
+                "private result",
+            ] {
+                assert!(!serialized.contains(hidden), "{hidden}");
+            }
+        }
+    }
+}
