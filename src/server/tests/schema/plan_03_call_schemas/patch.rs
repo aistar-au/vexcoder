@@ -111,3 +111,22 @@ async fn approved_hunk_is_checked_again_after_a_concurrent_change() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn empty_patch_content_needs_no_approval() {
+    // Scripted edit empty-content/1/tx_1_0001 at a.rs.
+    check(
+        "empty-content",
+        json!({"path":"a.rs","content":""}),
+        Action::Refuse("apply_patch requires non-empty content"),
+        SOURCE,
+    )
+    .await;
+    check(
+        "newline-only",
+        json!({"path":"a.rs","content":"\n"}),
+        Action::Approve,
+        "\n",
+    )
+    .await;
+}
