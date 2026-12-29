@@ -112,6 +112,8 @@ macro_rules! require_live_server {
     };
 }
 
+#[path = "live_server_test/batch_verification.rs"]
+mod batch_verification;
 #[path = "live_server_test/logging.rs"]
 mod logging;
 #[path = "live_server_test/protocol.rs"]
