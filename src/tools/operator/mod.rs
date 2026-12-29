@@ -22,6 +22,7 @@ pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ToolOperator {
+    pub(crate) write_claim: Option<Arc<std::sync::atomic::AtomicBool>>,
     pub(crate) approved: Arc<[ApprovalFile]>,
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,

@@ -9,6 +9,20 @@ use super::super::workspace_ignore::WorkspaceIgnore;
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 
 impl ToolOperator {
+    pub(super) fn begin_write(&self) -> Result<()> {
+        #[cfg(test)]
+        if let Some(before_persist) = &self.before_persist {
+            before_persist();
+        }
+        self.recheck_approval()?;
+        if let Some(claim) = &self.write_claim
+            && claim.swap(true, std::sync::atomic::Ordering::AcqRel)
+        {
+            bail!("The tool timed out before the write.");
+        }
+        Ok(())
+    }
+
     pub(crate) fn recheck_approval(&self) -> Result<()> {
         if let Some(writes) = &self.approved_writes {
             for write in writes.iter() {
@@ -22,6 +36,7 @@ impl ToolOperator {
         let canonical_working_dir =
             fs::canonicalize(&working_dir).unwrap_or_else(|_| working_dir.clone());
         Self {
+            write_claim: None,
             approved: Default::default(),
             working_dir,
             canonical_working_dir,

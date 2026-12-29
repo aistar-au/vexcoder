@@ -222,6 +222,12 @@ impl ConversationManager {
             let _stop_with_the_call = stop.clone().drop_guard();
             let admitted = self.admit(name, tool_timeout).await?;
             let mut task_executor = self.tool_operator.until(move || stop.is_cancelled());
+            let write_claim = matches!(
+                name,
+                "edit_file" | "write_file" | "apply_patch" | "rename_file"
+            )
+            .then(|| Arc::new(std::sync::atomic::AtomicBool::new(false)));
+            task_executor.write_claim = write_claim.clone();
             task_executor.approved_writes = writes;
             task_executor.approved = files;
             #[cfg(test)]
@@ -293,6 +299,15 @@ impl ConversationManager {
                     waiting.abort();
                     ended.await
                 }
+            };
+            // The deadline and the final write share a single claim. Once the
+            // operation has claimed it, publish its actual result after it settles.
+            let ended = if ended.is_err()
+                && write_claim.is_some_and(|claim| claim.swap(true, Ordering::AcqRel))
+            {
+                Ok(task.await)
+            } else {
+                ended
             };
             match ended {
                 Ok(join_result) => match join_result {

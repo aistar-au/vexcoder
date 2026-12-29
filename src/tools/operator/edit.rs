@@ -44,7 +44,7 @@ impl ToolOperator {
         if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");
         }
-        self.recheck_approval()?;
+        self.begin_write()?;
         fs::write(&resolved, edited).context("Failed to edit file")?;
         #[cfg(test)]
         crate::test_support::reads::observe_edit(&resolved);

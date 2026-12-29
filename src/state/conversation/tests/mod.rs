@@ -38,6 +38,7 @@ mod tool_evidence;
 mod tool_execution;
 mod undo;
 mod write_guards;
+mod write_result;
 
 use setup::*;
 
