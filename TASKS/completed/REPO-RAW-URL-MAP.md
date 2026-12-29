@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 553
+- Total tracked files: 554
 
 | # | Path | Lines | Raw URL |
 | ---: | :--- | ---: | :--- |
@@ -56,7 +56,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 45 | `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
 | 46 | `TASKS/TASKS-WORK-MAP.md` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
 | 47 | `TASKS/completed/PL-01-pre-post-tool-hooks.md` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
-| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 564 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
+| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 565 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
 | 49 | `TASKS/transcript-first-task-state.md` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
 | 50 | `adr/ADR-013-tui-completion-deployment-plan.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
 | 51 | `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
@@ -251,7 +251,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 240 | `src/app/util.rs` | 296 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/util.rs> |
 | 241 | `src/auto_memory.rs` | 218 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/auto_memory.rs> |
 | 242 | `src/batch_mode.rs` | 816 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode.rs> |
-| 243 | `src/batch_mode/tests.rs` | 297 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests.rs> |
+| 243 | `src/batch_mode/tests.rs` | 264 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests.rs> |
 | 244 | `src/bin/vex.rs` | 585 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex.rs> |
 | 245 | `src/bin/vex/cli.rs` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/cli.rs> |
 | 246 | `src/bin/vex/tests.rs` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/tests.rs> |
@@ -315,8 +315,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 304 | `src/runtime/frontend.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/frontend.rs> |
 | 305 | `src/runtime/git_parse.rs` | 504 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_parse.rs> |
 | 306 | `src/runtime/git_rollup.rs` | 379 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |
-| 307 | `src/runtime/json_handoff.rs` | 1229 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff.rs> |
-| 308 | `src/runtime/json_handoff/derived.rs` | 103 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/derived.rs> |
+| 307 | `src/runtime/json_handoff.rs` | 1256 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff.rs> |
+| 308 | `src/runtime/json_handoff/derived.rs` | 104 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/derived.rs> |
 | 309 | `src/runtime/json_handoff/protocol_ingress.rs` | 311 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress.rs> |
 | 310 | `src/runtime/json_handoff/tests.rs` | 246 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/tests.rs> |
 | 311 | `src/runtime/json_handoff/tool_calls.rs` | 304 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/tool_calls.rs> |
@@ -562,3 +562,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 551 | `tests/live_server_test/batch_verification.rs` | 166 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/batch_verification.rs> |
 | 552 | `src/server/tests/verified/failures.rs` | 179 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/failures.rs> |
 | 553 | `src/app/tests/edit_verification.rs` | 115 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/edit_verification.rs> |
+| 554 | `src/batch_mode/tests/reader.rs` | 78 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/reader.rs> |

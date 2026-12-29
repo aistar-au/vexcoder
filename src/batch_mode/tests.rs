@@ -141,40 +141,7 @@ async fn empty_stop_needs_a_verdict() {
     );
 }
 
-#[test]
-fn v1_reader_loses_verification_not_run_in_batch_summary() {
-    use crate::runtime::json_handoff::{
-        PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
-        derive_batch_records,
-    };
-    let read = |code: &str| {
-        let mut writer = RuntimeEnvelopeNormalizer::new("reader");
-        let mut frames = vec![writer.start_pulse(1, Some("check".into())).unwrap()];
-        frames.extend(
-            writer
-                .emit_error(
-                    code.into(),
-                    "same notice".into(),
-                    false,
-                    PulseEndContext::default(),
-                )
-                .unwrap(),
-        );
-        let wire = serde_json::to_vec(&frames).unwrap();
-        let decoded: Vec<RuntimeEnvelope> = serde_json::from_slice(&wire).unwrap();
-        assert!(
-            matches!(&decoded[1].signal, RuntimeSignal::Error { code: actual, recoverable: false, .. } if actual == code)
-        );
-        assert!(
-            matches!(&decoded[2].signal, RuntimeSignal::PulseEnd { status, .. } if status == "failed")
-        );
-        derive_batch_records(&decoded, None)
-    };
-    let skipped = read("verification_not_run");
-    let failed = read("validation_failed");
-    assert_eq!(skipped.summary.as_ref().unwrap().status, "failed");
-    assert_eq!(skipped, failed);
-}
+mod reader;
 
 #[cfg(unix)]
 #[tokio::test]

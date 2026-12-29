@@ -7,7 +7,7 @@ use crate::runtime::delta_accumulator::{DeltaAccumulator, PeerDelta};
 use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
 use crate::runtime::json_handoff::{
     OrderError, PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
-    approval_request_signal,
+    VERIFICATION_NOT_RUN, approval_request_signal,
 };
 use crate::runtime::mode::RuntimeMode;
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, broadcast, mpsc, oneshot};
@@ -334,7 +334,7 @@ impl RuntimeMode for LocalApiMode {
                             return;
                         }
                         EditLoopOutcome::FinishedUnverified => shared.normalizer.emit_error(
-                            "verification_not_run".into(),
+                            VERIFICATION_NOT_RUN.into(),
                             crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
                             false,
                             end,
