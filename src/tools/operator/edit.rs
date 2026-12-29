@@ -39,6 +39,7 @@ impl ToolOperator {
         if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");
         }
+        self.recheck_approval()?;
         fs::write(&resolved, edited).context("Failed to edit file")?;
         self.reads().invalidate(&resolved);
         Ok(line)

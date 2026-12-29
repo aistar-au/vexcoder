@@ -126,7 +126,8 @@ async fn empty_stop_needs_a_verdict() {
                 mode.on_model_update(rx.recv().await.unwrap(), &mut ctx);
             }
             let pulse: serde_json::Value = serde_json::from_str(&mode.output_lines()[0]).unwrap();
-            assert_eq!(pulse["response"], reply);
+            let limit = "Edit attempt limit reached (1). No workspace changes recorded. Task remains incomplete.";
+            assert_eq!(pulse["response"], format!("{reply}\n{limit}").trim_start());
         }
         statuses.push(mode.status().clone());
     }
@@ -291,3 +292,6 @@ async fn read_only_question_finishes_without_validation() {
         }
     }
 }
+
+#[cfg(unix)]
+mod limit;

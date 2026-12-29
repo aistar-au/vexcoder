@@ -191,3 +191,71 @@ async fn instruction_names_every_binding_before_dispatch() {
 
 #[cfg(unix)]
 mod combined;
+
+mod approval;
+mod stops;
+
+#[test]
+fn declared_rename_requires_both_checks() {
+    use crate::skills::SkillsRegistry;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    registry(root);
+    let file = root.join(".agents/skills/registry.toml");
+    let legacy = "[[skills]]\nname='local'\nversion='1'\nsource='workspace'\npath='local'\n";
+    std::fs::write(root.join("a.rs"), "fn f(){let a=0;}").unwrap();
+    let task = policy("a.rs", "a", "b", "function='f'").replace("skill='rename'", "skill='local'");
+    for kinds in [
+        "",
+        "checks=[{kind='absent_identifier'}]",
+        "checks=[{kind='rename_only'}]",
+        "checks=[{kind='rename_only'},{kind='rename_only'}]",
+    ] {
+        std::fs::write(&file, format!("{legacy}{kinds}")).unwrap();
+        let registry = SkillsRegistry::load(root).unwrap();
+        if kinds.is_empty() {
+            assert!(registry.skills[0].checks.is_empty());
+            let unbound = task.split("[[task.bindings]]").next().unwrap();
+            assert_eq!(
+                Admission::load(root, unbound).unwrap().description(),
+                "File checks not declared."
+            );
+        }
+        let Err(error) = Admission::load(root, &task) else {
+            panic!("Incomplete rename admitted with {kinds:?}");
+        };
+        assert!(
+            error.to_string().contains("absent_identifier")
+                && error.to_string().contains("rename_only")
+        );
+    }
+    std::fs::write(
+        file,
+        format!("{legacy}checks=[{{kind='rename_only'}},{{kind='absent_identifier'}}]"),
+    )
+    .unwrap();
+    assert!(Admission::load(root, &task).is_ok());
+}
+
+#[cfg(unix)]
+pub(crate) fn limited_edits() -> Arc<readback::Script> {
+    let read = |id, offset| {
+        readback::call(
+            id,
+            "read_file",
+            serde_json::json!({"path":"a.rs","offset":offset}),
+        )
+    };
+    Arc::new(readback::Script {
+        requests: Default::default(),
+        overwrite: None,
+        inner: MockApiClient::new(vec![
+            readback::patch("partial", "fn f(){let b=0;use_it(a);}\n"),
+            vec![],
+            read("first", 1),
+            read("second", 2),
+            read("third", 3),
+            readback::patch("extra", "fn wrong() {}\n"),
+        ]),
+    })
+}

@@ -126,12 +126,13 @@ async fn batch_auto_detects_protocol_and_produces_correct_output_for_text_and_js
         )
         .await
         .expect("batch run should succeed");
+        let expected = format!("{expected}\nEdit attempt limit reached (1). No workspace changes recorded. Task remains incomplete.");
         if jsonl {
-            assert_batch_jsonl_response(&result.output_lines, expected);
+            assert_batch_jsonl_response(&result.output_lines, &expected);
         } else {
             assert_eq!(
                 result.output_lines,
-                vec![expected.to_string()],
+                vec![expected],
                 "{label}: unexpected output"
             );
         }

@@ -149,7 +149,10 @@ impl ConversationManager {
                         &last_assistant_text_for_history,
                         max_tool_rounds,
                     );
-                    if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
+                    if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+                        && let Some(guard_line) =
+                            msg.lines().find(|l| l.starts_with("[loop guard]"))
+                    {
                         emit_stream_update(
                             stream_delta_tx,
                             ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),
@@ -691,6 +694,7 @@ impl ConversationManager {
                 return Ok(assistant_text_for_history);
             }
 
+            let mut write_failure = None;
             let mut round =
                 RoundResults::new(use_structured_round, limits.max_tool_result_history_chars);
             if should_parallelize_tool_round(&tool_use_blocks, require_tool_approval)
@@ -719,7 +723,12 @@ impl ConversationManager {
                 for block in tool_use_blocks {
                     if let ContentBlock::ToolUse {id, name, input, ..} = block {
                         self.unless_cancelled().await;
-                        let call = match calls.checked(&id) {
+                        let checked = if write_failure.is_some() {
+                            Err("Call skipped after a write conflict.")
+                        } else {
+                            calls.checked(&id)
+                        };
+                        let call = match checked {
                             Ok(call) => call,
                             Err(reason) => {
                                 self.set_tool_call_status(
@@ -845,13 +854,12 @@ impl ConversationManager {
                         }
 
                         let (proposal, proposal_error) = match proposal.transpose() {
-                            Ok(writes) => (writes, None),
+                            Ok(writes) => (writes.map(std::sync::Arc::new), None),
                             Err(error) => (None, Some(error)),
                         };
-                        if let Some(writes) = &proposal {
-                            self.ledger
-                                .check_before_dispatch(&self.tool_operator, writes)?;
-                        }
+                        let conflict = proposal.as_ref().and_then(|writes| {
+                            self.ledger.check_before_dispatch(&self.tool_operator, writes).err()
+                        });
                         let command = if call.name() == "run_command"
                             && let Some(task) = checks.as_ref()
                         {
@@ -865,18 +873,27 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut produced = Produced::default();
-                        let result = if let Some(error) = proposal_error {
+                        let result = if let Some(error) = conflict {
+                            write_failure = Some(error.to_string());
+                            Err(error)
+                        } else if let Some(error) = proposal_error {
                             Err(error)
                         } else {
-                            self.execute_with_evidence(
+                            self.execute_approved(
                                 &mut produced,
                                 call,
                                 tool_timeout,
                                 stream_delta_tx,
+                                proposal.clone(),
                             )
                             .await
                         };
 
+                        if let Err(error) = &result
+                            && error.is::<crate::tools::pulse_ledger::WriteConflict>()
+                        {
+                            write_failure = Some(error.to_string());
+                        }
                         if let Err(error) = &result
                             && let Some(post) = error.downcast_ref::<PostHookFailure>()
                             && matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
@@ -921,7 +938,8 @@ impl ConversationManager {
                                 Some(files) => {
                                     self.ledger.command_changes(&self.tool_operator, files)?
                                 }
-                                None => proposal,
+                                None => std::sync::Arc::try_unwrap(proposal)
+                                    .map_err(|_| anyhow::anyhow!("Write still in progress"))?,
                             };
                             if !writes.is_empty() {
                                 self.ledger.record(&self.tool_operator, &id, writes)?;
@@ -950,6 +968,16 @@ impl ConversationManager {
             self.api_messages.push(round.message());
             self.round = round;
             self.count_results();
+            if let Some(message) = write_failure {
+                self.last_turn_tokens = turn_tokens;
+                self.finish_turn_doc(
+                    PulseOutcome::Failed {
+                        message: message.clone(),
+                    },
+                    turn_tokens,
+                );
+                anyhow::bail!(message);
+            }
             if let Some(id) = &self.ledger.denied_call {
                 let message = format!("Approval denied for call {id}");
                 self.last_turn_tokens = turn_tokens;

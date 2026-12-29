@@ -22,6 +22,7 @@ pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 pub struct ToolOperator {
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
+    pub(crate) approved_writes: Option<std::sync::Arc<Vec<super::pulse_ledger::ApprovedWrite>>>,
     /// Shared with the copies that run a call. Another conversation has its own.
     reads: Arc<Mutex<PulseLedger>>,
     memory: Memory,
@@ -30,6 +31,8 @@ pub struct ToolOperator {
     /// Called with the path before each piece of a read.
     #[cfg(test)]
     pub(crate) before_piece: Option<BeforePiece>,
+    #[cfg(test)]
+    pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 pub struct PendingPatch {

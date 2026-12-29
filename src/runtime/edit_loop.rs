@@ -51,6 +51,33 @@ pub struct EditLoop {
     processes: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditLimit {
+    ToolRounds(u32),
+    Attempts(u32),
+}
+
+impl EditLimit {
+    pub(crate) fn count(self) -> u32 {
+        match self {
+            Self::ToolRounds(n) | Self::Attempts(n) => n,
+        }
+    }
+
+    pub(crate) fn notice(self, failure: Option<&str>) -> String {
+        let kind = match self {
+            Self::ToolRounds(_) => "Tool round",
+            Self::Attempts(_) => "Edit attempt",
+        };
+        let mut text = format!("{kind} limit reached ({}).", self.count());
+        if let Some(reason) = failure {
+            text.push(' ');
+            text.push_str(reason);
+        }
+        super::validation::bounded_notice(&text)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditLoopOutcome {
     Success {
@@ -58,6 +85,7 @@ pub enum EditLoopOutcome {
         validate_passed: bool,
     },
     MaxTurnsReached {
+        limit: EditLimit,
         last_error: Option<String>,
     },
     RepeatedFailure {
@@ -237,6 +265,16 @@ impl EditLoop {
             if ledger.denied_call.is_some() {
                 return Ok(EditLoopOutcome::ApprovalDenied);
             }
+            if let Some(limit) = turn.round_limit {
+                return Ok(EditLoopOutcome::MaxTurnsReached {
+                    limit: EditLimit::ToolRounds(limit),
+                    last_error: checks
+                        .failure
+                        .as_ref()
+                        .map(|failure| super::validation::bounded_notice(&failure.notice(&task)))
+                        .or(last_error),
+                });
+            }
             let patch_applied = ledger.readback(&root, &task.original)?;
             if read_only {
                 anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
@@ -335,7 +373,10 @@ impl EditLoop {
             message = super::validation::bounded_notice(&notice);
             last_error = Some(message.clone());
         }
-        Ok(EditLoopOutcome::MaxTurnsReached { last_error })
+        Ok(EditLoopOutcome::MaxTurnsReached {
+            limit: EditLimit::Attempts(self.max_turns.into()),
+            last_error,
+        })
     }
 
     pub fn check_workspace_dirty(root: &Path, paths: &[PathBuf]) -> Result<bool> {

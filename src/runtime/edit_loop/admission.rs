@@ -1,4 +1,4 @@
-use crate::skills::{SkillEntry, SkillsRegistry};
+use crate::skills::{CheckKind, SkillEntry, SkillsRegistry};
 use crate::tools::ToolOperator;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -90,6 +90,13 @@ impl Admission {
                 entry.checks.is_empty() || !task.bindings.is_empty(),
                 "Missing task bindings"
             );
+            if !task.bindings.is_empty() {
+                let declares = |kind| entry.checks.iter().any(|check| check.kind == kind);
+                ensure!(
+                    declares(CheckKind::AbsentIdentifier) && declares(CheckKind::RenameOnly),
+                    "Rename requires both absent_identifier and rename_only checks"
+                );
+            }
             Some(entry)
         } else {
             ensure!(task.bindings.is_empty(), "Bindings require a skill");
@@ -154,8 +161,8 @@ impl Admission {
                     .checks
                     .iter()
                     .map(|check| match check.kind {
-                        crate::skills::CheckKind::AbsentIdentifier => "absent_identifier",
-                        crate::skills::CheckKind::RenameOnly => "rename_only",
+                        CheckKind::AbsentIdentifier => "absent_identifier",
+                        CheckKind::RenameOnly => "rename_only",
                     })
                     .collect::<Vec<_>>()
                     .join(", ");

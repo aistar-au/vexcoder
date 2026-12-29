@@ -33,6 +33,7 @@ async fn check(root: &Path, scope: &str, candidate: &str) -> EditLoopOutcome {
 fn rejected(outcome: EditLoopOutcome, expected: &str) {
     let EditLoopOutcome::MaxTurnsReached {
         last_error: Some(reason),
+        ..
     } = outcome
     else {
         panic!("expected {expected}, got {outcome:?}")

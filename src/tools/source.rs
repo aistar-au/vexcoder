@@ -170,7 +170,7 @@ pub(crate) fn stable<T>(path: &Path, read: impl Fn(&mut File) -> Result<T>) -> R
 // The stable Metadata API here exposes neither part of that identity.
 #[cfg(windows)]
 #[allow(unsafe_code)]
-fn file_id(file: &File) -> std::io::Result<[u64; 3]> {
+pub(super) fn file_id(file: &File) -> std::io::Result<[u64; 3]> {
     use std::os::windows::io::{AsRawHandle, RawHandle};
 
     const FILE_ID_INFO_CLASS: i32 = 18;

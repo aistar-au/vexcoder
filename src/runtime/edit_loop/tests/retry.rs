@@ -163,7 +163,7 @@ async fn distinct_revisions_reach_the_cap() {
         .await
         .unwrap();
     assert!(
-        matches!(outcome, EditLoopOutcome::MaxTurnsReached{last_error:Some(ref line)} if line.contains("a.rs:1"))
+        matches!(outcome, EditLoopOutcome::MaxTurnsReached{last_error:Some(ref line), ..} if line.contains("a.rs:1"))
     );
     assert!(
         std::fs::read_to_string(root.join("a.rs"))

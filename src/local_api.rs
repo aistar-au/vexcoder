@@ -343,12 +343,17 @@ impl RuntimeMode for LocalApiMode {
                             end,
                         ),
                         EditLoopOutcome::Cancelled => shared.normalizer.emit_cancelled(end),
-                        EditLoopOutcome::MaxTurnsReached { .. } => {
-                            let max = self
-                                .edit_loop
-                                .as_ref()
-                                .map_or(0, |driver| u32::from(driver.max_turns));
-                            shared.normalizer.emit_max_turns_reached(max, end)
+                        EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
+                            let notice = limit.notice(last_error.as_deref());
+                            let normalizer = &mut shared.normalizer;
+                            normalizer
+                                .publish_update(UiUpdate::TranscriptLine(notice))
+                                .and_then(|mut frames| {
+                                    frames.extend(
+                                        normalizer.emit_max_turns_reached(limit.count(), end)?,
+                                    );
+                                    Ok(frames)
+                                })
                         }
                         EditLoopOutcome::ApprovalDenied => shared.normalizer.emit_error(
                             "approval_denied".into(),

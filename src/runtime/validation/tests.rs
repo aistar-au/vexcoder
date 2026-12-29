@@ -144,3 +144,69 @@ async fn validation_requires_every_output_and_stops_on_timeout() {
     assert!(!timed.passed);
     assert!(timed.outputs[1].exit_code < 0 && timed.outputs[1].stderr_tail.contains("timed out"));
 }
+
+use crate::runtime::command::{
+    CommandHandle, CommandRequest, CommandResult, CommandRunner, OutputChunk, PtySession,
+};
+
+#[derive(Default)]
+struct ScriptedRunner {
+    events: std::sync::Mutex<Vec<String>>,
+}
+
+impl CommandRunner for ScriptedRunner {
+    async fn run_one_shot(&self, req: CommandRequest) -> anyhow::Result<CommandResult> {
+        let record = |event| {
+            self.events
+                .lock()
+                .unwrap()
+                .push(format!("{event} {}", req.program))
+        };
+        record("start");
+        tokio::task::yield_now().await;
+        record("end");
+        Ok(CommandResult {
+            exit_code: 0,
+            stdout: String::new(),
+            stderr: String::new(),
+        })
+    }
+
+    async fn run_streaming(
+        &self,
+        _: CommandRequest,
+        _: tokio::sync::mpsc::Sender<OutputChunk>,
+    ) -> anyhow::Result<CommandHandle> {
+        unreachable!()
+    }
+
+    async fn cancel(&self, _: CommandHandle) -> anyhow::Result<()> {
+        unreachable!()
+    }
+
+    fn attach_pty(&self, _: CommandRequest) -> anyhow::Result<PtySession> {
+        unreachable!()
+    }
+}
+
+#[tokio::test]
+async fn validation_commands_run_one_at_a_time_in_declared_order() {
+    let suite = ValidationSuite {
+        commands: load_validate_toml(
+            "[[commands]]\nlabel='one'\nprogram='one'\n[[commands]]\nlabel='two'\nprogram='two'",
+        )
+        .unwrap(),
+    };
+    let runner = ScriptedRunner::default();
+    assert!(suite.run(&runner).await.unwrap().passed);
+    let sandbox = crate::runtime::ConfiguredSandbox::default();
+    assert!(
+        suite
+            .run_in_dir_with_sandbox(&runner, &sandbox, None)
+            .await
+            .unwrap()
+            .passed
+    );
+    let order = ["start one", "end one", "start two", "end two"];
+    assert_eq!(runner.events.into_inner().unwrap(), order.repeat(2));
+}

@@ -126,6 +126,18 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
+        self.execute_approved(produced, call, tool_timeout, stream_delta_tx, None)
+            .await
+    }
+
+    pub(super) async fn execute_approved(
+        &self,
+        produced: &mut Produced,
+        call: &CheckedCall,
+        tool_timeout: Duration,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        writes: Option<std::sync::Arc<Vec<crate::tools::pulse_ledger::ApprovedWrite>>>,
+    ) -> Result<String> {
         let (name, input) = (call.name(), call.input());
 
         let policy = self.client.tool_policy();
@@ -195,7 +207,8 @@ impl ConversationManager {
             let stop = self.cancel.child_token();
             let _stop_with_the_call = stop.clone().drop_guard();
             let admitted = self.admit(name, tool_timeout).await?;
-            let task_executor = self.tool_operator.until(move || stop.is_cancelled());
+            let mut task_executor = self.tool_operator.until(move || stop.is_cancelled());
+            task_executor.approved_writes = writes;
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
@@ -204,6 +217,7 @@ impl ConversationManager {
             let turn = self.alone_or_with_readers(name, tool_timeout).await?;
             let running = Arc::clone(&turn);
             let mut task = tokio::task::spawn_blocking(move || {
+                task_executor.recheck_approval()?;
                 // Locals drop in reverse order. Release admission before waking a writer.
                 let (_running, admitted) = (running, admitted);
                 #[cfg(test)]

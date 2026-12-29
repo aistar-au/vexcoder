@@ -212,6 +212,7 @@ pub(crate) struct FileFingerprint {
 pub(crate) struct ApprovedWrite {
     path: String,
     before: Option<String>,
+    before_identity: Option<Identity>,
     intended: Option<String>,
 }
 
@@ -228,7 +229,25 @@ struct Identity {
     canonical: PathBuf,
     fingerprint: FileFingerprint,
     #[cfg(unix)]
-    inode: u64,
+    device_and_inode: (u64, u64),
+    #[cfg(windows)]
+    file_id: [u64; 3],
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("File changed after approval: {0}")]
+pub(crate) struct WriteConflict(String);
+
+impl ApprovedWrite {
+    pub(crate) fn recheck(&self, op: &ToolOperator) -> Result<()> {
+        let conflict = || WriteConflict(self.path.clone());
+        anyhow::ensure!(
+            identity(op, &self.path).with_context(conflict)? == self.before_identity
+                && op.read_file_if_exists(&self.path).with_context(conflict)? == self.before,
+            conflict()
+        );
+        Ok(())
+    }
 }
 
 fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
@@ -240,11 +259,21 @@ fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
         canonical == op.working_dir().canonicalize()?.join(path),
         "Unstable write path {path}"
     );
+    let handle = std::fs::File::open(file)?;
+    let metadata = handle.metadata()?;
     Ok(Some(Identity {
         canonical,
-        fingerprint: file_fingerprint(&file)?,
+        fingerprint: FileFingerprint {
+            len: metadata.len(),
+            modified: metadata.modified()?,
+        },
         #[cfg(unix)]
-        inode: std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(file)?),
+        device_and_inode: {
+            use std::os::unix::fs::MetadataExt;
+            (metadata.dev(), metadata.ino())
+        },
+        #[cfg(windows)]
+        file_id: super::source::file_id(&handle)?,
     }))
 }
 
@@ -357,8 +386,8 @@ impl PulseLedger {
     ) -> Result<Vec<ApprovedWrite>> {
         let field = |key: &str| input[key].as_str().context("Missing approved field");
         let load = |path: &str| -> Result<ApprovedWrite> {
-            identity(op, path)?;
             Ok(ApprovedWrite {
+                before_identity: identity(op, path)?,
                 path: path.into(),
                 before: op.read_file_if_exists(path)?,
                 intended: None,
@@ -394,12 +423,13 @@ impl PulseLedger {
         for write in writes {
             let path = &write.path;
             anyhow::ensure!(
-                op.read_file_if_exists(path)? == write.before,
+                op.read_file_if_exists(path)? == write.before
+                    && identity(op, path)? == write.before_identity,
                 "File changed during approval: {path}"
             );
             if let Some(prior) = self.writes.get(path) {
                 anyhow::ensure!(
-                    prior.expected == write.before && identity(op, path)? == prior.identity,
+                    prior.expected == write.before && write.before_identity == prior.identity,
                     "Stale write to {path}"
                 );
             }
@@ -419,13 +449,14 @@ impl PulseLedger {
             .keys()
             .chain(baseline.keys().filter(|p| !self.writes.contains_key(*p)))
         {
-            let before = match self.writes.get(path) {
-                Some(receipt) => receipt.expected.clone(),
-                None => baseline.get(path).cloned(),
+            let (before, before_identity) = match self.writes.get(path) {
+                Some(receipt) => (receipt.expected.clone(), receipt.identity.clone()),
+                None => (baseline.get(path).cloned(), identity(op, path)?),
             };
             files.push(ApprovedWrite {
                 path: path.clone(),
                 before,
+                before_identity,
                 intended: None,
             });
         }
@@ -442,10 +473,7 @@ impl PulseLedger {
             file.intended = op.read_file_if_exists(&file.path)?;
             let after = identity(op, &file.path)?;
             if file.intended != file.before
-                || self
-                    .writes
-                    .get(&file.path)
-                    .is_some_and(|prior| after != prior.identity)
+                || (self.writes.contains_key(&file.path) && after != file.before_identity)
             {
                 changes.push(file);
             }
