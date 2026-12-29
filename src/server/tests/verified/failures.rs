@@ -177,3 +177,59 @@ async fn served_stops_on_the_third_identical_failure() {
         assert!(!root.join("checks").exists());
     }
 }
+
+#[tokio::test]
+async fn retry_after_six_tool_rounds_keeps_the_task_notice_and_current_read() {
+    use crate::test_support::{ENV_LOCK, EnvRestore};
+    let guard = ENV_LOCK.lock().await;
+    let _restore = ["VEX_CONTEXT_TOKENS", "VEX_MAX_API_MESSAGES"].map(|name| {
+        let restore = EnvRestore::capture(&guard, name);
+        guard.remove_var(name);
+        restore
+    });
+    for protocol in APIS {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        let input = declared_rename(root);
+        let mut replies = Vec::new();
+        for n in 0..5 {
+            let path = format!("notes-{n}.txt");
+            std::fs::write(root.join(&path), format!("Earlier read {n}")).unwrap();
+            replies.push(tool_reply(
+                protocol,
+                &format!("read{n}"),
+                "read_file",
+                json!({"path":path}),
+            ));
+        }
+        replies.extend([
+            patch(protocol, "partial", "fn f(){let b=0;use_it(a);}\n"),
+            done(protocol),
+            tool_reply(protocol, "current", "read_file", json!({"path":"a.rs"})),
+            tool_reply(
+                protocol,
+                "repair",
+                "edit_file",
+                json!({"path":"a.rs","old_str":"use_it(a)","new_str":"use_it(b)"}),
+            ),
+        ]);
+        let (prompts, frames) = scripted(root, protocol, input, replies).await;
+        assert_eq!(prompts.len(), 9);
+        for request in &prompts[7..] {
+            let messages = request["messages"].as_array().unwrap();
+            assert!(messages.len() <= 14 + usize::from(messages[0]["role"] == "system"));
+            let sent = request["messages"].to_string();
+            assert_eq!(sent.matches("Rename a to b in a.rs.").count(), 1);
+            assert_eq!(sent.matches("Remaining match at a.rs:1.").count(), 1);
+            assert!(!sent.contains("Earlier read 0"));
+        }
+        let current = prompts[8]["messages"].as_array().unwrap().last().unwrap();
+        assert!(current["content"].to_string().contains("use_it(a)"));
+        assert_eq!(frames.last().unwrap()["signal"]["status"], "completed");
+        assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), EXACT);
+        assert_eq!(
+            std::fs::read_to_string(root.join("checks")).unwrap(),
+            "checked\n"
+        );
+    }
+}

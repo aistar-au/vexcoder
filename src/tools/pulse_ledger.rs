@@ -147,6 +147,12 @@ impl PulseLedger {
         }
     }
 
+    pub(crate) fn forget_retry_reads_through(&mut self, round: usize) {
+        if let Some(reads) = &mut self.retry_reads {
+            reads.retain(|_, (seen, _)| *seen > round);
+        }
+    }
+
     pub(crate) fn retry_guard(
         &self,
         op: &ToolOperator,

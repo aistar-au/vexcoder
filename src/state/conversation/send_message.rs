@@ -114,9 +114,14 @@ impl ConversationManager {
 
         loop {
             if retrying {
-                anyhow::ensure!(
-                    self.api_messages.len() <= limits.max_api_messages,
-                    "Retry exceeds history budget"
+                let task = checks
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("Missing retry task"))?;
+                turn_user_anchor_index = self.prune_retry_history(
+                    limits.max_api_messages,
+                    turn_user_anchor_index,
+                    rounds,
+                    task.instruction(),
                 );
             } else {
                 turn_user_anchor_index = self.prune_message_history_preserving(
