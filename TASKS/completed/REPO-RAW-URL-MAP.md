@@ -24,7 +24,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 13 | `.github/workflows/release.yml` | 516 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
 | 14 | `.github/workflows/version-bump.yml` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/version-bump.yml> |
 | 15 | `.gitignore` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitignore> |
-| 16 | `AGENTS.md` | 253 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
+| 16 | `AGENTS.md` | 254 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
 | 17 | `CHANGELOG.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CHANGELOG.md> |
 | 18 | `CONTRIBUTING.md` | 530 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CONTRIBUTING.md> |
 | 19 | `Cargo.lock` | 6822 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.lock> |

@@ -123,9 +123,10 @@ repository's centralized workflow.
 
 ## Public writing
 
-Use the [Academic Writing Band 9 criteria](https://ielts.org/cdn/Guides/ielts-writing-band-descriptors.pdf#page=7)
-as the minimum editorial standard for all public writing. Review plans, ADRs,
-documentation, comments, commits, pull requests and reports before sharing them.
+Apply the publication standard to all public writing. Address the whole
+question, organize ideas logically, choose precise words and use correct
+grammar. Review plans, ADRs, documentation, comments, commits, pull requests and
+reports before sharing them.
 
 - Lead with the decision or observed result. Support each claim where it
   appears. Give each paragraph one purpose and connect it to the next.
