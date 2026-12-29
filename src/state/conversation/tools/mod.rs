@@ -402,14 +402,19 @@ impl ConversationManager {
 
         // A nonempty page counts only when accepted. A missing or empty
         // file has no lines to offer. A queued or failed read supplies neither.
-        if matches!(name, "read_file" | "list_files")
+        if !self.cancel.is_cancelled()
+            && matches!(name, "read_file" | "list_files")
             && let Some(path) = input["path"].as_str()
             && (confirmed_read
                 || tool_result
                     .as_ref()
                     .is_err_and(|e| e.is::<crate::tools::operator::MissingRead>()))
         {
-            self.tool_operator.read_again(path);
+            if name == "read_file" {
+                self.tool_operator.offer_confirmation(call.id(), path);
+            } else {
+                self.tool_operator.read_again(path);
+            }
         }
         tool_result
     }

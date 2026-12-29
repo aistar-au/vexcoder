@@ -205,6 +205,17 @@ impl ToolOperator {
         Ok(())
     }
 
+    pub(crate) fn offer_confirmation(&self, id: &str, path: &str) {
+        if !self.reads().uncertain.is_empty()
+            && let Ok(key) = self.file_key(path)
+        {
+            let mut reads = self.reads();
+            if reads.uncertain.contains(&key) {
+                reads.confirmations.insert(id.into(), key);
+            }
+        }
+    }
+
     pub(crate) fn read_again(&self, path: &str) {
         if !self.reads().uncertain.is_empty()
             && let Ok(key) = self.file_key(path)

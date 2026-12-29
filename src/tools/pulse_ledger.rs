@@ -91,6 +91,8 @@ impl Uncertain {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PulseLedger {
     pub(super) uncertain: Uncertain,
+    /// A range, empty file or missing file offered in this request.
+    pub(super) confirmations: std::collections::BTreeMap<String, PathBuf>,
     pulse: u64,
     entries: Vec<Entry>,
     /// Files of which an entry had to go. What is left of them no longer tells every line seen.
@@ -138,6 +140,9 @@ impl PulseLedger {
 
     /// An answer to a request with everything that was offered was accepted.
     pub(crate) fn accept(&mut self) {
+        for path in std::mem::take(&mut self.confirmations).into_values() {
+            self.uncertain.remove(&path);
+        }
         for entry in &mut self.entries {
             if entry.state == State::Offered {
                 if !entry.delivery.shown.is_empty() {
@@ -150,6 +155,7 @@ impl PulseLedger {
 
     /// The request failed. Nobody knows what the model got, so the lines still count as seen.
     pub(crate) fn drop_offered(&mut self) {
+        self.confirmations.clear();
         for entry in &mut self.entries {
             if entry.state == State::Offered {
                 entry.state = State::Gone;
@@ -159,6 +165,7 @@ impl PulseLedger {
 
     /// The result of this call is not in the prompt any more, or it is another text.
     pub(crate) fn revoke(&mut self, call: &str) {
+        self.confirmations.remove(call);
         for entry in &mut self.entries {
             if entry.delivery.call == call {
                 entry.state = State::Gone;
@@ -167,6 +174,7 @@ impl PulseLedger {
     }
 
     pub(super) fn mark_uncertain(&mut self, path: &Path, folder: bool, ignores_case: bool) {
+        self.confirmations.clear();
         self.uncertain.ignores_case = ignores_case;
         let key = self.uncertain.key(path);
         if folder {

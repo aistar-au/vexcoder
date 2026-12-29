@@ -80,3 +80,88 @@ fn workspace_guard_refuses_a_link_to_an_absent_external_file() -> Result<()> {
     assert!(!external.exists());
     Ok(())
 }
+
+#[tokio::test]
+async fn cancelled_or_unaccepted_reads_keep_the_mark() -> Result<()> {
+    use crate::state::conversation::{
+        core::{CompletedToolCall, Produced},
+        results::RoundResults,
+    };
+    for paged in [false, true] {
+        for content in [None, Some(""), Some("old\nkeep\n")] {
+            for cancel in [false, true] {
+                let dir = TempDir::new()?;
+                if let Some(text) = content {
+                    fs::write(dir.path().join("a.rs"), text)?;
+                }
+                let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])))
+                    .with_read_profile(crate::config::ReadProfile {
+                        targeted: paged,
+                        ..Default::default()
+                    });
+                client.set_server_info(crate::api::client::ServerInfo {
+                    n_ctx: 8192,
+                    ..Default::default()
+                });
+                let mut m = ConversationManager::new(client, ToolOperator::new(dir.path().into()));
+                let input = json!({"path":"a.rs"});
+                m.tool_operator.uncertain_write(&input);
+                let call = checked_read("fresh", "read_file", input.clone())?;
+                let mut produced = Produced::default();
+                let result = m
+                    .execute_with_evidence(&mut produced, &call, Duration::from_secs(3), None)
+                    .await;
+                assert_eq!(result.is_ok(), content.is_some());
+                if cancel {
+                    m.cancel.cancel();
+                }
+                m.complete_call(
+                    CompletedToolCall::new("fresh", "read_file", &input, result, produced),
+                    &mut RoundResults::new(true, 2048),
+                    None,
+                );
+                assert!(
+                    m.tool_operator.needs_read("a.rs"),
+                    "before acceptance: {content:?} paged={paged}"
+                );
+                if !cancel {
+                    m.tool_operator.reads().drop_offered();
+                }
+                m.accept_results();
+                assert!(
+                    m.tool_operator.needs_read("a.rs"),
+                    "cancel={cancel} paged={paged} {content:?}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn both_history_cuts_and_clear_messages_preserve_unknown_writes() {
+    let mut reader = super::reading::Reader::new("a.rs", "old\nkeep\n");
+    reader.ask(1);
+    reader.read(1, 1);
+    reader.answered();
+    reader
+        .manager
+        .tool_operator
+        .uncertain_write(&json!({"path":"a.rs"}));
+    for (role, content) in [
+        ("assistant", "word ".repeat(30_000)),
+        ("user", "tool_result other:\nresult".to_string()),
+    ] {
+        reader.manager.api_messages.push(ApiMessage {
+            role: role.into(),
+            content: Content::Text(content),
+            cache_hint: None,
+        });
+    }
+    reader.read(2, 1);
+    let admitted = reader.manager.admit_request(0, 0).unwrap();
+    assert!(admitted.cut.is_some());
+    assert!(reader.manager.tool_operator.needs_read("a.rs"));
+    reader.manager.clear_messages();
+    assert!(reader.manager.tool_operator.needs_read("a.rs"));
+}
