@@ -93,3 +93,33 @@ The records hold the prompts and the source text of the fixture. They also hold 
     python3 scripts/live-driver/replay.py --values 902 903 --out replay.jsonl
 
 `replay-cases.json` holds 21 Messages requests from two stage 3 attempts, Messages 901 with `97b5a023` and with `c49314cb`: the retry, the repeated edit and three refused edits, each as recorded and with proposed wording. `--only refused` runs the refused edits alone, and `--only hidden` runs them with the refused calls left out of the prompt. "Right but apart" is a correct edit of two lines that are not next to each other in the file. `replay-patch.rs.txt` is the file those edits apply to. Compare results only from the same model file and server build.
+
+## Ten files in one session (#503)
+
+Use a built client with the targeted tools. Check the scripted server first.
+
+```bash
+export VEX_TEST_CLIENT=/absolute/path/to/vex
+python3 -B scripts/live-driver/test_ten_files.py
+python3 -B scripts/live-driver/ten_files.py ../ten-scripted --client "$VEX_TEST_CLIENT"
+```
+
+One Chat pulse reads f0.rs through f9.rs in order and answers on request eleven.
+Each file has 400 distinct four-digit lines. These compact rows fit one tool
+result. The older probe's longer Rust lines fill a page before line 400.
+The check requires all 400 lines in the result and the next request. Keep these
+measurements separate from the older estimates.
+
+The scripted server supplies synthetic counters to test collection. Only an
+authorised live run on an idle loopback server with one 8,192-token slot can
+measure the real cache. Use a fresh output folder and the same client.
+
+```bash
+python3 -B scripts/live-driver/ten_files.py ../ten-live --client "$VEX_TEST_CLIENT" --live http://127.0.0.1:8080
+```
+
+The relay retains each request before adding seed 901 and saves each reply.
+For every request the report reads usage.prompt_tokens, timings.cache_n
+(reused) and timings.prompt_n (processed). Missing or inconsistent numbers,
+an incomplete read, a different order or a prompt over budget stop grading.
+The output reserve is 1,024. Keep the raw files, manifest and its SHA-256.

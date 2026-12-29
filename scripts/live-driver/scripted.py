@@ -31,7 +31,7 @@ def stream(api, number, call, size):
             + emit("message_delta", delta=dict(stop_reason="tool_use" if call else "end_turn"), usage=dict(output_tokens=25)) + emit("message_stop"))
 
 
-def serve(api, calls, window, props={}, busy=0):
+def serve(api, calls, window, props={}, busy=0, response=stream):
     """`busy` is how many looks at the slot find it still working."""
 
     class Scripted(http.server.BaseHTTPRequestHandler):
@@ -63,7 +63,7 @@ def serve(api, calls, window, props={}, busy=0):
                 return self.reply(b"{}")
             self.server.bodies.append(body)
             number, self.server.number = self.server.number, self.server.number + 1
-            self.reply(stream(api, number, calls[number] if number < len(calls) else None, round(len(raw) / BYTES)).encode(), "text/event-stream")
+            self.reply(response(api, number, calls[number] if number < len(calls) else None, round(len(raw) / BYTES)).encode(), "text/event-stream")
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Scripted)
     server.number, server.looks, server.seed, server.bodies = 0, 0, None, []
