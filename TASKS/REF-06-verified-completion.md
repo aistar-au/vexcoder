@@ -319,7 +319,7 @@ The live rows had to be repeated on the final #513 candidate, including the reco
 | [`c91067a4`](https://github.com/aistar-au/vexcoder/commit/c91067a4) | 7 | 3 | 0 | 0 |
 | [`04180531`](https://github.com/aistar-au/vexcoder/commit/0418053195fbc24d68017c9c57ff5be4225a2b3c), which contains #513 at [`d1c3c51a`](https://github.com/aistar-au/vexcoder/commit/d1c3c51a00edb172fde924d48beef869e463c871) | 7 | 7 | 0 | 0 |
 
-- The [`c91067a4` table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8177659866) on #510 holds every row and manifest digest for that client.
+- The [`c91067a4` table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8177659866) and the [`04180531` table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8179512303) on #510 hold every row and manifest digest.
 - The `04180531` rows cover Messages and Chat with 901 and 902. The client ended each task itself after validation passed.
 - The seven rows are not seven independent samples. On one host, Messages and Chat made identical calls for each value.
 - The driver stopped the four unfinished `c91067a4` attempts at the third identical failed edit, so they are not evidence for the second requirement.
