@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import signal
 import subprocess as sp
 import tempfile
 import time
@@ -13,7 +14,7 @@ import time
 import harness as h
 from harness import need, put, sha
 import pilot
-from release_capture import Memory, costs, group_sample, seal
+from release_capture import GroupSample, Memory, costs, group_sample, seal
 from run import http, local, idle
 import stage4
 
@@ -111,6 +112,20 @@ def capture(folder, project, entry, client, endpoint, env, identity, sample):
     return costs(rounds, signals, proposals, metrics), signals[-1]["status"]
 
 
+@contextlib.contextmanager
+def assignment_receipt(folder, entry, profile, build):
+    """Keep the first attempt even if collection ends during the warm-up."""
+    identity, started = secrets.token_hex(20), time.time_ns()
+    try:
+        yield identity, started
+    except (KeyboardInterrupt, SystemExit, Exception) as error:
+        if not (folder/"attempt.json").exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            seal(folder, entry, identity, started, profile, build, "cancelled", {},
+                 "interrupted", type(error).__name__)
+        raise
+
+
 def run(out, fixtures, base, profile, assignment, client, start, sample, scripted_check=None):
     plan = load(fixtures)
     entry, = [r for r in plan["rows"] if r["id"] == assignment]
@@ -136,43 +151,46 @@ def run(out, fixtures, base, profile, assignment, client, start, sample, scripte
         endpoint = local(server)
         props = http(endpoint,"props")
         slot(props, entry["context"])
-        for warmup in ([True,False] if entry["warmups"] else [False]):
-            slots = idle(endpoint)
-            need(len(slots) == 1 and slots[0]["n_ctx"] == entry["context"], "wrong slot")
-            folder = (out/"warmups" if warmup else out)/assignment
-            folder.mkdir(parents=True)
-            identity, started = secrets.token_hex(20), time.time_ns()
-            with tempfile.TemporaryDirectory() as room:
-                project = h.Project(Path(room).resolve(), base, pilot.PIN, pilot.TREE, pilot.SOURCES,
-                                    initial, words, files, pilot.cargo(out))
-                try:
-                    for name, value in initial.items():
-                        (project.root/name).write_bytes(value)
-                    before = snapshot(project, folder/"before")
-                    put(folder/"task.json", dict(words=words, tests=tests, paths=paths, recording=identity,
-                                                 assignment=entry, warmup=warmup, props=props))
-                    baseline = check(project, tests, folder/"input-checks")
-                    put(folder/"baseline.json", baseline)
-                    need(all(c["count"] and (c["exit"] == 0) == (case == "long")
-                             for c in baseline) and len(baseline) == len(tests), "invalid baseline")
-                    need(project.digest() == {p:sha(b) for p,b in initial.items()}, "baseline changed source")
-                    project.paths = tuple(paths)
-                    metrics, end = capture(folder, project, entry, client, endpoint, env, identity, sample)
-                    project.paths = tuple(initial)
-                    after = snapshot(project, folder/"after")
-                    put(folder/"state.json", dict(before=before, after=after))
-                    results = check(project, tests, folder/"output-checks")
-                    put(folder/"checks.json", results)
-                    exact = project.digest() == {p:sha(v) for p,v in goal.items()}
-                    need(len(results) == len(tests), "missing output check")
-                    success = exact and before == after and all(r["exit"] == 0 and r["count"] for r in results)
-                    success = success and all((folder/"after"/p).read_bytes() == b for p,b in goal.items())
-                    status = {"completed":"verified" if success else "failed", "cancelled":"cancelled",
-                              "max_turns_reached":"limit", "finished_unverified":"unverified"}.get(end,"failed")
-                    source = "scripted" if scripted_check else ("warmup" if warmup else "live")
-                    seal(folder, entry, identity, started, digest, build, status, metrics, source)
-                finally:
-                    sp.run(["git","worktree","remove","--force",str(project.root)],cwd=base,check=True)
+        with assignment_receipt(out/assignment, entry, digest, build) as original:
+            for warmup in ([True,False] if entry["warmups"] else [False]):
+                slots = idle(endpoint)
+                need(len(slots) == 1 and slots[0]["n_ctx"] == entry["context"], "wrong slot")
+                folder = (out/"warmups" if warmup else out)/assignment
+                folder.mkdir(parents=True)
+                identity, started = (secrets.token_hex(20), time.time_ns()) if warmup else original
+                with tempfile.TemporaryDirectory() as room:
+                    project = h.Project(Path(room).resolve(), base, pilot.PIN, pilot.TREE, pilot.SOURCES,
+                                        initial, words, files, pilot.cargo(out))
+                    try:
+                        for name, value in initial.items():
+                            (project.root/name).write_bytes(value)
+                        before = snapshot(project, folder/"before")
+                        put(folder/"task.json", dict(words=words, tests=tests, paths=paths, recording=identity,
+                                                     assignment=entry, warmup=warmup, props=props))
+                        baseline = check(project, tests, folder/"input-checks")
+                        put(folder/"baseline.json", baseline)
+                        need(all(c["count"] and (c["exit"] == 0) == (case == "long")
+                                 for c in baseline) and len(baseline) == len(tests), "invalid baseline")
+                        need(project.digest() == {p:sha(b) for p,b in initial.items()}, "baseline changed source")
+                        project.paths = tuple(paths)
+                        if hasattr(sample, "reset"):
+                            sample.reset()
+                        metrics, end = capture(folder, project, entry, client, endpoint, env, identity, sample)
+                        project.paths = tuple(initial)
+                        after = snapshot(project, folder/"after")
+                        put(folder/"state.json", dict(before=before, after=after))
+                        results = check(project, tests, folder/"output-checks")
+                        put(folder/"checks.json", results)
+                        exact = project.digest() == {p:sha(v) for p,v in goal.items()}
+                        need(len(results) == len(tests), "missing output check")
+                        success = exact and before == after and all(r["exit"] == 0 and r["count"] for r in results)
+                        success = success and all((folder/"after"/p).read_bytes() == b for p,b in goal.items())
+                        status = {"completed":"verified" if success else "failed", "cancelled":"cancelled",
+                                  "max_turns_reached":"limit", "finished_unverified":"unverified"}.get(end,"failed")
+                        source = "scripted" if scripted_check else ("warmup" if warmup else "live")
+                        seal(folder, entry, identity, started, digest, build, status, metrics, source)
+                    finally:
+                        sp.run(["git","worktree","remove","--force",str(project.root)],cwd=base,check=True)
 
 
 @contextlib.contextmanager
@@ -218,8 +236,13 @@ def main():
     def start():
         return fresh_server(frozen["server_args"], entry["context"], log)
 
-    run(archive, args.fixtures, base, profile, args.assignment, args.client.resolve(),
-        start, lambda: group_sample(args.group))
+    def interrupted(signum, frame):
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, interrupted)
+    with GroupSample(args.group) as sample:
+        run(archive, args.fixtures, base, profile, args.assignment, args.client.resolve(),
+            start, sample)
 
 
 if __name__ == "__main__":

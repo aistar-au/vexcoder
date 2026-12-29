@@ -157,3 +157,112 @@ class ReleaseSample(unittest.TestCase):
             with patch.object(Path, "read_text", lambda p: "MemAvailable: 42 kB" if
                               p == Path("/proc/meminfo") else original(p)):
                 self.assertEqual(sample.group_sample(root), (500,700,16,42*1024))
+
+    def test_interrupt_after_baseline_keeps_the_first_assignment(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            fixtures = out/"fixtures"
+            stage4.prepare(fixtures)
+            base = h.base_repository(out, Path(__file__).resolve().parents[2], pilot.PIN)
+            client = Path(os.environ["VEX_TEST_CLIENT"])
+            profile = out/"profile.json"
+            h.put(profile, dict(host="local", slot=1, control=h.sha(client.read_bytes()),
+                                candidate="1"*64, manifest=h.sha((fixtures/"manifest.json").read_bytes()),
+                                candidate_commit="1"*40, control_commit="2"*40, threads=1, cpu="fixture",
+                                template="v1", sampling="fixed", rng="seed", backend="local", tokenizer="t",
+                                model="m", reasoning="off", os="local", quantization="q"))
+            entry = next(r for r in stage4.schedule() if r["case"] == "range" and
+                         r["heat"] == "cold" and r["arm"] == "control")
+            order = []
+
+            @contextlib.contextmanager
+            def start():
+                server = scripted.serve(entry["protocol"], [], entry["context"])
+                try:
+                    yield f"http://127.0.0.1:{server.server_port}"
+                finally:
+                    server.shutdown()
+                    server.server_close()
+
+            def baseline(project, tests, folder):
+                order.append("baseline")
+                return [dict(test=t, count=1, exit=1) for t in tests]
+
+            def interrupted(*args):
+                order.append("pulse")
+                raise KeyboardInterrupt
+
+            class Observer:
+                def reset(self):
+                    order.append("reset")
+
+            with patch.object(sample, "capture", interrupted), self.assertRaises(KeyboardInterrupt):
+                sample.run(out, fixtures, base, profile, entry["id"], client, start,
+                           Observer(), scripted_check=baseline)
+            folder = out/entry["id"]
+            self.assertTrue((folder/"attempt.json").is_file())
+            self.assertEqual(order, ["baseline", "reset", "pulse"])
+            with patch.object(stage4, "validate", return_value={"rows":[entry]}):
+                grade = stage4.score(fixtures, out)
+            self.assertEqual(grade["attempts"][0]["status"], "ungraded")
+            self.assertEqual(grade["attempts"][0]["reason"], "KeyboardInterrupt")
+            self.assertEqual(sum(g["ungraded"] for g in grade["groups"]), 1)
+            self.assertEqual(grade["missing"], 319)
+            self.assertFalse(grade["proposal_met"])
+
+    def test_sampling_leaves_half_a_second_for_scheduling(self):
+        from unittest.mock import Mock
+        series = sample.Memory(Path("."), None)
+        series.stop = Mock()
+        series.stop.wait.return_value = True
+        series.collect()
+        self.assertLessEqual(series.stop.wait.call_args.args[0], 0.5)
+
+    def test_memory_peaks_use_the_reset_descriptors(self):
+        from unittest.mock import patch
+        import release_capture
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"memory.current").write_text("300")
+            for name in ("memory.peak", "memory.swap.peak"):
+                (root/name).write_text("90000")
+            with release_capture.GroupSample(root) as sample_peak:
+                sample_peak.reset()
+                for name, value in (("memory.peak", "420"), ("memory.swap.peak", "0")):
+                    path = root/name
+                    self.assertTrue(path.read_text().startswith("0"))
+                    path.write_text(value)
+                    path.rename(root/(name+".old"))
+                    path.write_text("90000")
+                original = Path.read_text
+                with patch.object(Path, "read_text", lambda p: "MemAvailable: 42 kB" if
+                                  p == Path("/proc/meminfo") else original(p)):
+                    self.assertEqual(sample_peak(), (300,420,0,42*1024))
+
+    def test_interruption_during_receipt_publication_keeps_valid_json(self):
+        from unittest.mock import patch
+        import release_capture
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            entry = {"id": "case"}
+            interrupted = False
+
+            def write(path, value):
+                nonlocal interrupted
+                if "complete" in value and not interrupted:
+                    interrupted = True
+                    path.write_text("{")
+                    raise KeyboardInterrupt
+                h.put(path, value)
+
+            with patch.object(release_capture, "put", write), self.assertRaises(KeyboardInterrupt):
+                with sample.assignment_receipt(folder, entry, "profile", "build") as (identity, started):
+                    release_capture.seal(folder, entry, identity, started, "profile", "build",
+                                         "verified", {}, "scripted")
+            self.assertTrue(interrupted)
+            receipt = stage4.read(folder/"attempt.json")
+            self.assertFalse(receipt["complete"])
+            self.assertEqual(receipt["source"], "interrupted")
+            self.assertEqual(receipt["manifest_sha256"], h.sha((folder/"recording.json").read_bytes()))
+            self.assertEqual(set(stage4.read(folder/"recording.json")["files"]), {"verdict.json"})

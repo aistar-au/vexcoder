@@ -126,7 +126,7 @@ The output reserve is 1,024. Keep the raw files, manifest and its SHA-256.
 
 ## Release sample
 
-Use the [scorecard at c897a72d](https://github.com/aistar-au/vexcoder/tree/c897a72d/tests/fixtures/read_acceptance)
+Use the [scorecard at e500b9e6](https://github.com/aistar-au/vexcoder/tree/e500b9e6/tests/fixtures/read_acceptance)
 in a separate checkout. Set `SCORECARD` to the root of that checkout and
 `VEX_TEST_CLIENT` to an absolute path to the test client. From this directory
 the following checks use only scripted replies and temporary worktrees.
@@ -161,8 +161,18 @@ A cold attempt starts with a fresh server. A warm attempt first runs the
 same assignment in a separate worktree on that server. Its ungraded files
 go under `warmups/`. The relay saves the request before and after adding
 the seed. Each exchange has its own identity, start time and raw reply.
-Sampling brackets the pulse and runs every 0.8 seconds to allow for timer
-variation. A gap above one second stops collection. Memory values use bytes.
+After the initial Cargo checks, reset `memory.peak` and `memory.swap.peak`
+for each pulse. Read both peaks through the descriptors used for the reset,
+as specified in the [cgroup v2 guide](https://docs.kernel.org/admin-guide/cgroup-v2.html#memory).
+The runner needs write access to both peak files. Sampling brackets the pulse
+and runs every 0.4 seconds. A gap above one second stops collection. Memory
+values use bytes.
+
+After the server passes its slot check, an interruption during preparation,
+warm-up or capture leaves a cancelled receipt with the available files.
+The runner reports the original error. The scorecard counts the assignment
+as ungraded and keeps it in the denominator. Preserve the directory for
+review. An abrupt loss of power can still prevent publication of the receipt.
 
 An independent retained-read observer may write `retained.json` to the
 attempt directory before the pulse ends. Supply `recording` from task.json

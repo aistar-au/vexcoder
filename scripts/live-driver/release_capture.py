@@ -1,4 +1,5 @@
 """Boundary samples and immutable exchange inventories for REF-06."""
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import threading
@@ -7,13 +8,44 @@ import time
 from harness import need, put, sha, numbers
 
 
-def group_sample(group):
+def group_sample(group, peaks=None):
     """Use a fresh cgroup containing the runner, client, validation and server."""
     def read(name):
+        if peaks and name in peaks:
+            handle = peaks[name]
+            handle.seek(0)
+            return int(handle.read())
         return int((group/name).read_text())
     info = Path("/proc/meminfo").read_text().splitlines()
     free = next(int(line.split()[1])*1024 for line in info if line.startswith("MemAvailable:"))
     return read("memory.current"), read("memory.peak"), read("memory.swap.peak"), free
+
+
+class GroupSample:
+    """Read each peak through the descriptor that started its measurement."""
+
+    def __init__(self, group):
+        self.group = group
+        self.stack = ExitStack()
+        self.peaks = {}
+
+    def __enter__(self):
+        with ExitStack() as opened:
+            for name in ("memory.peak", "memory.swap.peak"):
+                self.peaks[name] = opened.enter_context((self.group/name).open("r+b", buffering=0))
+            self.stack = opened.pop_all()
+        return self
+
+    def __exit__(self, *exc):
+        self.stack.close()
+
+    def reset(self):
+        for handle in self.peaks.values():
+            handle.seek(0)
+            need(handle.write(b"0") == 1, "incomplete memory peak reset")
+
+    def __call__(self):
+        return group_sample(self.group, self.peaks)
 
 
 class Memory:
@@ -33,7 +65,7 @@ class Memory:
 
     def collect(self):
         try:
-            while not self.stop.wait(0.8):
+            while not self.stop.wait(0.4):
                 self.take()
         except Exception as error:
             self.error = error
@@ -84,12 +116,20 @@ def frames(folder):
             yield from value.get("choices", [value])
 
 
-def seal(folder, entry, identity, started, profile, build, verdict, metrics, source):
+def seal(folder, entry, identity, started, profile, build, verdict, metrics, source, reason=None):
     put(folder/"verdict.json", dict(recording=identity, assignment=entry["id"], status=verdict))
     files = {p.relative_to(folder).as_posix():sha(p.read_bytes())
-             for p in folder.rglob("*") if p.is_file()}
+             for p in folder.rglob("*") if p.is_file() and p not in (folder/"attempt.json", folder/"recording.json")}
     put(folder/"recording.json", dict(id=identity, started_ns=started, assignment=entry["id"],
                                      slot=1, profile=profile, build=build, files=files))
-    put(folder/"attempt.json", dict(assignment=entry, profile=profile, build=build, source=source,
-                                    complete=True, costs=metrics,
-                                    manifest_sha256=sha((folder/"recording.json").read_bytes())))
+    receipt = dict(assignment=entry, profile=profile, build=build, source=source,
+                   complete=reason is None, costs=metrics,
+                   manifest_sha256=sha((folder/"recording.json").read_bytes()))
+    if reason:
+        receipt["reason"] = reason
+    pending = folder/".attempt.pending"
+    try:
+        put(pending, receipt)
+        pending.replace(folder/"attempt.json")
+    finally:
+        pending.unlink(missing_ok=True)
