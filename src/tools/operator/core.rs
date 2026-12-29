@@ -83,23 +83,60 @@ impl ToolOperator {
         self.reads().uncertain = uncertain;
     }
 
-    // The device may still be writing. Revoke authority without touching it.
-    pub(crate) fn uncertain_write(&self, input: &serde_json::Value) {
-        let mut reads = self.reads();
-        for path in ["path", "old_path", "new_path"]
+    // Resolve links and volume-specific spelling before a write can stall.
+    // A new file uses the nearest existing directory and the remaining names.
+    fn file_key(&self, path: &str) -> Result<PathBuf> {
+        let file = self.resolve_path(path)?;
+        let mut prefix = file.as_path();
+        loop {
+            match prefix.canonicalize() {
+                Ok(mut real) => {
+                    if !real.starts_with(&self.canonical_working_dir) {
+                        bail!("File outside the workspace: {path}");
+                    }
+                    if prefix != file {
+                        real.push(file.strip_prefix(prefix)?);
+                    }
+                    return Ok(real);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    prefix = prefix.parent().context("Missing workspace directory")?;
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+    }
+
+    pub(crate) fn write_keys(&self, input: &serde_json::Value) -> Result<Vec<PathBuf>> {
+        ["path", "old_path", "new_path"]
             .iter()
             .filter_map(|key| input[*key].as_str())
-        {
-            let file = self.canonical_working_dir.join(path.trim());
-            reads.invalidate(&file);
-            reads.uncertain.insert(file);
+            .map(|path| self.file_key(path))
+            .collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn uncertain_write(&self, input: &serde_json::Value) {
+        self.mark_uncertain(&self.write_keys(input).unwrap());
+    }
+
+    // A started write can still hold the device. Use only the saved keys here.
+    pub(crate) fn mark_uncertain(&self, files: &[PathBuf]) {
+        let mut reads = self.reads();
+        for file in files {
+            reads.invalidate(file);
+            reads.uncertain.insert(file.clone());
         }
     }
 
     pub(crate) fn needs_read(&self, path: &str) -> bool {
-        self.reads()
-            .uncertain
-            .contains(&self.canonical_working_dir.join(path.trim()))
+        if self.reads().uncertain.is_empty() {
+            return false;
+        }
+        match self.file_key(path) {
+            Ok(key) => self.reads().uncertain.contains(&key),
+            Err(_) => true,
+        }
     }
 
     pub(super) fn require_known_write_result(&self, path: &str) -> Result<()> {
@@ -110,9 +147,11 @@ impl ToolOperator {
     }
 
     pub(crate) fn read_again(&self, path: &str) {
-        self.reads()
-            .uncertain
-            .remove(&self.canonical_working_dir.join(path.trim()));
+        if !self.reads().uncertain.is_empty()
+            && let Ok(key) = self.file_key(path)
+        {
+            self.reads().uncertain.remove(&key);
+        }
     }
 
     pub(crate) fn reads(&self) -> MutexGuard<'_, PulseLedger> {

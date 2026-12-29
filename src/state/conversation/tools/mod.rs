@@ -235,6 +235,10 @@ impl ConversationManager {
                 "edit_file" | "write_file" | "apply_patch" | "rename_file"
             )
             .then(|| Arc::new(std::sync::atomic::AtomicBool::new(false)));
+            let keys = write_claim
+                .as_ref()
+                .map(|_| Arc::new(std::sync::OnceLock::new()));
+            let worker_keys = keys.clone();
             task_executor.write_claim = write_claim.clone();
             task_executor.approved = writes;
             #[cfg(test)]
@@ -248,6 +252,10 @@ impl ConversationManager {
                 // Locals drop in reverse order. Release admission before waking a writer.
                 let (_running, admitted) = (running, admitted);
                 task_executor.recheck_approval()?;
+                if let Some(keys) = worker_keys {
+                    let files = task_executor.write_keys(&task_input)?;
+                    keys.get_or_init(|| files);
+                }
                 #[cfg(test)]
                 if task_mock_responses.is_some() && task_name == "read_file" {
                     let text = call_tool_blocking_with_operator(
@@ -320,7 +328,9 @@ impl ConversationManager {
                 _ => match tokio::time::timeout(tool_timeout, task).await {
                     Ok(joined) => Ok(joined),
                     Err(_) => {
-                        self.tool_operator.uncertain_write(input);
+                        if let Some(files) = keys.as_ref().and_then(|keys| keys.get()) {
+                            self.tool_operator.mark_uncertain(files);
+                        }
                         return Err(UnknownWrite.into());
                     }
                 },
