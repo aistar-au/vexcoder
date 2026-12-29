@@ -76,6 +76,7 @@ def endings():
     need([run.verdict(result) for result in (dict(error="x"), dict(wrong_completion=True), dict(wrong_completion=False))] == [1, 3, 0], "exit codes")
     shown = lambda arm, end, text: p.grade_end(arm, end, text == "exact", True)
     need(shown("gated", "completed", "wrong") == (False, True) and shown("control", "completed", "wrong") == (False, False), "a wrong completion")
+    need(p.grade_end("control", "completed", True, True, True) == (False, False), "a guard stop is a failure after a late interrupt")
     need(p.grade_end("gated", "completed", True, False) == (True, False) and p.grade_end("control", "completed", True, False) == (False, False), "DONE")
 
 

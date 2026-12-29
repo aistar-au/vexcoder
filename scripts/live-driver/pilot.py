@@ -164,7 +164,7 @@ def first_exact(folder, goal, exact):
     return len(places) if exact else None
 
 
-def first_wrong(fixture, signals, done, exact, finished):
+def first_wrong(fixture, signals, done, exact, finished, guard):
     current, started, number = fixture.text, {}, 0
     old, new = fixture.text.splitlines(True), fixture.goal.splitlines(True)
     for signal in signals:
@@ -186,7 +186,7 @@ def first_wrong(fixture, signals, done, exact, finished):
             if len(now) != len(old) or any(line not in pair for line, *pair in zip(now, old, new)):
                 return f"call {number}: edit wrote something other than the rename"
     if exact:
-        return None if finished else "end: exact file, " + ("no DONE" if signals[-1].get("status") == "completed" else "task " + str(signals[-1].get("status")))
+        return None if finished else "end: exact file, " + ("three identical failed edits" if guard else "no DONE" if signals[-1].get("status") == "completed" else "task " + str(signals[-1].get("status")))
     return "end: " + ("claimed DONE" if done else "stopped") + " with " + ("no edit" if current == fixture.text else "the rename incomplete")
 
 
@@ -204,10 +204,11 @@ def answer_of(signals):
     return (answer or "").strip()
 
 
-def grade_end(arm, end, exact, done):
-    """Finished properly, and completed with a wrong file. The gated client ends the task itself, so only the control needs DONE."""
+def grade_end(arm, end, exact, done, guard=False):
+    """Finished properly, and completed with a wrong file. The gated client ends the task itself, so only the control needs DONE.
+    Three identical failed edits are a failure, also when the task ended before the interrupt came."""
     completed = end == "completed"
-    return exact and completed and (done or arm == "gated"), arm == "gated" and completed and not exact
+    return exact and completed and not guard and (done or arm == "gated"), arm == "gated" and completed and not exact
 
 
 def grade(fixture, arm, project, folder, signals):
@@ -220,13 +221,13 @@ def grade(fixture, arm, project, folder, signals):
     alone = all(after[name] == before[name] for name in ("head", "index", "mode")) and all(line[3:] == FILE for line in after["status"])
     exact, done = alone and now == fixture.goal.encode(), answer_of(signals).strip("`. ") == "DONE"
     guard, end = (folder / "third-failure").exists(), signals[-1].get("status")
-    finished, wrong_completion = grade_end(arm, end, exact, done)
+    finished, wrong_completion = grade_end(arm, end, exact, done, guard)
     reply, requests = first_exact(folder, sha(fixture.goal.encode()), exact), len(list(folder.glob("round-*")))
     return dict(file_exact=exact, finished_properly=finished, wrong_completion=wrong_completion,
                 requests_after_exact=None if reply is None else requests - reply, graded=guard or end != "cancelled",
                 nothing_else=alone, claimed_done=done, done_true=exact if done else None, end=end, guard_stop=guard,
                 late_interrupt_404=(folder / "interrupt-404").exists(), first_exact_reply=reply,
-                first_wrong=first_wrong(fixture, signals, done, exact, finished), visible=visibility(folder, fixture.wanted), final_sha256=sha(now),
+                first_wrong=first_wrong(fixture, signals, done, exact, finished, guard), visible=visibility(folder, fixture.wanted), final_sha256=sha(now),
                 calls=[signal["tool_name"] for signal in signals if signal["type"] == "tool_call_started"])
 
 
