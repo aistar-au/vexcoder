@@ -3,7 +3,7 @@ use crate::state::{StreamBlock, StreamFailure, ToolStatus};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-fn chat(calls: &[(&str, &str, &str)], reason: &str) -> Vec<String> {
+pub(super) fn chat(calls: &[(&str, &str, &str)], reason: &str) -> Vec<String> {
     let calls = calls.iter().enumerate().map(|(index,(id,name,arguments))|json!({
         "id":id, "index":index, "type":"function", "function":{"name":name, "arguments":arguments}
     })).collect::<Vec<_>>();

@@ -14,7 +14,7 @@ fn file() -> String {
 }
 
 /// The next request has to be shorter than this one. Every change is in the record of the prompts.
-fn cut(manager: &mut ConversationManager) {
+pub(super) fn cut(manager: &mut ConversationManager) {
     manager.rewrites_before_sending();
     let now = manager.client.fixed_prompt_tokens() + manager.counted_history();
     manager.refused_prompt = Some(now);

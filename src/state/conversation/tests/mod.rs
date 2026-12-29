@@ -14,6 +14,7 @@ pub(super) use tempfile::TempDir;
 pub(super) use tokio::sync::mpsc;
 
 mod abandon;
+mod authority;
 mod comparisons;
 mod known_reads;
 mod old_reads;
