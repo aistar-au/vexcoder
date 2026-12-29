@@ -134,7 +134,10 @@ async fn exercise(case: Case) {
                 if case == Case::Deny {
                     assert!(content.contains("approval denied"), "{content}");
                 } else if case == Case::Changed {
-                    assert!(content.contains("must be unique"), "{content}");
+                    assert!(
+                        content.contains("Read repeat.rs with read_file"),
+                        "{content}"
+                    );
                 }
             }
         }
@@ -198,4 +201,73 @@ async fn one_approved_edit_refreshes_the_index_at_the_read_occurrence() {
             .await
             .unwrap();
     }
+}
+
+#[tokio::test]
+async fn default_read_lists_both_matches_until_context_selects_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(PATH);
+    let source = format!("mod left {{\n{OLD}\n}}\n\n\n\n\nmod right {{\n{OLD}\n}}\n");
+    fs::write(&file, &source).unwrap();
+    let step = |id, name, input: serde_json::Value| {
+        super::call_bindings::chat(&[(id, name, &input.to_string())], "tool_calls")
+    };
+    let replies = vec![
+        step(
+            "read",
+            "read_file",
+            json!({"path":PATH,"offset":9,"limit":1}),
+        ),
+        step(
+            "ambiguous",
+            "edit_file",
+            json!({"path":PATH,"old_str":OLD,"new_str":NEW}),
+        ),
+        step(
+            "unique",
+            "edit_file",
+            json!({
+                "path":PATH,
+                "old_str":format!("mod right {{\n{OLD}\n}}"),
+                "new_str":format!("mod right {{\n{NEW}\n}}")
+            }),
+        ),
+        plain_text_round("stop", "end"),
+    ];
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(replies)));
+    assert!(!client.targeted_reads());
+    let mut manager = ConversationManager::new(client, ToolOperator::new(dir.path().into()));
+    manager
+        .send_message("Rename the second function".into(), None)
+        .await
+        .unwrap();
+    let history = manager.request_messages();
+    for (index, id, failed) in [
+        (2, "read", false),
+        (4, "ambiguous", true),
+        (6, "unique", false),
+    ] {
+        let Content::Blocks(blocks) = &history[index].content else {
+            panic!("missing result for {id}")
+        };
+        let ContentBlock::ToolResult {
+            tool_use_id,
+            content,
+            is_error,
+        } = &blocks[0]
+        else {
+            panic!("expected a tool result for {id}")
+        };
+        assert_eq!(tool_use_id, id);
+        assert_eq!(*is_error, failed, "{content}");
+        if failed {
+            assert!(content.contains("lines 2, 9"), "{content}");
+        } else if id == "read" {
+            assert!(content.contains(OLD), "{content}");
+        }
+    }
+    assert_eq!(
+        fs::read_to_string(file).unwrap(),
+        source.replace("mod right {\nfn repeated", "mod right {\nfn renamed")
+    );
 }

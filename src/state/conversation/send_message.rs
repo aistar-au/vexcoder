@@ -843,6 +843,14 @@ impl ConversationManager {
                             continue;
                         }
 
+                        let files = match self.tool_operator.approval_files(&name, &input) {
+                            Ok(files) => files,
+                            Err(error) => {
+                                let failed = CompletedToolCall::new(&id,&name,&input,Err(error),Produced::default());
+                                self.complete_call(failed,&mut round,stream_delta_tx);
+                                continue;
+                            }
+                        };
                         let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
                             .then(|| {
                                 crate::tools::pulse_ledger::PulseLedger::proposal_with_rename(
@@ -901,7 +909,7 @@ impl ConversationManager {
                             if let Some(diff) = &preview {
                                 emit_stream_update(stream_delta_tx, ConversationStreamUpdate::TranscriptLine(diff.clone()));
                             }
-                            self.request_tool_approval(call, preview, stream_delta_tx).await
+                            self.request_tool_approval(call, preview, &files, stream_delta_tx).await
                         } else {
                             true
                         };
@@ -964,6 +972,7 @@ impl ConversationManager {
                                 tool_timeout,
                                 stream_delta_tx,
                                 proposal.clone(),
+                                files,
                             )
                             .await
                         };

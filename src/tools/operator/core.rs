@@ -15,13 +15,14 @@ impl ToolOperator {
                 write.recheck(self)?;
             }
         }
-        Ok(())
+        self.recheck_files()
     }
 
     pub fn new(working_dir: PathBuf) -> Self {
         let canonical_working_dir =
             fs::canonicalize(&working_dir).unwrap_or_else(|_| working_dir.clone());
         Self {
+            approved: Default::default(),
             working_dir,
             canonical_working_dir,
             approved_writes: None,

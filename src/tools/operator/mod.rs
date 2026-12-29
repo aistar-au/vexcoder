@@ -1,3 +1,5 @@
+mod approval;
+pub(crate) use approval::ApprovalFile;
 mod core;
 mod edit;
 mod file_ops;
@@ -20,6 +22,7 @@ pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ToolOperator {
+    pub(crate) approved: Arc<[ApprovalFile]>,
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
     pub(crate) approved_writes: Option<std::sync::Arc<Vec<super::pulse_ledger::ApprovedWrite>>>,
@@ -72,6 +75,23 @@ mod tests {
     use super::*;
     use std::fs;
     use tempfile::TempDir;
+
+    #[cfg(unix)]
+    #[test]
+    fn unified_patch_creates_nested_file_with_workspace_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new().unwrap();
+        let op = ToolOperator::new(dir.path().into());
+        let reference = dir.path().join("ordinary");
+        fs::write(&reference, "first\n").unwrap();
+        let patch = "--- /dev/null\n+++ b/src/new.rs\n@@ -0,0 +1 @@\n+first\n";
+        let pending = op.propose_unified_patch("src/new.rs", patch).unwrap();
+        op.apply_patch(pending).unwrap();
+        let file = dir.path().join("src/new.rs");
+        assert_eq!(fs::read(&file).unwrap(), b"first\n");
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&file), mode(&reference));
+    }
 
     #[test]
     fn test_empty_path_rejected() {

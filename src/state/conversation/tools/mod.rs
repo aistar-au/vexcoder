@@ -57,15 +57,15 @@ impl ConversationManager {
         &self,
         call: &CheckedCall,
         preview: Option<String>,
+        files: &[crate::tools::operator::ApprovalFile],
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
-        self.request_approval(
-            Some(call.id()),
-            call.name(),
-            preview.unwrap_or_else(|| tool_input_preview(call.name(), call.input())),
-            stream_delta_tx,
-        )
-        .await
+        let mut preview = preview.unwrap_or_else(|| tool_input_preview(call.name(), call.input()));
+        for file in files {
+            preview.push_str(&format!("\nReviewed file: {}", file.describe()));
+        }
+        self.request_approval(Some(call.id()), call.name(), preview, stream_delta_tx)
+            .await
     }
 
     async fn request_approval(
@@ -132,8 +132,15 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
-        self.execute_approved(produced, call, tool_timeout, stream_delta_tx, None)
-            .await
+        self.execute_approved(
+            produced,
+            call,
+            tool_timeout,
+            stream_delta_tx,
+            None,
+            Default::default(),
+        )
+        .await
     }
 
     pub(super) async fn execute_approved(
@@ -143,6 +150,7 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
         writes: Option<std::sync::Arc<Vec<crate::tools::pulse_ledger::ApprovedWrite>>>,
+        files: Arc<[crate::tools::operator::ApprovalFile]>,
     ) -> Result<String> {
         let (name, input) = (call.name(), call.input());
 
@@ -215,6 +223,7 @@ impl ConversationManager {
             let admitted = self.admit(name, tool_timeout).await?;
             let mut task_executor = self.tool_operator.until(move || stop.is_cancelled());
             task_executor.approved_writes = writes;
+            task_executor.approved = files;
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
@@ -223,6 +232,7 @@ impl ConversationManager {
             let turn = self.alone_or_with_readers(name, tool_timeout).await?;
             let running = Arc::clone(&turn);
             let mut task = tokio::task::spawn_blocking(move || {
+                task_executor.go_on()?;
                 task_executor.recheck_approval()?;
                 // Locals drop in reverse order. Release admission before waking a writer.
                 let (_running, admitted) = (running, admitted);

@@ -41,7 +41,7 @@ async fn check(task: &str, input: Value, action: Action<'_>, after: &str) {
         assert_eq!(ends[0]["tool_call_id"], calls[0]["tool_call_id"]);
         let reason = match action {
             Action::Refuse(reason) => reason,
-            Action::ReplaceAndApprove(_) => "does not fit a.rs",
+            Action::ReplaceAndApprove(_) => "Read a.rs with read_file",
             _ => continue,
         };
         let output = ends[0]["output"].as_str().unwrap();
@@ -129,4 +129,62 @@ async fn empty_patch_content_needs_no_approval() {
         "\n",
     )
     .await;
+}
+
+#[tokio::test]
+async fn ordinary_chat_refuses_changes_while_approval_is_pending() {
+    // pending-file/1/tx_1_0001. The requested text still occurs exactly once.
+    let before = "fn keep() {}\nfn other() {}\n";
+    let changed = "fn keep() {}\nfn third() {}\n";
+    for api in [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1] {
+        for (name, input) in [
+            (
+                "edit_file",
+                json!({"path":"a.rs","old_str":"keep","new_str":"renamed"}),
+            ),
+            (
+                "write_file",
+                json!({"path":"a.rs","content":"fn renamed() {}\n"}),
+            ),
+            (
+                "apply_patch",
+                json!({"path":"a.rs","content":"fn renamed() {}\n"}),
+            ),
+            (
+                "apply_patch",
+                json!({"path":"a.rs","patch":"@@ -1 +1 @@\n-fn keep() {}\n+fn renamed() {}\n"}),
+            ),
+            ("rename_file", json!({"old_path":"a.rs","new_path":"b.rs"})),
+            ("rename_file", json!({"old_path":"b.rs","new_path":"a.rs"})),
+        ] {
+            let raw =
+                reply(api, false, "", Some(&input.to_string()), false).replace("read_file", name);
+            let data = fixture::capture_change(
+                api,
+                false,
+                raw,
+                before,
+                changed,
+                Action::ReplaceAndApprove(changed),
+                Some("pending-file"),
+            )
+            .await;
+            assert_eq!(data.signals("approval_request").len(), 1, "{api:?} {name}");
+            assert_eq!(data.signals("approval_resolved")[0]["approved"], true);
+            let failed = data.signals("tool_call_failed");
+            assert_eq!(failed.len(), 1, "{api:?} {name}");
+            assert_eq!(failed[0]["tool_call_id"], "tx_1_0001");
+            assert!(data.signals("tool_call_completed").is_empty());
+            let message = failed[0]["output"].as_str().unwrap();
+            assert!(
+                message.contains("a.rs") && message.contains("read_file"),
+                "{message}"
+            );
+            assert!(
+                data.requests[1]["messages"]
+                    .to_string()
+                    .contains("Read a.rs with read_file")
+            );
+        }
+    }
 }
