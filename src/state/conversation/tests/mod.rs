@@ -38,6 +38,7 @@ mod tool_evidence;
 mod tool_execution;
 mod undo;
 mod write_guards;
+mod write_protection;
 mod write_recovery;
 mod write_result;
 
