@@ -11,11 +11,26 @@ import urllib.request
 from pathlib import Path
 
 CASES = Path(__file__).with_name("replay-cases.json")
+SOURCE = Path(__file__).with_name("replay-patch.rs.txt")
+
+
+def renames_only(old, new):
+    """The edit fits the file once and changes nothing but the name on line 39, line 48 or both."""
+    source = SOURCE.read_bytes().decode().replace("\r\n", "\n")
+    if old == new or source.count(old) != 1:
+        return False
+    before, after = source.split("\n"), source.replace(old, new).split("\n")
+    return len(before) == len(after) and all(
+        a == b or line in (39, 48) and b == a.replace("had_end", "ended") for line, (a, b) in enumerate(zip(before, after), 1))
 
 
 def grade(wanted, calls):
-    """`right_edit`: line 48 of patch.rs is renamed and nothing else. `moves_on`: no edit goes to the two finished files."""
+    """`right_edit`: line 48 of patch.rs is renamed and nothing else. `moves_on`: no edit goes to the two finished files.
+    `right_rename`: a first edit of patch.rs that only renames."""
     edits = [call["input"] for call in calls if call["name"] == "edit_file"]
+    if wanted == "right_rename":
+        return len(calls) == len(edits) == 1 and edits[0].get("path") == "src/tools/operator/patch.rs" \
+            and renames_only(edits[0].get("old_str", ""), edits[0].get("new_str", ""))
     if wanted == "right_edit":
         return len(calls) == len(edits) == 1 and edits[0].get("path") == "src/tools/operator/patch.rs" \
             and "!had_end" in edits[0].get("old_str", "") and edits[0]["old_str"].replace("!had_end", "!ended") == edits[0].get("new_str")
@@ -35,6 +50,7 @@ def main():
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--values", type=int, nargs="+", required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--only", default="", help="cases whose name starts with this text")
     parser.add_argument("--limit", type=int, default=900, help="seconds for one reply")
     args = parser.parse_args()
     raw = CASES.read_bytes()
@@ -43,7 +59,7 @@ def main():
     with args.out.open("a", encoding="utf-8") as out:
         for value in args.values:
             for case in cases:
-                if (case["name"], value) in done:
+                if (case["name"], value) in done or not case["name"].startswith(args.only):
                     continue
                 start = time.time()
                 reply = ask(f"http://127.0.0.1:{args.port}", case["request"], value, args.limit)
