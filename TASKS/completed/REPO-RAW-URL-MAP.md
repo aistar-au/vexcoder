@@ -557,8 +557,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 546 | `scripts/live-driver/replay.py` | 90 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/replay.py> |
 | 547 | `scripts/live-driver/replay-patch.rs.txt` | 232 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/replay-patch.rs.txt> |
 | 548 | `scripts/live-driver/replay_notice.py` | 99 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/replay_notice.py> |
-| 549 | `scripts/live-driver/ten_files.py` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/ten_files.py> |
-| 550 | `scripts/live-driver/test_ten_files.py` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/test_ten_files.py> |
+| 549 | `scripts/live-driver/ten_files.py` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/ten_files.py> |
+| 550 | `scripts/live-driver/test_ten_files.py` | 59 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/test_ten_files.py> |
 | 551 | `scripts/live-driver/test_tx_15_0001.py` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/test_tx_15_0001.py> |
 | 552 | `scripts/live-driver/release_capture.py` | 135 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/release_capture.py> |
 | 553 | `scripts/live-driver/release_sample.py` | 249 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/release_sample.py> |

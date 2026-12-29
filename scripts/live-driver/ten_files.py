@@ -37,7 +37,11 @@ def counts(stream):
             for name, field in fields.items():
                 value = values.get(field)
                 need(type(value) is int and value >= 0, "missing or invalid " + field)
-                need(found.setdefault(name, value) == value, "conflicting " + field)
+                if field == "prompt_n":
+                    # The server reports progress until the final prompt count.
+                    found[name] = value
+                else:
+                    need(found.setdefault(name, value) == value, "conflicting " + field)
             if key == "usage":
                 cached = (values.get("prompt_tokens_details") or {}).get("cached_tokens")
                 if cached is not None:

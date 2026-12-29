@@ -43,5 +43,17 @@ class TenFiles(unittest.TestCase):
                 ten_files.counts(bad)
 
 
+    def test_running_timings_use_the_last_prompt_count(self):
+        def timing(count):
+            return "data: " + json.dumps(dict(timings=dict(cache_n=1112, prompt_n=count))) + "\n\n"
+
+        usage = 'data: {"usage":{"prompt_tokens":3203,"prompt_tokens_details":{"cached_tokens":1112}}}\n\n'
+        stream = timing(0) + timing(2048) + timing(2091) + usage
+        self.assertEqual(ten_files.counts(stream), dict(prompt=3203, reused=1112, processed=2091))
+        for bad in [timing(-1) + stream, stream + timing(2048), stream + usage.replace("3203", "3204")]:
+            with self.subTest(reply=bad), self.assertRaises(RuntimeError):
+                ten_files.counts(bad)
+
+
 if __name__ == "__main__":
     unittest.main()
