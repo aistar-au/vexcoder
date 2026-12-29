@@ -41,8 +41,8 @@ async fn edit_round_limit_stops_before_validation_or_retry() {
             matches!(
                 outcome,
                 EditLoopOutcome::MaxTurnsReached {
-                    limit: 2,
-                    last_error: Some(_)
+                    limit: EditLimit::ToolRounds(2),
+                    last_error: None
                 }
             ),
             "{outcome:?}"

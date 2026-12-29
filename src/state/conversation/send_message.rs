@@ -138,7 +138,10 @@ impl ConversationManager {
                         &last_assistant_text_for_history,
                         max_tool_rounds,
                     );
-                    if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
+                    if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
+                        && let Some(guard_line) =
+                            msg.lines().find(|l| l.starts_with("[loop guard]"))
+                    {
                         emit_stream_update(
                             stream_delta_tx,
                             ConversationStreamUpdate::TranscriptLine(guard_line.to_string()),

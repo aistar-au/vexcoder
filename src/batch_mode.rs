@@ -343,6 +343,7 @@ impl RuntimeMode for BatchMode {
             }
             UiUpdate::PulseComplete => self.finish_model_error("Missing completion verdict".into()),
             UiUpdate::EditLoopComplete { outcome, .. } if self.turn_in_progress => {
+                let limit_notice;
                 let notice = match &outcome {
                     EditLoopOutcome::FinishedUnverified => {
                         Some(crate::runtime::edit_loop::UNVERIFIED_NOTICE)
@@ -352,6 +353,10 @@ impl RuntimeMode for BatchMode {
                         ..
                     } => Some("Validation passed. Exit 0."),
                     EditLoopOutcome::RepeatedFailure { notice } => Some(notice.as_str()),
+                    EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
+                        limit_notice = limit.notice(last_error.as_deref());
+                        Some(limit_notice.as_str())
+                    }
                     EditLoopOutcome::ApprovalDenied => Some("Edit approval denied."),
                     _ => None,
                 };

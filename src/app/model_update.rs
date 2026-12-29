@@ -542,11 +542,11 @@ impl TuiMode {
                         crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
                         NoticeSeverity::Warning,
                     ),
-                    EditLoopOutcome::MaxTurnsReached { last_error, .. } => {
-                        let message = last_error
-                            .clone()
-                            .unwrap_or_else(|| "Limit reached.".into());
-                        self.push_document_notice(message, NoticeSeverity::Warning);
+                    EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
+                        self.push_document_notice(
+                            limit.notice(last_error.as_deref()),
+                            NoticeSeverity::Warning,
+                        );
                     }
                     EditLoopOutcome::RepeatedFailure { notice } => {
                         self.push_document_notice(notice.clone(), NoticeSeverity::Warning)

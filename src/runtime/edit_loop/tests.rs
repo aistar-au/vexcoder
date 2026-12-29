@@ -233,3 +233,26 @@ fn declared_rename_requires_both_checks() {
     .unwrap();
     assert!(Admission::load(root, &task).is_ok());
 }
+
+#[cfg(unix)]
+pub(crate) fn limited_edits() -> Arc<readback::Script> {
+    let read = |id, offset| {
+        readback::call(
+            id,
+            "read_file",
+            serde_json::json!({"path":"a.rs","offset":offset}),
+        )
+    };
+    Arc::new(readback::Script {
+        requests: Default::default(),
+        overwrite: None,
+        inner: MockApiClient::new(vec![
+            readback::patch("partial", "fn f(){let b=0;use_it(a);}\n"),
+            vec![],
+            read("first", 1),
+            read("second", 2),
+            read("third", 3),
+            readback::patch("extra", "fn wrong() {}\n"),
+        ]),
+    })
+}
