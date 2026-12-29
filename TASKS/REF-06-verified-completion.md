@@ -310,7 +310,21 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 | Incomplete work gets a bounded repair attempt when the rules in section C allow one. Otherwise the task stops and records the reason. | Scripted runs on every surface. Live: a 5 of 6 result is refused, then repaired or stopped, as in both 901 pairs above. |
 | An incorrect completion is never reported. | Zero in every scripted and live run. One occurrence fails #513. |
 
-Repeat the live rows on the final #513 candidate, including the recorded value 902, because the results above come from earlier commits. An attempt that the driver stops does not count as evidence for the second row.
+The live rows had to be repeated on the final #513 candidate, including the recorded value 902, because the results above come from earlier commits. An attempt that the driver stops does not count as evidence for the second requirement.
+
+**Results under the changed rule, 2026-12-29.** The six-rename task ran again on three local CPU hosts, once per row below. Both clients combine the #513 gate with #503 and the repair changes tracked in #510.
+
+| Client | Attempts | Finished with every rename exact | Requests after exact | Incorrect completions |
+| --- | --- | --- | --- | --- |
+| [`c91067a4`](https://github.com/aistar-au/vexcoder/commit/c91067a4) | 7 | 3 | 0 | 0 |
+| [`04180531`](https://github.com/aistar-au/vexcoder/commit/0418053195fbc24d68017c9c57ff5be4225a2b3c), which contains #513 at [`d1c3c51a`](https://github.com/aistar-au/vexcoder/commit/d1c3c51a00edb172fde924d48beef869e463c871) | 7 | 7 | 0 | 0 |
+
+- The [`c91067a4` table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8177659866) on #510 holds every row and manifest digest for that client.
+- The `04180531` rows cover Messages and Chat with 901 and 902. The client ended each task itself after validation passed.
+- The seven rows are not seven independent samples. On one host, Messages and Chat made identical calls for each value.
+- The driver stopped the four unfinished `c91067a4` attempts at the third identical failed edit, so they are not evidence for the second requirement.
+- Every `04180531` attempt finished, so none exercised a repair after a refused completion. The second requirement therefore relies on the scripted runs and the earlier 901 pairs.
+- These results describe the combined client. #513 alone does not include the repair changes, so its repair rate can be lower.
 
 Measure the repair rate separately under #510: repaired tasks divided by the attempts that needed a repair, with the model, wording and history rules named. It does not decide #513. It still counts toward the verified first attempts in the release sample.
 
