@@ -17,9 +17,12 @@ async fn run(
 const CUT_NOTICE: &str = "The last edit was cut off and nothing changed. Send a shorter edit with only the lines that change.";
 
 fn cut_edit(protocol: ModelProtocol) -> String {
+    cut_with(protocol, r#"{"path":"a.rs","old_str":"fn f()"#)
+}
+
+pub(super) fn cut_with(protocol: ModelProtocol, partial: &str) -> String {
     // The complete call in this reply must also stay unused.
     let first = json!({"path":"a.rs","content":"fn wrong() {}\n"});
-    let partial = r#"{"path":"a.rs","old_str":"fn f()"#;
     let frames = if protocol == ModelProtocol::ChatCompat {
         let calls = [
             json!({"index":0,"type":"function","id":"unused","function":{"name":"apply_patch","arguments":first.to_string()}}),
@@ -69,7 +72,7 @@ async fn cut_off_edit_retries_with_a_short_edit() {
         ];
         let (requests, signals) = run(root, protocol, input, replies).await;
         assert!(
-            user_text(&requests[1]).ends_with(CUT_NOTICE),
+            user_text(&requests[1]).ends_with(&format!("{CUT_NOTICE}\nRename `a` to `b` in these lines, one line per edit:\n1: fn f(){{let a=0;use_it(a);}}")),
             "{protocol:?} {}",
             user_text(&requests[1])
         );

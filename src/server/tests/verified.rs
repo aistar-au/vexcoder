@@ -7,6 +7,7 @@ use futures::StreamExt;
 use serde_json::json;
 mod cut;
 mod failures;
+mod remaining;
 
 const APIS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];
 const EXACT: &str = "fn f(){let b=0;use_it(b);}\n";

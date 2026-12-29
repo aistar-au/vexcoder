@@ -4,7 +4,7 @@ use crate::tools::pulse_ledger::PulseLedger;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-const HIT_LIMIT: usize = 3;
+pub(super) const HIT_LIMIT: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Reason {
@@ -147,7 +147,7 @@ impl Admission {
     }
 }
 
-fn identifiers(
+pub(super) fn identifiers(
     source: &str,
     binding: &Binding,
     scope: Range<usize>,

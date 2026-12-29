@@ -65,10 +65,13 @@ pub struct RuntimeEnvelope {
     pub(crate) recovery: Option<CallRecovery>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum CallRecovery {
     BrokenWritten,
-    Cut { edit: bool },
+    Cut {
+        edit: bool,
+        rename: Option<(String, String)>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

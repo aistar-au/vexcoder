@@ -382,14 +382,19 @@ impl ConversationManager {
                                     "That tool call was incomplete or not valid, so it did not run. Send it again.",
                                 )
                             }
-                            Some(CallRecovery::Cut { edit: true })
-                                if matches!(
-                                    turn_tool_policy,
-                                    PulseToolPolicy::EditLoop { read_only: false }
-                                ) && checks.is_some()
-                                    && !final_answer_attempted =>
+                            Some(CallRecovery::Cut {
+                                edit: true,
+                                ref rename,
+                            }) if matches!(
+                                turn_tool_policy,
+                                PulseToolPolicy::EditLoop { read_only: false }
+                            ) && checks.is_some()
+                                && !final_answer_attempted =>
                             {
                                 // No calls ran. The edit loop counts this attempt.
+                                if let Some(state) = checks.as_deref_mut() {
+                                    state.cut_rename(rename.as_ref());
+                                }
                                 accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
                                 let error = crate::runtime::edit_loop::CutOffEdit;
                                 self.finish_turn_doc(
@@ -750,6 +755,13 @@ impl ConversationManager {
                         let call = match checked {
                             Ok(call) => call,
                             Err(reason) => {
+                                let notice = checks
+                                    .as_deref_mut()
+                                    .filter(|_| name == "edit_file" && write_failure.is_none())
+                                    .and_then(|state| {
+                                        state.edit_feedback(&self.ledger, &input, reason)
+                                    });
+                                let reason = notice.as_deref().unwrap_or(reason);
                                 self.set_tool_call_status(
                                     &id,
                                     ToolStatus::Cancelled,
@@ -802,6 +814,13 @@ impl ConversationManager {
                                 })
                         };
                         if let Some(read_only_guard) = guard {
+                            let read_only_guard = checks
+                                .as_deref_mut()
+                                .filter(|_| name == "edit_file")
+                                .and_then(|state| {
+                                    state.edit_feedback(&self.ledger, &input, &read_only_guard)
+                                })
+                                .unwrap_or(read_only_guard);
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -906,6 +925,7 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut evidence = None;
+                        let refused_edit = proposal_error.is_some();
                         let result = if let Some(error) = conflict {
                             write_failure = Some(error.to_string());
                             Err(error)
@@ -998,9 +1018,18 @@ impl ConversationManager {
                         };
                         self.set_tool_call_status(&id, final_status, stream_delta_tx);
 
-                        let output_for_stream = result
+                        let output = result
                             .as_ref()
                             .map_or_else(|e| e.to_string(), ToString::to_string);
+                        let notice = checks
+                            .as_deref_mut()
+                            .filter(|_| {
+                                name == "edit_file"
+                                    && (refused_edit || result.is_ok())
+                                    && write_failure.is_none()
+                            })
+                            .and_then(|state| state.edit_feedback(&self.ledger, &input, &output));
+                        let output_for_stream = notice.clone().unwrap_or(output);
                         self.push_tool_result_block(
                             StreamBlock::ToolResult {
                                 evidence,
@@ -1012,7 +1041,9 @@ impl ConversationManager {
                         );
 
                         let history_content = truncate_for_history(
-                            &self.format_tool_result_for_history(&name, &input, &result),
+                            &notice.unwrap_or_else(|| {
+                                self.format_tool_result_for_history(&name, &input, &result)
+                            }),
                             limits.max_tool_result_history_chars,
                         );
                         if use_structured_round {

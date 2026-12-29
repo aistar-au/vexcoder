@@ -1,5 +1,6 @@
 mod admission;
 mod native;
+mod notice;
 use admission::Admission;
 use admission::Intent;
 use anyhow::Result;
@@ -106,6 +107,7 @@ pub enum EditLoopOutcome {
 pub(crate) struct FileChecks {
     task: std::sync::Arc<Admission>,
     failure: Option<native::Failure>,
+    last_rename: Option<usize>,
     ready: bool,
     #[cfg(test)]
     runs: usize,
@@ -237,6 +239,7 @@ impl EditLoop {
         let mut checks = FileChecks {
             task: task.clone(),
             failure: None,
+            last_rename: None,
             ready: false,
             #[cfg(test)]
             runs: 0,
@@ -374,6 +377,14 @@ impl EditLoop {
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
             }
+            let prefix = match &key {
+                FailureKey::Missing | FailureKey::CutOff => Some(notice.as_str()),
+                FailureKey::Native {
+                    reason: native::Reason::Remaining,
+                    ..
+                } => Some(""),
+                _ => None,
+            };
             let count = attempts.entry(key).or_insert(0);
             *count += 1;
             if *count >= 3 {
@@ -383,8 +394,11 @@ impl EditLoop {
                     )),
                 });
             }
-            message = super::validation::bounded_notice(&notice);
-            last_error = Some(message.clone());
+            let reason = super::validation::bounded_notice(&notice);
+            message = prefix
+                .and_then(|p| checks.retry(&ledger, p))
+                .unwrap_or_else(|| reason.clone());
+            last_error = Some(reason);
         }
         Ok(EditLoopOutcome::MaxTurnsReached {
             limit: EditLimit::Attempts(self.max_turns.into()),

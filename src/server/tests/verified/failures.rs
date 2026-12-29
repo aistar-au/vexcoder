@@ -98,7 +98,8 @@ fn notice(prompt: &Value) -> &str {
 #[tokio::test]
 async fn served_repairs_one_remaining_match_then_ends_at_once() {
     const PARTIAL: &str = "fn f(){let b=0;use_it(a);}\n";
-    const NOTICE: &str = "Rename `a` to `b` at a.rs:1. Read the current function before editing.";
+    const NOTICE: &str =
+        "Rename `a` to `b` in these lines, one line per edit:\n1: fn f(){let b=0;use_it(a);}";
     for protocol in APIS {
         let workspace = tempfile::tempdir().unwrap();
         let root = workspace.path();
@@ -116,10 +117,7 @@ async fn served_repairs_one_remaining_match_then_ends_at_once() {
         assert_eq!(&retry[..before.len()], before);
         assert_eq!(notice(&prompts[2]), NOTICE);
         assert!(notice(&prompts[2]).chars().count() <= 300);
-        assert_eq!(
-            prompts[3]["messages"].to_string().matches(NOTICE).count(),
-            1
-        );
+        assert_eq!(user_text(&prompts[3]).matches(NOTICE).count(), 1);
         assert!(
             prompts[3]["messages"].as_array().unwrap().last().unwrap()["content"]
                 .to_string()

@@ -78,7 +78,7 @@ enum Assembly {
     Initial(InitialInput),
     Fragments(String),
     Complete(Value),
-    Rejected,
+    Rejected(String),
 }
 
 struct Native {
@@ -105,7 +105,7 @@ impl Native {
                 }
                 buffer.push_str(&fragment);
             }
-            Assembly::Complete(_) | Assembly::Rejected => return Err(Fault::Index),
+            Assembly::Complete(_) | Assembly::Rejected(_) => return Err(Fault::Index),
         }
         Ok(())
     }
@@ -126,11 +126,41 @@ impl Native {
                     Ok(input @ Value::Object(_)) => Assembly::Complete(input),
                     // A duplicate member is an ambiguous binding, not a correction.
                     Err(error) if error.is_data() => return Err(Fault::Arguments),
-                    _ => Assembly::Rejected,
+                    _ => Assembly::Rejected(raw),
                 }
             }
-            Assembly::Complete(_) | Assembly::Rejected => return Err(Fault::Index),
+            Assembly::Complete(_) | Assembly::Rejected(_) => return Err(Fault::Index),
         };
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct CutRename {
+    path: Option<String>,
+    old: Option<String>,
+}
+
+impl<'de> serde::de::Visitor<'de> for &mut CutRename {
+    type Value = ();
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("an edit_file argument object")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut fields: A) -> Result<(), A::Error> {
+        while let Some(key) = fields.next_key::<String>()? {
+            match key.as_str() {
+                "path" => self.path = Some(fields.next_value()?),
+                "old_str" => self.old = Some(fields.next_value()?),
+                _ => {
+                    fields.next_value::<serde::de::IgnoredAny>()?;
+                }
+            }
+            if self.path.is_some() && self.old.is_some() {
+                break;
+            }
+        }
         Ok(())
     }
 }
@@ -227,6 +257,25 @@ impl Calls {
         })
     }
 
+    pub(super) fn cut_rename(&self) -> Option<(String, String)> {
+        let call = self.native.values().rev().find(|c| c.name == "edit_file")?;
+        match &call.arguments {
+            Assembly::Complete(value) => Some((
+                value["path"].as_str()?.to_owned(),
+                value["old_str"].as_str().unwrap_or_default().to_owned(),
+            )),
+            Assembly::Fragments(text) | Assembly::Rejected(text) => {
+                let mut hint = CutRename::default();
+                // Only completed fields of a cut call can guide the notice.
+                // No value from this visitor can become a dispatch candidate.
+                let mut parser = serde_json::Deserializer::from_str(text);
+                let _ = serde::Deserializer::deserialize_map(&mut parser, &mut hint);
+                Some((hint.path?, hint.old.unwrap_or_default()))
+            }
+            Assembly::Initial(_) => None,
+        }
+    }
+
     pub(super) fn has_candidates(&self) -> bool {
         self.has_native() || !self.written.is_empty() || self.written_fault.is_some()
     }
@@ -245,7 +294,7 @@ impl Calls {
                     Assembly::Complete(input) => (input, CallOrigin::Native { id: call.id }),
                     // The worker must pair this diagnostic with the original ID.
                     // It can never construct a checked call from this provenance.
-                    Assembly::Rejected => (
+                    Assembly::Rejected(_) => (
                         Value::Object(Map::new()),
                         CallOrigin::RejectedNative { id: call.id },
                     ),

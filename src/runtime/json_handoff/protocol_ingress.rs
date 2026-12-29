@@ -71,6 +71,7 @@ impl RuntimeEnvelopeNormalizer {
             Fault::BrokenText => Some(CallRecovery::BrokenWritten),
             Fault::Cut => Some(CallRecovery::Cut {
                 edit: self.protocol_ingress.calls.has_file_edit(),
+                rename: self.protocol_ingress.calls.cut_rename(),
             }),
             _ => None,
         };
