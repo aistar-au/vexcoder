@@ -365,6 +365,11 @@ impl FilePage {
         )
     }
 
+    /// False when the offset is past the end or the file is empty.
+    pub(crate) fn has_lines(&self) -> bool {
+        self.first.is_some()
+    }
+
     /// The longest start of the page that has room, in whole lines when one of them fits. `id`: the
     /// call. `None` when there is no room for the first letter.
     pub(crate) fn shown(&self, id: &str, room: usize, changed: bool) -> Option<Shown> {

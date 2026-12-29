@@ -291,7 +291,7 @@ impl ConversationManager {
         call: CompletedToolCall,
         round: &mut RoundResults,
         updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
-    ) {
+    ) -> Option<std::path::PathBuf> {
         let CompletedToolCall {
             id,
             name,
@@ -313,8 +313,15 @@ impl ConversationManager {
         if let (Some(compared), Ok(_)) = (compared, &result) {
             self.keep_comparison(&id, compared);
         }
+        // Lines of this file are in the prompt, from this result or from an earlier one.
+        let file = page.as_ref().filter(|page| is_part && page.has_lines());
+        let mut read = file.map(|page| page.file.clone());
+        let too_small = page.as_ref().map(|page| no_room(&page.path));
         if is_part {
             let text = self.add_result(id.clone(), &name, &input, &result, page, round);
+            if too_small.as_ref() == Some(&text) {
+                read = None;
+            }
             result = Ok(text);
         }
         let block = StreamBlock::ToolResult {
@@ -329,6 +336,7 @@ impl ConversationManager {
         if !is_part {
             self.add_result(id, &name, &input, &result, None, round);
         }
+        read
     }
 
     /// Gives the text without the words before it that the text protocol has.

@@ -290,19 +290,21 @@ impl PulseLedger {
         }
     }
 
+    pub(crate) fn delivered_page(&mut self, round: usize, file: PathBuf) {
+        if let Some(reads) = &mut self.retry_reads
+            && let Ok(stamp) = file_fingerprint(&file)
+        {
+            reads.insert(file, (round, stamp));
+        }
+    }
+
     // A page counts only after an answer to the request that carried it.
     fn has_current_page(op: &ToolOperator, file: &Path) -> bool {
-        let Ok(file) = file.canonicalize() else {
-            return false;
-        };
-        if op.ensure_path_is_within_workspace(&file).is_err() {
-            return false;
-        }
-        let Ok(now) = Version::of(&file, op.memory(), &|| op.go_on()) else {
+        let Ok(now) = Version::of(file, op.memory(), &|| op.go_on()) else {
             return false;
         };
         op.reads()
-            .reads(&file, &now)
+            .reads(file, &now)
             .iter()
             .any(|read| read.shown.as_ref().is_some_and(|span| !span.is_empty()))
     }
@@ -326,13 +328,21 @@ impl PulseLedger {
             let Ok(Some(file)) = op.existing_path(path) else {
                 continue;
             };
-            let delivered = if paged {
-                Self::has_current_page(op, &file)
+            // The page uses the canonical name, even when the workspace has an alias.
+            let file = if paged {
+                file.canonicalize()
+                    .ok()
+                    .filter(|path| op.ensure_path_is_within_workspace(path).is_ok())
             } else {
-                reads.get(&file).is_some_and(|(seen, stamp)| {
-                    *seen < round && file_fingerprint(&file).ok() == Some(*stamp)
-                })
+                Some(file)
             };
+            let delivered = file.is_some_and(|file| {
+                reads.get(&file).is_some_and(|(seen, stamp)| {
+                    *seen < round
+                        && file_fingerprint(&file).ok() == Some(*stamp)
+                        && (!paged || Self::has_current_page(op, &file))
+                })
+            });
             if !delivered {
                 return Some(format!("Read {path} with read_file before editing."));
             }
@@ -551,7 +561,8 @@ mod tests {
         let file = dir.path().join("a").canonicalize().unwrap();
         let mut ledger = PulseLedger::default();
         ledger.begin_retry();
-        let blocked = |op: &ToolOperator| {
+        ledger.delivered_page(1, file.clone());
+        let blocked = |ledger: &PulseLedger, op: &ToolOperator| {
             ledger
                 .retry_guard(op, 2, true, "edit_file", &input)
                 .is_some()
@@ -562,21 +573,27 @@ mod tests {
         };
         op.reads().offer(page(0..0));
         op.reads().accept();
-        assert!(blocked(&op));
+        assert!(blocked(&ledger, &op));
         op.reads().offer(page(0..5));
-        assert!(blocked(&op));
+        assert!(blocked(&ledger, &op));
         op.reads().accept();
-        assert!(!blocked(&op));
+        assert!(!blocked(&ledger, &op));
+        assert!(
+            ledger
+                .retry_guard(&op, 1, true, "edit_file", &input)
+                .is_some()
+        );
         std::fs::write(&file, "bravo").unwrap();
-        assert!(blocked(&op));
+        assert!(blocked(&ledger, &op));
         std::fs::write(&file, "alpha").unwrap();
+        ledger.delivered_page(1, file.clone());
         op.reads().revoke("one");
-        assert!(blocked(&op));
+        assert!(blocked(&ledger, &op));
         op.reads().offer(page(0..5));
         op.reads().accept();
-        assert!(!blocked(&op));
+        assert!(!blocked(&ledger, &op));
         op.begin_pulse();
-        assert!(blocked(&op));
+        assert!(blocked(&ledger, &op));
     }
 
     #[test]

@@ -711,7 +711,9 @@ impl ConversationManager {
                     if !admitted_history && completed.name=="read_file" && let Ok(output)=&completed.result {
                         self.ledger.delivered_read(&self.tool_operator,rounds,&completed.input,output);
                     }
-                    self.complete_call(completed,&mut round,stream_delta_tx);
+                    if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
+                        self.ledger.delivered_page(rounds, file);
+                    }
                 }
             } else {
                 for block in tool_use_blocks {
@@ -939,7 +941,9 @@ impl ConversationManager {
                         }
 
                         let completed = CompletedToolCall::new(&id,&name,&input,result,produced);
-                        self.complete_call(completed,&mut round,stream_delta_tx);
+                        if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
+                            self.ledger.delivered_page(rounds, file);
+                        }
                     }
                 }
             }
