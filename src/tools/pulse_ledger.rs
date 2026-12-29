@@ -707,6 +707,60 @@ mod tests {
     }
 
     #[test]
+    fn test_pulse_ledger_records_and_finds_matching_fingerprint() {
+        let root = tempfile::tempdir().unwrap();
+        let op = ToolOperator::new(root.path().into());
+        let path = root.path().join("note.txt");
+        let text = "alpha\nbravo\ncharlie\n";
+        std::fs::write(&path, text).unwrap();
+        let mut ledger = PulseLedger::default();
+        let stamp = file_fingerprint(&path).unwrap();
+        let input = serde_json::json!({"path": "note.txt","offset":1,"limit":3});
+        ledger.delivered_read(&op, 1, &input, text);
+        let key = op.existing_path("note.txt").unwrap().unwrap();
+        assert_eq!(ledger.turn_reads[&key].stamp, stamp);
+        assert!(ledger.has_current_read(&op, "note.txt"));
+
+        let now = Version::of(&path, op.memory(), &|| Ok(())).unwrap();
+        ledger.offer(Delivery {
+            path: path.clone(),
+            ..part("one", "note.txt", text, 0..text.len() as u64)
+        });
+        ledger.accept();
+        let reads = ledger.reads(&path, &now);
+        assert_eq!(reads.len(), 1);
+        assert_eq!(reads[0].lines, (1, 3));
+        assert_eq!(reads[0].shown, Some(0..text.len() as u64));
+    }
+
+    #[test]
+    fn test_pulse_ledger_misses_after_file_mutates() {
+        use filetime::{FileTime, set_file_mtime};
+        let root = tempfile::tempdir().unwrap();
+        let op = ToolOperator::new(root.path().into());
+        let path = root.path().join("note.txt");
+        std::fs::write(&path, "alpha\n").unwrap();
+        set_file_mtime(&path, FileTime::from_unix_time(1, 0)).unwrap();
+        let mut ledger = PulseLedger::default();
+        ledger.delivered_read(&op, 1, &serde_json::json!({"path":"note.txt"}), "alpha\n");
+        ledger.offer(Delivery {
+            path: path.clone(),
+            lines: (1, 1),
+            ..part("one", "note.txt", "alpha\n", 0..6)
+        });
+        ledger.accept();
+        assert!(ledger.has_current_read(&op, "note.txt"));
+        assert!(ledger.has(&path, &version("alpha\n"), &(0..6)));
+
+        std::fs::write(&path, "alpha changed\n").unwrap();
+        set_file_mtime(&path, FileTime::from_unix_time(2, 0)).unwrap();
+        assert!(!ledger.has_current_read(&op, "note.txt"));
+        let now = Version::of(&path, op.memory(), &|| Ok(())).unwrap();
+        assert!(ledger.reads(&path, &now).is_empty());
+        assert!(ledger.changed(&path, &now));
+    }
+
+    #[test]
     fn retry_requires_a_current_nonempty_page() {
         let dir = tempfile::tempdir().unwrap();
         let mut op = ToolOperator::new(dir.path().into());
