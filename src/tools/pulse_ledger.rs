@@ -217,6 +217,7 @@ pub(crate) struct ApprovedWrite {
     before: Option<String>,
     before_identity: Option<Identity>,
     intended: Option<String>,
+    separated_line: Option<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -242,6 +243,25 @@ struct Identity {
 pub(crate) struct WriteConflict(String);
 
 impl ApprovedWrite {
+    pub(crate) fn separated_edit(&self, path: &str, source: &str) -> Option<(String, usize)> {
+        let line = self.separated_line?;
+        if self.path != path || self.before.as_deref() != Some(source) {
+            return None;
+        }
+        Some((self.intended.clone()?, line))
+    }
+
+    pub(crate) fn separated_preview(&self) -> Option<String> {
+        self.separated_line?;
+        let hunks = crate::edit_diff::format_edit_hunks(
+            self.before.as_deref()?,
+            self.intended.as_deref()?,
+            "",
+            2,
+        );
+        Some(format!("path: {}\n{hunks}", self.path))
+    }
+
     pub(crate) fn recheck(&self, op: &ToolOperator) -> Result<()> {
         let conflict = || WriteConflict(self.path.clone());
         anyhow::ensure!(
@@ -382,10 +402,20 @@ impl PulseLedger {
         None
     }
 
+    #[cfg(test)]
     pub(crate) fn proposal(
         op: &ToolOperator,
         name: &str,
         input: &serde_json::Value,
+    ) -> Result<Vec<ApprovedWrite>> {
+        Self::proposal_with_rename(op, name, input, |_| None)
+    }
+
+    pub(crate) fn proposal_with_rename(
+        op: &ToolOperator,
+        name: &str,
+        input: &serde_json::Value,
+        missing: impl FnOnce(&str) -> Option<(String, usize)>,
     ) -> Result<Vec<ApprovedWrite>> {
         let field = |key: &str| input[key].as_str().context("Missing approved field");
         let load = |path: &str| -> Result<ApprovedWrite> {
@@ -394,6 +424,7 @@ impl PulseLedger {
                 path: path.into(),
                 before: op.read_file_if_exists(path)?,
                 intended: None,
+                separated_line: None,
             })
         };
         if name == "rename_file" {
@@ -407,7 +438,19 @@ impl PulseLedger {
         }
         let mut write = load(field("path")?)?;
         write.intended = Some(if name == "edit_file" {
-            op.preview_edit(&write.path, field("old_str")?, field("new_str")?)?
+            op.preview_edit(
+                &write.path,
+                field("old_str")?,
+                field("new_str")?,
+                |source| {
+                    if write.before.as_deref() != Some(source) {
+                        return None;
+                    }
+                    let (edited, line) = missing(source)?;
+                    write.separated_line = Some(line);
+                    Some((edited, line))
+                },
+            )?
         } else if name == "apply_patch"
             && let Some(patch) = input["patch"].as_str()
         {
@@ -461,6 +504,7 @@ impl PulseLedger {
                 before,
                 before_identity,
                 intended: None,
+                separated_line: None,
             });
         }
         Ok(files)

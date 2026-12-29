@@ -56,17 +56,23 @@ impl ConversationManager {
     pub(super) async fn request_tool_approval(
         &self,
         call: &CheckedCall,
+        preview: Option<String>,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
-        self.request_approval(Some(call.id()), call.name(), call.input(), stream_delta_tx)
-            .await
+        self.request_approval(
+            Some(call.id()),
+            call.name(),
+            preview.unwrap_or_else(|| tool_input_preview(call.name(), call.input())),
+            stream_delta_tx,
+        )
+        .await
     }
 
     async fn request_approval(
         &self,
         call_id: Option<&str>,
         name: &str,
-        input: &serde_json::Value,
+        input_preview: String,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
         let Some(tx) = stream_delta_tx else {
@@ -77,7 +83,7 @@ impl ConversationManager {
         let request = ToolApprovalRequest {
             call_id: call_id.map(str::to_owned),
             tool_name: name.to_string(),
-            input_preview: tool_input_preview(name, input),
+            input_preview,
             response_tx,
         };
 
@@ -390,8 +396,13 @@ impl ConversationManager {
                 "tool": tool_name,
             });
             let approved = if stream_delta_tx.is_some() {
-                self.request_approval(None, "run_command", &approval_input, stream_delta_tx)
-                    .await
+                self.request_approval(
+                    None,
+                    "run_command",
+                    tool_input_preview("run_command", &approval_input),
+                    stream_delta_tx,
+                )
+                .await
             } else {
                 false
             };

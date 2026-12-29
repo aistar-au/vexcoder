@@ -35,7 +35,12 @@ impl ToolOperator {
             edited,
             line,
             _room,
-        } = self.prepare_edit(path, old_str, new_str)?;
+        } = self.prepare_edit(path, old_str, new_str, |source| {
+            self.approved_writes
+                .as_deref()?
+                .first()?
+                .separated_edit(path, source)
+        })?;
         if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");
         }
@@ -45,11 +50,23 @@ impl ToolOperator {
         Ok(line)
     }
 
-    pub(crate) fn preview_edit(&self, path: &str, old: &str, new: &str) -> Result<String> {
-        Ok(self.prepare_edit(path, old, new)?.edited)
+    pub(crate) fn preview_edit(
+        &self,
+        path: &str,
+        old: &str,
+        new: &str,
+        missing: impl FnOnce(&str) -> Option<(String, usize)>,
+    ) -> Result<String> {
+        Ok(self.prepare_edit(path, old, new, missing)?.edited)
     }
 
-    fn prepare_edit(&self, path: &str, old_str: &str, new_str: &str) -> Result<PreparedEdit> {
+    fn prepare_edit(
+        &self,
+        path: &str,
+        old_str: &str,
+        new_str: &str,
+        missing: impl FnOnce(&str) -> Option<(String, usize)>,
+    ) -> Result<PreparedEdit> {
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("edit_file expected a file path, got a directory: {path}");
@@ -92,6 +109,15 @@ impl ToolOperator {
         let places: Vec<usize> = places(&content, &old).collect();
         let at = match places[..] {
             [] => {
+                if let Some((edited, line)) = missing(&content) {
+                    return Ok(PreparedEdit {
+                        resolved,
+                        version,
+                        edited,
+                        line,
+                        _room: room,
+                    });
+                }
                 // Shared context can match even when the replacement is already present.
                 if !new.trim().is_empty() {
                     let mut found = self::places(&content, &new);

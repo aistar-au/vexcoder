@@ -838,10 +838,13 @@ impl ConversationManager {
 
                         let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
                             .then(|| {
-                                crate::tools::pulse_ledger::PulseLedger::proposal(
+                                crate::tools::pulse_ledger::PulseLedger::proposal_with_rename(
                                     &self.tool_operator,
                                     call.name(),
                                     call.input(),
+                                    |source| checks.as_deref()?.separated_rename(
+                                        &self.tool_operator, &self.ledger, call.input(), source,
+                                    ),
                                 )
                             });
                         let tool_requires_approval =
@@ -857,7 +860,12 @@ impl ConversationManager {
                         let approved = if self.ledger.denied_call.is_some() {
                             false
                         } else if tool_requires_approval {
-                            self.request_tool_approval(call, stream_delta_tx).await
+                            let preview = proposal.as_ref().and_then(|result| result.as_ref().ok())
+                                .and_then(|writes| writes.first()?.separated_preview());
+                            if let Some(diff) = &preview {
+                                emit_stream_update(stream_delta_tx, ConversationStreamUpdate::TranscriptLine(diff.clone()));
+                            }
+                            self.request_tool_approval(call, preview, stream_delta_tx).await
                         } else {
                             true
                         };
