@@ -114,7 +114,7 @@ async fn native_retry_needs_a_delivered_read() {
         };
         assert_eq!(
             cue,
-            "Remaining match at a.rs:1. Read the current function before editing."
+            "Rename `a` to `b` at a.rs:1. Read the current function before editing."
         );
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),

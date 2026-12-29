@@ -21,7 +21,8 @@ pub(super) struct Failure {
 
 impl Failure {
     pub fn notice(&self, task: &Admission) -> String {
-        let path = &task.bindings[self.binding].file;
+        let binding = &task.bindings[self.binding];
+        let path = &binding.file;
         let locations = self
             .lines
             .iter()
@@ -33,7 +34,10 @@ impl Failure {
                 format!("Unresolved scope in {path}. Read the current file before editing.")
             }
             Reason::Remaining => {
-                format!("Remaining match at {locations}. Read the current function before editing.")
+                format!(
+                    "Rename `{}` to `{}` at {locations}. Read the current function before editing.",
+                    binding.identifier, binding.replacement
+                )
             }
             Reason::Unexpected => format!(
                 "Change outside the requested rename at {locations}. Read the current lines before editing."
@@ -98,7 +102,11 @@ impl Admission {
                 return Some(Failure {
                     reason: Reason::Remaining,
                     binding,
-                    lines: hits.into_keys().take(HIT_LIMIT).collect(),
+                    lines: hits
+                        .into_iter()
+                        .filter_map(|(line, index)| (index == binding).then_some(line))
+                        .take(HIT_LIMIT)
+                        .collect(),
                 });
             }
             if has(CheckKind::RenameOnly) {

@@ -115,3 +115,26 @@ async fn combine_bindings_and_limit_coordinates() {
         }
     }
 }
+
+#[test]
+fn retry_names_only_the_rename_at_the_reported_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    registry(root);
+    let file = "src/tools/operator/patch.rs";
+    std::fs::create_dir_all(root.join("src/tools/operator")).unwrap();
+    let source = format!(
+        "fn patched() {{\n{}use_it(had_end);\nuse_it(other);\n}}\n",
+        "\n".repeat(46)
+    );
+    std::fs::write(root.join(file), source).unwrap();
+    let mut input = policy(file, "had_end", "ended", "function='patched'")
+        .replace("ended in", "ended and other to changed in");
+    input.push_str(&format!("\n[[task.bindings]]\nfile='{file}'\nidentifier='other'\nreplacement='changed'\nscope={{function='patched'}}"));
+    let task = Admission::load(root, &input).unwrap();
+    let failure = task.native_failure(&Default::default()).unwrap();
+    assert_eq!(
+        failure.notice(&task),
+        "Rename `had_end` to `ended` at src/tools/operator/patch.rs:48. Read the current function before editing."
+    );
+}
