@@ -200,3 +200,61 @@ fn approved_replacements_release_the_file_between_checks() {
         assert_eq!(fs::read_to_string(&path).unwrap(), content);
     }
 }
+
+#[tokio::test]
+async fn impossible_declared_edit_skips_approval_for_both_workspace_spellings() {
+    let mut requested = Vec::new();
+    for path in ["a.rs", "./a.rs"] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        registry(root);
+        let file = root.join("a.rs");
+        fs::write(&file, "fn f(){let a=0;use_it(a);}\n").unwrap();
+        let exact = "fn f(){let b=0;use_it(b);}\n";
+        let impossible = super::readback::call(
+            "impossible",
+            "edit_file",
+            serde_json::json!({"path":path,"old_str":"let a=123;","new_str":"let b=123;"}),
+        );
+        let replies = MockApiClient::new(vec![impossible, patch("valid", exact)]);
+        let manager = ConversationManager::new(
+            ApiClient::new_mock(Arc::new(replies)),
+            crate::tools::ToolOperator::new(root.into()),
+        );
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
+        let listener = tokio::spawn(async move {
+            let mut calls = Vec::new();
+            let mut errors = 0;
+            while let Some(update) = rx.recv().await {
+                match update {
+                    UiUpdate::ToolApprovalRequest(request) => {
+                        calls.push(request.tool_name.clone());
+                        request.response_tx.send(true).unwrap();
+                    }
+                    UiUpdate::StreamBlockStart {
+                        block: StreamBlock::ToolResult { is_error: true, .. },
+                        ..
+                    } => errors += 1,
+                    _ => {}
+                }
+            }
+            (calls, errors)
+        });
+        let _outcome = EditLoop::new("approval".into())
+            .with_working_dir(root.into())
+            .run(
+                policy("a.rs", "a", "b", "function='f'"),
+                &mut ctx,
+                &CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        drop(ctx);
+        let (calls, errors) = listener.await.unwrap();
+        assert_eq!(errors, 1);
+        assert_eq!(fs::read_to_string(file).unwrap(), exact);
+        requested.push(calls);
+    }
+    assert_eq!(requested, [vec!["apply_patch"], vec!["apply_patch"]]);
+}

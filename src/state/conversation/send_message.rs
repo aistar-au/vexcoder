@@ -893,7 +893,12 @@ impl ConversationManager {
                         let failed_preview = proposal.as_ref().is_some_and(Result::is_err)
                             && checks.as_ref().is_some_and(|state| {
                                 ["path", "old_path", "new_path"].iter().any(|key| {
-                                    input[*key].as_str().is_some_and(|path| state.baseline().contains_key(path))
+                                    input[*key]
+                                        .as_str()
+                                        .and_then(|path| {
+                                            self.tool_operator.workspace_key(path).ok()
+                                        })
+                                        .is_some_and(|path| state.baseline().contains_key(&path))
                                 })
                             });
                         let tool_requires_approval = !failed_preview
