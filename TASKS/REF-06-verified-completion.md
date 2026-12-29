@@ -272,11 +272,20 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 | Gated | 2 of 4 | 2 of 4 | 0 | 0 |
 
 - The finish limit passed. Both exact gated files finished with no further model request.
-- The accuracy limit missed. It asks for 3 of 4 exact gated files, so stage 2 stays open.
+- The accuracy limit missed. It asks for 3 of 4 exact gated files.
 - All four gated attempts first proposed lines 39 and 48 as adjacent text, and the client refused that edit. Both 902 attempts recovered. Both 901 attempts repeated it three times and stopped before the gate was reached.
-- The two clients differed in more than the gate. The gated edit route adds [676 characters of coding instructions](https://github.com/aistar-au/vexcoder/blob/007e21104635dc42a95ab790478cfd3d04ee74e5/src/runtime/context.rs#L210-L224) to the system prompt. Read this result as prompt and gate combined. The added text is the likely cause of the missed edits and is unconfirmed.
+- The two clients differed in more than the gate. The gated edit route adds [676 characters of coding instructions](https://github.com/aistar-au/vexcoder/blob/007e21104635dc42a95ab790478cfd3d04ee74e5/src/runtime/context.rs#L210-L224) to the system prompt. Read this result as prompt and gate combined.
 
-**Proposed stage 2 repeat.** Run the gated client again with the control's system prompt and no other change. Require a test that the complete first requests of both routes are equal on Messages and Chat. Run four gated attempts, one per API and sampling value, each on the host that ran its pair. Compare them with the recorded control attempts under the same limits.
+**Stage 2 repeat.** Client `0c3a5335` is `007e2110` with the control's system prompt. On both APIs its complete first request equals the control's, byte for byte. Four gated attempts ran, each on the host of its pair, and are compared with the recorded control attempts.
+
+| Client | File exact | Finished properly | Requests after exact | Wrong completions |
+| --- | --- | --- | --- | --- |
+| Control, recorded above | 4 of 4 | 0 of 4 | 24 to 31 | 0 |
+| Gated `0c3a5335` | 4 of 4 | 4 of 4 | 0 | 0 |
+
+- Both limits passed. Stage 2 is closed.
+- Every gated file became exact after reply 10, the same reply as its control. The gated client ended there and the control continued.
+- The missed edits did not recur once the added prompt was removed. This is one task on one model, so stage 3 measures a longer one.
 
 **Grading.** Record two results for each attempt: whether the file is exact and whether the task finished properly. Three identical failed edits is a model failure and is graded. Only an outside interruption or a setup fault leaves an attempt ungraded. Keep the original manifests and note any regrading beside them.
 
@@ -284,8 +293,8 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 | --- | --- | --- |
 | 0. Offline | Verify the fixture digests, driver grading and prompt fit against scripted responses. | Driver and fixture checks pass. No model requests. |
 | 1. Localization pilot | Decided above. | Closed. Post the table on #510. |
-| 2. Finish comparison | Finish passed and accuracy missed. The proposed repeat above is next. Single `had_end` rename, 4096 context and 512 output on 16 GiB CPU hosts. Compare client `461f4742` with the same client plus the gate. Both send the model the same complete first request. Messages and Chat, 901 and 902. Eight attempts in total. Each pair stays on one host and the starting client alternates. | Every attempt with an exact file on the gated client finishes properly, with no model request after the file first became exact. At least 3 of 4 gated files are exact. Stop at the first completion with a wrong file. |
-| 3. Six renames | Run the six-rename task once per API and sampling value on both clients. Eight attempts in total. | The gated client completes only exact files and finishes more tasks than the control. |
+| 2. Finish comparison | Closed. Both limits passed in the repeat above. Single `had_end` rename, 4096 context and 512 output on 16 GiB CPU hosts. Compare client `461f4742` with the same client plus the gate. Both send the model the same complete first request. Messages and Chat, 901 and 902. Eight attempts in total. Each pair stays on one host and the starting client alternates. | Every attempt with an exact file on the gated client finishes properly, with no model request after the file first became exact. At least 3 of 4 gated files are exact. Stop at the first completion with a wrong file. |
+| 3. Six renames | Run the six-rename task once per API and sampling value on both clients. Eight attempts in total, with 64 tool rounds for both clients, the most that the client allows. Validate with one command for the scan, pages and patch tests. | The gated client completes only exact files and finishes more tasks than the control. |
 | 4. Release sample | Freeze the manifest and run the matrix below. | Steps 1 to 6 pass on the candidate, and a maintainer approves after reviewing stages 2 and 3. |
 
 **Hosts for stage 2.** Five CPU hosts can share the work: two local machines and three cloud machines with 4 cores and 16 GiB. Give four hosts one pair each and keep the fifth as a spare. Every host uses the model file with SHA-256 `7add73b0607b498f79157a5f4e4ccddc14ad7afd61d76655e064e1e92476267e`, 11331542176 bytes, and server source `b73db588`. Record server and client digests, processor, memory and swap for each host. Compare results within a pair. Compare times only within a host.
