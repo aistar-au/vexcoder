@@ -84,3 +84,11 @@ The records hold the prompts and the source text of the fixture. They also hold 
 
 - The driver allows only `edit_file` on the files of the task. The gated client ends its task when an edit is refused, while the control continues.
 - The memory record holds the client and the server. The compiler of the focused test shows only in the free memory of the machine.
+
+## Replay a recorded request
+
+`replay.py` sends one recorded request at a time and grades the single reply. It needs Python and the model server, and changes no project file. Use it to compare wording before a full attempt.
+
+    python3 scripts/live-driver/replay.py --values 902 903 --out replay.jsonl
+
+`replay-cases.json` holds six Messages requests from the stage 3 attempt Messages 901: the retry and the repeated edit, each as recorded and with proposed wording. Compare results only from the same model file and server build.
