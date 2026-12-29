@@ -21,6 +21,9 @@ impl ToolOperator {
 
     /// Returns the line where the change begins.
     pub(crate) fn edit_file_at(&self, path: &str, old_str: &str, new_str: &str) -> Result<usize> {
+        if self.needs_read(path) {
+            bail!("Read {path} with read_file before editing.");
+        }
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
             bail!("edit_file expected a file path, got a directory: {path}");
@@ -102,7 +105,7 @@ impl ToolOperator {
         if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");
         }
-        self.recheck_approval()?;
+        self.begin_write()?;
         fs::write(&resolved, edited).context("Failed to edit file")?;
         #[cfg(test)]
         crate::test_support::reads::observe_edit(&resolved);

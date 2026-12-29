@@ -22,6 +22,7 @@ pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ToolOperator {
+    pub(crate) write_claim: Option<Arc<std::sync::atomic::AtomicBool>>,
     pub(crate) approved: Arc<[ApprovedWrite]>,
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
@@ -33,6 +34,10 @@ pub struct ToolOperator {
     /// Called with the path before each piece of a read.
     #[cfg(test)]
     pub(crate) before_piece: Option<BeforePiece>,
+    #[cfg(test)]
+    pub(crate) after_claim: Option<Arc<dyn Fn() + Send + Sync>>,
+    #[cfg(test)]
+    pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 pub struct PendingPatch {

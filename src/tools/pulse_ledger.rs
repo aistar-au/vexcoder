@@ -45,6 +45,7 @@ const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PulseLedger {
+    pub(super) uncertain: std::collections::BTreeSet<PathBuf>,
     pulse: u64,
     entries: Vec<Entry>,
     /// Files of which an entry had to go. What is left of them no longer tells every line seen.
@@ -94,6 +95,9 @@ impl PulseLedger {
     pub(crate) fn accept(&mut self) {
         for entry in &mut self.entries {
             if entry.state == State::Offered {
+                if !entry.delivery.shown.is_empty() {
+                    self.uncertain.remove(&entry.delivery.path);
+                }
                 entry.state = State::Accepted(self.pulse);
             }
         }

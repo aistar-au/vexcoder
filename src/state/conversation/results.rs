@@ -309,6 +309,16 @@ impl ConversationManager {
         self.set_tool_call_status(&id, status, updates);
         // A part of a file or of a comparison is the same text for everybody. Everything else is
         // shown whole, and only the prompt has a short form of it.
+        if name == "read_file"
+            && page.is_none()
+            && let Some(path) = input["path"].as_str()
+            && result
+                .as_ref()
+                .is_ok_and(|text| !text.is_empty() && !text.starts_with("(file has "))
+            && input["limit"].as_u64() != Some(0)
+        {
+            self.tool_operator.read_again(path);
+        }
         let is_part = result.is_ok() && (page.is_some() || compared.is_some());
         if let (Some(compared), Ok(_)) = (compared, &result) {
             self.keep_comparison(&id, compared);

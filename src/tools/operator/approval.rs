@@ -19,7 +19,7 @@ struct Snapshot {
 }
 
 impl ApprovedWrite {
-    fn capture(op: &ToolOperator, path: &str) -> Result<Self> {
+    fn capture(op: &ToolOperator, path: &str, go_on: &dyn Fn() -> Result<()>) -> Result<Self> {
         let file = op.resolve_path(path)?;
         let before = match fs::metadata(&file) {
             Ok(metadata) if metadata.is_dir() => Some(Snapshot {
@@ -33,7 +33,7 @@ impl ApprovedWrite {
                     metadata: handle.metadata()?,
                     #[cfg(windows)]
                     id: Some(source::file_id(handle)?),
-                    version: Some(Version::read(handle, &op.memory, &|| op.go_on())?),
+                    version: Some(Version::read(handle, &op.memory, go_on)?),
                 })
             })?),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
@@ -63,7 +63,8 @@ impl ApprovedWrite {
                 self.path
             )
         };
-        let current = Self::capture(op, &self.path).with_context(reason)?;
+        // The write claim below the final comparison settles a concurrent deadline.
+        let current = Self::capture(op, &self.path, &|| Ok(())).with_context(reason)?;
         let same = match (&self.before, &current.before) {
             (None, None) => true,
             (Some(a), Some(b)) => {
@@ -92,7 +93,11 @@ impl ToolOperator {
         fields
             .iter()
             .map(|key| {
-                ApprovedWrite::capture(self, input[*key].as_str().context("Missing file path")?)
+                ApprovedWrite::capture(
+                    self,
+                    input[*key].as_str().context("Missing file path")?,
+                    &|| self.go_on(),
+                )
             })
             .collect()
     }

@@ -662,6 +662,7 @@ impl ConversationManager {
                 return Ok(assistant_text_for_history);
             }
 
+            let mut write_failure = None;
             let mut round =
                 RoundResults::new(use_structured_round, limits.max_tool_result_history_chars);
             if should_parallelize_tool_round(&tool_use_blocks, require_tool_approval)
@@ -684,8 +685,13 @@ impl ConversationManager {
             } else {
                 for block in tool_use_blocks {
                     if let ContentBlock::ToolUse {id, name, input, ..} = block {
-                        self.unless_cancelled().await;
-                        let call = match calls.checked(&id) {
+                        let checked = if write_failure.is_some() {
+                            Err("Call skipped because the previous write result is unknown.")
+                        } else {
+                            self.unless_cancelled().await;
+                            calls.checked(&id)
+                        };
+                        let call = match checked {
                             Ok(call) => call,
                             Err(reason) => {
                                 self.set_tool_call_status(
@@ -815,6 +821,11 @@ impl ConversationManager {
                             )
                             .await;
 
+                        if let Err(error) = &result
+                            && error.is::<UnknownWrite>()
+                        {
+                            write_failure = Some(error.to_string());
+                        }
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot
                         {
@@ -828,6 +839,16 @@ impl ConversationManager {
             }
             self.api_messages.push(round.message());
             self.round = round;
+            if let Some(message) = write_failure {
+                self.last_turn_tokens = turn_tokens;
+                self.finish_turn_doc(
+                    PulseOutcome::Failed {
+                        message: message.clone(),
+                    },
+                    turn_tokens,
+                );
+                anyhow::bail!(message);
+            }
             self.count_results();
             if admitted_history {
                 if self.round_made_progress() {
