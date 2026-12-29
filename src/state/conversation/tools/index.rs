@@ -5,9 +5,9 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-// Keep two interleaved workspaces warm without retaining every project opened
+// Keep four interleaved workspaces warm without retaining every project opened
 // by a long-running server. An evicted index is rebuilt on the next lookup.
-const CACHE_SIZE: usize = 2;
+const CACHE_SIZE: usize = 4;
 static CODEBASE_INDEX: OnceLock<Mutex<VecDeque<WorkspaceIndex>>> = OnceLock::new();
 
 struct WorkspaceIndex {
@@ -111,4 +111,41 @@ pub(crate) fn force_full_reindex_with_config(
     max_file_size: usize,
 ) -> usize {
     load_index(workspace_root, exclude, max_file_size, true).map_or(0, |chunks| chunks.len())
+}
+
+#[test]
+fn cycling_four_workspaces_reuses_each_index() -> Result<()> {
+    // Other tests share the process cache and can evict these views.
+    const ISOLATED: &str = "VEX_TEST_FOUR_INDEX_VIEWS";
+    if std::env::var_os(ISOLATED).is_none() {
+        let output = std::process::Command::new(std::env::current_exe()?)
+            .arg("cycling_four_workspaces_reuses_each_index")
+            .env(ISOLATED, "1")
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return Ok(());
+    }
+    let config = SearchConfig::default();
+    let mut views = Vec::new();
+    for i in 0..4 {
+        let root = tempfile::tempdir()?;
+        std::fs::write(root.path().join("lib.rs"), format!("fn item_{i}() {{}}\n"))?;
+        let view = search_index(root.path(), &config)?;
+        assert!(!view.is_empty());
+        views.push((root, view));
+    }
+    for (root, original) in views {
+        let current = search_index(root.path(), &config)?;
+        assert!(
+            Arc::ptr_eq(&original, &current),
+            "rebuilt {:?}",
+            root.path()
+        );
+    }
+    Ok(())
 }
