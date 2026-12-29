@@ -24,7 +24,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 13 | `.github/workflows/release.yml` | 516 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
 | 14 | `.github/workflows/version-bump.yml` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/version-bump.yml> |
 | 15 | `.gitignore` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitignore> |
-| 16 | `AGENTS.md` | 196 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
+| 16 | `AGENTS.md` | 253 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
 | 17 | `CHANGELOG.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CHANGELOG.md> |
 | 18 | `CONTRIBUTING.md` | 530 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CONTRIBUTING.md> |
 | 19 | `Cargo.lock` | 6822 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.lock> |
@@ -486,7 +486,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 475 | `src/tool_evidence.rs` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tool_evidence.rs> |
 | 476 | `TASKS/REF-02-runtime-direction-audit.md` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-direction-audit.md> |
 | 477 | `adr/ADR-055-runtime-result-ownership.md` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-055-runtime-result-ownership.md> |
-| 478 | `adr/ADR-056-identify-each-edit-before-changing-its-wording.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-056-identify-each-edit-before-changing-its-wording.md> |
+| 478 | `adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md` | 22 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md> |
 | 479 | `TASKS/REF-02-runtime-implementation-checklist.md` | 88 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-implementation-checklist.md> |
 | 480 | `tests/fixtures/runtime_audit/README.md` | 70 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/README.md> |
 | 481 | `tests/fixtures/runtime_audit/SHA256SUMS` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/SHA256SUMS> |

@@ -67,11 +67,6 @@ Ignore this section in repository-hosted background sessions.
 - Prefer explicit state over stringly typed control flow.
 - Reuse existing helpers. Avoid speculative refactors.
 - When behavior changes, add or update focused tests.
-- For a failed model edit, never lead with wording. First record the edit ID
-  (`task_id/pulse/tool_call_id`), replay that request, then correct the
-  mechanism. Change the wording last. Keep each edit in its own diagnosis,
-  count and commit. See
-  [ADR-056](adr/ADR-056-identify-each-edit-before-changing-its-wording.md).
 - **`main` is read-only for agents** — never commit, merge, or push to `main`.
   All mutable work must be on a `work/vexcoder-<slug>` feature branch in a
   sandbox worktree. The only permitted `main` operation is sync:
@@ -125,6 +120,68 @@ repository's centralized workflow.
   API, or quoted log line.
 - PR bodies always use `Summary`, `Motivation`, `Approach`, `Validation`, and
   `Risks`. `Risks` is mandatory even for focused cleanup or documentation lanes.
+
+## Public writing
+
+Use the [Academic Writing Band 9 criteria](https://ielts.org/cdn/Guides/ielts-writing-band-descriptors.pdf#page=7)
+as the minimum editorial standard for all public writing. Review plans, ADRs,
+documentation, comments, commits, pull requests and reports before sharing them.
+
+- Lead with the decision or observed result. Support each claim where it
+  appears. Give each paragraph one purpose and connect it to the next.
+- State each point once. Remove repeated conclusions, padded introductions and
+  unnecessary qualifiers. Keep a single term for each technical concept. Check
+  grammar, spelling, punctuation and the meaning of the whole sentence.
+- Follow [ADR-039](adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md).
+  Describe what changed, what remains intact and what the reader can do next.
+  State failures and uncertainty precisely. Use neutral verbs and name the
+  responsible component.
+- Exclude family metaphors, violent imagery and punitive language from prose,
+  including plurals, compounds and related verb forms. Explain process
+  relationships by role. Use `worker`, `subprocess` or `calling task` as
+  appropriate. Use run for commands. For processes, choose start, stop or wait
+  for. Replace abstract nouns with precise verbs.
+- Preserve exact Rust identifiers, commands and diagnostic quotations when
+  technically necessary. Use code formatting for literal syntax. Follow the
+  [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/documentation.html)
+  for examples, error conditions and links.
+- Run `bash scripts/check_forbidden_names.sh`. The restrictions in `tone_words`
+  extend to inflections and compounds in public prose. Review the passage in
+  context even when the automated check passes.
+
+## Implementation specifications
+
+Every implementation plan must cover five points.
+
+1. **Scope.** Link the issue and governing ADR. Identify the baseline, the
+   observed behavior and the outcome that would satisfy the requirement.
+2. **Research.** Check the relevant implementation, upstream source and primary
+   documentation. Cite each material finding beside the decision it informs.
+   Distinguish reproducible results from forum reports and proposals.
+3. **Revisions.** Show each code revision as a unique short SHA, starting with
+   eight characters. Link to the full commit and relevant source lines. Verify
+   that the cited code supports the claim. Record the version or date for
+   sources without a commit. Recheck affected claims as revisions change.
+4. **Implementation.** Order changes by dependency. Name the Rust modules, types
+   and functions involved. Explain who owns the state, how errors propagate and
+   which invariants the change preserves.
+5. **Acceptance.** Name the regression, its inputs, the expected failure on the
+   baseline and the observable result after the fix. Record the tested revision,
+   commands, results and remaining uncertainties.
+
+## Failed model edits
+
+Follow [ADR-056](adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md)
+for every refused or failed edit. Report `task_id/pulse/tool_call_id`, file,
+declared rename and client revision. Include the manifest SHA-256 for live
+attempts. Cite the same ID in the failing regression and commit message. Keep
+one cause per commit.
+
+Replay the recorded exchange offline. Correct the mechanism first. Consider a
+wording change only when the refusal reason is accurate and the advice still
+misleads. Carry each edit's evidence, counts and remaining budget across hosts
+and sessions. Apply the resource limits before requesting another model reply or
+rerunning the full task.
 
 ## Pull requests
 
