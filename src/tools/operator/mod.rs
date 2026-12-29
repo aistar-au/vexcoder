@@ -124,6 +124,25 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn apply_patch_uses_workspace_creation_mode_and_preserves_existing_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let op = ToolOperator::new(dir.path().into());
+        let reference = dir.path().join("ordinary");
+        let path = dir.path().join("patched");
+        fs::write(&reference, "ordinary").unwrap();
+        let mode = |file: &Path| fs::metadata(file).unwrap().permissions().mode() & 0o777;
+        let patch = op.propose_patch("patched", "", "first").unwrap();
+        op.apply_patch(patch).unwrap();
+        assert_eq!(mode(&path), mode(&reference));
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o750)).unwrap();
+        let patch = op.propose_patch("patched", "first", "second").unwrap();
+        op.apply_patch(patch).unwrap();
+        assert_eq!(mode(&path), 0o750);
+    }
+
     #[test]
     fn test_content_search_returns_matched_lines_within_workdir() {
         let dir = tempfile::tempdir().unwrap();

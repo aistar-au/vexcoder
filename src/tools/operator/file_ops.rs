@@ -126,7 +126,14 @@ impl ToolOperator {
         self.ensure_path_is_within_workspace(&pending.path)?;
 
         let folder = pending.path.parent().unwrap_or(Path::new("."));
-        let mut temp = tempfile::NamedTempFile::new_in(folder)?;
+        let builder = &mut tempfile::Builder::new();
+        #[cfg(unix)]
+        if !pending.path.try_exists()? {
+            use std::os::unix::fs::PermissionsExt;
+            // Match fs::write on creation. The operating system applies the current umask.
+            builder.permissions(fs::Permissions::from_mode(0o666));
+        }
+        let mut temp = builder.tempfile_in(folder)?;
         std::io::Write::write_all(&mut temp, pending.new_content.as_bytes())?;
         if let Ok(metadata) = fs::metadata(&pending.path) {
             temp.as_file().set_permissions(metadata.permissions())?;
