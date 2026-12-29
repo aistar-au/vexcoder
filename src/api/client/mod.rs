@@ -681,8 +681,12 @@ impl ApiClient {
         model_protocol_to_api_protocol(self.model_protocol)
     }
 
+    pub(crate) fn uses_compact_prompt(&self) -> bool {
+        self.read_profile.targeted
+    }
+
     fn effective_system_prompt(&self) -> String {
-        let mut prompt = if self.read_profile.targeted {
+        let mut prompt = if self.uses_compact_prompt() {
             COMPACT_SYSTEM_PROMPT.to_owned()
         } else {
             BASE_SYSTEM_PROMPT.to_owned()

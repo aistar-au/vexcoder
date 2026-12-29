@@ -172,7 +172,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 161 | `scripts/upgrade-deps.sh` | 165 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/upgrade-deps.sh> |
 | 162 | `src/agents.rs` | 693 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/agents.rs> |
 | 163 | `src/api.rs` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api.rs> |
-| 164 | `src/api/client/mod.rs` | 1461 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/mod.rs> |
+| 164 | `src/api/client/mod.rs` | 1465 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/mod.rs> |
 | 165 | `src/api/client/protocol_discovery.rs` | 270 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/protocol_discovery.rs> |
 | 166 | `src/api/client/tests.rs` | 411 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests.rs> |
 | 167 | `src/api/client/tests/protocol.rs` | 297 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/protocol.rs> |
@@ -601,6 +601,6 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 590 | `src/runtime/edit_loop/tests/rename.rs` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/rename.rs> |
 | 591 | `src/runtime/edit_loop/tests/retry.rs` | 261 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/retry.rs> |
 | 592 | `src/runtime/edit_loop/tests/round.rs` | 286 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/round.rs> |
-| 593 | `src/server/tests/verified.rs` | 154 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified.rs> |
+| 593 | `src/server/tests/verified.rs` | 221 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified.rs> |
 | 594 | `tests/live_server_test/responses.rs` | 213 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/responses.rs> |
 | 595 | `tests/live_server_test/servers.rs` | 259 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/servers.rs> |

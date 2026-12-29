@@ -217,7 +217,7 @@ impl RuntimeContext {
             }
         };
 
-        set_runtime_prompt_now(&self.conversation, Some(system_prompt.clone()));
+        set_edit_prompt_now(&self.conversation, system_prompt);
 
         tokio::spawn(async move {
             let result = edit_loop
@@ -516,18 +516,18 @@ async fn set_runtime_prompt(
     ));
 }
 
-fn set_runtime_prompt_now(
-    conversation: &Arc<Mutex<ConversationManager>>,
-    supplementary_system_prompt: Option<String>,
-) {
+fn set_edit_prompt_now(conversation: &Arc<Mutex<ConversationManager>>, coding_prompt: String) {
     if let Ok(manager) = conversation.try_lock() {
+        let client = manager.client();
         let working_set_block = manager.working_set_prompt_block();
-        manager
-            .client()
-            .set_supplementary_system_prompt(merge_supplementary_prompt(
-                supplementary_system_prompt,
-                working_set_block,
-            ));
+        // Keep the same compact prompt and context on both pulse routes.
+        let extra = if client.uses_compact_prompt() {
+            None
+        } else {
+            Some(coding_prompt)
+        };
+        client
+            .set_supplementary_system_prompt(merge_supplementary_prompt(extra, working_set_block));
     }
 }
 
