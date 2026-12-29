@@ -14,15 +14,14 @@ use crate::tools::search;
 use crate::tools::semantic;
 use anyhow::{Context, Result, bail};
 use reqwest;
-#[cfg(all(test, not(windows)))]
-use std::sync::LazyLock;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(all(test, not(windows)))]
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
 use self::config::{append_capped, max_command_output_bytes};
-use self::index::{CODEBASE_INDEX, build_codebase_index, refresh_codebase_index};
+use self::index::{refresh_codebase_index, search_index};
 
 #[cfg(all(test, not(windows)))]
 static HOOK_WARNINGS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
@@ -381,15 +380,7 @@ async fn execute_codebase_search_tool(
         .get("max_results")
         .and_then(|value| value.as_u64())
         .map(|value| value as usize);
-    let idx_mutex = CODEBASE_INDEX.get_or_init(|| {
-        let chunks = build_codebase_index(tool_operator.working_dir(), search_config);
-        Mutex::new(chunks)
-    });
-    let idx = idx_mutex
-        .lock()
-        .map_err(|_| anyhow::anyhow!("codebase index lock poisoned"))?
-        .clone();
-
+    let idx = search_index(tool_operator.working_dir(), search_config)?;
     let structural_results = search::codebase_search(query, &idx, max_results);
     let merged_results = match EmbeddingConfig::from_env()? {
         Some(config) => {
