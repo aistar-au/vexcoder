@@ -120,7 +120,10 @@ async fn native_retry_needs_a_delivered_read() {
             std::fs::read_to_string(&path).unwrap(),
             if reread { exact } else { partial }
         );
-        assert_eq!(matches!(outcome, EditLoopOutcome::Success { .. }), reread);
+        assert_eq!(
+            matches!(outcome, EditLoopOutcome::FinishedUnverified),
+            reread
+        );
     }
 }
 

@@ -24,9 +24,21 @@ fn edit_reply() -> String {
 
 #[tokio::test]
 async fn served_pulse_stops_after_declared_edit() {
+    run_declared(true).await;
+}
+
+#[tokio::test]
+async fn served_empty_suite_never_reports_success() {
+    run_declared(false).await;
+}
+
+async fn run_declared(verify: bool) {
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
     let input = declared_rename(root);
+    if !verify {
+        std::fs::write(root.join(".vex/validate.toml"), "commands=[]").unwrap();
+    }
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();
@@ -85,13 +97,21 @@ async fn served_pulse_stops_after_declared_edit() {
     );
     assert_eq!(
         frames.last().unwrap()["signal"]["status"],
-        "completed",
+        if verify { "completed" } else { "failed" },
         "{frames:?}"
     );
     assert_eq!(
         std::fs::read_to_string(root.join("a.rs")).unwrap(),
         "fn f(){let b=0;use_it(b);}\n"
     );
+    if !verify {
+        assert_eq!(
+            frames[frames.len() - 2]["signal"]["code"],
+            "verification_not_run"
+        );
+        assert!(!root.join("checks").exists());
+        return;
+    }
     assert_eq!(
         std::fs::read_to_string(root.join("checks")).unwrap(),
         "checked\n"

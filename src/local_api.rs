@@ -333,6 +333,12 @@ impl RuntimeMode for LocalApiMode {
                             Self::complete_turn_if_idle(&mut shared);
                             return;
                         }
+                        EditLoopOutcome::FinishedUnverified => shared.normalizer.emit_error(
+                            "verification_not_run".into(),
+                            crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
+                            false,
+                            end,
+                        ),
                         EditLoopOutcome::Cancelled => shared.normalizer.emit_cancelled(end),
                         EditLoopOutcome::MaxTurnsReached { .. } => {
                             let max = self

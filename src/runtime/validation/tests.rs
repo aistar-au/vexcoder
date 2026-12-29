@@ -67,11 +67,18 @@ fn makefile_test_target_detection_requires_column_zero() {
 }
 
 #[tokio::test]
-async fn empty_validation_suite_reports_passed_with_no_outputs() {
-    use crate::runtime::command::DefaultCommandRunner;
-    let suite = ValidationSuite::default();
-    let result = suite.run(&DefaultCommandRunner::new()).await.unwrap();
-    assert!(result.passed && result.outputs.is_empty());
+async fn empty_suite_is_not_run() {
+    use crate::runtime::{ConfiguredSandbox, command::DefaultCommandRunner};
+    let root = tempfile::tempdir().unwrap();
+    let runner = DefaultCommandRunner::new();
+    let suite = ValidationSuite::for_task(root.path()).unwrap();
+    let plain = suite.run_in_dir(&runner, Some(root.path())).await.unwrap();
+    let sandboxed = suite
+        .run_in_dir_with_sandbox(&runner, &ConfiguredSandbox::default(), Some(root.path()))
+        .await
+        .unwrap();
+    assert_eq!((plain.passed, sandboxed.passed), (false, false));
+    assert!(plain.outputs.is_empty() && sandboxed.outputs.is_empty());
 }
 
 #[test]
@@ -101,4 +108,39 @@ fn retry_keeps_leading_diagnostic_in_command_order() {
         notice,
         "Exit 2. 2 checks failed. test. a.rs:3 missing field"
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn validation_requires_every_output_and_stops_on_timeout() {
+    use crate::runtime::{ConfiguredSandbox, command::DefaultCommandRunner};
+    let runner = DefaultCommandRunner::new();
+    let mut suite = ValidationSuite {
+        commands: load_validate_toml(
+            "[[commands]]\nlabel='one'\nprogram='true'\n[[commands]]\nlabel='two'\nprogram='true'",
+        )
+        .unwrap(),
+    };
+    let all = suite.run(&runner).await.unwrap();
+    assert!(all.passed);
+    assert!(!suite.collect_outputs(all.outputs[..1].to_vec()).passed);
+    assert!(
+        !suite
+            .collect_outputs(vec![all.outputs[0].clone(); 2])
+            .passed
+    );
+    suite.commands[1].program = "false".into();
+    let mixed = suite.run(&runner).await.unwrap();
+    assert!(!mixed.passed);
+    assert_eq!(mixed.outputs[0].exit_code, 0);
+    assert_ne!(mixed.outputs[1].exit_code, 0);
+    suite.commands[1].program = "sleep".into();
+    suite.commands[1].args = vec!["2".into()];
+    suite.commands[1].timeout_secs = 1;
+    let timed = suite
+        .run_in_dir_with_sandbox(&runner, &ConfiguredSandbox::default(), None)
+        .await
+        .unwrap();
+    assert!(!timed.passed);
+    assert!(timed.outputs[1].exit_code < 0 && timed.outputs[1].stderr_tail.contains("timed out"));
 }

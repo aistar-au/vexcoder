@@ -24,7 +24,7 @@ async fn check(root: &Path, scope: &str, candidate: &str) -> EditLoopOutcome {
         .unwrap();
     assert_eq!(driver.native_runs, 1);
     assert_eq!(driver.processes, 0);
-    if !matches!(outcome, EditLoopOutcome::Success { .. }) {
+    if !matches!(outcome, EditLoopOutcome::FinishedUnverified) {
         assert!(driver.last_validation_result().is_none());
     }
     outcome
@@ -77,7 +77,7 @@ async fn scoped_rename_after_line_shift() {
     for scope in [function, range] {
         assert!(matches!(
             check(root, scope, &exact).await,
-            EditLoopOutcome::Success { .. }
+            EditLoopOutcome::FinishedUnverified
         ));
     }
 }
@@ -107,7 +107,7 @@ async fn combine_bindings_and_limit_coordinates() {
             .await
             .unwrap();
         if complete {
-            assert!(matches!(result, EditLoopOutcome::Success { .. }))
+            assert!(matches!(result, EditLoopOutcome::FinishedUnverified))
         } else {
             rejected(result, "a.rs:2, a.rs:3, a.rs:4. Read");
         }

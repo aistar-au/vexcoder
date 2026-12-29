@@ -31,6 +31,8 @@ enum FailureKey {
     },
 }
 
+pub(crate) const UNVERIFIED_NOTICE: &str =
+    "Finished without verification. No validation commands ran.";
 const DEFAULT_MAX_TURNS: u8 = 6;
 const HARD_MAX_TURNS: u8 = 12;
 
@@ -61,6 +63,7 @@ pub enum EditLoopOutcome {
     RepeatedFailure {
         notice: String,
     },
+    FinishedUnverified,
     ApprovalDenied,
     Cancelled,
 }
@@ -186,7 +189,11 @@ impl EditLoop {
             }
         }
         let root = self.working_dir.clone();
-        let validation_suite = ValidationSuite::for_task(&root)?;
+        let validation_suite = if read_only {
+            ValidationSuite::default()
+        } else {
+            ValidationSuite::for_task(&root)?
+        };
         let runner = DefaultCommandRunner::new();
 
         let mut ledger = crate::tools::pulse_ledger::PulseLedger::default();
@@ -234,10 +241,7 @@ impl EditLoop {
             if read_only {
                 anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
                 anyhow::ensure!(turn.answered, "Missing diagnostic answer");
-                return Ok(EditLoopOutcome::Success {
-                    patch_applied: false,
-                    validate_passed: false,
-                });
+                return Ok(EditLoopOutcome::FinishedUnverified);
             }
             #[cfg(test)]
             {
@@ -262,6 +266,9 @@ impl EditLoop {
                     failure.notice(&task),
                 )
             } else {
+                if validation_suite.commands.is_empty() {
+                    return Ok(EditLoopOutcome::FinishedUnverified);
+                }
                 let revision = ledger.revision();
                 if validated != Some(revision) {
                     #[cfg(test)]

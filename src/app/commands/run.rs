@@ -112,7 +112,9 @@ impl TuiMode {
             }
         }
 
-        let summary = if result.passed {
+        let summary = if result.outputs.is_empty() {
+            "No validation commands ran."
+        } else if result.passed {
             "all commands passed"
         } else {
             "one or more commands failed"

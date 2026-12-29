@@ -95,7 +95,8 @@ async fn verified_mutation_requires_readback() {
         let result = driver
             .run("Rename".into(), &mut ctx, &CancellationToken::new())
             .await;
-        let success = matches!(result, Ok(EditLoopOutcome::Success { .. }));
+        assert!(!matches!(result, Ok(EditLoopOutcome::Success { .. })));
+        let success = matches!(result, Ok(EditLoopOutcome::FinishedUnverified));
         successes.push(success);
         if overwrite.is_some() {
             assert!(
@@ -116,7 +117,7 @@ async fn verified_mutation_requires_readback() {
                 fresh
                     .run("Another".into(), &mut ctx, &CancellationToken::new())
                     .await,
-                Ok(EditLoopOutcome::Success { .. })
+                Ok(EditLoopOutcome::FinishedUnverified | EditLoopOutcome::Success { .. })
             ));
         }
     }

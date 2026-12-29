@@ -7,6 +7,7 @@ async fn mismatched_edit_returns_tool_error() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
+    validation(root);
     let miss = call(
         "miss",
         "edit_file",
@@ -49,7 +50,17 @@ async fn mismatched_edit_returns_tool_error() {
     );
 }
 
-#[cfg(unix)]
+#[cfg(windows)]
+pub(super) fn validation(root: &Path) {
+    std::fs::create_dir_all(root.join(".vex")).unwrap();
+    std::fs::write(
+        root.join(".vex/validate.toml"),
+        "[[commands]]\nlabel='check'\nprogram='cmd'\nargs=['/C','exit 0']\n",
+    )
+    .unwrap();
+}
+
+#[cfg(not(windows))]
 pub(super) fn validation(root: &Path) {
     std::fs::create_dir_all(root.join(".vex")).unwrap();
     std::fs::write(
@@ -125,6 +136,7 @@ async fn rejected_write_paths_return_tool_errors(
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("workspace");
     std::fs::create_dir(&root).unwrap();
+    validation(&root);
     let outside = dir.path().join("outside.rs");
     std::fs::write(&outside, "protected").unwrap();
     std::fs::write(root.join("source.rs"), "unchanged").unwrap();

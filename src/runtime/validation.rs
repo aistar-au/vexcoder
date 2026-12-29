@@ -87,6 +87,17 @@ struct ValidateConfig {
 }
 
 impl ValidationSuite {
+    pub(crate) fn collect_outputs(&self, outputs: Vec<ValidationOutput>) -> ValidationResult {
+        let passed = !self.commands.is_empty()
+            && outputs.len() == self.commands.len()
+            && self
+                .commands
+                .iter()
+                .zip(&outputs)
+                .all(|(required, output)| required.label == output.label && output.exit_code == 0);
+        ValidationResult { passed, outputs }
+    }
+
     pub async fn run<R>(&self, runner: &R) -> Result<ValidationResult>
     where
         R: CommandRunner + ?Sized,
@@ -102,31 +113,13 @@ impl ValidationSuite {
     where
         R: CommandRunner + ?Sized,
     {
-        if self.commands.is_empty() {
-            return Ok(ValidationResult {
-                passed: true,
-                outputs: Vec::new(),
-            });
-        }
-
         let futures: Vec<_> = self
             .commands
             .iter()
             .map(|command| run_validation_command(command, runner, working_dir))
             .collect();
 
-        let results = futures::future::join_all(futures).await;
-
-        let mut passed = true;
-        let mut outputs = Vec::with_capacity(results.len());
-        for output in results {
-            if output.exit_code != 0 {
-                passed = false;
-            }
-            outputs.push(output);
-        }
-
-        Ok(ValidationResult { passed, outputs })
+        Ok(self.collect_outputs(futures::future::join_all(futures).await))
     }
 
     pub async fn run_in_dir_with_sandbox<R, S>(
@@ -139,13 +132,6 @@ impl ValidationSuite {
         R: CommandRunner + ?Sized,
         S: SandboxDriver + ?Sized,
     {
-        if self.commands.is_empty() {
-            return Ok(ValidationResult {
-                passed: true,
-                outputs: Vec::new(),
-            });
-        }
-
         let futures: Vec<_> = self
             .commands
             .iter()
@@ -154,23 +140,12 @@ impl ValidationSuite {
             })
             .collect();
 
-        let results = futures::future::join_all(futures).await;
-
-        let mut passed = true;
-        let mut outputs = Vec::with_capacity(results.len());
-        for output in results {
-            if output.exit_code != 0 {
-                passed = false;
-            }
-            outputs.push(output);
-        }
-
-        Ok(ValidationResult { passed, outputs })
+        Ok(self.collect_outputs(futures::future::join_all(futures).await))
     }
 
     pub fn format_for_retry(&self, result: &ValidationResult) -> String {
         if result.passed {
-            return "[validation passed]".to_string();
+            return "Validation passed. Exit 0.".into();
         }
 
         let failures = result.outputs.iter().filter(|o| o.exit_code != 0).count();

@@ -204,6 +204,7 @@ async fn batch_stops_after_declared_edits() {
     }
     assert_eq!(replies.remaining(), 2, "extra request after exact edit");
     assert_eq!(mode.status(), &TaskStatus::Completed);
+    assert!(mode.output_lines()[0].contains("Validation passed. Exit 0."));
     assert_eq!(
         std::fs::read_to_string(root.join("checks")).unwrap(),
         "checked\n"
@@ -212,4 +213,71 @@ async fn batch_stops_after_declared_edits() {
         std::fs::read_to_string(root.join("a.rs")).unwrap(),
         "fn f(){let b=0;use_it(b);}\n"
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn read_only_question_finishes_without_validation() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname='fixture'\nversion='0.1.0'\n",
+    )
+    .unwrap();
+    std::fs::create_dir(root.join(".vex")).unwrap();
+    std::fs::write(
+        root.join(".vex/validate.toml"),
+        "[[commands]]\nlabel='check'\nprogram='sh'\nargs=['-c','touch ran']\n",
+    )
+    .unwrap();
+    for format in [OutputFormat::Text, OutputFormat::Jsonl] {
+        let reply=vec![
+            r#"data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#.into(),
+            r#"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Answer."}}"#.into(),
+            r#"data: {"type":"message_stop"}"#.into()
+        ];
+        let script = crate::api::mock_client::MockApiClient::new(vec![reply, vec![]]);
+        let client = crate::api::ApiClient::new_mock(std::sync::Arc::new(script.clone()));
+        let conversation = ConversationManager::new(client, ToolOperator::new(root.into()));
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
+        let mut mode = BatchMode::new(
+            "question".into(),
+            BatchRunOpts {
+                format,
+                ..Default::default()
+            },
+            None,
+            None,
+        );
+        mode.edit_loop = mode.edit_loop.with_working_dir(root.into());
+        mode.on_user_input(
+            "[task]\nintent='read_only'\n# What does this project do?".into(),
+            &mut ctx,
+        );
+        while !mode.is_done() {
+            mode.on_model_update(rx.recv().await.unwrap(), &mut ctx);
+        }
+        assert_eq!(script.remaining(), 1);
+        assert!(!root.join("ran").exists());
+        assert_eq!(
+            crate::exec::exit_code_for_status(mode.status().clone()),
+            std::process::ExitCode::from(3)
+        );
+        assert_eq!(mode.status().to_string(), "finished_unverified");
+        let text = mode.output_lines().join("\n");
+        assert!(
+            text.contains("Answer.")
+                && text.contains("Finished without verification. No validation commands ran."),
+            "{text}"
+        );
+        if format == OutputFormat::Jsonl {
+            let summary: serde_json::Value =
+                serde_json::from_str(mode.output_lines().last().unwrap()).unwrap();
+            assert_eq!(summary["status"], "FinishedUnverified");
+            let restored: TaskStatus = serde_json::from_value(summary["status"].clone()).unwrap();
+            assert_eq!(&restored, mode.status());
+        }
+    }
 }

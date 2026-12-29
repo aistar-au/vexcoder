@@ -121,7 +121,11 @@ struct Outcome {
 
 type Script = (ModelProtocol, Vec<String>, Arc<AtomicUsize>);
 
-async fn answer(State((protocol, call, requests)): State<Script>) -> impl IntoResponse {
+async fn answer(
+    State((protocol, call, requests)): State<Script>,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    assert!(body["messages"].is_array());
     let first = requests.fetch_add(1, Ordering::SeqCst) == 0;
     let frames = if first { call } else { finished(protocol) };
     (
@@ -249,13 +253,13 @@ async fn arguments_of_exactly_the_limit_run_once() {
         let outcome = run(protocol, &text).await;
         assert_eq!(
             status(&outcome),
-            "Completed",
+            "FinishedUnverified",
             "{protocol:?}: {:?}",
             outcome.records
         );
         assert_eq!(
             (outcome.code, outcome.requests),
-            (Some(0), 2),
+            (Some(3), 2),
             "{protocol:?}"
         );
         let same = outcome.files == [("out.txt".to_string(), content.clone())];
