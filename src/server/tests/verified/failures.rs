@@ -84,3 +84,59 @@ async fn served_fails_on_validation_error() {
     )
     .await;
 }
+
+fn notice(prompt: &Value) -> &str {
+    let message = prompt["messages"].as_array().unwrap().last().unwrap();
+    assert_eq!(message["role"], "user");
+    let content = &message["content"];
+    content
+        .as_str()
+        .or_else(|| content[0]["text"].as_str())
+        .unwrap()
+}
+
+#[tokio::test]
+async fn served_repairs_one_remaining_match_then_ends_at_once() {
+    const PARTIAL: &str = "fn f(){let b=0;use_it(a);}\n";
+    const NOTICE: &str = "Remaining match at a.rs:1. Read the current function before editing.";
+    for protocol in APIS {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        let input = declared_rename(root);
+        let replies = vec![
+            patch(protocol, "partial", PARTIAL),
+            done(protocol),
+            tool_reply(protocol, "current", "read_file", json!({"path":"a.rs"})),
+            patch(protocol, "repair", EXACT),
+        ];
+        let (prompts, frames) = scripted(root, protocol, input, replies).await;
+        assert_eq!(prompts.len(), 4);
+        let before = prompts[1]["messages"].as_array().unwrap();
+        let retry = prompts[2]["messages"].as_array().unwrap();
+        assert_eq!(&retry[..before.len()], before);
+        assert_eq!(notice(&prompts[2]), NOTICE);
+        assert!(notice(&prompts[2]).chars().count() <= 300);
+        assert_eq!(
+            prompts[3]["messages"].to_string().matches(NOTICE).count(),
+            1
+        );
+        assert!(
+            prompts[3]["messages"].as_array().unwrap().last().unwrap()["content"]
+                .to_string()
+                .contains("use_it(a)")
+        );
+        let completed: Vec<_> = frames
+            .iter()
+            .map(|f| &f["signal"])
+            .filter(|s| s["type"] == "tool_call_completed")
+            .map(|s| s["tool_name"].as_str().unwrap())
+            .collect();
+        assert_eq!(completed, ["apply_patch", "read_file", "apply_patch"]);
+        assert_eq!(frames.last().unwrap()["signal"]["status"], "completed");
+        assert_eq!(
+            std::fs::read_to_string(root.join("checks")).unwrap(),
+            "checked\n"
+        );
+        assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), EXACT);
+    }
+}
