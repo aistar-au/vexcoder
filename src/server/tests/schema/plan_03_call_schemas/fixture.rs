@@ -65,6 +65,24 @@ pub(super) async fn capture_change(
     let other = workspace.path().join("b.rs");
     std::fs::write(&file, before).unwrap();
     std::fs::write(&other, "inert").unwrap();
+    let root = workspace.path();
+    let git_state = || {
+        [".git/index", ".git/HEAD", ".git/refs/heads/main"]
+            .map(|name| std::fs::read(root.join(name)).unwrap())
+    };
+    let mode = || std::fs::metadata(&file).unwrap().permissions();
+    let baseline = task.map(|id| {
+        use crate::test_support::git::{init_repo, run};
+        init_repo(root);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o750)).unwrap();
+        }
+        run(root, &["add", "--", "a.rs"]);
+        run(root, &["commit", "-m", "Record the original file"]);
+        (id, git_state(), mode())
+    });
     let reads = crate::test_support::reads::Count::start(&file);
     let inert = crate::test_support::reads::Count::start(&other);
     let mut config = Config::default_for_tui();
@@ -154,6 +172,13 @@ pub(super) async fn capture_change(
     assert_eq!(std::fs::read(&file).unwrap(), after.as_bytes());
     assert_eq!(std::fs::read(&other).unwrap(), b"inert");
     assert_eq!(inert.get(), 0, "a suppressed call ran");
+    if let Some((id, [index, head, commit], permissions)) = baseline {
+        let [current_index, current_head, current_commit] = git_state();
+        assert_eq!(current_index, index, "Git index changed for {id}");
+        assert_eq!(current_head, head, "HEAD changed for {id}");
+        assert_eq!(current_commit, commit, "Branch moved for {id}");
+        assert_eq!(mode(), permissions, "File mode changed for {id}");
+    }
     let requests = std::mem::take(&mut *requests.lock().unwrap());
     Capture {
         frames,
