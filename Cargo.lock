@@ -5691,7 +5691,6 @@ dependencies = [
  "rmcp",
  "rstest",
  "rustls",
- "same-file",
  "schemars",
  "serde",
  "serde_json",
@@ -5725,6 +5724,7 @@ dependencies = [
  "uuid",
  "vexcoder-api-types",
  "which",
+ "winapi-util",
  "x509-parser",
  "xxhash-rust",
 ]

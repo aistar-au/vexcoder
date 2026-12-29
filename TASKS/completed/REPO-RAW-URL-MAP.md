@@ -407,7 +407,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 396 | `src/tools/operator/mod.rs` | 240 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/mod.rs> |
 | 397 | `src/tools/operator/policy.rs` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/policy.rs> |
 | 398 | `src/tools/operator/search.rs` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/search.rs> |
-| 399 | `src/tools/pulse_ledger.rs` | 488 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pulse_ledger.rs> |
+| 399 | `src/tools/pulse_ledger.rs` | 492 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pulse_ledger.rs> |
 | 400 | `src/tools/search.rs` | 955 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/search.rs> |
 | 401 | `src/tools/semantic.rs` | 460 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/semantic.rs> |
 | 402 | `src/tools/workspace_explore.rs` | 383 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_explore.rs> |
@@ -556,6 +556,6 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 545 | `src/runtime/edit_loop/tests/round.rs` | 274 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/round.rs> |
 | 546 | `src/server/tests/verified.rs` | 154 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified.rs> |
 | 547 | `src/runtime/edit_loop/tests/stops.rs` | 132 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/stops.rs> |
-| 548 | `src/runtime/edit_loop/tests/approval.rs` | 159 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/approval.rs> |
+| 548 | `src/runtime/edit_loop/tests/approval.rs` | 202 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/approval.rs> |
 | 549 | `src/batch_mode/tests/limit.rs` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/limit.rs> |
 | 550 | `src/runtime/validation/tests/diagnostics.rs` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests/diagnostics.rs> |

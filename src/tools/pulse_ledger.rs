@@ -55,7 +55,7 @@ struct Identity {
     #[cfg(unix)]
     device_and_inode: (u64, u64),
     #[cfg(windows)]
-    file_id: std::sync::Arc<same_file::Handle>,
+    volume_and_index: (u64, u64),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -97,7 +97,11 @@ fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
             (metadata.dev(), metadata.ino())
         },
         #[cfg(windows)]
-        file_id: std::sync::Arc::new(same_file::Handle::from_file(handle)?),
+        volume_and_index: {
+            // An open destination can prevent an approved replacement on Windows.
+            let info = winapi_util::file::information(&handle)?;
+            (info.volume_serial_number(), info.file_index())
+        },
     }))
 }
 

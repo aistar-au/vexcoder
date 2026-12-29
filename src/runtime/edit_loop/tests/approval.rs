@@ -157,3 +157,46 @@ async fn file_replaced_after_approval_stops_the_write() {
         assert_eq!(replies.remaining(), 2);
     }
 }
+
+#[test]
+fn approved_replacements_release_the_file_between_checks() {
+    use crate::tools::{ToolOperator, pulse_ledger::PulseLedger};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("a.rs");
+    fs::write(&path, "original").unwrap();
+    let mut op = ToolOperator::new(root.into());
+    let mut ledger = PulseLedger::default();
+
+    for content in ["first", "second"] {
+        let proposal = Arc::new(
+            PulseLedger::proposal(
+                &op,
+                "apply_patch",
+                &serde_json::json!({"path": "a.rs", "content": content}),
+            )
+            .unwrap(),
+        );
+        ledger.check_before_dispatch(&op, &proposal).unwrap();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            fs::File::options()
+                .read(true)
+                .share_mode(0)
+                .open(&path)
+                .expect("approval and earlier receipts must release the file");
+        }
+        op.approved_writes = Some(proposal.clone());
+        let pending = op
+            .propose_patch("a.rs", &op.read_file("a.rs").unwrap(), content)
+            .unwrap();
+        op.apply_patch(pending).unwrap();
+        op.approved_writes = None;
+        ledger
+            .record(&op, content, Arc::try_unwrap(proposal).unwrap())
+            .unwrap();
+        assert!(ledger.readback(root, &Default::default()).unwrap());
+        assert_eq!(fs::read_to_string(&path).unwrap(), content);
+    }
+}
