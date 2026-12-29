@@ -10,7 +10,7 @@ import statistics
 from corpus import FAULTS, blob, digest, require, workload
 from effects import verify_case
 from recordings import read
-from recording_proof import VERDICTS, inspect_recordings
+from recording_proof import VERDICTS, inspect_recordings, profiles, one_slot
 
 GIB = 1024**3
 PROJECT = "55eb721bcdafcf7c0797a36830c1a36a9833ffcf"
@@ -92,7 +92,7 @@ def distribution(values):
     return dict(median=statistics.median(values), p95=sorted(values)[math.ceil(.95*len(values))-1]) if values else None
 
 
-def group(rows, both, key, arm):
+def group(rows, both, key, arm, per_host=True):
     costs = [r.get("costs", {}) for r in rows]
     states = Counter(r["status"] for r in rows)
     false = sum(r["false_completion"] for r in rows)
@@ -115,7 +115,17 @@ def group(rows, both, key, arm):
     eligible = bool(hours and not missing and not states["ungraded"] and not false and all(map(cost_ok,costs)))
     timing = {name: distribution([r["costs"][name] for r in paired])
               for name in ("seconds","first_useful","prefill")}
-    return dict(context=key[0], heat=key[1], repeat=key[2], arm=arm, pass_at_1=good/20,
+    by_host = {}
+    if per_host:
+        for host in sorted({row.get("host", "single") for row in rows}):
+            subset = [row for row in rows if row.get("host", "single") == host]
+            split = group(subset, both, key, arm, False)
+            by_host[host] = {field: split[field] for field in
+                             ("timing", "paired", "totals", "gib_hours", "verified_per_gib_hour")}
+        if len(by_host) > 1:
+            timing = hours = None
+            totals["seconds"] = totals["prefill"] = None
+    return dict(by_host=by_host, context=key[0], heat=key[1], repeat=key[2], arm=arm, pass_at_1=good/20,
                 verified=good, failed=states["failed"], missing=missing, ungraded=states["ungraded"],
                 by_task_api=Counter(r["case"]+"/"+r["protocol"]+"/"+r["status"] for r in rows),
                 paired=len(paired), timing=timing, false_completions=false, reuse=reuse,
@@ -125,7 +135,7 @@ def group(rows, both, key, arm):
 
 def summarize(rows):
     expected = {r["id"]:r for r in schedule()}
-    seen, groups = set(), []
+    seen, groups, pairs = set(), [], {}
     for r in rows:
         require(r["id"] in expected and r["id"] not in seen, "unexpected or duplicate attempt")
         require(all(r[k] == v for k,v in expected[r["id"]].items()), "changed assignment")
@@ -133,6 +143,8 @@ def summarize(rows):
                 "unknown status")
         require(r.get("verdict") in VERDICTS and
                 (r["status"] != "verified" or r["verdict"] == "verified"), "missing or inconsistent verdict")
+        host = r.get("host", "single")
+        require(pairs.setdefault(r["pair"], host) == host, "split pair")
         seen.add(r["id"])
     passed = True
     for key in GROUPS:
@@ -151,18 +163,23 @@ def summarize(rows):
 def score(root, archive):
     """Require the operator's frozen host and build record before counting a result."""
     plan = validate(root)
-    frozen = read(archive/"profile.json")
-    fields = ("model","tokenizer","template","backend","quantization","sampling","rng","reasoning",
-              "os","threads","host","slot","cpu","control","candidate","manifest")
-    require(all(frozen.get(k) for k in fields) and frozen["control"] != frozen["candidate"]
-            and frozen["manifest"] == digest((root/"manifest.json").read_bytes()), "profile incomplete")
-    profile = digest((archive/"profile.json").read_bytes())
-    checked = inspect_recordings(archive, plan["rows"], frozen, profile)
+    settings = profiles(archive)
+    common = ("model", "tokenizer", "template", "backend", "quantization", "sampling",
+              "rng", "reasoning", "manifest")
+    fields = (*common, "os", "threads", "cpu", "control", "candidate")
+    baseline = next(iter(settings.values()))
+    for frozen in settings.values():
+        one_slot(frozen)
+        require(all(frozen.get(k) for k in fields) and frozen["control"] != frozen["candidate"]
+                and frozen["manifest"] == digest((root/"manifest.json").read_bytes()), "profile incomplete")
+        require(all(frozen[k] == baseline[k] for k in common), "incompatible host settings")
+    checked = inspect_recordings(archive, plan["rows"], settings)
     rows = []
     for entry in plan["rows"]:
         folder = archive/entry["id"]
         run, verdict = checked[entry["id"]]
-        row = dict(entry, status="ungraded", verdict=verdict, false_completion=False)
+        row = dict(entry, host=settings[run["profile"]]["host"],
+                   profile=run["profile"], status="ungraded", verdict=verdict, false_completion=False)
         rows.append(row)
         try:
             row["costs"] = run["costs"]

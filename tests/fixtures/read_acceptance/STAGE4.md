@@ -88,3 +88,17 @@ exchange cannot earn credit. Preserve its recorded outcome separately.
 For long, the checker conservatively requires the recorded before and after
 reads for every rename. Keep a gate stop with no final model read visible for
 review against the agreed readback policy.
+
+### Host profiles
+
+For several hosts, replace `profile.json` with `profiles/<host>.json`, one file
+per machine. Each attempt identifies the exact profile bytes by SHA-256.
+Both clients in a pair must use the same profile. The model, tokenizer,
+template, backend, quantization, sampling, random number generator, reasoning
+settings and fixture manifest match across hosts. Each host records its own
+client builds, operating system, processor and thread count.
+
+The checker verifies capture identities across the entire archive. Read
+`by_host` for paired timing, elapsed totals and GiB-hours. These fields are
+empty at group level when a group spans machines. The 20 first attempts
+per client still determine each group's accuracy.

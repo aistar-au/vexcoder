@@ -1,6 +1,6 @@
 """Check the identity and integrity of each recording before grading any attempt."""
 from corpus import digest, require
-from recordings import read, response
+from recordings import decode, read, response
 
 VERDICTS = ("verified", "failed", "unverified", "cancelled", "limit")
 
@@ -97,13 +97,34 @@ def recording(folder, entry, frozen, profile, seen):
     return run, verdict["status"]
 
 
-def inspect_recordings(archive, entries, frozen, profile):
-    one_slot(frozen)
-    seen, checked = set(), {}
+def profiles(root):
+    """Index exact profile bytes once, independently of the result rows."""
+    single, directory = root/"profile.json", root/"profiles"
+    require(not (single.exists() and directory.exists()), "ambiguous profile layout")
+    paths = [single] if single.exists() else sorted(directory.glob("*.json"))
+    require(paths and not directory.is_symlink(), "missing frozen profiles")
+    hosts, settings = set(), {}
+    for path in paths:
+        require(path.is_file() and not path.is_symlink(), "invalid profile file")
+        raw = path.read_bytes()
+        value = decode(raw)
+        host = value.get("host")
+        require(isinstance(host, str) and host and host.strip() == host and host not in hosts,
+                "missing or duplicate host")
+        hosts.add(host)
+        settings[digest(raw)] = value
+    return settings
+
+
+def inspect_recordings(archive, entries, settings):
+    seen, checked, pairs = set(), {}, {}
     for entry in entries:
         key = entry["id"]
         try:
-            checked[key] = recording(archive/key, entry, frozen, profile, seen)
+            profile = read(archive/key/"attempt.json")["profile"]
+            require(profile in settings, "unknown profile")
+            require(pairs.setdefault(entry["pair"], profile) == profile, "split pair")
+            checked[key] = recording(archive/key, entry, settings[profile], profile, seen)
         except (KeyError, OSError, ValueError, TypeError, IndexError, AttributeError) as error:
             raise ValueError(f"Invalid evidence for {key} ({error})") from error
     return checked

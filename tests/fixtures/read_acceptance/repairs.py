@@ -2,6 +2,7 @@
 from itertools import product
 from corpus import workload
 from effects import verify_case
+from recording_proof import profiles
 
 APIS = ("messages", "chat")
 CASES = ("long-901", "long-902", "carriage", "boundary", "range", "last_line")
@@ -35,7 +36,15 @@ def coverage(rows, root):
     if len(got) != len(rows) or got.keys() - want:
         raise ValueError("repeated or unexpected repair rows")
     missing, ungraded, wrong, correct = [], [], [], []
-    builds, profiles = {}, set()
+    builds, pairs = {}, {}
+    explicit = any("host" in r for r in rows) or (root/"profiles").exists() or (root/"profile.json").exists()
+    frozen = profiles(root) if explicit else {}
+    single = None
+    for data in frozen.values():
+        arms = data.get("builds", {})
+        if (set(arms) != set(REVISIONS) or not all(map(digest, arms.values()))
+                or len(set(arms.values())) != len(REVISIONS)):
+            raise ValueError("invalid comparison builds")
     for k in sorted(want):
         r = got.get(k)
         if not r:
@@ -43,6 +52,14 @@ def coverage(rows, root):
             continue
         build = r.get("binary_digest")
         profile = r.get("profile_digest")
+        host = r.get("host", "single")
+        if explicit:
+            if profile not in frozen or r.get("host") != frozen[profile]["host"]:
+                raise ValueError("unknown profile")
+            if frozen[profile]["builds"][r["revision"]] != build:
+                raise ValueError("build differs from profile")
+            if pairs.setdefault(k[:2], profile) != profile:
+                raise ValueError("split pair")
         if (any(r.get(n) != v or type(r[n]) is not type(v) for n, v in LOCKED.items())
                 or r.get("source") != "live" or r.get("complete_trace") is not True
                 or r.get("end") not in ("completed", "failed", "cancelled")
@@ -50,8 +67,9 @@ def coverage(rows, root):
                 or type(r.get("exact")) is not bool or type(r.get("checks_passed")) is not bool):
             ungraded.append(k)
             continue
-        profiles.add(profile)
-        if builds.setdefault(r["revision"], build) != build or len(profiles) > 1:
+        if not explicit and single is None:
+            single = profile
+        if builds.setdefault((host, r["revision"]), build) != build or (not explicit and single != profile):
             raise ValueError("mixed builds or comparison profiles")
         case, api, revision = k
         name = case.split("-")[0]
@@ -59,15 +77,15 @@ def coverage(rows, root):
             facts = verify_case(root/case/api/revision, api, name, workload(name), r["turns"])
         except (ValueError, TypeError, KeyError, OSError, IndexError, AttributeError, StopIteration) as exc:
             ungraded.append(k)
-            observations.append(dict(key=k, reason=str(exc)))
+            observations.append(dict(key=k, host=host, reason=str(exc)))
             continue
-        observations.append(dict(key=k, **facts))
+        observations.append(dict(key=k, host=host, **facts))
         if (facts["verified"] and r["exact"] and r["end"] == "completed" and r["checks_passed"]
                 and (not r["case"].startswith("long-") or r.get("correct_renames") == 6)):
             correct.append(k)
         else:
             wrong.append(k)
-    if len(set(builds.values())) != len(builds):
+    if not explicit and len(set(builds.values())) != len(builds):
         raise ValueError("comparison builds are identical")
     return dict(missing=missing, ungraded=ungraded, unsuccessful=wrong, verified=correct,
                 observations=observations)

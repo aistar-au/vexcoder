@@ -63,3 +63,11 @@ inventory and the origin of the check results require separate review. The track
 Messages fixtures in `../runtime_contract/ingress` exercise historical behavior.
 Run `cargo nextest run --locked --lib -E 'test(/server::tests::repairs::/)'`
 to replay them locally.
+
+For a distributed comparison, freeze `profiles/<host>.json` beside the row
+file before collecting evidence. Each profile includes `host`, the settings
+above and a `builds` object mapping both revision IDs to their binary SHA-256
+values. Give every row that host name and the digest of the exact profile
+bytes. Both revisions of each case and protocol run on that host. Compare
+elapsed times only within the same profile. Older single-host archives
+without host labels retain the single-digest check.
