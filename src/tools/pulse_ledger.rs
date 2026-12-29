@@ -436,6 +436,10 @@ impl PulseLedger {
             .any(|read| read.shown.as_ref().is_some_and(|span| !span.is_empty()))
     }
 
+    pub(crate) fn forget_retry_reads_through(&mut self, round: usize) {
+        self.turn_reads.retain(|_, read| read.round > round);
+    }
+
     pub(crate) fn retry_guard(
         &self,
         op: &ToolOperator,
@@ -498,7 +502,7 @@ impl PulseLedger {
         let load = |path: &str| -> Result<ApprovedWrite> {
             Ok(ApprovedWrite {
                 before_identity: identity(op, path)?,
-                path: path.into(),
+                path: op.workspace_key(path)?,
                 before: op.read_file_if_exists(path)?,
                 intended: None,
                 separated_line: None,

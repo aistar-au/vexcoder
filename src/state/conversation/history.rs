@@ -57,6 +57,61 @@ impl ConversationManager {
         }
     }
 
+    /// Preserve the original instruction and the latest retry notice. A tool
+    /// round contributes one assistant message and its complete result message.
+    pub(super) fn prune_retry_history(
+        &mut self,
+        limit: usize,
+        notice: usize,
+        rounds: usize,
+        instruction: &str,
+    ) -> usize {
+        if self.api_messages.len() <= limit {
+            return notice;
+        }
+        let messages = &mut self.api_messages;
+        let task = messages[..notice].iter().rposition(|m| {
+            m.role == "user" && matches!(&m.content, Content::Text(s) if s == instruction)
+        });
+        let mut notice = if let Some(start) = task {
+            messages.drain(..start);
+            notice - start
+        } else {
+            // Ordinary initial-turn compaction may already have removed the task.
+            messages.splice(
+                ..notice,
+                [ApiMessage {
+                    role: "user".into(),
+                    content: Content::Text(instruction.into()),
+                    cache_hint: None,
+                }],
+            );
+            1
+        };
+        while messages.len() > limit && notice > 1 {
+            let end = (2..notice)
+                .find(|&n| messages[n].role == "assistant")
+                .unwrap_or(notice);
+            messages.drain(1..end);
+            notice -= end - 1;
+        }
+        if messages.len() > limit {
+            // Only the current retry remains. A cleared read gives no authority.
+            let excess = messages.len() - limit;
+            let start = (notice + 1 + excess..messages.len())
+                .find(|&n| messages[n].role == "assistant")
+                .unwrap_or(messages.len());
+            messages.drain(notice + 1..start);
+            let kept = messages[notice + 1..]
+                .iter()
+                .filter(|m| message_contains_tool_result(m))
+                .count();
+            self.ledger
+                .forget_retry_reads_through(rounds.saturating_sub(kept));
+        }
+        notice
+    }
+
     pub(super) fn prune_message_history_preserving(
         &mut self,
         max_api_messages: usize,

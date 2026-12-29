@@ -17,7 +17,8 @@ impl FileChecks {
         input: &Value,
         source: &str,
     ) -> Option<SeparatedRename> {
-        let path = input["path"].as_str()?;
+        let file_key = op.workspace_key(input["path"].as_str()?).ok()?;
+        let path = file_key.as_str();
         let original = self.task.original.get(path)?;
         if source != ledger.current(path, original) {
             return None;

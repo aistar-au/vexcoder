@@ -39,7 +39,7 @@ impl ToolOperator {
             self.approved_writes
                 .as_deref()?
                 .first()?
-                .separated_edit(path, source)
+                .separated_edit(&self.workspace_key(path).ok()?, source)
         })?;
         if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");

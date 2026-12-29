@@ -53,7 +53,8 @@ impl FileChecks {
         prefix: &str,
         refused: bool,
     ) -> Option<String> {
-        let path = input["path"].as_str()?;
+        let file_key = op.workspace_key(input["path"].as_str()?).ok()?;
+        let path = file_key.as_str();
         let old = input["old_str"].as_str().unwrap_or_default();
         let preferred = self.preferred(path, old);
         self.last_rename = None;

@@ -43,6 +43,25 @@ fn reply(patch: Option<&str>) -> String {
 }
 
 async fn check_failure(content: &'static str, exec: bool, expected: &str, count: usize) {
+    run_case(
+        content,
+        exec,
+        expected,
+        count,
+        POLICY,
+        "fn f(){let a=0;use_it(a);}\n",
+    )
+    .await;
+}
+
+async fn run_case(
+    content: &'static str,
+    exec: bool,
+    expected: &str,
+    count: usize,
+    policy: &str,
+    source: &str,
+) {
     let requests = Arc::new(AtomicUsize::new(0));
     let calls = requests.clone();
     let handler = move || {
@@ -64,7 +83,7 @@ async fn check_failure(content: &'static str, exec: bool, expected: &str, count:
     std::fs::create_dir_all(root.join(".agents/skills")).unwrap();
     std::fs::write(root.join(".agents/skills/registry.toml"),
         "[[skills]]\nname='rename'\nversion='1'\nsource='workspace'\npath='rename'\nchecks=[{kind='absent_identifier'},{kind='rename_only'}]").unwrap();
-    std::fs::write(root.join("a.rs"), "fn f(){let a=0;use_it(a);}\n").unwrap();
+    std::fs::write(root.join("a.rs"), source).unwrap();
     if content == WRONG {
         std::fs::write(root.join("wrong.txt"), content).unwrap();
     }
@@ -79,6 +98,15 @@ async fn check_failure(content: &'static str, exec: bool, expected: &str, count:
         "program='cmd'\nargs=['/C','echo ran>>checks & echo error: wrong result & exit /B 7']";
     #[cfg(not(windows))]
     let check = "program='sh'\nargs=['-c','echo ran >> checks; echo error: wrong result; exit 7']";
+    let check = if count == 0 {
+        if cfg!(windows) {
+            "program='cmd'\nargs=['/C','echo ran>>checks']"
+        } else {
+            "program='sh'\nargs=['-c','echo ran >> checks']"
+        }
+    } else {
+        check
+    };
     std::fs::write(
         root.join(".vex/validate.toml"),
         format!("[[commands]]\nlabel='fixture'\n{check}\n"),
@@ -92,7 +120,7 @@ async fn check_failure(content: &'static str, exec: bool, expected: &str, count:
         }
     }
     run.current_dir(root)
-        .args(["-f", "-p", POLICY, "-m", "jsonl"])
+        .args(["-f", "-p", policy, "-m", "jsonl"])
         .env("HOME", home.path())
         .env("USERPROFILE", home.path())
         .env("VEX_KEYRING_DISABLED", "1")
@@ -116,7 +144,11 @@ async fn check_failure(content: &'static str, exec: bool, expected: &str, count:
     assert_eq!(records[1]["summary"], true);
     assert_eq!(
         records[1]["status"],
-        if exec { "Failed" } else { "MaxTurnsReached" },
+        if exec || count == 0 {
+            "Failed"
+        } else {
+            "MaxTurnsReached"
+        },
         "{records:?}"
     );
     assert!(
@@ -130,7 +162,10 @@ async fn check_failure(content: &'static str, exec: bool, expected: &str, count:
             .contains("Validation passed")
     );
     assert_eq!(requests.load(Ordering::SeqCst), count);
-    assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), content);
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.rs")).unwrap(),
+        if count == 0 { source } else { content }
+    );
     if content == EXACT {
         assert_eq!(
             std::fs::read_to_string(root.join("checks"))
@@ -176,4 +211,30 @@ async fn batch_exec_stops_on_the_third_identical_failure() {
         4,
     )
     .await;
+}
+
+const BEFORE: &str =
+    "fn f(){\nlet a=0;use_it(a);let lost_count=\"lost\"; // lost\n}\nfn other(){let lost=1;}\n";
+const AFTER: &str =
+    "fn f(){\nlet b=0;use_it(b);let lost_count=\"lost\"; // lost\n}\nfn other(){let lost=1;}\n";
+
+fn with_missing_name(policy: &str, scope: &str) -> String {
+    let both = policy.replace("Rename a to b", "Rename a to b and lost to found");
+    format!(
+        "{both}\n[[task.bindings]]\nfile='a.rs'\nidentifier='lost'\nreplacement='found'\nscope={{ {scope} }}"
+    )
+}
+
+const SCOPES: [(&str, &str); 2] = [
+    ("function='f'", "function f"),
+    ("first=2,last=2,before='fn f(){',after='}'", "lines 2-2"),
+];
+
+#[tokio::test]
+async fn batch_refuses_missing_original_identifier_before_any_request() {
+    for (scope, label) in SCOPES {
+        let task = with_missing_name(POLICY, scope);
+        let reason = format!("Missing identifier lost in a.rs ({label})");
+        run_case(AFTER, false, &reason, 0, &task, BEFORE).await;
+    }
 }

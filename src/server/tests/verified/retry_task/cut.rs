@@ -7,7 +7,7 @@ pub(super) fn cut_edit(protocol: ModelProtocol) -> String {
 }
 
 pub(super) fn cut_with(protocol: ModelProtocol, partial: &str) -> String {
-    // A valid sibling in the same reply must also stay unused.
+    // The output limit leaves both calls in this reply unused.
     let first = json!({"path":"a.rs","content":"fn wrong() {}\n"});
     let frames = if protocol == ModelProtocol::ChatCompat {
         let calls = [

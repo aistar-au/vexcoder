@@ -152,6 +152,11 @@ impl ToolOperator {
         }
     }
 
+    pub(crate) fn workspace_key(&self, path: &str) -> Result<String> {
+        let resolved = self.resolve_path(path)?;
+        Ok(self.to_workspace_relative_display(&resolved))
+    }
+
     pub fn to_workspace_relative_display(&self, path: &Path) -> String {
         path.strip_prefix(&self.working_dir)
             .map(path_to_repo_relative_string)

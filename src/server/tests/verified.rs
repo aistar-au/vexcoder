@@ -7,6 +7,7 @@ use futures::StreamExt;
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+mod bindings;
 mod failures;
 mod retry_task;
 
@@ -51,10 +52,21 @@ async fn served_empty_suite_never_reports_success() {
 }
 
 async fn scripted(
+    config: Config,
+    protocol: ModelProtocol,
+    input: String,
+    replies: Vec<String>,
+) -> (Vec<Value>, Vec<Value>) {
+    let expected = replies.len();
+    scripted_with_count(config, protocol, input, replies, expected).await
+}
+
+async fn scripted_with_count(
     mut config: Config,
     protocol: ModelProtocol,
     input: String,
     replies: Vec<String>,
+    expected: usize,
 ) -> (Vec<Value>, Vec<Value>) {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let route = match protocol {
@@ -62,7 +74,6 @@ async fn scripted(
         _ => "/model/v1/messages",
     };
     let count = Arc::new(AtomicUsize::new(0));
-    let expected = replies.len();
     let handler = move |axum::Json(body): axum::Json<Value>| {
         tx.send(body).unwrap();
         let reply = replies.get(count.fetch_add(1, Ordering::SeqCst)).cloned();
@@ -240,6 +251,41 @@ async fn both_routes_send_the_same_first_request_with_restricted_tools() {
         assert!(body.contains("Rename a to b in a.rs."));
         for absent in ["[coding prompt:", "codebase_search", "[task]"] {
             assert!(!body.contains(absent), "unexpected {absent}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn served_refuses_missing_original_identifier_before_any_request() {
+    use bindings::*;
+    for protocol in failures::APIS {
+        for (scope, label) in SCOPES {
+            let workspace = tempfile::tempdir().unwrap();
+            let root = workspace.path();
+            let policy = with_missing_name(&declared_rename(root), scope);
+            std::fs::write(root.join("a.rs"), BEFORE).unwrap();
+            let reply = tool_reply(
+                protocol,
+                "first",
+                "apply_patch",
+                json!({"path":"a.rs","content":AFTER}),
+            );
+            let mut config = Config::default_for_tui();
+            config.working_dir = root.into();
+            let (requests, frames) =
+                scripted_with_count(config, protocol, policy, vec![reply], 0).await;
+            assert!(requests.is_empty());
+            assert_eq!(frames.last().unwrap()["status"], "failed");
+            let reason = format!("Missing identifier lost in a.rs ({label})");
+            assert!(
+                frames
+                    .iter()
+                    .any(|e| e["message"].as_str().is_some_and(|s| s.contains(&reason))),
+                "{frames:?}"
+            );
+            assert!(!frames.iter().any(|e| e["type"] == "approval_request"));
+            assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), BEFORE);
+            assert!(!root.join("checks").exists());
         }
     }
 }

@@ -116,6 +116,10 @@ pub(crate) struct FileChecks {
 }
 
 impl FileChecks {
+    pub(crate) fn instruction(&self) -> &str {
+        &self.task.instruction
+    }
+
     pub(crate) fn baseline(&self) -> &std::collections::BTreeMap<String, String> {
         &self.task.original
     }
