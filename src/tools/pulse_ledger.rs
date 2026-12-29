@@ -48,6 +48,7 @@ const MAX_PULSE_LEDGER_ENTRIES: usize = 64;
 /// listing confirms just that path, leaving every other entry protected.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Uncertain {
+    ignores_case: bool,
     files: BTreeSet<PathBuf>,
     folders: BTreeSet<PathBuf>,
     confirmed: BTreeSet<PathBuf>,
@@ -58,15 +59,28 @@ impl Uncertain {
         self.files.is_empty() && self.folders.is_empty()
     }
 
+    fn key(&self, path: &Path) -> PathBuf {
+        if self.ignores_case
+            && let Some(text) = path.to_str()
+        {
+            return PathBuf::from(text.to_lowercase());
+        }
+        path.to_owned()
+    }
+
     fn in_folder(&self, path: &Path) -> bool {
         path.ancestors().any(|dir| self.folders.contains(dir))
     }
 
     pub(super) fn contains(&self, path: &Path) -> bool {
+        let key = self.key(path);
+        let path = key.as_path();
         self.files.contains(path) || (self.in_folder(path) && !self.confirmed.contains(path))
     }
 
     pub(super) fn remove(&mut self, path: &Path) {
+        let key = self.key(path);
+        let path = key.as_path();
         self.files.remove(path);
         if self.in_folder(path) {
             self.confirmed.insert(path.to_owned());
@@ -152,10 +166,12 @@ impl PulseLedger {
         }
     }
 
-    pub(super) fn mark_uncertain(&mut self, path: &Path, folder: bool) {
+    pub(super) fn mark_uncertain(&mut self, path: &Path, folder: bool, ignores_case: bool) {
+        self.uncertain.ignores_case = ignores_case;
+        let key = self.uncertain.key(path);
         if folder {
-            self.uncertain.folders.insert(path.to_owned());
-            self.uncertain.confirmed.retain(|p| !p.starts_with(path));
+            self.uncertain.folders.insert(key.clone());
+            self.uncertain.confirmed.retain(|p| !p.starts_with(&key));
             for entry in &mut self.entries {
                 if entry.delivery.path.starts_with(path) {
                     entry.state = State::Gone;
@@ -163,7 +179,7 @@ impl PulseLedger {
             }
         } else {
             self.invalidate(path);
-            self.uncertain.files.insert(path.to_owned());
+            self.uncertain.files.insert(key);
         }
     }
 

@@ -37,6 +37,7 @@ mod streaming;
 mod tool_evidence;
 mod tool_execution;
 mod undo;
+mod write_aliases;
 mod write_guards;
 mod write_protection;
 mod write_recovery;

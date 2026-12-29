@@ -11,6 +11,7 @@ use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 pub(crate) struct WriteKeys {
     files: Vec<PathBuf>,
     folder: bool,
+    ignores_case: bool,
 }
 
 impl ToolOperator {
@@ -40,6 +41,7 @@ impl ToolOperator {
             approved: Default::default(),
             working_dir,
             canonical_working_dir,
+            ignores_case: Default::default(),
             reads: Default::default(),
             memory: Memory::default(),
             stopped: None,
@@ -119,7 +121,33 @@ impl ToolOperator {
             .map(|path| self.file_key(path))
             .collect::<Result<Vec<_>>>()?;
         let folder = input["old_path"].is_string() && files.first().is_some_and(|p| p.is_dir());
-        Ok(WriteKeys { files, folder })
+        let ignores_case = *self.ignores_case.get_or_init(|| {
+            // Probe an existing name without creating a file in the workspace.
+            for dir in self.canonical_working_dir.ancestors() {
+                let Some(name) = dir.file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                let mut other = name.to_owned();
+                if let Some(i) = name.find(|c: char| c.is_ascii_alphabetic()) {
+                    let letter = &mut other[i..i + 1];
+                    if letter.as_bytes()[0].is_ascii_uppercase() {
+                        letter.make_ascii_lowercase();
+                    } else {
+                        letter.make_ascii_uppercase();
+                    }
+                    return dir
+                        .with_file_name(other)
+                        .canonicalize()
+                        .is_ok_and(|real| real == dir);
+                }
+            }
+            cfg!(windows)
+        });
+        Ok(WriteKeys {
+            files,
+            folder,
+            ignores_case,
+        })
     }
 
     #[cfg(test)]
@@ -131,7 +159,7 @@ impl ToolOperator {
     pub(crate) fn mark_uncertain(&self, keys: &WriteKeys) {
         let mut reads = self.reads();
         for file in &keys.files {
-            reads.mark_uncertain(file, keys.folder);
+            reads.mark_uncertain(file, keys.folder, keys.ignores_case);
         }
     }
 

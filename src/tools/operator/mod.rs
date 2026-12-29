@@ -27,6 +27,7 @@ pub struct ToolOperator {
     pub(crate) approved: Arc<[ApprovedWrite]>,
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
+    ignores_case: Arc<std::sync::OnceLock<bool>>,
     /// Shared with the copies that run a call. Another conversation has its own.
     reads: Arc<Mutex<PulseLedger>>,
     memory: Memory,
