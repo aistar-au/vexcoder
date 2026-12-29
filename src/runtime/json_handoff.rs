@@ -1073,6 +1073,8 @@ pub fn approval_resolution_signal(request: &RuntimeRequest) -> Option<RuntimeSig
     }
 }
 
+pub(crate) const VERIFICATION_NOT_RUN: &str = "verification_not_run";
+
 pub fn derive_batch_records(
     envelopes: &[RuntimeEnvelope],
     instructions_path: Option<String>,
@@ -1085,7 +1087,10 @@ pub fn derive_batch_records(
     let mut max_turns_reached = false;
 
     for envelope in envelopes {
-        task_id.get_or_insert_with(|| envelope.task_id.clone());
+        let task = task_id.get_or_insert_with(|| envelope.task_id.clone());
+        if *task != envelope.task_id {
+            continue;
+        }
         match &envelope.signal {
             RuntimeSignal::PulseStart { input } => {
                 if let Some(state) = current_turn.take() {
@@ -1136,12 +1141,25 @@ pub fn derive_batch_records(
                     state.command_history.push(evidence);
                 }
             }
+            RuntimeSignal::Error {
+                code,
+                recoverable: false,
+                ..
+            } => {
+                if let Some(state) = current_turn.as_mut()
+                    && state.pulse == envelope.pulse as usize
+                {
+                    state.error_code = Some(code.clone());
+                }
+            }
             RuntimeSignal::PulseEnd {
                 status,
                 usage,
                 changed_files,
             } => {
-                if let Some(mut state) = current_turn.take() {
+                if let Some(mut state) =
+                    current_turn.take_if(|s| s.pulse == envelope.pulse as usize)
+                {
                     state.changed_files = changed_files.clone();
                     state.tokens = usage
                         .as_ref()
@@ -1149,7 +1167,16 @@ pub fn derive_batch_records(
                     for path in &state.changed_files {
                         all_changed_files.insert(path.clone());
                     }
-                    last_status = Some(status.clone());
+                    // v1 closes an unverified finish with a failed end.
+                    last_status = Some(
+                        if status == "failed"
+                            && state.error_code.as_deref() == Some(VERIFICATION_NOT_RUN)
+                        {
+                            super::TaskStatus::FinishedUnverified.to_string()
+                        } else {
+                            status.clone()
+                        },
+                    );
                     pulses.push(state.into_record(instructions_path.clone()));
                 }
             }

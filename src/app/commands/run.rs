@@ -85,7 +85,9 @@ impl TuiMode {
         result: &crate::runtime::ValidationResult,
     ) {
         for output in &result.outputs {
-            let status = if output.exit_code == 0 {
+            let status = if let Some(reason) = output.stop_reason {
+                reason.to_string()
+            } else if output.exit_code == 0 {
                 "ok".to_string()
             } else {
                 format!("exit {}", output.exit_code)

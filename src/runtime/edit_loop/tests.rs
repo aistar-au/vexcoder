@@ -105,7 +105,7 @@ async fn task_binding_at_admission() {
     }
 }
 
-mod readback;
+pub(crate) mod readback;
 
 mod rename;
 

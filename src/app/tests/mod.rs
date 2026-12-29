@@ -6,6 +6,8 @@ pub(super) use std::collections::HashMap;
 pub(super) use std::sync::Arc;
 pub(super) use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(unix)]
+mod edit_verification;
 mod input;
 mod memory;
 mod model_turn;

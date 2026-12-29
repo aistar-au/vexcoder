@@ -1,0 +1,195 @@
+use super::*;
+
+const APIS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];
+const EXACT: &str = "fn f(){let b=0;use_it(b);}\n";
+
+async fn submit(
+    root: &std::path::Path,
+    protocol: ModelProtocol,
+    input: String,
+    replies: Vec<String>,
+) -> (Vec<Value>, Vec<Value>) {
+    let mut config = Config::default_for_tui();
+    config.working_dir = root.into();
+    scripted(config, protocol, input, replies).await
+}
+
+fn done(protocol: ModelProtocol) -> String {
+    if protocol == ModelProtocol::ChatCompat {
+        return "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"DONE\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".into();
+    }
+    [
+        json!({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"m","content":[]}}),
+        json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
+        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"DONE"}}),
+        json!({"type":"content_block_stop","index":0}),
+        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}),
+        json!({"type":"message_stop"})
+    ].into_iter().map(|frame|format!("data: {frame}\n\n")).collect()
+}
+
+fn patch(protocol: ModelProtocol, id: &str, content: &str) -> String {
+    tool_reply(
+        protocol,
+        id,
+        "apply_patch",
+        json!({"path":"a.rs","content":content}),
+    )
+}
+
+fn wrong_bytes(root: &std::path::Path, protocol: ModelProtocol, content: &str) -> String {
+    let input = crate::runtime::edit_loop::tests::readback::copy_input(root, "wrong", content);
+    tool_reply(protocol, "wrong", "run_command", input)
+}
+
+fn assert_failed(frames: &[Value], reason: &str) {
+    assert_eq!(frames.last().unwrap()["status"], "failed", "{frames:?}");
+    let error = &frames[frames.len() - 2];
+    assert_eq!(error["type"], "error", "{error}");
+    assert_eq!(error["code"], "verification_failed");
+    assert_eq!(error["recoverable"], false);
+    assert!(
+        error["message"].as_str().unwrap().contains(reason),
+        "{error}"
+    );
+    assert!(!frames.iter().any(|f| {
+        f["line"]
+            .as_str()
+            .is_some_and(|s| s.contains("Validation passed."))
+    }));
+}
+
+async fn rejected(content: &str, reason: &str) {
+    for protocol in APIS {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        let input = declared_rename(root);
+        std::fs::write(root.join(".vex/validate.toml"),
+            "[[commands]]\nlabel='fixture'\nprogram='sh'\nargs=['-c','echo ran >> checks; echo error: wrong result; exit 7']\n").unwrap();
+        let mut replies = vec![if content == EXACT {
+            patch(protocol, "change", content)
+        } else {
+            wrong_bytes(root, protocol, content)
+        }];
+        replies.extend(vec![done(protocol); if content == EXACT { 2 } else { 3 }]);
+        let (_, frames) = submit(root, protocol, input, replies).await;
+        assert_failed(&frames, reason);
+        assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), content);
+        if content == EXACT {
+            assert_eq!(
+                std::fs::read_to_string(root.join("checks")).unwrap(),
+                "ran\n"
+            );
+        } else {
+            assert!(!root.join("checks").exists());
+        }
+    }
+}
+
+#[tokio::test]
+async fn served_rejects_wrong_bytes() {
+    rejected(
+        "fn f(){let b=1;use_it(b);}\n",
+        "Change outside the requested rename at a.rs:1.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn served_fails_on_validation_error() {
+    rejected(
+        EXACT,
+        "Exit 7. 1 check failed. fixture. error: wrong result",
+    )
+    .await;
+}
+
+fn notice(prompt: &Value) -> &str {
+    let message = prompt["messages"].as_array().unwrap().last().unwrap();
+    assert_eq!(message["role"], "user");
+    let content = &message["content"];
+    content
+        .as_str()
+        .or_else(|| content[0]["text"].as_str())
+        .unwrap()
+}
+
+#[tokio::test]
+async fn served_repairs_one_remaining_match_then_ends_at_once() {
+    const PARTIAL: &str = "fn f(){let b=0;use_it(a);}\n";
+    const NOTICE: &str =
+        "Rename `a` to `b` in these lines, one line per edit:\n1: fn f(){let b=0;use_it(a);}";
+    for protocol in APIS {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        let input = declared_rename(root);
+        let replies = vec![
+            patch(protocol, "partial", PARTIAL),
+            done(protocol),
+            tool_reply(protocol, "current", "read_file", json!({"path":"a.rs"})),
+            patch(protocol, "repair", EXACT),
+        ];
+        let (prompts, frames) = submit(root, protocol, input, replies).await;
+        assert_eq!(prompts.len(), 4);
+        let before = prompts[1]["messages"].as_array().unwrap();
+        let retry = prompts[2]["messages"].as_array().unwrap();
+        assert_eq!(&retry[..before.len()], before);
+        assert_eq!(notice(&prompts[2]), NOTICE);
+        assert!(notice(&prompts[2]).chars().count() <= 300);
+        assert_eq!(
+            prompts[3]["messages"]
+                .to_string()
+                .matches(&json!(NOTICE).to_string())
+                .count(),
+            1
+        );
+        assert!(
+            prompts[3]["messages"].as_array().unwrap().last().unwrap()["content"]
+                .to_string()
+                .contains("use_it(a)")
+        );
+        let completed: Vec<_> = frames
+            .iter()
+            .filter(|s| s["type"] == "tool_call_completed")
+            .map(|s| s["tool_name"].as_str().unwrap())
+            .collect();
+        assert_eq!(completed, ["apply_patch", "read_file", "apply_patch"]);
+        assert_eq!(frames.last().unwrap()["status"], "completed");
+        assert_eq!(
+            std::fs::read_to_string(root.join("checks")).unwrap(),
+            "checked\n"
+        );
+        assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), EXACT);
+    }
+}
+
+#[tokio::test]
+async fn served_stops_on_the_third_identical_failure() {
+    const WRONG: &str = "fn f(){let b=1;use_it(b);}\n";
+    const REASON: &str =
+        "Change outside the requested rename at a.rs:1. Read the current lines before editing.";
+    for protocol in APIS {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        let input = declared_rename(root);
+        let replies = vec![
+            wrong_bytes(root, protocol, WRONG),
+            done(protocol),
+            done(protocol),
+            done(protocol),
+        ];
+        let (prompts, frames) = submit(root, protocol, input, replies).await;
+        assert_eq!(prompts.len(), 4);
+        for (n, request) in prompts[2..].iter().enumerate() {
+            assert_eq!(notice(request), REASON);
+            assert_eq!(
+                request["messages"].to_string().matches(REASON).count(),
+                n + 1
+            );
+        }
+        assert_failed(&frames, &format!("Check failed 3 times. {REASON}"));
+        assert_eq!(frames.iter().filter(|f| f["type"] == "error").count(), 1);
+        assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), WRONG);
+        assert!(!root.join("checks").exists());
+    }
+}

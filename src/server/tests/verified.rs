@@ -7,6 +7,7 @@ use futures::StreamExt;
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+mod failures;
 mod retry_task;
 
 fn request(route: &str, body: Value) -> Request<Body> {
@@ -122,6 +123,12 @@ async fn scripted(
         "{protocol:?} {:?}",
         signals.iter().rev().take(3).collect::<Vec<_>>()
     );
+    let ends: Vec<_> = signals
+        .iter()
+        .filter(|s| s["type"] == "pulse_end")
+        .collect();
+    assert_eq!(ends.len(), 1, "{signals:?}");
+    assert_eq!(ends[0], signals.last().unwrap());
     (requests, signals)
 }
 
@@ -135,6 +142,7 @@ async fn run_declared(verify: bool, protocol: ModelProtocol) {
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();
     let (prompts, signals) = scripted(config, protocol, input, vec![edit_reply(protocol)]).await;
+    assert_eq!(prompts.len(), 1, "extra request after exact edit");
     let user = prompts[0]["messages"]
         .as_array()
         .unwrap()

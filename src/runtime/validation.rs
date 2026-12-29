@@ -19,17 +19,75 @@ pub(super) fn bounded_notice(text: &str) -> String {
     out
 }
 
+// Cargo writes progress to stderr even when the test reports its failure on stdout.
+fn first_diagnostic<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
+    let mut fallback = None;
+    let mut warning = false;
+    for line in stderr
+        .lines()
+        .chain(stdout.lines())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if line.starts_with("warning:")
+            || line.starts_with("warning[")
+            || line.contains(": warning: ")
+        {
+            warning = true;
+            continue;
+        }
+        // Skip the location, source excerpt and notes for the preceding warning.
+        if warning
+            && (["-->", ":::", "note:", "help:", "= "]
+                .iter()
+                .any(|prefix| line.starts_with(prefix))
+                || line
+                    .trim_start_matches(|c: char| c.is_ascii_digit() || c.is_whitespace())
+                    .starts_with('|'))
+        {
+            continue;
+        }
+        warning = false;
+        if line.starts_with("error: test failed, to rerun")
+            || line.starts_with("test result: FAILED")
+            || (line.starts_with("test ") && line.ends_with(" ... FAILED"))
+        {
+            fallback.get_or_insert(line);
+            continue;
+        }
+        if [
+            "Compiling ",
+            "Checking ",
+            "Finished ",
+            "Running ",
+            "Fresh ",
+            "Building ",
+            "Downloading ",
+            "Downloaded ",
+            "Updating ",
+            "Blocking waiting for file lock",
+        ]
+        .iter()
+        .any(|prefix| line.starts_with(prefix))
+            || line == "failures:"
+            || (line.starts_with("---- ") && line.ends_with(" stdout ----"))
+            || (line.starts_with("test ")
+                && (line.ends_with(" ... ok") || line.ends_with(" ... ignored")))
+            || (line.starts_with("running ")
+                && (line.ends_with(" test") || line.ends_with(" tests")))
+        {
+            continue;
+        }
+        return Some(line);
+    }
+    fallback
+}
+
 fn command_output(
     command: &ValidationCommand,
     output: crate::runtime::CommandResult,
 ) -> ValidationOutput {
-    let first_diagnostic = output
-        .stderr
-        .lines()
-        .chain(output.stdout.lines())
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(bounded_notice);
+    let first_diagnostic = first_diagnostic(&output.stderr, &output.stdout).map(bounded_notice);
     let (stdout_tail, stdout_tail_limited) =
         truncate_tail_bytes(&output.stdout, VALIDATION_TAIL_BYTES);
     let (stderr_tail, stderr_tail_limited) =
@@ -37,6 +95,7 @@ fn command_output(
     ValidationOutput {
         label: command.label.clone(),
         exit_code: output.exit_code,
+        stop_reason: (output.exit_code < 0).then_some(ValidationStop::MissingExit),
         first_diagnostic,
         stdout_tail,
         stderr_tail,
@@ -70,10 +129,25 @@ pub struct ValidationResult {
     pub outputs: Vec<ValidationOutput>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ValidationStop {
+    #[error("timed out after {seconds}s")]
+    Timeout { seconds: u64 },
+    #[error("runner error")]
+    Runner,
+    #[error("sandbox error")]
+    Sandbox,
+    #[error("invalid command")]
+    InvalidCommand,
+    #[error("no exit status")]
+    MissingExit,
+}
+
 #[derive(Debug, Clone)]
 pub struct ValidationOutput {
     pub label: String,
     pub exit_code: i32,
+    pub stop_reason: Option<ValidationStop>,
     pub first_diagnostic: Option<String>,
     pub stdout_tail: String,
     pub stderr_tail: String,
@@ -86,6 +160,29 @@ struct ValidateConfig {
     commands: Vec<ValidationCommand>,
 }
 
+impl ValidationOutput {
+    fn diagnostic(&self) -> Option<&str> {
+        self.first_diagnostic
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| first_diagnostic(&self.stderr_tail, &self.stdout_tail))
+    }
+}
+
+impl ValidationResult {
+    // Keep the retry message and the repeat count on the same command.
+    pub(super) fn retry_failure(&self) -> Option<&ValidationOutput> {
+        let mut failures = self.outputs.iter().filter(|output| output.exit_code != 0);
+        let first = failures.next()?;
+        if first.diagnostic().is_some() {
+            return Some(first);
+        }
+        failures
+            .find(|output| output.diagnostic().is_some())
+            .or(Some(first))
+    }
+}
+
 impl ValidationSuite {
     pub(crate) fn collect_outputs(&self, outputs: Vec<ValidationOutput>) -> ValidationResult {
         let passed = !self.commands.is_empty()
@@ -94,7 +191,11 @@ impl ValidationSuite {
                 .commands
                 .iter()
                 .zip(&outputs)
-                .all(|(required, output)| required.label == output.label && output.exit_code == 0);
+                .all(|(required, output)| {
+                    required.label == output.label
+                        && output.stop_reason.is_none()
+                        && output.exit_code == 0
+                });
         ValidationResult { passed, outputs }
     }
 
@@ -139,26 +240,32 @@ impl ValidationSuite {
             return "Validation passed. Exit 0.".into();
         }
 
+        for output in &result.outputs {
+            if let Some(reason) = output.stop_reason {
+                if let ValidationStop::Timeout { seconds } = reason {
+                    return bounded_notice(&format!(
+                        "Validation timed out after {seconds}s. Check: {}.",
+                        output.label
+                    ));
+                }
+                let detail = output.first_diagnostic.as_deref().unwrap_or("");
+                return bounded_notice(format!("{}. {reason}. {detail}", output.label).trim_end());
+            }
+        }
+
         let failures = result.outputs.iter().filter(|o| o.exit_code != 0).count();
-        let Some(first) = result.outputs.iter().find(|o| o.exit_code != 0) else {
+        let Some(first) = result.retry_failure() else {
             return "Validation result missing.".into();
         };
-        let diagnostic = first
-            .first_diagnostic
-            .as_deref()
-            .or_else(|| {
-                first
-                    .stderr_tail
-                    .lines()
-                    .chain(first.stdout_tail.lines())
-                    .find(|line| !line.is_empty())
-            })
-            .unwrap_or("");
+        let diagnostic = first.diagnostic().unwrap_or("");
         let noun = if failures == 1 { "check" } else { "checks" };
-        bounded_notice(&format!(
-            "Exit {}. {failures} {noun} failed. {}. {diagnostic}",
-            first.exit_code, first.label
-        ))
+        bounded_notice(
+            format!(
+                "Exit {}. {failures} {noun} failed. {}. {diagnostic}",
+                first.exit_code, first.label
+            )
+            .trim_end(),
+        )
     }
 
     pub fn infer_from_repo(root: &Path) -> Self {
@@ -265,16 +372,30 @@ where
 {
     let timeout_secs = normalize_timeout(command.timeout_secs);
 
-    if command.program.trim().is_empty() {
-        return ValidationOutput {
+    let stopped = |reason: ValidationStop, detail: Option<String>| {
+        let first_diagnostic = detail
+            .as_deref()
+            .and_then(|text| first_diagnostic(text, ""))
+            .map(bounded_notice);
+        let message = detail.unwrap_or_else(|| reason.to_string());
+        let (stderr_tail, stderr_tail_limited) =
+            truncate_tail_bytes(&message, VALIDATION_TAIL_BYTES);
+        ValidationOutput {
             label: command.label.clone(),
             exit_code: -1,
-            first_diagnostic: None,
+            stop_reason: Some(reason),
+            first_diagnostic,
             stdout_tail: String::new(),
-            stderr_tail: "validation command program cannot be empty".to_string(),
+            stderr_tail,
             stdout_tail_limited: false,
-            stderr_tail_limited: false,
-        };
+            stderr_tail_limited,
+        }
+    };
+    if command.program.trim().is_empty() {
+        return stopped(
+            ValidationStop::InvalidCommand,
+            Some("validation command program cannot be empty".into()),
+        );
     }
 
     let base_request = CommandRequest {
@@ -284,17 +405,7 @@ where
     };
     let wrapped_request = match sandbox.wrap(base_request) {
         Ok(req) => req,
-        Err(error) => {
-            return ValidationOutput {
-                label: command.label.clone(),
-                exit_code: -1,
-                first_diagnostic: None,
-                stdout_tail: String::new(),
-                stderr_tail: error.to_string(),
-                stdout_tail_limited: false,
-                stderr_tail_limited: false,
-            };
-        }
+        Err(error) => return stopped(ValidationStop::Sandbox, Some(error.to_string())),
     };
 
     let result = timeout(
@@ -305,28 +416,13 @@ where
 
     match result {
         Ok(Ok(result)) => command_output(command, result),
-        Ok(Err(error)) => {
-            let (stderr_tail, stderr_tail_limited) =
-                truncate_tail_bytes(&error.to_string(), VALIDATION_TAIL_BYTES);
-            ValidationOutput {
-                label: command.label.clone(),
-                exit_code: -1,
-                first_diagnostic: None,
-                stdout_tail: String::new(),
-                stderr_tail,
-                stdout_tail_limited: false,
-                stderr_tail_limited,
-            }
-        }
-        Err(_) => ValidationOutput {
-            label: command.label.clone(),
-            exit_code: -1,
-            first_diagnostic: None,
-            stdout_tail: String::new(),
-            stderr_tail: format!("timed out after {}s", timeout_secs),
-            stdout_tail_limited: false,
-            stderr_tail_limited: false,
-        },
+        Ok(Err(error)) => stopped(ValidationStop::Runner, Some(error.to_string())),
+        Err(_) => stopped(
+            ValidationStop::Timeout {
+                seconds: timeout_secs,
+            },
+            None,
+        ),
     }
 }
 

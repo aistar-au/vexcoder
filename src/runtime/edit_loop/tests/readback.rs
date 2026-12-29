@@ -24,7 +24,7 @@ impl MockStreamProducer for Script {
     }
 }
 
-pub(super) fn call(id: &str, name: &str, input: serde_json::Value) -> Vec<String> {
+pub(crate) fn call(id: &str, name: &str, input: serde_json::Value) -> Vec<String> {
     [
         json!({"type":"message_start","message":{"id":id,"type":"message","role":"assistant","model":"mock","content":[],"usage":{"input_tokens":1,"output_tokens":1}}}),
         json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":id,"name":name,"input":input}}),
@@ -34,19 +34,23 @@ pub(super) fn call(id: &str, name: &str, input: serde_json::Value) -> Vec<String
     ].into_iter().map(|v|format!("event: {}\ndata: {v}",v["type"].as_str().unwrap())).collect()
 }
 
-pub(super) fn patch(id: &str, text: &str) -> Vec<String> {
+pub(crate) fn patch(id: &str, text: &str) -> Vec<String> {
     call(id, "apply_patch", json!({"path":"a.rs","content":text}))
 }
 
 // Exercise readback independently of the direct write proposal check.
-pub(super) fn approved_copy(root: &Path, id: &str, text: &str) -> Vec<String> {
+pub(crate) fn approved_copy(root: &Path, id: &str, text: &str) -> Vec<String> {
+    call(id, "run_command", copy_input(root, id, text))
+}
+
+pub(crate) fn copy_input(root: &Path, id: &str, text: &str) -> serde_json::Value {
     let file = format!("{id}.txt");
     std::fs::write(root.join(&file), text).unwrap();
     #[cfg(windows)]
     let input = json!({"command":"cmd","args":["/C","copy","/Y","/B",file,"a.rs"]});
     #[cfg(not(windows))]
     let input = json!({"command":"cp","args":[file,"a.rs"]});
-    call(id, "run_command", input)
+    input
 }
 
 pub(super) fn scripted(
