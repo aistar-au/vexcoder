@@ -546,4 +546,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 535 | `src/wire.rs` | 133 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire.rs> |
 | 536 | `tests/fixtures/runtime_contract/messages-cuts.json` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-cuts.json> |
 | 537 | `tests/live_server_test/argument_limit.rs` | 295 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
-| 538 | `TASKS/REF-06-verified-completion.md` | 325 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-06-verified-completion.md> |
+| 538 | `TASKS/REF-06-verified-completion.md` | 334 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-06-verified-completion.md> |

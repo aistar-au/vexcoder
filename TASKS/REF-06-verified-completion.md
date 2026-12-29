@@ -133,6 +133,7 @@ The approved task holds the values. This proposed shape needs review with the st
 [task]
 intent = "edit"
 skill = "rename"
+instruction = "Rename had_end to ended in src/tools/operator/patch.rs."
 
 [[task.bindings]]
 file = "src/tools/operator/patch.rs"
@@ -141,7 +142,7 @@ replacement = "ended"
 scope = { function = "patched" }
 ```
 
-Each binding supplies every check kind that the skill declares. A missing value is an admission error. Give the model the same task values so that a later diagnostic adds no new requirement.
+Each binding supplies every check kind that the skill declares. A missing value is an admission error. Send `instruction` to the model as the user message and keep the policy table out of the prompt. Require the instruction to name each file, identifier and replacement, so that a later diagnostic adds no new requirement. A client with the gate and a client without it then receive the same text.
 
 Declare both checks for a rename. `absent_identifier` confirms that every old use changed. `rename_only` confirms that every changed line is the requested rename.
 
@@ -250,18 +251,18 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 
 **Why localization ran first.** The [recording index](https://github.com/aistar-au/vexcoder/pull/503#issuecomment-8115010805) covers 399 attempts at 8192 context. GPU host L4 ran 360 of them and CPU hosts ran 16. For `461f4742`, both original lines were visible at 21 of 145 first `patch.rs` edits on L4. Of those edits, 132 came before the first prefix change. Some runs saw both lines and still proposed a wrong edit, so grade visibility and the edit separately. Historical rows guide this order. They supply no result for the CPU profile.
 
-**Stage 1 result.** Snapshot at 2026-12-28 23:56 UTC, with three CPU attempts still open. **Source record needed.** The manifests and the final table belong on [#510](https://github.com/aistar-au/vexcoder/issues/510). Correct this table from that record.
+**Stage 1 result.** The [final table](https://github.com/aistar-au/vexcoder/issues/510#issuecomment-8168956092) on #510 holds every row and manifest digest. The Messages route at server source `b73db588` drops a top-level sampling value, so the 902 Messages rows repeat 901. This summary counts each host, API and distinct sampling value once.
 
-| Hosts | Prompt | Both lines visible | File exact | Completed with a true reply |
+| Hosts | Prompt | Both lines visible | File exact | Finished properly |
 | --- | --- | --- | --- | --- |
-| CPU | Original, including one repeat | 3 of 3 | 3 of 3 | 0 of 3 |
-| CPU | With location | 0 of 2 | 0 of 2 | 0 of 2 |
-| Windows GPU, supporting | Original | 3 of 3 | 3 of 3 | 2 of 3 |
-| Windows GPU, supporting | With location | 3 of 4 | 0 of 4 | 0 of 4 |
+| CPU, deciding | Original | 2 of 2 | 2 of 2 | 0 of 2 |
+| CPU, deciding | With location | 1 of 2 | 1 of 2 | 0 of 2 |
+| GPU, supporting | Original | 3 of 3 | 2 of 3 | 1 of 3 |
+| GPU, supporting | With location | 2 of 3 | 0 of 3 | 0 of 3 |
 
-- The candidate cannot reach 4 of 4 visible or 3 of 4 exact. Stage 1 is decided.
-- The candidate named lines 32 to 133, which hold 4380 bytes. The client keeps [2500 characters](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/history.rs#L14) of a tool result. Both target lines fit in lines 32 to 48, which hold 765 bytes. This result covers the wide range only. A narrow range is untested.
-- With the original prompt the file became exact and the model kept working. Test the finish before changing retrieval or the edit format.
+- The location prompt missed the 4 of 4 visibility limit. Stage 1 is closed.
+- The location named lines 32 to 133, which hold 4380 bytes. The client keeps [2500 characters](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/history.rs#L14) of a tool result. Both target lines fit in lines 32 to 48, which hold 765 bytes. A narrow range is untested.
+- With the original prompt, the deciding CPU files were exact after reply 9 and the model kept working until reply 27 or 29. Every file that became exact stayed exact. Test the finish next. One GPU row left the rename incomplete, so an exact file is not assured either.
 
 **Grading.** Record two results for each attempt: whether the file is exact and whether the task finished properly. Three identical failed edits is a model failure and is graded. Only an outside interruption or a setup fault leaves an attempt ungraded. Keep the original manifests and note any regrading beside them.
 
@@ -269,13 +270,21 @@ Freeze a manifest before running. Include source commit and tree, binary and fix
 | --- | --- | --- |
 | 0. Offline | Verify the fixture digests, driver grading and prompt fit against scripted responses. | Driver and fixture checks pass. No model requests. |
 | 1. Localization pilot | Decided above. | Closed. Post the table on #510. |
-| 2. Finish comparison | Original task text, the single `had_end` rename, 4096 context and 512 output on 16 GiB CPU hosts. Compare client `461f4742` with the same client plus the gate. Messages and Chat, 901 and 902. Eight attempts in total. Each pair stays on one host and the starting client alternates. | The gated client gives 4 of 4 exact files and 4 of 4 proper finishes. Stop at the first miss or the first completion with a wrong file. |
+| 2. Finish comparison | Single `had_end` rename, 4096 context and 512 output on 16 GiB CPU hosts. Compare client `461f4742` with the same client plus the gate. Both send the model the same original text. Messages and Chat, 901 and 902. Eight attempts in total. Each pair stays on one host and the starting client alternates. | Every attempt with an exact file on the gated client finishes properly, with no model request after the file first became exact. At least 3 of 4 gated files are exact. Stop at the first completion with a wrong file. |
 | 3. Six renames | Run the six-rename task once per API and sampling value on both clients. Eight attempts in total. | The gated client completes only exact files and finishes more tasks than the control. |
 | 4. Release sample | Freeze the manifest and run the matrix below. | Steps 1 to 6 pass on the candidate, and a maintainer approves after reviewing stages 2 and 3. |
 
 **Hosts for stage 2.** Five CPU hosts can share the work: two local machines and three cloud machines with 4 cores and 16 GiB. Give four hosts one pair each and keep the fifth as a spare. Every host uses the model file with SHA-256 `7add73b0607b498f79157a5f4e4ccddc14ad7afd61d76655e064e1e92476267e`, 11331542176 bytes, and server source `b73db588`. Record server and client digests, processor, memory and swap for each host. Compare results within a pair. Compare times only within a host.
 
-**Entry to stage 2.** The gate passes the step 3 and 4 tests above, and a test branch combines #503 with #513. On `a1c963f6` and `461f4742` that merge conflicts in five Rust files. The driver runs on every host without private paths or addresses.
+**Sampling value.** On the Messages route, send the value inside `extra_params`. Server source `b73db588` merges that object into the converted request. Before the first attempt, send one short request per value and confirm that the server reports the requested value on both routes.
+
+**Finish on the gated client.** The loop ends the task, so no DONE reply is expected. Count an exact file with a `completed` pulse end as finished properly. Keep DONE as a requirement for the control.
+
+**Fixture for the gated client.** Add the skill registry and an explicit `.vex/validate.toml` with one focused test command. Exclude those two files from the unchanged-files check. Build once before the first attempt and set the time limit above the measured cold build. On one cloud host with the model loaded, `cargo test --locked --lib patch` took 146 seconds cold and 8 seconds warm, so the default 60 second limit fails a cold build. Use 300 seconds.
+
+**Server memory.** Start every host with `--no-repack`. On one 16 GiB cloud host this lowered private server memory from 6994 to 535 MiB, and one short request ran no slower. That leaves room for the validation command.
+
+**Entry to stage 2.** The gate passes the step 3 and 4 tests above, and a test branch combines #503 with #513. On `5395fc10` and `461f4742` that merge conflicts in five Rust files. The driver runs on every host without private paths or addresses.
 
 These limits are proposals for review. If the file is wrong with both lines visible, move to the edit representation arm. If the lines are absent before the first edit, correct retrieval and return to stage 0. Repeat an unchanged configuration only for a planned confirmation.
 
