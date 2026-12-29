@@ -188,6 +188,9 @@ def score(root, archive):
         row = dict(entry, host=settings[run["profile"]]["host"],
                    profile=run["profile"], status="ungraded", verdict=verdict, false_completion=False)
         rows.append(row)
+        if run["source"] == "interrupted":
+            row["reason"] = run["reason"]
+            continue
         try:
             row["costs"] = run["costs"]
             require(run["complete"] is True and run["source"] == "live", "incomplete recording")

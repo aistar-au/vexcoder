@@ -48,6 +48,47 @@ class RecordingProof(unittest.TestCase):
             self.assertEqual((self.a/"round-00"/file).read_bytes(),(self.b/"round-00"/file).read_bytes())
         self.assertEqual([r["status"] for r in self.score()],["verified","verified"])
 
+    def interrupt(self, folder):
+        run = s.read(folder/"attempt.json")
+        run.update(source="interrupted", complete=False, costs={}, reason="KeyboardInterrupt")
+        put(folder, "attempt.json", run)
+        verdict = s.read(folder/"verdict.json")
+        verdict["status"] = "cancelled"
+        put(folder, "verdict.json", verdict)
+        seal(folder)
+
+    def test_interrupted_attempt_stays_in_the_denominator(self):
+        # No reply arrived for the final exchange.
+        tail = sorted(self.b.glob("round-*"))[-1]
+        (tail/"response.sse").unlink()
+        self.interrupt(self.b)
+        with patch.object(s, "validate", return_value={"rows": self.entries}):
+            result = s.score(self.fixtures, self.root)
+        self.assertEqual([r["status"] for r in result["attempts"]], ["verified","ungraded"])
+        self.assertEqual(sum(g["ungraded"] for g in result["groups"]), 1)
+        self.assertEqual(result["scheduled"], 320)
+        self.assertEqual(result["missing"], 318)
+        self.assertFalse(result["proposal_met"])
+        affected, = [g for g in result["groups"] if g["ungraded"]]
+        self.assertEqual(affected["pass_at_1"], affected["verified"]/20)
+        self.assertFalse(affected["eligible"])
+
+    def test_interruption_cannot_reuse_an_exchange(self):
+        raw = self.b/"round-00"
+        exchange = s.read(raw/"exchange.json")
+        exchange["id"] = s.read(self.a/"round-00/exchange.json")["id"]
+        put(raw, "exchange.json", exchange)
+        self.interrupt(self.b)
+        self.reject()
+
+    def test_interruption_cannot_supply_a_successful_verdict(self):
+        self.interrupt(self.b)
+        verdict = s.read(self.b/"verdict.json")
+        verdict["status"] = "verified"
+        put(self.b,"verdict.json",verdict)
+        seal(self.b)
+        self.reject()
+
     def test_reused_exchange_id(self):
         raw = self.b/"round-00"
         exchange = s.read(raw/"exchange.json")

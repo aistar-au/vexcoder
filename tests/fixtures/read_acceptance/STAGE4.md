@@ -46,6 +46,13 @@ Use 55eb721b as the worktree base. Also supply attempt.json with assignment
 complete, costs and manifest_sha256. For live results use source `live`.
 The digest covers the exact bytes of recording.json.
 
+For an interrupted assignment, set `source` to `interrupted`, `complete` to
+false, `costs` to an empty object and `reason` to the interruption category.
+Record a cancelled verdict and the inventory of every available file. The
+last exchange may be incomplete. The checker validates the recorded IDs
+and digests. It counts the assignment as ungraded in its original group
+of 20. The group remains ineligible for release.
+
 - recording.json holds an independent capture ID (`id`), `started_ns`
   (positive Unix time in nanoseconds), `assignment` (the scheduled ID),
   `profile`, `build`, `slot` and `files`. Map every relative file path to

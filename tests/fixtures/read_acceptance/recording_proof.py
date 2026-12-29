@@ -41,7 +41,7 @@ def files(folder):
     return result
 
 
-def exchange(folder, index, recording, api, hashes, seen):
+def exchange(folder, index, recording, api, hashes, seen, partial=False):
     path = folder/f"round-{index:02}"
     item = read(path/"exchange.json")
     require(item["recording"] == recording and type(item["ordinal"]) is int
@@ -50,13 +50,17 @@ def exchange(folder, index, recording, api, hashes, seen):
     raw = []
     for name in ("request.json", "response.sse"):
         file = path/name
+        if partial and not file.exists():
+            continue
         info = file.stat()
-        require(info.st_size > 0, "empty exchange")
+        require(partial or info.st_size > 0, "empty exchange")
         remember(seen, ("file", info.st_dev, info.st_ino))
         raw.append(hashes[file.relative_to(folder).as_posix()])
     # Independent captures can have identical payloads, even on the request side.
     when = start(item)
     remember(seen, ("exchange bytes", when, *raw))
+    if partial:
+        return when, tuple(raw)
     messages = read(path/"request.json")["messages"]
     require(isinstance(messages, list) and messages, "missing request messages")
     response((path/"response.sse").read_bytes(), api)
@@ -68,7 +72,7 @@ def recording(folder, entry, frozen, profile, seen):
     run = read(folder/"attempt.json")
     require(run["assignment"] == entry and run["profile"] == profile
             and run["build"] == frozen[entry["arm"]], "run differs from profile")
-    require(run["source"] == "live", "expected a live recording")
+    require(run["source"] in ("live", "interrupted"), "expected a live recording or an interruption")
     manifest = folder/"recording.json"
     require(run["manifest_sha256"] == digest(manifest.read_bytes()), "recording digest mismatch")
     record = read(manifest)
@@ -82,14 +86,24 @@ def recording(folder, entry, frozen, profile, seen):
     require(verdict["recording"] == key and verdict["assignment"] == entry["id"]
             and verdict["status"] in VERDICTS,
             "missing or unrelated verdict")
-    turns = run["costs"]["turns"]
-    require(type(turns) is int and turns > 0 and len(list(folder.glob("round-*"))) == turns,
-            "wrong number of exchanges")
+    stopped = run["source"] == "interrupted"
+    count = len(list(folder.glob("round-*")))
+    if stopped:
+        require(run["complete"] is False and verdict["status"] == "cancelled"
+                and run["costs"] == {} and isinstance(run.get("reason"), str)
+                and run["reason"].strip(), "invalid interruption")
+        turns = count
+    else:
+        turns = run["costs"]["turns"]
+        require(type(turns) is int and turns > 0 and count == turns, "wrong number of exchanges")
     when = start(record)
     previous = when
     raw = []
     for index in range(turns):
-        instant, pair = exchange(folder, index, key, entry["protocol"], hashes, seen)
+        partial = stopped and index == turns - 1
+        if partial and not any((folder/f"round-{index:02}").iterdir()):
+            break
+        instant, pair = exchange(folder, index, key, entry["protocol"], hashes, seen, partial)
         require(instant >= previous, "exchange out of order")
         previous = instant
         raw.append(pair)

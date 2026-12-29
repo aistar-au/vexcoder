@@ -434,7 +434,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 423 | `tests/dependency_direction_tests.rs` | 377 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/dependency_direction_tests.rs> |
 | 424 | `tests/disk_policy_tests.rs` | 107 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/disk_policy_tests.rs> |
 | 425 | `tests/fixtures/read_acceptance/README.md` | 76 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/README.md> |
-| 426 | `tests/fixtures/read_acceptance/STAGE4.md` | 109 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/STAGE4.md> |
+| 426 | `tests/fixtures/read_acceptance/STAGE4.md` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/STAGE4.md> |
 | 427 | `tests/fixtures/read_acceptance/corpus.py` | 137 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/corpus.py> |
 | 428 | `tests/fixtures/read_acceptance/effects.py` | 165 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/effects.py> |
 | 429 | `tests/fixtures/read_acceptance/inventory.py` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/inventory.py> |
@@ -442,7 +442,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 431 | `tests/fixtures/read_acceptance/recordings.py` | 253 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/recordings.py> |
 | 432 | `tests/fixtures/read_acceptance/repairs.py` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/repairs.py> |
 | 433 | `tests/fixtures/read_acceptance/samples.py` | 181 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/samples.py> |
-| 434 | `tests/fixtures/read_acceptance/stage4.py` | 231 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/stage4.py> |
+| 434 | `tests/fixtures/read_acceptance/stage4.py` | 234 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/stage4.py> |
 | 435 | `tests/fixtures/read_acceptance/test_evidence.py` | 161 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/test_evidence.py> |
 | 436 | `tests/fixtures/read_acceptance/test_inventory.py` | 135 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/test_inventory.py> |
 | 437 | `tests/fixtures/read_acceptance/test_recorded_blocks.py` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/test_recorded_blocks.py> |
@@ -560,7 +560,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 549 | `src/wire.rs` | 133 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire.rs> |
 | 550 | `tests/fixtures/runtime_contract/messages-cuts.json` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-cuts.json> |
 | 551 | `tests/live_server_test/argument_limit.rs` | 295 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
-| 552 | `tests/fixtures/read_acceptance/recording_proof.py` | 130 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/recording_proof.py> |
-| 553 | `tests/fixtures/read_acceptance/test_recording_proof.py` | 169 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/test_recording_proof.py> |
+| 552 | `tests/fixtures/read_acceptance/recording_proof.py` | 144 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/recording_proof.py> |
+| 553 | `tests/fixtures/read_acceptance/test_recording_proof.py` | 210 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/test_recording_proof.py> |
 | 554 | `tests/fixtures/read_acceptance/test_corpus.py` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/test_corpus.py> |
 | 555 | `tests/fixtures/read_acceptance/test_hosts.py` | 148 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/read_acceptance/test_hosts.py> |
