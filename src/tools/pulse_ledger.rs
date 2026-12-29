@@ -188,7 +188,7 @@ impl PulseLedger {
         let load = |path: &str| -> Result<ApprovedWrite> {
             Ok(ApprovedWrite {
                 before_identity: identity(op, path)?,
-                path: path.into(),
+                path: op.workspace_key(path)?,
                 before: op.read_file_if_exists(path)?,
                 intended: None,
             })

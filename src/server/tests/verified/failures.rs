@@ -233,3 +233,39 @@ async fn retry_after_six_tool_rounds_keeps_the_task_notice_and_current_read() {
         );
     }
 }
+
+#[tokio::test]
+async fn dotted_file_names_use_the_declared_write_receipt() {
+    for protocol in APIS {
+        for (declared, tool_path) in [
+            ("src/lib.rs", "./src/lib.rs"),
+            ("./src/lib.rs", "src/lib.rs"),
+        ] {
+            let workspace = tempfile::tempdir().unwrap();
+            let root = workspace.path();
+            let input = declared_rename(root).replace("a.rs", declared);
+            std::fs::create_dir(root.join("src")).unwrap();
+            std::fs::rename(root.join("a.rs"), root.join("src/lib.rs")).unwrap();
+            let edit = tool_reply(
+                protocol,
+                "rename",
+                "edit_file",
+                json!({"path":tool_path, "old_str":"let a=0;use_it(a)", "new_str":"let b=0;use_it(b)"}),
+            );
+            let (_, frames) = scripted(root, protocol, input, vec![edit]).await;
+            assert_eq!(
+                frames.last().unwrap()["signal"]["status"],
+                "completed",
+                "{frames:?}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(root.join("src/lib.rs")).unwrap(),
+                EXACT
+            );
+            assert_eq!(
+                std::fs::read_to_string(root.join("checks")).unwrap(),
+                "checked\n"
+            );
+        }
+    }
+}
