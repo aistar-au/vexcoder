@@ -112,6 +112,18 @@ impl ConversationManager {
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
+        self.execute_approved(evidence, call, tool_timeout, stream_delta_tx, None)
+            .await
+    }
+
+    pub(super) async fn execute_approved(
+        &self,
+        evidence: &mut Option<Box<Evidence>>,
+        call: &CheckedCall,
+        tool_timeout: Duration,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        writes: Option<std::sync::Arc<Vec<crate::tools::pulse_ledger::ApprovedWrite>>>,
+    ) -> Result<String> {
         let (name, input) = (call.name(), call.input());
 
         let policy = self.client.tool_policy();
@@ -151,12 +163,14 @@ impl ConversationManager {
         } else {
             let task_name = tool_name.clone();
             let task_input = input.clone();
-            let task_executor = self.tool_operator.clone();
+            let mut task_executor = self.tool_operator.clone();
+            task_executor.approved_writes = writes;
             let task_search_config = self.search_config.clone();
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
             let mut task = tokio::task::spawn_blocking(move || {
+                task_executor.recheck_approval()?;
                 #[cfg(test)]
                 {
                     call_tool_blocking_with_operator(

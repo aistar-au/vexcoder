@@ -58,6 +58,22 @@ struct Identity {
     file_id: std::sync::Arc<same_file::Handle>,
 }
 
+#[derive(Debug, thiserror::Error)]
+#[error("File changed after approval: {0}")]
+pub(crate) struct WriteConflict(String);
+
+impl ApprovedWrite {
+    pub(crate) fn recheck(&self, op: &ToolOperator) -> Result<()> {
+        let conflict = || WriteConflict(self.path.clone());
+        anyhow::ensure!(
+            identity(op, &self.path).with_context(conflict)? == self.before_identity
+                && op.read_file_if_exists(&self.path).with_context(conflict)? == self.before,
+            conflict()
+        );
+        Ok(())
+    }
+}
+
 fn identity(op: &ToolOperator, path: &str) -> Result<Option<Identity>> {
     let Some(file) = op.existing_path(path)? else {
         return Ok(None);

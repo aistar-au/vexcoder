@@ -6,12 +6,22 @@ use super::super::workspace_ignore::WorkspaceIgnore;
 use super::{ToolOperator, non_empty_trimmed, path_to_repo_relative_string};
 
 impl ToolOperator {
+    pub(crate) fn recheck_approval(&self) -> Result<()> {
+        if let Some(writes) = &self.approved_writes {
+            for write in writes.iter() {
+                write.recheck(self)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn new(working_dir: PathBuf) -> Self {
         let canonical_working_dir =
             fs::canonicalize(&working_dir).unwrap_or_else(|_| working_dir.clone());
         Self {
             working_dir,
             canonical_working_dir,
+            approved_writes: None,
         }
     }
 

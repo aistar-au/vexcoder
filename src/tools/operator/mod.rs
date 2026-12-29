@@ -13,6 +13,7 @@ use crate::tools::workspace_explore::glob_matches;
 pub struct ToolOperator {
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
+    pub(crate) approved_writes: Option<std::sync::Arc<Vec<super::pulse_ledger::ApprovedWrite>>>,
 }
 
 pub struct PendingPatch {

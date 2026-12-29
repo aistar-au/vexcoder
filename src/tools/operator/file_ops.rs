@@ -95,7 +95,10 @@ impl ToolOperator {
         if let Some(parent) = resolved.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(resolved, content).context("Failed to write file")?;
+        self.recheck_approval()?;
+        fs::File::create_new(&resolved)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, content.as_bytes()))
+            .context("Failed to write file")?;
         Ok(WriteFileOutcome::Written)
     }
 
@@ -122,11 +125,14 @@ impl ToolOperator {
     pub fn apply_patch(&self, pending: PendingPatch) -> Result<()> {
         self.ensure_path_is_within_workspace(&pending.path)?;
 
-        let temp_path = pending.path.with_extension("tmp");
-        fs::write(&temp_path, &pending.new_content)
-            .with_context(|| format!("Failed to write temp file: {}", temp_path.display()))?;
-
-        fs::rename(&temp_path, &pending.path)
+        let folder = pending.path.parent().unwrap_or(Path::new("."));
+        let mut temp = tempfile::NamedTempFile::new_in(folder)?;
+        std::io::Write::write_all(&mut temp, pending.new_content.as_bytes())?;
+        if let Ok(metadata) = fs::metadata(&pending.path) {
+            temp.as_file().set_permissions(metadata.permissions())?;
+        }
+        self.recheck_approval()?;
+        temp.persist(&pending.path)
             .with_context(|| format!("Failed to apply patch to: {}", pending.path.display()))?;
 
         Ok(())
@@ -140,6 +146,7 @@ impl ToolOperator {
         let content = fs::read_to_string(&resolved).context("Failed to read file for edit")?;
 
         let replacement = self.edited_content(path, &content, old_str, new_str)?;
+        self.recheck_approval()?;
         fs::write(resolved, replacement).context("Failed to edit file")
     }
 
@@ -208,6 +215,7 @@ impl ToolOperator {
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent).context("Failed to create destination directory")?;
         }
+        self.recheck_approval()?;
         fs::rename(&from, &to).context("Failed to rename file")?;
         Ok(format!("Renamed {} -> {}", old_path, new_path))
     }

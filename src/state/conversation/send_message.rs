@@ -864,7 +864,7 @@ impl ConversationManager {
                         }
 
                         let (proposal, proposal_error) = match proposal.transpose() {
-                            Ok(writes) => (writes, None),
+                            Ok(writes) => (writes.map(std::sync::Arc::new), None),
                             Err(error) => (None, Some(error)),
                         };
                         let conflict = proposal.as_ref().and_then(|writes| {
@@ -891,15 +891,21 @@ impl ConversationManager {
                         } else if let Some(error) = proposal_error {
                             Err(error)
                         } else {
-                            self.execute_with_evidence(
+                            self.execute_approved(
                                 &mut evidence,
                                 call,
                                 tool_timeout,
                                 stream_delta_tx,
+                                proposal.clone(),
                             )
                             .await
                         };
 
+                        if let Err(error) = &result
+                            && error.is::<crate::tools::pulse_ledger::WriteConflict>()
+                        {
+                            write_failure = Some(error.to_string());
+                        }
                         if let Err(error) = &result
                             && let Some(post) = error.downcast_ref::<PostHookFailure>()
                             && matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
@@ -944,7 +950,8 @@ impl ConversationManager {
                                 Some(files) => {
                                     self.ledger.command_changes(&self.tool_operator, files)?
                                 }
-                                None => proposal,
+                                None => std::sync::Arc::try_unwrap(proposal)
+                                    .map_err(|_| anyhow::anyhow!("Write still in progress"))?,
                             };
                             if !writes.is_empty() {
                                 self.ledger.record(&self.tool_operator, &id, writes)?;
