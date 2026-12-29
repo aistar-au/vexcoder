@@ -78,6 +78,14 @@ impl Uncertain {
         self.files.contains(path) || (self.in_folder(path) && !self.confirmed.contains(path))
     }
 
+    pub(super) fn below(&self, folder: &Path) -> Option<&Path> {
+        let folder = self.key(folder);
+        self.files.iter().chain(&self.folders).find_map(|path| {
+            let relative = path.strip_prefix(&folder).ok()?;
+            (!relative.as_os_str().is_empty() && self.contains(path)).then_some(relative)
+        })
+    }
+
     pub(super) fn remove(&mut self, path: &Path) {
         let key = self.key(path);
         let path = key.as_path();

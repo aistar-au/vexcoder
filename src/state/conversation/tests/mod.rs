@@ -39,6 +39,7 @@ mod tool_execution;
 mod undo;
 mod write_aliases;
 mod write_guards;
+mod write_moves;
 mod write_protection;
 mod write_recovery;
 mod write_result;

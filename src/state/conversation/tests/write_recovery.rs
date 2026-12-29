@@ -233,6 +233,7 @@ async fn unknown_folder_move_protects_both_trees_until_each_path_is_checked() ->
             None,
         )
         .await?;
+        m.accept_results();
         assert!(!m.tool_operator.needs_read(folder));
         let path = format!("{folder}/a.rs");
         assert!(m.tool_operator.needs_read(&path));

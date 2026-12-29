@@ -292,6 +292,8 @@ impl ToolOperator {
     pub fn rename_file(&self, old_path: &str, new_path: &str) -> Result<String> {
         self.require_known_write_result(old_path)?;
         self.require_known_write_result(new_path)?;
+        self.check_move_contents(old_path)?;
+        self.check_move_contents(new_path)?;
         let from = self.resolve_path(old_path)?;
         let to = self.resolve_path(new_path)?;
 

@@ -96,6 +96,9 @@ impl ToolOperator {
             .map(|key| {
                 let path = input[*key].as_str().context("Missing file path")?;
                 self.require_known_write_result(path)?;
+                if name == "rename_file" {
+                    self.check_move_contents(path)?;
+                }
                 ApprovedWrite::capture(self, path, &|| self.go_on())
             })
             .collect()

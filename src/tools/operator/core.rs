@@ -140,11 +140,24 @@ impl ToolOperator {
     }
 
     pub(crate) fn write_keys(&self, input: &serde_json::Value) -> Result<WriteKeys> {
-        let files = ["path", "old_path", "new_path"]
+        // A patch or move can replace the directory entry instead of following
+        // its link. Resolve both names before the operation can stall.
+        let mut files = Vec::new();
+        for path in ["path", "old_path", "new_path"]
             .iter()
             .filter_map(|key| input[*key].as_str())
-            .map(|path| self.file_key(path))
-            .collect::<Result<Vec<_>>>()?;
+        {
+            let file = self.workspace_path(path)?;
+            let resolved = self.resolve_key(&file, 32)?;
+            let folder = file.parent().context("Missing directory")?;
+            let entry = self
+                .resolve_key(folder, 32)?
+                .join(file.file_name().context("Missing file name")?);
+            if resolved != entry {
+                files.push(entry);
+            }
+            files.push(resolved);
+        }
         let folder = input["old_path"].is_string() && files.first().is_some_and(|p| p.is_dir());
         let ignores_case = *self.ignores_case.get_or_init(|| {
             // Probe an existing name without creating a file in the workspace.
@@ -205,6 +218,18 @@ impl ToolOperator {
         Ok(())
     }
 
+    pub(super) fn check_move_contents(&self, path: &str) -> Result<()> {
+        if self.reads().uncertain.is_empty() {
+            return Ok(());
+        }
+        let folder = self.file_key(path)?;
+        if let Some(relative) = self.reads().uncertain.below(&folder) {
+            let file = path_to_repo_relative_string(&Path::new(path).join(relative));
+            bail!("Read {file} with read_file before moving {path}.");
+        }
+        Ok(())
+    }
+
     pub(crate) fn offer_confirmation(&self, id: &str, path: &str) {
         if !self.reads().uncertain.is_empty()
             && let Ok(key) = self.file_key(path)
@@ -216,6 +241,7 @@ impl ToolOperator {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn read_again(&self, path: &str) {
         if !self.reads().uncertain.is_empty()
             && let Ok(key) = self.file_key(path)
