@@ -15,7 +15,7 @@ We revised the refusal twice before checking whether one edit could rename `had_
 
 ## Resource limits
 
-Set token and machine-time limits per edit before planning. Count planning, offline replays and live runs across all hosts and sessions. Stop when the question is answered or either limit is reached.
+Limit each edit to 60 minutes of machine time and 200,000 tokens unless the maintainer sets another limit before planning. Count planning, offline replays and live runs across all hosts and sessions. Stop when the question is answered or either limit is reached.
 
 Before an authorized comparison of refusal messages, define success. Vary only the advice in the recorded request. Require new evidence to repeat the comparison and measurable improvement to rerun the full task.
 
