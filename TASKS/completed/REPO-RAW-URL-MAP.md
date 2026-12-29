@@ -311,7 +311,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 300 | `src/runtime/context_cache.rs` | 264 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_cache.rs> |
 | 301 | `src/runtime/delta_accumulator.rs` | 475 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delta_accumulator.rs> |
 | 302 | `src/runtime/edit_loop.rs` | 376 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop.rs> |
-| 303 | `src/runtime/edit_loop/tests.rs` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
+| 303 | `src/runtime/edit_loop/tests.rs` | 234 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
 | 304 | `src/runtime/frontend.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/frontend.rs> |
 | 305 | `src/runtime/git_parse.rs` | 504 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_parse.rs> |
 | 306 | `src/runtime/git_rollup.rs` | 379 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |
@@ -548,7 +548,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 537 | `tests/live_server_test/argument_limit.rs` | 299 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
 | 538 | `tests/live_server_test/responses.rs` | 213 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/responses.rs> |
 | 539 | `tests/live_server_test/servers.rs` | 259 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/servers.rs> |
-| 540 | `src/runtime/edit_loop/admission.rs` | 264 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/admission.rs> |
+| 540 | `src/runtime/edit_loop/admission.rs` | 271 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/admission.rs> |
 | 541 | `src/runtime/edit_loop/tests/readback.rs` | 125 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/readback.rs> |
 | 542 | `src/runtime/edit_loop/native.rs` | 188 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/native.rs> |
 | 543 | `src/runtime/edit_loop/tests/rename.rs` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/rename.rs> |
