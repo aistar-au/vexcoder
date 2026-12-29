@@ -1,46 +1,25 @@
 mod core;
-mod edit;
 mod file_ops;
-mod patch;
-pub(crate) use patch::check_patch;
 mod git_ops;
 pub(crate) mod policy;
 mod search;
 
-use super::memory::{Memory, Room};
-use super::pulse_ledger::PulseLedger;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 #[cfg(test)]
 use crate::tools::workspace_explore::glob_matches;
-
-#[cfg(test)]
-pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ToolOperator {
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
     pub(crate) approved_writes: Option<std::sync::Arc<Vec<super::pulse_ledger::ApprovedWrite>>>,
-    /// Shared with the copies that run a call. Another conversation has its own.
-    reads: Arc<Mutex<PulseLedger>>,
-    memory: Memory,
-    /// Whether nobody waits for the call any more.
-    stopped: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
-    /// Called with the path before each piece of a read.
-    #[cfg(test)]
-    pub(crate) before_piece: Option<BeforePiece>,
-    #[cfg(test)]
-    pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 pub struct PendingPatch {
     pub diff: String,
     pub new_content: String,
     pub path: PathBuf,
-    /// A scoped diff is valid only for the file from which it was prepared.
-    scoped: Option<(Option<super::source::Version>, Room)>,
 }
 
 pub enum WriteFileOutcome {
@@ -143,6 +122,25 @@ mod tests {
                 .unwrap()
                 .contains("fn new()")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn apply_patch_uses_workspace_creation_mode_and_preserves_existing_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let op = ToolOperator::new(dir.path().into());
+        let reference = dir.path().join("ordinary");
+        let path = dir.path().join("patched");
+        fs::write(&reference, "ordinary").unwrap();
+        let mode = |file: &Path| fs::metadata(file).unwrap().permissions().mode() & 0o777;
+        let patch = op.propose_patch("patched", "", "first").unwrap();
+        op.apply_patch(patch).unwrap();
+        assert_eq!(mode(&path), mode(&reference));
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o750)).unwrap();
+        let patch = op.propose_patch("patched", "first", "second").unwrap();
+        op.apply_patch(patch).unwrap();
+        assert_eq!(mode(&path), 0o750);
     }
 
     #[test]

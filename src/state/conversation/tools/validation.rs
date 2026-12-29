@@ -1,48 +1,5 @@
 use super::*;
 
-/// Check the proposal against the current file after earlier calls in this round.
-pub(in crate::state::conversation) fn check_patch_content(
-    tools: &ToolOperator,
-    call: &CheckedCall,
-) -> Result<()> {
-    use std::io::Read;
-
-    if call.name() != "apply_patch" {
-        return Ok(());
-    }
-    let path = call.input()["path"]
-        .as_str()
-        .context("Missing patch path")?;
-    if let Some(patch) = call.input()["patch"].as_str() {
-        // Routing prepares a fresh proposal after approval in case the file changes.
-        return tools.propose_unified_patch(path, patch).map(drop);
-    }
-    let content = call.input()["content"]
-        .as_str()
-        .context("Missing patch content")?;
-    let Some(file) = tools.existing_path(path)? else {
-        return Ok(());
-    };
-    let unchanged = crate::tools::source::stable(&file, |source| {
-        if source.metadata()?.len() != content.len() as u64 {
-            return Ok(false);
-        }
-        let mut buffer = [0; 8192];
-        for chunk in content.as_bytes().chunks(buffer.len()) {
-            let bytes = &mut buffer[..chunk.len()];
-            source.read_exact(bytes)?;
-            if bytes != chunk {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    })?;
-    if unchanged {
-        bail!("The proposed content already matches {path}. Nothing changed.");
-    }
-    Ok(())
-}
-
 pub(crate) fn is_read_only_user_request(input: &str) -> bool {
     if std::env::var("VEX_FORCE_MUTATING_TURN").as_deref() == Ok("1") {
         return false;

@@ -7,7 +7,6 @@ mod compaction;
 mod local_summary;
 mod overflow_retry;
 mod pruning;
-mod removed;
 
 #[derive(Clone)]
 struct OverflowThenSuccessProducer {

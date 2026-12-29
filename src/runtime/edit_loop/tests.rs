@@ -189,9 +189,6 @@ async fn instruction_names_every_binding_before_dispatch() {
     );
 }
 
-#[cfg(unix)]
-mod combined;
-
 mod approval;
 mod stops;
 

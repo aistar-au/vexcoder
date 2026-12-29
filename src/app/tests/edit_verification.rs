@@ -2,7 +2,7 @@
 use super::*;
 use crate::runtime::edit_loop::tests::{
     declared_rename,
-    readback::{approved_copy, call, patch},
+    readback::{call, patch},
 };
 
 use serde_json::json;
@@ -12,19 +12,13 @@ const EXACT: &str = "fn f(){let b=0;use_it(b);}\n";
 const PARTIAL: &str = "fn f(){let b=0;use_it(a);}\n";
 const WRONG: &str = "fn f(){let b=1;use_it(b);}\n";
 
-async fn run(
-    scripted: impl FnOnce(&std::path::Path) -> Vec<Vec<String>>,
-    file: &str,
-    expected: TaskStatus,
-    notice: &str,
-) {
+async fn run(mut replies: Vec<Vec<String>>, file: &str, expected: TaskStatus, notice: &str) {
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
     let input = declared_rename(root);
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();
     let mut mode = TuiMode::new_with_config(None, config);
-    let mut replies = scripted(root);
     replies.push(patch("unexpected", "fn unexpected(){}\n"));
     let script = MockApiClient::new(replies);
     let manager = ConversationManager::new(
@@ -85,7 +79,7 @@ async fn run(
 #[tokio::test]
 async fn interactive_exact_edit_ends_without_another_request() {
     run(
-        |_| vec![patch("exact", EXACT)],
+        vec![patch("exact", EXACT)],
         EXACT,
         TaskStatus::Completed,
         "Validation passed. Exit 0.",
@@ -96,14 +90,12 @@ async fn interactive_exact_edit_ends_without_another_request() {
 #[tokio::test]
 async fn interactive_repair_finishes_after_a_current_read() {
     run(
-        |_| {
-            vec![
-                patch("partial", PARTIAL),
-                vec![],
-                call("current", "read_file", json!({"path":"a.rs"})),
-                patch("repair", EXACT),
-            ]
-        },
+        vec![
+            patch("partial", PARTIAL),
+            vec![],
+            call("current", "read_file", json!({"path":"a.rs"})),
+            patch("repair", EXACT),
+        ],
         EXACT,
         TaskStatus::Completed,
         "Validation passed. Exit 0.",
@@ -114,7 +106,7 @@ async fn interactive_repair_finishes_after_a_current_read() {
 #[tokio::test]
 async fn interactive_wrong_bytes_stop_with_the_failure() {
     run(
-        |root| vec![approved_copy(root, "wrong", WRONG), vec![], vec![], vec![]],
+        vec![patch("wrong", WRONG), vec![], vec![], vec![]],
         WRONG,
         TaskStatus::Failed,
         "Check failed 3 times. Change outside the requested rename at a.rs:1.",

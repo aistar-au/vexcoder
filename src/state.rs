@@ -1,6 +1,4 @@
 mod conversation;
-#[cfg(test)]
-pub(crate) use conversation::observations;
 mod stream_block;
 
 pub(crate) use conversation::StreamFailure;

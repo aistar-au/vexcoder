@@ -1,8 +1,5 @@
 mod admission;
 mod native;
-mod notice;
-mod proposal;
-mod separated;
 use admission::Admission;
 use admission::Intent;
 use anyhow::Result;
@@ -14,21 +11,14 @@ use crate::runtime::ModelBackendKind;
 use crate::types::ModelProfile;
 
 use super::command::DefaultCommandRunner;
-use super::context::{EditReply, RuntimeContext};
+use super::context::RuntimeContext;
 use super::task_state::TaskId;
 use super::validation::{ValidationResult, ValidationSuite};
-
-#[derive(Debug, thiserror::Error)]
-#[error(
-    "The last edit was cut off and nothing changed. Send a shorter edit with only the lines that change."
-)]
-pub(crate) struct CutOffEdit;
 
 #[derive(Hash, PartialEq, Eq)]
 enum FailureKey {
     // The task, declared bindings and original bytes stay fixed for this run.
     Missing,
-    CutOff,
     Native {
         binding: usize,
         reason: native::Reason,
@@ -109,13 +99,16 @@ pub enum EditLoopOutcome {
 pub(crate) struct FileChecks {
     task: std::sync::Arc<Admission>,
     failure: Option<native::Failure>,
-    last_rename: Option<usize>,
     ready: bool,
     #[cfg(test)]
     runs: usize,
 }
 
 impl FileChecks {
+    pub(crate) fn instruction(&self) -> &str {
+        &self.task.instruction
+    }
+
     pub(crate) fn baseline(&self) -> &std::collections::BTreeMap<String, String> {
         &self.task.original
     }
@@ -241,7 +234,6 @@ impl EditLoop {
         let mut checks = FileChecks {
             task: task.clone(),
             failure: None,
-            last_rename: None,
             ready: false,
             #[cfg(test)]
             runs: 0,
@@ -277,7 +269,7 @@ impl EditLoop {
             if ledger.denied_call.is_some() {
                 return Ok(EditLoopOutcome::ApprovalDenied);
             }
-            if let Some(limit) = turn.round_limit {
+            if let Some(limit) = ledger.round_limit {
                 return Ok(EditLoopOutcome::MaxTurnsReached {
                     limit: EditLimit::ToolRounds(limit),
                     last_error: checks
@@ -290,19 +282,14 @@ impl EditLoop {
             let patch_applied = ledger.readback(&root, &task.original)?;
             if read_only {
                 anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
-                anyhow::ensure!(
-                    turn.reply == EditReply::Answered,
-                    "Missing diagnostic answer"
-                );
+                anyhow::ensure!(turn.answered, "Missing diagnostic answer");
                 return Ok(EditLoopOutcome::FinishedUnverified);
             }
             #[cfg(test)]
             {
                 self.native_runs = checks.runs;
             }
-            let (key, notice) = if turn.reply == EditReply::CutOff {
-                (FailureKey::CutOff, CutOffEdit.to_string())
-            } else if !patch_applied {
+            let (key, notice) = if !patch_applied {
                 (
                     FailureKey::Missing,
                     "No workspace changes recorded. Task remains incomplete.".into(),
@@ -379,14 +366,6 @@ impl EditLoop {
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
             }
-            let prefix = match &key {
-                FailureKey::Missing | FailureKey::CutOff => Some(notice.as_str()),
-                FailureKey::Native {
-                    reason: native::Reason::Remaining,
-                    ..
-                } => Some(""),
-                _ => None,
-            };
             let count = attempts.entry(key).or_insert(0);
             *count += 1;
             if *count >= 3 {
@@ -396,11 +375,8 @@ impl EditLoop {
                     )),
                 });
             }
-            let reason = super::validation::bounded_notice(&notice);
-            message = prefix
-                .and_then(|p| checks.retry(&ledger, p))
-                .unwrap_or_else(|| reason.clone());
-            last_error = Some(reason);
+            message = super::validation::bounded_notice(&notice);
+            last_error = Some(message.clone());
         }
         Ok(EditLoopOutcome::MaxTurnsReached {
             limit: EditLimit::Attempts(self.max_turns.into()),

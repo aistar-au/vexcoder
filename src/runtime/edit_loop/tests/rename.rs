@@ -1,4 +1,4 @@
-use super::readback::{approved_copy, patch, scripted};
+use super::readback::{patch, scripted};
 use super::*;
 
 const SOURCE: &str = "fn patched() {\n    let had_end = true;\n    let had_ending = \"had_end\"; // had_end\n    use_it(had_end);\n}\nfn next(had_end: bool) {}\n";
@@ -10,12 +10,7 @@ fn renamed() -> String {
 
 async fn check(root: &Path, scope: &str, candidate: &str) -> EditLoopOutcome {
     std::fs::write(root.join("a.rs"), SOURCE).unwrap();
-    let (mut ctx, _) = scripted(
-        root,
-        vec![approved_copy(root, "step", candidate), vec![]],
-        None,
-        true,
-    );
+    let (mut ctx, _) = scripted(root, vec![patch("step", candidate), vec![]], None, true);
     let mut driver = EditLoop::new("native".into())
         .with_working_dir(root.into())
         .with_max_turns(1);
@@ -119,27 +114,4 @@ async fn combine_bindings_and_limit_coordinates() {
             rejected(result, "a.rs:2, a.rs:3, a.rs:4. Read");
         }
     }
-}
-
-#[test]
-fn retry_names_only_the_rename_at_the_reported_lines() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    registry(root);
-    let file = "src/tools/operator/patch.rs";
-    std::fs::create_dir_all(root.join("src/tools/operator")).unwrap();
-    let source = format!(
-        "fn patched() {{\n{}use_it(had_end);\nuse_it(other);\n}}\n",
-        "\n".repeat(46)
-    );
-    std::fs::write(root.join(file), source).unwrap();
-    let mut input = policy(file, "had_end", "ended", "function='patched'")
-        .replace("ended in", "ended and other to changed in");
-    input.push_str(&format!("\n[[task.bindings]]\nfile='{file}'\nidentifier='other'\nreplacement='changed'\nscope={{function='patched'}}"));
-    let task = Admission::load(root, &input).unwrap();
-    let failure = task.native_failure(&Default::default()).unwrap();
-    assert_eq!(
-        failure.notice(&task),
-        "Rename `had_end` to `ended` at src/tools/operator/patch.rs:48. Read the current function before editing."
-    );
 }

@@ -8,20 +8,6 @@ fn checked(name: &str, input: Value, source: ArgumentSource) -> Result<Value, St
 }
 
 #[test]
-fn edit_input_matches_the_editor() {
-    let edit = |old: &str, new: &str| {
-        checked(
-            "edit_file",
-            json!({"path":"a","old_str":old,"new_str":new}),
-            Json,
-        )
-    };
-    assert!(edit(" \t\n", "replacement").is_err());
-    assert!(edit("line", "line").unwrap_err().contains("read_file"));
-    assert_eq!(edit(" line\n", "").unwrap()["new_str"], "");
-}
-
-#[test]
 fn tag_text_only_takes_types_from_the_schema() {
     let raw = json!({"path":"002","limit":"2"});
     assert!(checked("read_file", raw.clone(), Json).is_err());

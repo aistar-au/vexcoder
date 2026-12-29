@@ -87,11 +87,7 @@ async fn approved_command_refreshes_edited_file() {
         );
         let (mut ctx, _) = scripted(
             root,
-            vec![
-                super::readback::approved_copy(root, "edit", "fn f(){let b = 0;}\n"),
-                format,
-                vec![],
-            ],
+            vec![patch("edit", "fn f(){let b = 0;}\n"), format, vec![]],
             external.then_some("fn unexpected() {}\n"),
             true,
         );
@@ -234,22 +230,10 @@ fn retry_read_belongs_to_the_task() {
     let rendered = op.read_file_range("a.rs", None, None).unwrap();
     ledger.delivered_read(&op, 1, &input, &rendered);
     assert!(rendered.contains("original"));
-    assert!(
-        ledger
-            .retry_guard(&op, 1, false, "apply_patch", &input)
-            .is_some()
-    );
-    assert!(
-        ledger
-            .retry_guard(&op, 2, false, "apply_patch", &input)
-            .is_none()
-    );
+    assert!(ledger.retry_guard(&op, 1, "apply_patch", &input).is_some());
+    assert!(ledger.retry_guard(&op, 2, "apply_patch", &input).is_none());
     std::fs::write(&path, "external change").unwrap();
-    assert!(
-        ledger
-            .retry_guard(&op, 2, false, "apply_patch", &input)
-            .is_some()
-    );
+    assert!(ledger.retry_guard(&op, 2, "apply_patch", &input).is_some());
 }
 
 #[cfg(unix)]

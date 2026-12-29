@@ -1,6 +1,5 @@
 use super::*;
 
-mod cleared;
 mod compact;
 mod fork;
 mod permissions;

@@ -121,11 +121,11 @@ struct Outcome {
 
 type Script = (ModelProtocol, Vec<String>, Arc<AtomicUsize>);
 
-// Drain the echoed 1 MiB call before replying so the client can finish its upload.
 async fn answer(
     State((protocol, call, requests)): State<Script>,
-    _request: axum::body::Bytes,
+    Json(body): Json<Value>,
 ) -> impl IntoResponse {
+    assert!(body["messages"].is_array());
     let first = requests.fetch_add(1, Ordering::SeqCst) == 0;
     let frames = if first { call } else { finished(protocol) };
     (

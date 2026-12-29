@@ -65,13 +65,10 @@ pub struct RuntimeEnvelope {
     pub(crate) recovery: Option<CallRecovery>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CallRecovery {
     BrokenWritten,
-    Cut {
-        edit: bool,
-        rename: Option<(String, String)>,
-    },
+    Cut,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -636,8 +633,6 @@ impl RuntimeEnvelopeNormalizer {
             }
             UiUpdate::StreamBlockComplete { .. }
             | UiUpdate::PulseComplete
-            | UiUpdate::PulseCancelled
-            | UiUpdate::PulseLimitReached { .. }
             | UiUpdate::StreamError { .. }
             | UiUpdate::Error(_) => 0,
             _ => 1,
@@ -721,10 +716,6 @@ impl RuntimeEnvelopeNormalizer {
                 vec![frame]
             }
             UiUpdate::PulseComplete => return self.complete_turn(turn_end.unwrap_or_default()),
-            UiUpdate::PulseCancelled => return self.emit_cancelled(turn_end.unwrap_or_default()),
-            UiUpdate::PulseLimitReached { max_turns } => {
-                return self.emit_max_turns_reached(*max_turns, turn_end.unwrap_or_default());
-            }
             UiUpdate::StreamError { code, message } => {
                 return self.emit_error(
                     code.clone(),

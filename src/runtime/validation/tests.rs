@@ -67,16 +67,6 @@ fn makefile_test_target_detection_requires_column_zero() {
     assert!(makefile_has_test_target(workspace.path()));
 }
 
-// The historical name describes the false success that this regression guards against.
-#[tokio::test]
-async fn empty_validation_suite_reports_passed_with_no_outputs() {
-    use crate::runtime::command::DefaultCommandRunner;
-    let suite = ValidationSuite::default();
-    let result = suite.run(&DefaultCommandRunner::new()).await.unwrap();
-    assert!(result.outputs.is_empty());
-    assert!(!result.passed, "an empty suite cannot establish success");
-}
-
 #[tokio::test]
 async fn empty_suite_is_not_run() {
     use crate::runtime::{ConfiguredSandbox, command::DefaultCommandRunner};

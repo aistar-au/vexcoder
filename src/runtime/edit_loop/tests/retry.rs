@@ -1,4 +1,4 @@
-use super::readback::{approved_copy, patch, scripted};
+use super::readback::{patch, scripted};
 use super::*;
 
 #[tokio::test]
@@ -114,7 +114,7 @@ async fn native_retry_needs_a_delivered_read() {
         };
         assert_eq!(
             cue,
-            "Rename `a` to `b` in these lines, one line per edit:\n1: fn f(){let b=0;use_it(a);}"
+            "Remaining match at a.rs:1. Read the current function before editing."
         );
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
@@ -144,8 +144,7 @@ async fn distinct_revisions_reach_the_cap() {
             "read_file",
             serde_json::json!({"path":"a.rs"}),
         ));
-        responses.push(approved_copy(
-            root,
+        responses.push(patch(
             &format!("change{n}"),
             &format!("fn f(){{let b={n};use_it(a);}}"),
         ));

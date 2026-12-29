@@ -2,7 +2,6 @@
 use super::*;
 mod fixture;
 mod pairs;
-mod patch;
 use fixture::{OUTPUT, capture};
 const ID: &str = "toolu_tagged_text_native";
 const ARGS: &str = r#"{"path":"a.rs","limit":2}"#;

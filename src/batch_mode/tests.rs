@@ -1,32 +1,5 @@
 use super::*;
 
-#[test]
-fn batch_mode_exits_zero_on_completion() {
-    use crate::api::{ApiClient, mock_client::MockApiClient};
-    let client = ApiClient::new_mock(std::sync::Arc::new(MockApiClient::new(vec![])));
-    let conversation = ConversationManager::new_mock(client, HashMap::new());
-    let (tx, _rx) = mpsc::unbounded_channel();
-    let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
-    let mut mode = BatchMode::new("task".into(), BatchRunOpts::default(), None, None);
-    mode.turn_in_progress = true;
-    mode.on_model_update(
-        UiUpdate::EditLoopComplete {
-            outcome: EditLoopOutcome::Success {
-                patch_applied: true,
-                validate_passed: true,
-            },
-            last_validation_result: None,
-        },
-        &mut ctx,
-    );
-    assert!(mode.is_done());
-    assert_eq!(mode.status(), &TaskStatus::Completed);
-    assert_eq!(
-        crate::exec::exit_code_for_status(mode.status().clone()),
-        std::process::ExitCode::SUCCESS
-    );
-}
-
 #[tokio::test]
 async fn batch_mode_does_not_complete_on_silence() {
     let result = run_batch_mode("echo hello", 3).await.unwrap();

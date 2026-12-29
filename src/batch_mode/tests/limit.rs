@@ -82,7 +82,7 @@ async fn round_limit_preserves_the_last_failure() {
     }
     for notice in &notices {
         assert!(
-            notice.contains("Tool round limit reached (2). Rename `a` to `b` at a.rs:1."),
+            notice.contains("Tool round limit reached (2). Remaining match at a.rs:1."),
             "{notices:?}"
         );
     }

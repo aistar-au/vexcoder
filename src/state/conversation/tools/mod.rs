@@ -1,6 +1,3 @@
-use super::comparisons::{COMPARE, Compared, Input};
-use super::core::Produced;
-use super::history::resolve_history_limits;
 use super::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, ToolApprovalRequest};
 use crate::api::client::is_readonly_tool;
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
@@ -11,16 +8,12 @@ use crate::runtime::{
     format_command_session_output, format_command_session_started,
 };
 use crate::tool_evidence::{Evidence, Outcome, Source};
-use crate::tools::FilePage;
 use crate::tools::ToolOperator;
 use crate::tools::embed::EmbeddingConfig;
-use crate::tools::memory::Room;
-use crate::tools::records::{self, Comparison, Side};
 use crate::tools::search;
 use crate::tools::semantic;
 use anyhow::{Context, Result, bail};
 use reqwest;
-use std::sync::Arc;
 #[cfg(all(test, not(windows)))]
 use std::sync::LazyLock;
 use std::sync::Mutex;
@@ -56,23 +49,17 @@ impl ConversationManager {
     pub(super) async fn request_tool_approval(
         &self,
         call: &CheckedCall,
-        preview: Option<String>,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
-        self.request_approval(
-            Some(call.id()),
-            call.name(),
-            preview.unwrap_or_else(|| tool_input_preview(call.name(), call.input())),
-            stream_delta_tx,
-        )
-        .await
+        self.request_approval(Some(call.id()), call.name(), call.input(), stream_delta_tx)
+            .await
     }
 
     async fn request_approval(
         &self,
         call_id: Option<&str>,
         name: &str,
-        input_preview: String,
+        input: &serde_json::Value,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
         let Some(tx) = stream_delta_tx else {
@@ -83,7 +70,7 @@ impl ConversationManager {
         let request = ToolApprovalRequest {
             call_id: call_id.map(str::to_owned),
             tool_name: name.to_string(),
-            input_preview,
+            input_preview: tool_input_preview(name, input),
             response_tx,
         };
 
@@ -94,9 +81,7 @@ impl ConversationManager {
             return false;
         }
 
-        let approved = response_rx.await.unwrap_or(false);
-        self.unless_cancelled().await;
-        approved
+        response_rx.await.unwrap_or(false)
     }
 
     #[cfg(test)]
@@ -116,29 +101,24 @@ impl ConversationManager {
             self.client.extra_tool_definitions(),
         )
         .map_err(anyhow::Error::msg)?;
-        self.execute_with_evidence(
-            &mut Produced::default(),
-            &call,
-            tool_timeout,
-            stream_delta_tx,
-        )
-        .await
+        self.execute_with_evidence(&mut None, &call, tool_timeout, stream_delta_tx)
+            .await
     }
 
     pub(super) async fn execute_with_evidence(
         &self,
-        produced: &mut Produced,
+        evidence: &mut Option<Box<Evidence>>,
         call: &CheckedCall,
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<String> {
-        self.execute_approved(produced, call, tool_timeout, stream_delta_tx, None)
+        self.execute_approved(evidence, call, tool_timeout, stream_delta_tx, None)
             .await
     }
 
     pub(super) async fn execute_approved(
         &self,
-        produced: &mut Produced,
+        evidence: &mut Option<Box<Evidence>>,
         call: &CheckedCall,
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
@@ -157,36 +137,13 @@ impl ConversationManager {
             _ => {}
         }
 
-        // A cursor stands for a file and a place. Hooks and rules get the file.
-        let mut place = None;
-        let mut named = None;
-        if name == "read_file" && self.client.targeted_reads() {
-            let (path, start) = self.start_of_read(input, config::read_file_max_lines())?;
-            if !input["cursor"].is_null() {
-                let mut with_path = input.clone();
-                with_path["path"] = path.as_str().into();
-                named = Some(with_path);
-            }
-            place = Some((path, start));
-        }
-        let input = named.as_ref().unwrap_or(input);
-        let mut inputs = None;
-        if name == COMPARE {
-            match input["cursor"].is_null() {
-                true => inputs = Some(self.inputs_of_comparison(input)?),
-                false => produced.compared = Some(self.next_of_comparison(input)?),
-            }
-        }
-
         let tool_name = name.to_string();
         self.run_hooks(HookTrigger::PreTool, &tool_name, input, stream_delta_tx)
             .await?;
         self.run_http_hooks(HookTrigger::PreTool, &tool_name, input, tool_timeout)
             .await?;
 
-        let tool_result = if produced.compared.is_some() {
-            Ok(String::new())
-        } else if name == "run_command" {
+        let tool_result = if name == "run_command" {
             execute_run_command_tool(
                 &self.tool_operator,
                 &self.sandbox,
@@ -201,109 +158,49 @@ impl ConversationManager {
             let record =
                 execute_mcp_tool(self.mcp_registry.as_ref(), name, input, tool_timeout).await;
             let result = record.as_result();
-            produced.evidence = Some(Box::new(record));
+            *evidence = Some(Box::new(record));
             result
         } else {
             let task_name = tool_name.clone();
             let task_input = input.clone();
-            let task_search_config = self.search_config.clone();
-            let limits = resolve_history_limits(self.client.is_local_endpoint());
-            let most = limits.max_tool_result_history_chars;
-            // A read that nobody waits for any more stops at its next piece.
-            let stop = self.cancel.child_token();
-            let _stop_with_the_call = stop.clone().drop_guard();
-            let admitted = self.admit(name, tool_timeout).await?;
-            let mut task_executor = self.tool_operator.until(move || stop.is_cancelled());
+            let mut task_executor = self.tool_operator.clone();
             task_executor.approved_writes = writes;
+            let task_search_config = self.search_config.clone();
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
-            // The caller holds the turn through delivery. On timeout the worker still holds
-            // it until its buffers and permit are released, including on early return.
-            let turn = self.alone_or_with_readers(name, tool_timeout).await?;
-            let running = Arc::clone(&turn);
             let mut task = tokio::task::spawn_blocking(move || {
                 task_executor.recheck_approval()?;
-                // Locals drop in reverse order. Release admission before waking a writer.
-                let (_running, admitted) = (running, admitted);
                 #[cfg(test)]
-                if task_mock_responses.is_some() && task_name == "read_file" {
-                    let text = call_tool_blocking_with_operator(
+                {
+                    call_tool_blocking_with_operator(
                         &task_executor,
                         &task_name,
                         &task_input,
                         &task_search_config,
                         task_mock_responses,
-                    )?;
-                    return Ok(Done {
-                        text,
-                        ..Done::default()
-                    });
+                    )
                 }
-
-                if let Some((path, start)) = place {
-                    let page = task_executor.read_page(&path, &start, most)?;
-                    return Ok(Done {
-                        page: Some(Box::new(page)),
-                        ..Done::default()
-                    });
+                #[cfg(not(test))]
+                {
+                    call_tool_blocking_with_operator(
+                        &task_executor,
+                        &task_name,
+                        &task_input,
+                        &task_search_config,
+                    )
                 }
-                if let Some(inputs) = &inputs {
-                    let key = task_input["key"].as_str().unwrap_or_default();
-                    let found = compare(&task_executor, inputs, key)?;
-                    return Ok(Done {
-                        compared: Some(Compared::New(Box::new(found))),
-                        ..Done::default()
-                    });
-                }
-                let result = call_tool_routing_with_config(
-                    &task_executor,
-                    &task_name,
-                    &task_input,
-                    &task_search_config,
-                );
-                result.map(|text| {
-                    let room = admitted.map(|reader| reader.keep(text.capacity()));
-                    Done {
-                        text,
-                        room,
-                        ..Done::default()
-                    }
-                })
             });
 
-            let waiting = task.abort_handle();
-            let ended = tokio::time::timeout(tool_timeout, &mut task);
-            tokio::pin!(ended);
-            let ended = tokio::select! {
-                biased;
-                ended = &mut ended => ended,
-                _ = self.cancel.cancelled() => {
-                    // Stops it only while it still waits for its thread.
-                    waiting.abort();
-                    ended.await
-                }
-            };
-            match ended {
+            match tokio::time::timeout(tool_timeout, &mut task).await {
                 Ok(join_result) => match join_result {
-                    Ok(result) => result.map(|done| {
-                        produced.room = done.room;
-                        produced.compared = done.compared;
-                        produced.page = done.page;
-                        done.text
-                    }),
-                    Err(join_error) if join_error.is_cancelled() => {
-                        // It never ran, and the cancel waits for the turn.
-                        drop(turn);
-                        self.unless_cancelled().await;
-                        bail!("Tool execution task failed for {tool_name}: {join_error}")
-                    }
+                    Ok(result) => result,
                     Err(join_error) => Err(anyhow::anyhow!(
                         "Tool execution task failed for {tool_name}: {join_error}"
                     )),
                 },
                 Err(_) => {
-                    waiting.abort();
+                    task.abort();
                     Err(anyhow::anyhow!(
                         "Tool execution timed out after {}s for {tool_name}",
                         tool_timeout.as_secs()
@@ -312,10 +209,7 @@ impl ConversationManager {
             }
         };
 
-        // After a cancel the result is recorded, and nothing new starts.
-        if let Ok(output) = &tool_result
-            && !self.cancel.is_cancelled()
-        {
+        if let Ok(output) = &tool_result {
             let failure = || PostHookFailure {
                 output: output.clone(),
             };
@@ -328,29 +222,6 @@ impl ConversationManager {
         }
 
         tool_result
-    }
-
-    /// Calls that read may run together. One that changes something runs alone.
-    async fn alone_or_with_readers(&self, name: &str, most: Duration) -> Result<Turn> {
-        let files = Arc::clone(&self.file_tools);
-        let turn = async {
-            let turn: Turn = match is_readonly_tool(name) {
-                true => Arc::new(files.read_owned().await),
-                false => Arc::new(files.write_owned().await),
-            };
-            turn
-        };
-        tokio::select! {
-            biased;
-            turn = tokio::time::timeout(most, turn) => turn.map_err(|_| anyhow::anyhow!(
-                "{name} did not start: for {}s an earlier call had not ended",
-                most.as_secs()
-            )),
-            _ = self.cancel.cancelled() => {
-                self.unless_cancelled().await;
-                bail!("{name} did not start: the pulse was cancelled")
-            }
-        }
     }
 
     async fn run_hooks(
@@ -396,13 +267,8 @@ impl ConversationManager {
                 "tool": tool_name,
             });
             let approved = if stream_delta_tx.is_some() {
-                self.request_approval(
-                    None,
-                    "run_command",
-                    tool_input_preview("run_command", &approval_input),
-                    stream_delta_tx,
-                )
-                .await
+                self.request_approval(None, "run_command", &approval_input, stream_delta_tx)
+                    .await
             } else {
                 false
             };
@@ -523,49 +389,6 @@ impl ConversationManager {
         }
 
         Ok(())
-    }
-}
-
-type Turn = Arc<dyn Send + Sync>;
-
-#[derive(Default)]
-struct Done {
-    text: String,
-    page: Option<Box<FilePage>>,
-    compared: Option<Compared>,
-    room: Option<Room>,
-}
-
-fn compare(files: &ToolOperator, [old, new]: &[Input; 2], key: &str) -> Result<Comparison> {
-    let left = files.text_as_read(&old.path, &old.version)?;
-    let right = files.text_as_read(&new.path, &new.version)?;
-    records::compare(
-        &Side {
-            name: &old.path,
-            text: &left.0,
-        },
-        &Side {
-            name: &new.path,
-            text: &right.0,
-        },
-        key,
-        files.memory(),
-        &|| files.go_on(),
-    )
-}
-
-#[cfg(test)]
-impl ConversationManager {
-    pub(crate) fn hold_codebase_index_for_tests() -> std::sync::mpsc::Sender<()> {
-        let (held, is_held) = std::sync::mpsc::channel();
-        let (release, released) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let _guard = CODEBASE_INDEX.get_or_init(Default::default).lock().unwrap();
-            held.send(()).unwrap();
-            let _ = released.recv();
-        });
-        is_held.recv().unwrap();
-        release
     }
 }
 

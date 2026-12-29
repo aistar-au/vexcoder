@@ -62,7 +62,7 @@ impl Admission {
     pub fn load(root: &Path, input: &str) -> Result<Self> {
         // Plain instructions use the edit command's policy. Only the operator's
         // initial task can select a skill or a different intent.
-        let task = if super::EditLoop::has_policy(input) {
+        let mut task = if super::EditLoop::has_policy(input) {
             toml::from_str::<Policy>(input)
                 .context("Invalid task policy")?
                 .task
@@ -114,7 +114,7 @@ impl Admission {
             // A file name cannot supply a missing rename operand.
             words = std::borrow::Cow::Owned(words.replace(&binding.file, " "));
         }
-        for binding in &task.bindings {
+        for binding in &mut task.bindings {
             for value in [&binding.identifier, &binding.replacement] {
                 ensure!(
                     words
@@ -137,13 +137,29 @@ impl Admission {
                     && binding.identifier != binding.replacement,
                 "Invalid rename identifiers"
             );
+            binding.file = op.workspace_key(&binding.file)?;
             let source = match original.entry(binding.file.clone()) {
                 std::collections::btree_map::Entry::Vacant(e) => {
                     e.insert(op.read_file(&binding.file)?)
                 }
                 std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
             };
-            binding.scope.resolve(source, true, &parse(source)?)?;
+            let tree = parse(source)?;
+            let scope = binding.scope.resolve(source, true, &tree)?;
+            if super::native::identifiers(source, binding, scope, &tree)
+                .next()
+                .is_none()
+            {
+                let location = match &binding.scope {
+                    Scope::Function { function } => format!("function {function}"),
+                    Scope::Range { first, last, .. } => format!("lines {first}-{last}"),
+                };
+                anyhow::bail!(
+                    "Missing identifier {} in {} ({location})",
+                    binding.identifier,
+                    binding.file
+                );
+            }
         }
         Ok(Self {
             instruction: task.instruction,

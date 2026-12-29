@@ -69,10 +69,7 @@ impl RuntimeEnvelopeNormalizer {
         let mut frame = self.emit_protocol_ingress_error(code.into(), message.into())?;
         frame.recovery = match fault {
             Fault::BrokenText => Some(CallRecovery::BrokenWritten),
-            Fault::Cut => Some(CallRecovery::Cut {
-                edit: self.protocol_ingress.calls.has_file_edit(),
-                rename: self.protocol_ingress.calls.cut_rename(),
-            }),
+            Fault::Cut => Some(CallRecovery::Cut),
             _ => None,
         };
         Ok(frame)

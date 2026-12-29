@@ -5724,6 +5724,7 @@ dependencies = [
  "uuid",
  "vexcoder-api-types",
  "which",
+ "winapi-util",
  "x509-parser",
  "xxhash-rust",
 ]
