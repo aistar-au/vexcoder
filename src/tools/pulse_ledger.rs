@@ -272,6 +272,21 @@ mod tests {
     }
 
     #[test]
+    fn four_consecutive_evictions_keep_every_newer_read() {
+        let mut ledger = PulseLedger::default();
+        for n in 0..MAX_PULSE_LEDGER_ENTRIES + 4 {
+            let path = format!("file-{n}");
+            ledger.offer(part(&n.to_string(), &path, "a", 0..1));
+        }
+        ledger.accept();
+        for n in 0..MAX_PULSE_LEDGER_ENTRIES + 4 {
+            let path = format!("file-{n}");
+            let reads = ledger.reads(Path::new(&path), &version("a"));
+            assert_eq!(reads.len(), usize::from(n >= 4), "{path}");
+        }
+    }
+
+    #[test]
     fn test_pulse_ledger_evicts_oldest_when_capped() {
         let mut ledger = PulseLedger::default();
         for index in 0..MAX_PULSE_LEDGER_ENTRIES + 1 {
