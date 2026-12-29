@@ -1,24 +1,53 @@
+mod approval;
+pub(crate) use approval::ApprovedWrite;
 mod core;
+mod edit;
 mod file_ops;
+pub(crate) use file_ops::MissingRead;
+mod patch;
+pub(crate) use patch::check_patch;
 mod git_ops;
 pub(crate) mod policy;
 mod search;
 
+use super::memory::{Memory, Room};
+use super::pulse_ledger::PulseLedger;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 #[cfg(test)]
 use crate::tools::workspace_explore::glob_matches;
 
+#[cfg(test)]
+pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
+
 #[derive(Clone)]
 pub struct ToolOperator {
+    pub(crate) write_claim: Option<Arc<std::sync::atomic::AtomicBool>>,
+    pub(crate) approved: Arc<[ApprovedWrite]>,
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
+    ignores_case: Arc<std::sync::OnceLock<bool>>,
+    /// Shared with the copies that run a call. Another conversation has its own.
+    reads: Arc<Mutex<PulseLedger>>,
+    memory: Memory,
+    /// Whether nobody waits for the call any more.
+    stopped: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
+    /// Called with the path before each piece of a read.
+    #[cfg(test)]
+    pub(crate) before_piece: Option<BeforePiece>,
+    #[cfg(test)]
+    pub(crate) after_claim: Option<Arc<dyn Fn() + Send + Sync>>,
+    #[cfg(test)]
+    pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 pub struct PendingPatch {
     pub diff: String,
     pub new_content: String,
     pub path: PathBuf,
+    /// A scoped diff is valid only for the file from which it was prepared.
+    scoped: Option<(Option<super::source::Version>, Room)>,
 }
 
 pub enum WriteFileOutcome {
@@ -50,6 +79,23 @@ mod tests {
     use super::*;
     use std::fs;
     use tempfile::TempDir;
+
+    #[cfg(unix)]
+    #[test]
+    fn unified_patch_creates_nested_file_with_workspace_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new().unwrap();
+        let op = ToolOperator::new(dir.path().into());
+        let reference = dir.path().join("ordinary");
+        fs::write(&reference, "first\n").unwrap();
+        let patch = "--- /dev/null\n+++ b/src/new.rs\n@@ -0,0 +1 @@\n+first\n";
+        let pending = op.propose_unified_patch("src/new.rs", patch).unwrap();
+        op.apply_patch(pending).unwrap();
+        let file = dir.path().join("src/new.rs");
+        assert_eq!(fs::read(&file).unwrap(), b"first\n");
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&file), mode(&reference));
+    }
 
     #[test]
     fn test_empty_path_rejected() {

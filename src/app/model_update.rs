@@ -626,6 +626,27 @@ impl TuiMode {
                 self.complete_turn_if_idle(ctx);
             }
 
+            UiUpdate::PulseCancelled | UiUpdate::PulseLimitReached { .. } => {
+                self.resolve_pending_approval(false, ctx);
+                self.resolve_pending_patch_approval(false);
+                let (outcome, tokens) = match update {
+                    UiUpdate::PulseCancelled => (PulseOutcome::Cancelled, Default::default()),
+                    _ => (
+                        PulseOutcome::MaxTurnsReached,
+                        ctx.session_tokens_rollup().last_pulse(),
+                    ),
+                };
+                self.task_doc_condenser.finish_turn(
+                    &mut self.task_doc,
+                    outcome,
+                    tokens,
+                    crate::runtime::session_task::now_millis(),
+                );
+                self.persist_task_document();
+                self.turn_completion_pending = false;
+                self.read_only_turn_active = false;
+                self.reset_turn_capture();
+            }
             UiUpdate::ContextCompacted {
                 messages_before,
                 messages_after,

@@ -334,6 +334,16 @@ impl RuntimeMode for BatchMode {
                     self.done = true;
                 }
             }
+            UiUpdate::PulseCancelled => {
+                self.finish_turn(PulseTokens::default());
+                self.status = TaskStatus::Cancelled;
+                self.append_summary();
+                self.done = true;
+            }
+            UiUpdate::PulseLimitReached { .. } => {
+                self.finish_turn(ctx.session_tokens_rollup().last_pulse());
+                self.mark_max_turns_reached();
+            }
             UiUpdate::Error(msg) => self.finish_model_error(msg),
             UiUpdate::StreamError { code, message } => {
                 self.finish_model_error(crate::state::StreamFailure { code, message }.to_string());

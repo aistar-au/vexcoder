@@ -1,6 +1,16 @@
+mod abandon;
+mod admission;
+mod admit;
 mod calls;
+mod comparisons;
 mod core;
+mod excerpt;
 mod history;
+#[cfg(test)]
+pub(crate) mod observations;
+mod old_reads;
+mod prompt_log;
+mod results;
 mod send_message;
 mod state;
 mod streaming;

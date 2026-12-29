@@ -14,6 +14,20 @@
 | `run.sh` | Applies patches to a temporary worktree of the base and runs their tests |
 | `SHA256SUMS` | Checksums that `run.sh` checks first |
 
+## Recorded repairs in [#503](https://github.com/aistar-au/vexcoder/pull/503)
+
+The [comparison](https://github.com/aistar-au/vexcoder/compare/7a32cae788525a2ab06333c0ff2b8523792e3e42...461f474200b04178b3215fc3b0cfc54a404b6e70) from [`7a32cae7`](https://github.com/aistar-au/vexcoder/commit/7a32cae788525a2ab06333c0ff2b8523792e3e42) to [`461f4742`](https://github.com/aistar-au/vexcoder/commit/461f474200b04178b3215fc3b0cfc54a404b6e70) covers 97 paths across 16 commits. The [argument tests](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/state/conversation/tools/arguments_tests.rs) account for the additional path since [`0d25d847`](https://github.com/aistar-au/vexcoder/commit/0d25d8477a26d3c122ae49d529899d9e4f571f42). Both v1 schemas and the Cargo inputs remain unchanged.
+
+Verify the archived responses from the repository root before running the [replays](https://github.com/aistar-au/vexcoder/blob/461f474200b04178b3215fc3b0cfc54a404b6e70/src/server/tests/repairs/cases.rs).
+
+```sh
+git diff --shortstat 7a32cae7 461f4742
+(cd tests/fixtures/runtime_contract/ingress && shasum -a 256 -c SHA256SUMS)
+cargo test --locked --lib server::tests::repairs
+```
+
+[The merge criteria at `89190a32`](https://github.com/aistar-au/vexcoder/blob/89190a32cbfd6a65a94658bd3c355cf2cb6808b0/TASKS/REF-03-runtime-implementation.md#current-implementation-order) require scripted checks, recorded replays, integrated CI and review. [#500](https://github.com/aistar-au/vexcoder/issues/500) tracks the separate 240-row benchmark.
+
 ## Run
 
 Needs Git, Bash, `shasum`, Rust 1.91 or later and the base commit in the local clone. Each run adds a temporary worktree and removes it at the end.

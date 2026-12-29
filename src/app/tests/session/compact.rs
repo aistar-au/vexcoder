@@ -42,7 +42,7 @@ fn compact_preserves_task_id_and_grants() {
     assert!(mode.active_edit_loop.is_none());
 }
 
-fn completed_turn(input: &str, response: &str, changed_file: &str) -> TurnDocument {
+pub(super) fn completed_turn(input: &str, response: &str, changed_file: &str) -> TurnDocument {
     TurnDocument {
         turn_index: 0,
         input: input.to_string(),

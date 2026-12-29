@@ -37,7 +37,11 @@ async fn served_envelope_matches_serialized_signals() {
         ([(CONTENT_TYPE, "text/event-stream")],
          "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
     }));
-    let server = spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let server = spawn(super::super::http::serve_plain_listener(
+        listener,
+        router,
+        tokio_util::sync::CancellationToken::new(),
+    ));
     let requests = [
         RuntimeRequest::SubmitInput {
             request_id: "r1".into(),
