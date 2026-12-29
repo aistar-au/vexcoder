@@ -27,8 +27,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 16 | `AGENTS.md` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
 | 17 | `CHANGELOG.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CHANGELOG.md> |
 | 18 | `CONTRIBUTING.md` | 530 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CONTRIBUTING.md> |
-| 19 | `Cargo.lock` | 6822 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.lock> |
-| 20 | `Cargo.toml` | 420 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.toml> |
+| 19 | `Cargo.lock` | 6823 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.lock> |
+| 20 | `Cargo.toml` | 424 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.toml> |
 | 21 | `LICENSE` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/LICENSE> |
 | 22 | `Makefile` | 393 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Makefile> |
 | 23 | `README.md` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
@@ -407,7 +407,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 396 | `src/tools/operator/mod.rs` | 239 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/mod.rs> |
 | 397 | `src/tools/operator/policy.rs` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/policy.rs> |
 | 398 | `src/tools/operator/search.rs` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/search.rs> |
-| 399 | `src/tools/pulse_ledger.rs` | 460 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pulse_ledger.rs> |
+| 399 | `src/tools/pulse_ledger.rs` | 472 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pulse_ledger.rs> |
 | 400 | `src/tools/search.rs` | 955 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/search.rs> |
 | 401 | `src/tools/semantic.rs` | 460 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/semantic.rs> |
 | 402 | `src/tools/workspace_explore.rs` | 383 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_explore.rs> |
@@ -555,4 +555,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 544 | `src/runtime/edit_loop/tests/retry.rs` | 261 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/retry.rs> |
 | 545 | `src/runtime/edit_loop/tests/round.rs` | 274 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/round.rs> |
 | 546 | `src/server/tests/verified.rs` | 154 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified.rs> |
-| 547 | `src/runtime/edit_loop/tests/stops.rs` | 54 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/stops.rs> |
+| 547 | `src/runtime/edit_loop/tests/stops.rs` | 90 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/stops.rs> |

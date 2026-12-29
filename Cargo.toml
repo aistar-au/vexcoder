@@ -72,6 +72,7 @@ rustls = { version = "0.23", default-features = false, features = [
   "std",
 ] }
 serde = { version = "1", features = ["derive"] }
+same-file = "1.0.6"
 serde_json = "1"
 jsonschema = { version = "0.65", default-features = false }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
@@ -399,6 +400,9 @@ crossbeam-channel.workspace = true
 tree-sitter-python.workspace = true
 tree-sitter-typescript.workspace = true
 tree-sitter-javascript.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+same-file.workspace = true
 
 [dev-dependencies]
 filetime.workspace = true

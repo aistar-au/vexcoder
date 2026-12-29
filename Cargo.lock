@@ -5691,6 +5691,7 @@ dependencies = [
  "rmcp",
  "rstest",
  "rustls",
+ "same-file",
  "schemars",
  "serde",
  "serde_json",

@@ -52,3 +52,39 @@ async fn edit_round_limit_stops_before_validation_or_retry() {
         assert!(!root.join("checks").exists());
     }
 }
+
+#[cfg(any(unix, windows))]
+#[test]
+fn replacement_with_identical_bytes_during_approval_stops_dispatch() {
+    use crate::tools::{ToolOperator, pulse_ledger::PulseLedger};
+    use std::fs;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.rs");
+    fs::write(&path, "original").unwrap();
+    let modified = fs::metadata(&path).unwrap().modified().unwrap();
+    let op = ToolOperator::new(dir.path().into());
+    let ledger = PulseLedger::default();
+    let proposal = PulseLedger::proposal(
+        &op,
+        "apply_patch",
+        &json!({"path":"a.rs","content":"edited"}),
+    )
+    .unwrap();
+    ledger.check_before_dispatch(&op, &proposal).unwrap();
+
+    fs::rename(&path, dir.path().join("previous.rs")).unwrap();
+    fs::write(&path, "original").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), modified);
+    let err = ledger.check_before_dispatch(&op, &proposal).unwrap_err();
+    assert!(
+        err.to_string().contains("File changed during approval"),
+        "{err}"
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), "original");
+}
