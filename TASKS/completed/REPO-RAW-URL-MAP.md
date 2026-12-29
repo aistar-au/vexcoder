@@ -559,5 +559,5 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 548 | `src/runtime/edit_loop/tests/approval.rs` | 202 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/approval.rs> |
 | 549 | `src/batch_mode/tests/limit.rs` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/limit.rs> |
 | 550 | `src/runtime/validation/tests/diagnostics.rs` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests/diagnostics.rs> |
-| 551 | `tests/live_server_test/batch_verification.rs` | 154 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/batch_verification.rs> |
-| 552 | `src/server/tests/verified/failures.rs` | 142 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/failures.rs> |
+| 551 | `tests/live_server_test/batch_verification.rs` | 166 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/batch_verification.rs> |
+| 552 | `src/server/tests/verified/failures.rs` | 179 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/failures.rs> |

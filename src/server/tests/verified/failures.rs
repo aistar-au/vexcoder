@@ -140,3 +140,40 @@ async fn served_repairs_one_remaining_match_then_ends_at_once() {
         assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), EXACT);
     }
 }
+
+#[tokio::test]
+async fn served_stops_on_the_third_identical_failure() {
+    const WRONG: &str = "fn f(){let b=1;use_it(b);}\n";
+    const REASON: &str =
+        "Change outside the requested rename at a.rs:1. Read the current lines before editing.";
+    for protocol in APIS {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        let input = declared_rename(root);
+        let replies = vec![
+            patch(protocol, "wrong", WRONG),
+            done(protocol),
+            done(protocol),
+            done(protocol),
+        ];
+        let (prompts, frames) = scripted(root, protocol, input, replies).await;
+        assert_eq!(prompts.len(), 4);
+        for (n, request) in prompts[2..].iter().enumerate() {
+            assert_eq!(notice(request), REASON);
+            assert_eq!(
+                request["messages"].to_string().matches(REASON).count(),
+                n + 1
+            );
+        }
+        assert_failed(&frames, &format!("Check failed 3 times. {REASON}"));
+        assert_eq!(
+            frames
+                .iter()
+                .filter(|f| f["signal"]["type"] == "error")
+                .count(),
+            1
+        );
+        assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), WRONG);
+        assert!(!root.join("checks").exists());
+    }
+}

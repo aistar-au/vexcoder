@@ -152,3 +152,15 @@ async fn batch_process_fails_on_validation_error() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn batch_exec_stops_on_the_third_identical_failure() {
+    // The initial write is followed by three stops on the same revision.
+    check_failure(
+        WRONG,
+        true,
+        "Check failed 3 times. Change outside the requested rename at a.rs:1.",
+        4,
+    )
+    .await;
+}
