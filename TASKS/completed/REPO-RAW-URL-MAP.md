@@ -401,7 +401,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 390 | `src/tools.rs` | 17 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools.rs> |
 | 391 | `src/tools/embed.rs` | 230 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/embed.rs> |
 | 392 | `src/tools/index.rs` | 754 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/index.rs> |
-| 393 | `src/tools/operator/core.rs` | 330 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/core.rs> |
+| 393 | `src/tools/operator/core.rs` | 334 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/core.rs> |
 | 394 | `src/tools/operator/file_ops.rs` | 445 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/file_ops.rs> |
 | 395 | `src/tools/operator/git_ops.rs` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_ops.rs> |
 | 396 | `src/tools/operator/mod.rs` | 285 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/mod.rs> |
@@ -603,4 +603,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 592 | `src/state/conversation/tests/write_recovery.rs` | 246 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_recovery.rs> |
 | 593 | `src/state/conversation/tests/write_protection.rs` | 234 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_protection.rs> |
 | 594 | `src/runtime/context/tests/early_stop/later_turn.rs` | 131 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/later_turn.rs> |
-| 595 | `src/state/conversation/tests/write_aliases.rs` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_aliases.rs> |
+| 595 | `src/state/conversation/tests/write_aliases.rs` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_aliases.rs> |

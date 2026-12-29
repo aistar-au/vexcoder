@@ -93,21 +93,46 @@ impl ToolOperator {
     // Resolve links and volume-specific spelling before a write can stall.
     // A new file uses the nearest existing directory and the remaining names.
     fn file_key(&self, path: &str) -> Result<PathBuf> {
-        let file = self.resolve_path(path)?;
-        let mut prefix = file.as_path();
+        let file = self.workspace_path(path)?;
+        self.resolve_key(&file, 32)
+    }
+
+    fn resolve_key(&self, file: &Path, links: usize) -> Result<PathBuf> {
+        let mut prefix = file;
         loop {
             match prefix.canonicalize() {
                 Ok(mut real) => {
                     if !real.starts_with(&self.canonical_working_dir) {
-                        bail!("File outside the workspace: {path}");
+                        bail!(
+                            "Security error: path escapes working directory via symlink or traversal: {}",
+                            file.display()
+                        );
                     }
                     if prefix != file {
-                        real.push(file.strip_prefix(prefix)?);
+                        let suffix = file.strip_prefix(prefix)?;
+                        if suffix.components().any(|c| c == Component::ParentDir) {
+                            bail!("Unresolved directory in file path");
+                        }
+                        real.push(suffix);
                     }
                     return Ok(real);
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    prefix = prefix.parent().context("Missing workspace directory")?;
+                    let folder = prefix.parent().context("Missing workspace directory")?;
+                    // An absent destination can still have a link pointing to it.
+                    // Resolve relative links from the directory containing the link.
+                    match fs::symlink_metadata(prefix) {
+                        Ok(metadata) if metadata.is_symlink() => {
+                            let remaining = links.checked_sub(1).context("Too many file links")?;
+                            let mut next = folder.join(fs::read_link(prefix)?);
+                            if prefix != file {
+                                next.push(file.strip_prefix(prefix)?);
+                            }
+                            return self.resolve_key(&next, remaining);
+                        }
+                        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                        _ => prefix = folder,
+                    }
                 }
                 Err(e) => return Err(e.into()),
             }
@@ -193,6 +218,12 @@ impl ToolOperator {
     }
 
     pub(in super::super) fn resolve_path(&self, path: &str) -> Result<PathBuf> {
+        let normalized = self.workspace_path(path)?;
+        self.ensure_path_is_within_workspace(&normalized)?;
+        Ok(normalized)
+    }
+
+    fn workspace_path(&self, path: &str) -> Result<PathBuf> {
         let path = path.trim();
         if path.is_empty() {
             bail!("Path cannot be empty");
@@ -210,38 +241,11 @@ impl ToolOperator {
         }
 
         let requested = self.working_dir.join(relative_path);
-        let normalized = self.normalize_path(&requested);
-        self.ensure_path_is_within_workspace(&normalized)?;
-
-        Ok(normalized)
+        Ok(self.normalize_path(&requested))
     }
 
     pub(in super::super) fn ensure_path_is_within_workspace(&self, path: &Path) -> Result<()> {
-        let guard_path = if path.exists() {
-            path.to_path_buf()
-        } else {
-            self.nearest_existing_ancestor(path)
-                .context("Security error: could not find an existing parent path")?
-                .to_path_buf()
-        };
-
-        let canonical_guard = fs::canonicalize(&guard_path)
-            .with_context(|| format!("Failed to canonicalize {}", guard_path.display()))?;
-        if !canonical_guard.starts_with(&self.canonical_working_dir) {
-            bail!(
-                "Security error: path escapes working directory via symlink or traversal: {}",
-                path.display()
-            );
-        }
-        Ok(())
-    }
-
-    fn nearest_existing_ancestor<'a>(&self, path: &'a Path) -> Option<&'a Path> {
-        let mut current = path;
-        while !current.exists() {
-            current = current.parent()?;
-        }
-        Some(current)
+        self.resolve_key(path, 32).map(|_| ())
     }
 
     fn normalize_path(&self, path: &Path) -> PathBuf {
