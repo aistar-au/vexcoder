@@ -21,6 +21,13 @@ def put(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
 
 
+def with_seed(api, body, seed):
+    """The Messages route of the server drops a sampling value at the top level. It takes it from `extra_params`."""
+    if api == "messages":
+        return dict(body, extra_params=dict(body.get("extra_params") or {}, seed=seed))
+    return dict(body, seed=seed)
+
+
 def base_repository(out, repository, pin):
     """The pinned tree in a repository of its own, so that no attempt touches the given one."""
     base = out / "base"
@@ -38,14 +45,19 @@ def base_repository(out, repository, pin):
 class Project:
     """A disposable worktree of the pinned tree, and everything about it that must not change."""
 
-    def __init__(self, room, base, pin, tree, sources, path, words):
-        self.root, home, self.path, self.words = room / "repo", room / "home", path, words
+    def __init__(self, room, base, pin, tree, sources, path, words, files={}, env={}):
+        """`files` are added to the worktree and stay out of the check for unchanged files."""
+        self.root, home, self.path, self.words, self.added = room / "repo", room / "home", path, words, tuple(files)
         home.mkdir()
         self.env = dict(PATH=os.environ["PATH"], HOME=str(home), XDG_CONFIG_HOME=str(home), GIT_CONFIG_GLOBAL="/dev/null",
-                        GIT_CONFIG_NOSYSTEM="1", LC_ALL="C.UTF-8", TZ="UTC")
+                        GIT_CONFIG_NOSYSTEM="1", LC_ALL="C.UTF-8", TZ="UTC", **env)
         sp.run(["git", "worktree", "add", "-q", "--detach", str(self.root), pin], cwd=base, env=self.env, check=True)
         for name, digest in sources.items():
             need(sha((self.root / name).read_bytes()) == digest, "fixture digest " + name)
+        for name, text in files.items():
+            need(not (self.root / name).exists(), "the fixture has its own " + name)
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text)
         self.before = self.state()
         need(self.before["head"] == pin and self.before["index"] == tree and not self.before["status"], "fixture tree")
 
@@ -56,15 +68,16 @@ class Project:
         return sha((self.root / self.path).read_bytes())
 
     def state(self):
-        status = self.git("status", "--porcelain", "--", ".", ":(exclude).vex").decode().splitlines()
+        skip = [":(exclude)" + name for name in (".vex", *self.added)]
+        status = self.git("status", "--porcelain", "--", ".", *skip).decode().splitlines()
         return dict(head=self.git("rev-parse", "HEAD").decode().strip(), index=self.git("write-tree").decode().strip(),
                     mode=(self.root / self.path).stat().st_mode, sha256=self.digest(), status=status)
 
 
 @contextlib.contextmanager
-def relay(trial, endpoint, model, seed, project):
+def relay(trial, api, model, seed, project):
     """Keeps every request and reply, adds the sampling value, and notes the file before each request."""
-    rounds = []
+    rounds, endpoint = [], ENDPOINTS[api]
 
     class Relay(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -90,7 +103,7 @@ def relay(trial, endpoint, model, seed, project):
                 rounds.append(folder)
                 put(folder / "state-before.json", {project.path: project.digest()})
                 (folder / "request.json").write_bytes(raw)
-                body = dict(json.loads(raw), seed=seed)
+                body = with_seed(api, json.loads(raw), seed)
                 own = ("host", "connection", "content-length", "accept-encoding", "transfer-encoding")
                 sent = {name: value for name, value in self.headers.items() if name.lower() not in own}
                 start, first = time.monotonic(), None
@@ -258,9 +271,10 @@ def trial(folder, make_project, base, model, api, seed, client, extra, started, 
         try:
             project = make_project(Path(room).resolve(), base)
             put(folder / "task.json", dict(words=project.words, path=project.path, before=project.before))
-            with relay(folder, ENDPOINTS[api], model, seed, project) as (url, rounds):
+            with relay(folder, api, model, seed, project) as (url, rounds):
                 signals, proposals = pulse(project, folder, url, client, extra, started, allowed)
             put(folder / "proposals.json", proposals)
+            need(rounds, "the client sent no model request. See pulse.jsonl. A gated client must accept the task policy.")
             result.update(grade(project, folder, signals), **numbers(rounds))
         except Exception as error:
             (folder / "error.txt").write_text(traceback.format_exc())

@@ -45,17 +45,22 @@ def serve(api, calls, window, props={}, busy=0):
                 return self.reply(json.dumps(dict(dict(total_slots=1, default_generation_settings=dict(n_ctx=window, params={})), **props)).encode())
             if self.path == "/slots":
                 self.server.looks += 1
-                return self.reply(json.dumps([dict(id=0, n_ctx=window, is_processing=self.server.looks <= busy)]).encode())
+                return self.reply(json.dumps([dict(id=0, n_ctx=window, is_processing=self.server.looks <= busy, params=dict(seed=self.server.seed))]).encode())
             self.send_error(404)
 
         def do_POST(self):
-            self.rfile.read(int(self.headers["Content-Length"]))
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            # As the real server does: Messages drops a value at the top level.
+            self.server.seed = (body.get("extra_params") or {} if "messages" in self.path else body).get("seed", 800)
             if self.path == "/completion":
                 return self.reply(b'{"tokens_predicted": 1}')
+            if not body.get("stream"):
+                return self.reply(b"{}")
+            self.server.bodies.append(body)
             number, self.server.number = self.server.number, self.server.number + 1
             self.reply(stream(api, number, calls[number] if number < len(calls) else None).encode(), "text/event-stream")
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Scripted)
-    server.number = server.looks = 0
+    server.number, server.looks, server.seed, server.bodies = 0, 0, None, []
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

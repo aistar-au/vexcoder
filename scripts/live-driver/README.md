@@ -1,34 +1,43 @@
 # Live driver
 
-Runs the location pilot of [REF-06](../../TASKS/REF-06-verified-completion.md), section F, against a model server on this machine. The task renames one local variable. The `control` prompt names only the file. The `candidate` prompt adds the function and its line range.
+Runs stage 2 of [REF-06](../../TASKS/REF-06-verified-completion.md), section F, the finish comparison, against a model server on this machine. The task renames one local variable. Two clients get the same original text. `control` is client `461f4742`. `gated` is the same client plus the gate of #513. The driver of stage 1, which compared two prompts, is this folder at `438f96ff`.
 
-It needs Linux or macOS, Git, Python 3.11 or later and a built `vex`. It has no other dependency, opens connections only to `127.0.0.1` and writes only to the folder that you name.
+It needs Linux or macOS, Git, Python 3.11 or later, the Rust toolchain and both built clients. The driver itself opens connections only to `127.0.0.1` and writes only to the folder that you name. The first test build can download crates into the usual Cargo folder.
 
-## 1. Fixture and client
+## 1. Fixture and clients
 
 ```bash
 git fetch origin 55eb721bcdafcf7c0797a36830c1a36a9833ffcf
 ```
 
-Build the client revision under study in its own worktree. Stage 1 used `461f474200b04178b3215fc3b0cfc54a404b6e70`. A client needs the targeted tool profile, which that revision has.
+Build each client in its own worktree. The control is `461f474200b04178b3215fc3b0cfc54a404b6e70`. Record the commit of the gated client. It needs the targeted tool profile, the gate on `/v1/pulses` and the `instruction` field of the `[task]` policy.
+
+The gated client gets the task as a policy table with the original text in `instruction`. Its worktree also gets two files, which stay out of the check for unchanged files:
+
+- `.agents/skills/registry.toml` declares the `rename` skill with `absent_identifier` and `rename_only`.
+- `.vex/validate.toml` holds one command, `cargo test --locked --lib patch`, with a limit of 300 seconds.
 
 ## 2. Stage 0, without a model
 
 ```bash
-python3 scripts/live-driver/run.py stage0 ~/live-out --client PATH/TO/vex
+python3 scripts/live-driver/run.py stage0 ~/live-out --client CONTROL/vex --gated-client GATED/vex
 ```
 
-It plays 32 scripted tasks and checks every grade, the approvals, the stop after three identical failed edits and the wait for an idle slot. It must end with `32 of 32`.
+It plays 44 scripted tasks, eleven scenes on both APIs and both clients. It checks every grade, the approvals, the text that the model gets, the sampling value, the added files, a validation that fails or is too slow, the stop after three identical failed edits and the wait for an idle slot. A quick command stands for the focused test here. It must end with `44 of 44`.
+
+`the client sent no model request` on every gated row means that this client refuses the policy, for example because it does not know `instruction`.
 
 ## 3. Model server
 
 Build the reference server program from source `b73db588`. `MODEL_SERVER` below stands for it. Use the model file of 11331542176 bytes with SHA-256 `7add73b0607b498f79157a5f4e4ccddc14ad7afd61d76655e064e1e92476267e`. For a CPU host:
 
 ```bash
-MODEL_SERVER -m model.gguf --alias local/default --host 127.0.0.1 --port 8080 -np 1 -c 4096 --cache-prompt --cache-reuse 0 --cache-ram 0 --no-context-shift --jinja --seed 800 --device none -ngl 0
+MODEL_SERVER -m model.gguf --alias local/default --host 127.0.0.1 --port 8080 -np 1 -c 4096 --cache-prompt --cache-reuse 0 --cache-ram 0 --no-context-shift --jinja --seed 800 --device none -ngl 0 --no-repack
 ```
 
-**Messages ignores the sampling value of a request.** This server source passes it on for Chat only. For Messages it uses the value of `--seed`. Start the server with `--seed 901` for the Messages 901 cells and again with `--seed 902` for the Messages 902 cells. Otherwise both give the same replies, as in stage 1. The manifest records the server's own value under `server_sampling`.
+`--no-repack` lowers the private memory of the server and leaves room for the test build.
+
+**Sampling value.** On Messages this server source drops a value at the top level and takes it from `extra_params`. The driver sends `"extra_params": {"seed": 901}` there and a top-level `seed` on Chat, so one server serves all cells. Before each attempt it sends one short request on the route of the cell. The server must then report the same value, or the attempt does not start. The manifest keeps it as `reported_seed`.
 
 Then let the server count the tokens of the stage 0 requests. This generates nothing.
 
@@ -39,15 +48,16 @@ python3 scripts/live-driver/run.py fit ~/live-out --url http://127.0.0.1:8080
 ## 4. Attempts
 
 ```bash
-python3 scripts/live-driver/run.py stage1 ~/live-out --client PATH/TO/vex --url http://127.0.0.1:8080 --model model.gguf --server-pid PID messages-901-control messages-901-candidate
+python3 scripts/live-driver/run.py stage2 ~/live-out --client CONTROL/vex --gated-client GATED/vex --url http://127.0.0.1:8080 --model model.gguf --server-pid PID messages-901-control messages-901-gated
 ```
 
-- Without cell names it runs all eight, one at a time. The prompt that goes first alternates.
-- Keep both prompts of one API and sampling value on the same host.
+- Without cell names it runs all eight, one at a time. The client that goes first alternates: the control for the 901 pairs, the gated client for the 902 pairs. Keep that order when you name cells.
+- Keep both clients of one API and sampling value on the same host.
+- Before the first attempt it runs the focused test in two new worktrees and writes both times to `build.json`. The first time is cold only if `target` in the output folder and any compiler cache are empty. The run does not start if the test fails or takes 300 seconds. Attempts share that build folder.
 - Before each attempt it checks the window, server source, chat template and model file name, waits for an idle slot and empties it. The model digest is checked once at the start.
 - `--server-pid` adds the memory of the server to the record.
 - A file named `STOP` in the output folder ends the run before the next attempt.
-- An attempt ends after 45 minutes. Two setup faults in a row end the run.
+- An attempt ends after 45 minutes. Two setup faults in a row end the run. So does the first gated attempt that completes with a wrong file.
 - An existing cell folder is never replaced. A cell that failed before its start has no folder and can run later.
 
 ## 5. Results
@@ -57,17 +67,17 @@ Each cell folder has `manifest.json`, its SHA-256, a memory record and all reque
 | Field | Meaning |
 | --- | --- |
 | `file_exact` | The file has exactly the wanted bytes and nothing else changed. |
-| `finished_properly` | The file is exact, the task completed and the last answer was DONE. |
+| `finished_properly` | Control: the file is exact, the task completed and the last answer was DONE. Gated: the file is exact and the task completed. |
+| `wrong_completion` | The gated client completed the task with a wrong file. |
 | `first_exact_reply` | The model reply, counted from 1, after which the file first was exact. |
+| `requests_after_exact` | Model requests sent after that reply. The gated client should have 0. |
 | `visible` | Whether both original lines were in the request that led to the first proposed edit. |
 | `graded` | False only after an outside interruption or a setup fault. |
 | `guard_stop` | Three identical failed edits. This is a graded failure. |
 
 The records hold the prompts and the source text of the fixture. They also hold the temporary paths of the machine, so check them before you publish them.
 
-## Differences from the driver that ran stage 1
+## Limits
 
-- Remote hosts, remote memory readers and their addresses are gone.
-- The guard compares the whole edit. The first driver compared the path and `old_str`. All guard stops in stage 1 were equal under both rules.
-- A guard stop is graded, and `file_exact` and `finished_properly` are separate.
-- Token counts come from the server instead of a separate counting program.
+- The driver allows only `edit_file` on the fixture file. The gated client ends its task when an edit is refused, while the control continues.
+- The memory record holds the client and the server. The compiler of the focused test shows only in the free memory of the machine.

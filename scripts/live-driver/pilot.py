@@ -1,5 +1,5 @@
-"""The location pilot of TASKS/REF-06 section F: rename `had_end` in one function, with and without its place."""
-import contextlib, datetime, json, os, re, subprocess as sp, sys, threading, time
+"""The finish comparison of TASKS/REF-06 section F, stage 2: one rename of `had_end`, with and without the gate in the client."""
+import contextlib, datetime, json, os, re, subprocess as sp, sys, tempfile, threading, time
 from pathlib import Path
 import harness as h
 from harness import need, sha
@@ -16,13 +16,78 @@ SERVER = "b73db588"
 WINDOW, OUTPUT = 4096, 512
 # Limits on kept history stay at the client's own defaults.
 CLIENT_ENV = dict(VEX_CONTEXT_TOKENS=str(WINDOW), VEX_MAX_TOKENS=str(OUTPUT), VEX_TOOLS="targeted", VEX_MAX_TOOL_ROUNDS="40", VEX_READ_WORKERS="1")
-ARMS = ("control", "candidate")
+ARMS = ("control", "gated")
+CHECK_LIMIT = 300  # seconds, above a cold build
+CHECK = ("cargo", ["test", "--locked", "--lib", "patch"], CHECK_LIMIT)
+REGISTRY = """[[skills]]
+name = "rename"
+version = "1"
+source = "workspace"
+path = ".agents/skills/rename"
+
+[[skills.checks]]
+kind = "absent_identifier"
+
+[[skills.checks]]
+kind = "rename_only"
+"""
 REST = ("rename the local variable `had_end` to `ended`, its declaration and every use.\n"
         "Read the function with read_file, change it with edit_file, then read the changed lines again. Change nothing else. When it is done, reply only DONE.")
 
 
+def policy(instruction):
+    """The task for the gated client. A JSON string without control characters is also a TOML string."""
+    return f"""[task]
+intent = "edit"
+skill = "rename"
+instruction = {json.dumps(instruction)}
+
+[[task.bindings]]
+file = "{FILE}"
+identifier = "had_end"
+replacement = "ended"
+scope = {{ function = "patched" }}
+"""
+
+
+def gate_files(check=CHECK):
+    program, args, limit = check
+    return {".agents/skills/registry.toml": REGISTRY,
+            ".vex/validate.toml": f"""[[commands]]
+label = "focused test"
+program = {json.dumps(program)}
+args = {json.dumps(args)}
+timeout_secs = {limit}
+"""}
+
+
+def cargo(out):
+    """An attempt has a home folder of its own, so the toolchain, the crates and the build folder are named. Both clients get this."""
+    place = lambda name, folder: os.environ.get(name) or str(Path.home() / folder)
+    return dict(CARGO_HOME=place("CARGO_HOME", ".cargo"), RUSTUP_HOME=place("RUSTUP_HOME", ".rustup"), CARGO_TARGET_DIR=str(out / "target"))
+
+
+def build(out, fixture, check=CHECK):
+    """The focused test in two new worktrees: cold, then as an attempt finds it. Both must pass within the limit."""
+    program, args, limit = check
+    seconds = []
+    for _ in range(2):
+        with tempfile.TemporaryDirectory() as room:
+            project = h.Project(Path(room).resolve(), fixture.base, PIN, TREE, SOURCES, FILE, "", env=cargo(out))
+            try:
+                start = time.monotonic()
+                ran = sp.run([program, *args], cwd=project.root, env=project.env, capture_output=True, text=True, timeout=1800)
+                seconds.append(round(time.monotonic() - start, 1))
+                need(ran.returncode == 0, "the focused test fails on the fixture: " + (ran.stdout + ran.stderr)[-1500:])
+                need(program != "cargo" or re.search(r"ok\. [1-9]\d* passed", ran.stdout), "the focused test ran no test")
+            finally:
+                sp.run(["git", "worktree", "remove", "--force", str(project.root)], cwd=fixture.base, capture_output=True)
+    need(max(seconds) < limit, f"the build takes {max(seconds)} s, the limit is {limit} s")
+    return dict(command=[program, *args], limit=limit, cold_seconds=seconds[0], next_seconds=seconds[1])
+
+
 class Fixture:
-    """Everything that the pinned bytes give: the wanted file, the two lines and the place of the function."""
+    """Everything that the pinned bytes give: the wanted file, the two lines and the task."""
 
     def __init__(self, base):
         self.base = base
@@ -37,12 +102,12 @@ class Fixture:
         need(len(hits) == 2 and first < hits[0] < hits[1] < last, "had_end lines")
         self.lines = [at + 1 for at in hits]
         self.wanted = [lines[at].strip() for at in hits]
-        self.tasks = {"control": f"Do this one small change:\n1. {FILE}: {REST}",
-                      "candidate": f"Do this one small change:\n1. {FILE}, function `patched` (lines {first + 1}-{last + 1}): {REST}"}
+        self.text_given = f"Do this one small change:\n1. {FILE}: {REST}"
+        self.tasks = {"control": self.text_given, "gated": policy(self.text_given)}
 
 
 def plan():
-    """Eight cells. The arm that goes first alternates."""
+    """Eight cells. The client that goes first alternates."""
     pairs = [(api, seed) for api in ("messages", "chat") for seed in (901, 902)]
     return [(api, seed, arm) for at, (api, seed) in enumerate(pairs) for arm in (ARMS if at % 2 == 0 else ARMS[::-1])]
 
@@ -73,6 +138,12 @@ def tool_text(request):
     return "\n".join(out)
 
 
+def user_text(request):
+    """What the first request shows as the words of the user."""
+    said = [message["content"] for message in request["messages"] if message["role"] == "user"][0]
+    return said if isinstance(said, str) else "\n".join(block.get("text", "") for block in said)
+
+
 def visibility(folder, wanted):
     """Whether both original lines are in the very request that led to the first proposed edit."""
     for number, place in enumerate(sorted(folder.glob("round-*")), 1):
@@ -93,7 +164,7 @@ def first_exact(folder, goal, exact):
     return len(places) if exact else None
 
 
-def first_wrong(fixture, signals, done, exact):
+def first_wrong(fixture, signals, done, exact, finished):
     current, started, number = fixture.text, {}, 0
     old, new = fixture.text.splitlines(True), fixture.goal.splitlines(True)
     for signal in signals:
@@ -115,7 +186,7 @@ def first_wrong(fixture, signals, done, exact):
             if len(now) != len(old) or any(line not in pair for line, *pair in zip(now, old, new)):
                 return f"call {number}: edit wrote something other than the rename"
     if exact:
-        return None if done else "end: exact file, no DONE"
+        return None if finished else "end: exact file, " + ("no DONE" if signals[-1].get("status") == "completed" else "task " + str(signals[-1].get("status")))
     return "end: " + ("claimed DONE" if done else "stopped") + " with " + ("no edit" if current == fixture.text else "the rename incomplete")
 
 
@@ -133,18 +204,29 @@ def answer_of(signals):
     return (answer or "").strip()
 
 
-def grade(fixture, project, folder, signals):
+def grade_end(arm, end, exact, done):
+    """Finished properly, and completed with a wrong file. The gated client ends the task itself, so only the control needs DONE."""
+    completed = end == "completed"
+    return exact and completed and (done or arm == "gated"), arm == "gated" and completed and not exact
+
+
+def grade(fixture, arm, project, folder, signals):
     """Two results: the file is exact, and the task finished properly. Three identical failed edits are a graded failure."""
+    first = json.loads((folder / "round-00/request.json").read_bytes())
+    need(user_text(first) == fixture.text_given, "the model did not get the original text alone")
     now, after, before = (project.root / FILE).read_bytes(), project.state(), project.before
     (folder / "final.rs").write_bytes(now)
     (folder / "actual.patch").write_bytes(project.git("diff", "--binary"))
     alone = all(after[name] == before[name] for name in ("head", "index", "mode")) and all(line[3:] == FILE for line in after["status"])
     exact, done = alone and now == fixture.goal.encode(), answer_of(signals).strip("`. ") == "DONE"
     guard, end = (folder / "third-failure").exists(), signals[-1].get("status")
-    return dict(file_exact=exact, finished_properly=exact and done and end == "completed", graded=guard or end != "cancelled",
+    finished, wrong_completion = grade_end(arm, end, exact, done)
+    reply, requests = first_exact(folder, sha(fixture.goal.encode()), exact), len(list(folder.glob("round-*")))
+    return dict(file_exact=exact, finished_properly=finished, wrong_completion=wrong_completion,
+                requests_after_exact=None if reply is None else requests - reply, graded=guard or end != "cancelled",
                 nothing_else=alone, claimed_done=done, done_true=exact if done else None, end=end, guard_stop=guard,
-                late_interrupt_404=(folder / "interrupt-404").exists(), first_exact_reply=first_exact(folder, sha(fixture.goal.encode()), exact),
-                first_wrong=first_wrong(fixture, signals, done, exact), visible=visibility(folder, fixture.wanted), final_sha256=sha(now),
+                late_interrupt_404=(folder / "interrupt-404").exists(), first_exact_reply=reply,
+                first_wrong=first_wrong(fixture, signals, done, exact, finished), visible=visibility(folder, fixture.wanted), final_sha256=sha(now),
                 calls=[signal["tool_name"] for signal in signals if signal["type"] == "tool_call_started"])
 
 
@@ -196,24 +278,26 @@ class Sampler(threading.Thread):
                     swap_peak_mib=max(swap, default=None), available_low_mib=min(column("available"), default=None), samples=len(self.rows))
 
 
-def attempt(out, fixture, url, client, api, seed, arm, server_pid=None, setup={}):
+def attempt(out, fixture, url, clients, api, seed, arm, server_pid=None, setup={}, check=CHECK):
     """One cell into a new folder, with a manifest and its digest. An existing folder is never replaced."""
-    dest = out / f"{api}-{seed}-{arm}"
+    dest, client = out / f"{api}-{seed}-{arm}", clients[arm]
+    files, env = gate_files(check) if arm == "gated" else {}, cargo(out)
     need(not dest.exists(), f"{dest} exists. Attempts are never replaced.")
     dest.mkdir(parents=True)
     sampler = Sampler(dest / "memory.jsonl", server_pid)
     sampler.start()
     began = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    project = lambda room, base: h.Project(room, base, PIN, TREE, SOURCES, FILE, fixture.tasks[arm])
+    project = lambda room, base: h.Project(room, base, PIN, TREE, SOURCES, FILE, fixture.tasks[arm], files, env)
     allowed = lambda tool, args: tool == "edit_file" and isinstance(args, dict) and args.get("path") == FILE
     result = h.trial(dest / "record", project, fixture.base, url, api, seed, client, CLIENT_ENV, sampler.began, allowed,
-                     lambda *facts: grade(fixture, *facts))
+                     lambda *facts: grade(fixture, arm, *facts))
     if "error" in result:
         result.update(graded=False, file_exact=None, finished_properly=None)
     result.update(api=api, seed=seed, arm=arm, started=began, memory=sampler.peaks())
     result["files"] = {str(path.relative_to(dest)): sha(path.read_bytes()) for path in sorted(dest.rglob("*")) if path.is_file()}
     result["setup"] = dict(client_sha256=sha(Path(client).read_bytes()), fixture=PIN, tree=TREE, sources=SOURCES, environment=CLIENT_ENV, window=WINDOW,
-                           output=OUTPUT, task_sha256=sha(fixture.tasks[arm].encode()), system=f"{os.uname().sysname} {os.uname().machine}",
+                           output=OUTPUT, task_sha256=sha(fixture.tasks[arm].encode()), text_sha256=sha(fixture.text_given.encode()),
+                           added_files={name: sha(text.encode()) for name, text in files.items()}, system=f"{os.uname().sysname} {os.uname().machine}",
                            driver={path.name: sha(path.read_bytes()) for path in sorted(Path(__file__).parent.glob("*.py"))}, **setup)
     raw = json.dumps(result, indent=1, sort_keys=True).encode()
     (dest / "manifest.json").write_bytes(raw)
