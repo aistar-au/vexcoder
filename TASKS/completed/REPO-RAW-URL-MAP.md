@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 551
+- Total tracked files: 554
 
 | # | Path | Lines | Raw URL |
 | ---: | :--- | ---: | :--- |
@@ -56,7 +56,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 45 | `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
 | 46 | `TASKS/TASKS-WORK-MAP.md` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
 | 47 | `TASKS/completed/PL-01-pre-post-tool-hooks.md` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
-| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 562 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
+| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 565 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
 | 49 | `TASKS/transcript-first-task-state.md` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
 | 50 | `adr/ADR-013-tui-completion-deployment-plan.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
 | 51 | `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
@@ -546,9 +546,9 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 535 | `src/wire.rs` | 133 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire.rs> |
 | 536 | `tests/fixtures/runtime_contract/messages-cuts.json` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-cuts.json> |
 | 537 | `tests/live_server_test/argument_limit.rs` | 295 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
-| 538 | `scripts/live-driver/README.md` | 125 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/README.md> |
+| 538 | `scripts/live-driver/README.md` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/README.md> |
 | 539 | `scripts/live-driver/fit.py` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/fit.py> |
-| 540 | `scripts/live-driver/harness.py` | 287 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/harness.py> |
+| 540 | `scripts/live-driver/harness.py` | 295 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/harness.py> |
 | 541 | `scripts/live-driver/pilot.py` | 348 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/pilot.py> |
 | 542 | `scripts/live-driver/run.py` | 164 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/run.py> |
 | 543 | `scripts/live-driver/scripted.py` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/scripted.py> |
@@ -560,3 +560,6 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 549 | `scripts/live-driver/ten_files.py` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/ten_files.py> |
 | 550 | `scripts/live-driver/test_ten_files.py` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/test_ten_files.py> |
 | 551 | `scripts/live-driver/test_tx_15_0001.py` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/test_tx_15_0001.py> |
+| 552 | `scripts/live-driver/release_capture.py` | 95 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/release_capture.py> |
+| 553 | `scripts/live-driver/release_sample.py` | 226 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/release_sample.py> |
+| 554 | `scripts/live-driver/test_release_sample.py` | 159 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/live-driver/test_release_sample.py> |

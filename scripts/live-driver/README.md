@@ -123,3 +123,49 @@ For every request the report reads usage.prompt_tokens, timings.cache_n
 (reused) and timings.prompt_n (processed). Missing or inconsistent numbers,
 an incomplete read, a different order or a prompt over budget stop grading.
 The output reserve is 1,024. Keep the raw files, manifest and its SHA-256.
+
+## Release sample
+
+Use the [scorecard at c897a72d](https://github.com/aistar-au/vexcoder/tree/c897a72d/tests/fixtures/read_acceptance)
+in a separate checkout. Set `SCORECARD` to the root of that checkout and
+`VEX_TEST_CLIENT` to an absolute path to the test client. From this directory
+the following checks use only scripted replies and temporary worktrees.
+
+```sh
+export PYTHONPATH="$SCORECARD/tests/fixtures/read_acceptance"
+python3 -B -m unittest test_release_sample test_ten_files
+python3 -B "$PYTHONPATH/stage4.py" prepare "$FIXTURES"
+python3 -B "$PYTHONPATH/stage4.py" validate "$FIXTURES"
+```
+
+The manifest assigns both clients of a pair in a fixed order, at 4096 or
+8192 tokens. It covers six renames and the carriage, boundary, range and
+last_line repairs. The scripted repair controls substitute independent byte
+checks for Cargo. They use the actual CLI and record `source=scripted`.
+Release attempts require the original Rust failure before admission, then
+the named check and the independent file comparison.
+
+For an approved study, freeze each host profile as specified in STAGE4.md.
+Include `server_args`, a JSON array of executable and arguments for a fresh
+server with `--host 127.0.0.1`, `--no-repack`, one slot and the literal
+arguments `{port}` and `{context}` for the port and context values. Prepare
+the offline Cargo cache first. Use a new Linux cgroup v2 for each invocation
+with the runner already inside it. The server, client and tests inherit the
+group. Run one assignment at a time, starting with position zero of each pair.
+
+```sh
+python3 -B release_sample.py "$FIXTURES" "$ARCHIVE" "$PROFILE" "$CLIENT" "$GROUP" "$ASSIGNMENT"
+```
+
+A cold attempt starts with a fresh server. A warm attempt first runs the
+same assignment in a separate worktree on that server. Its ungraded files
+go under `warmups/`. The relay saves the request before and after adding
+the seed. Each exchange has its own identity, start time and raw reply.
+Sampling brackets the pulse and runs every 0.8 seconds to allow for timer
+variation. A gap above one second stops collection. Memory values use bytes.
+
+An independent retained-read observer may write `retained.json` to the
+attempt directory before the pulse ends. Supply `recording` from task.json
+and `bytes` as the measured maximum. A missing value stays null and blocks
+release credit. Keep interrupted directories for review. Run the independent
+scorecard on the complete archive before drawing conclusions.

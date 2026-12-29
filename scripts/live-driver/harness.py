@@ -75,7 +75,7 @@ class Project:
 
 
 @contextlib.contextmanager
-def relay(trial, api, model, seed, project):
+def relay(trial, api, model, seed, project, recording=None):
     """Keeps every request and reply, adds the sampling value, and notes the file before each request."""
     rounds, endpoint = [], ENDPOINTS[api]
 
@@ -101,13 +101,19 @@ def relay(trial, api, model, seed, project):
                 folder = trial / f"round-{len(rounds):02}"
                 folder.mkdir()
                 rounds.append(folder)
+                if recording:
+                    put(folder / "exchange.json", dict(recording=recording, started_ns=time.time_ns(),
+                                                       ordinal=len(rounds)-1, id=secrets.token_hex(16)))
                 put(folder / "state-before.json", project.digest())
                 (folder / "request.json").write_bytes(raw)
                 body = with_seed(api, json.loads(raw), seed)
                 own = ("host", "connection", "content-length", "accept-encoding", "transfer-encoding")
                 sent = {name: value for name, value in self.headers.items() if name.lower() not in own}
                 start, first = time.monotonic(), None
-                request = urllib.request.Request(model + endpoint, json.dumps(body).encode(), sent)
+                payload = json.dumps(body).encode()
+                if recording:
+                    (folder / "forwarded.json").write_bytes(payload)
+                request = urllib.request.Request(model + endpoint, payload, sent)
                 with urllib.request.urlopen(request, timeout=LIMIT) as reply, (folder / "response.sse").open("wb") as out:
                     self.send_response(reply.status)
                     self.send_header("Content-Type", reply.headers.get("Content-Type", "text/event-stream"))
@@ -203,7 +209,7 @@ class Guard:
             (Path(trial) / "interrupt-404").touch()
 
 
-def pulse(project, trial, url, client, extra, started, allowed, client_ends=False):
+def pulse(project, trial, url, client, extra, started, allowed, client_ends=False, observe=None):
     """One task over the local API. `allowed` decides each approval. With `client_ends` a third identical failed edit is noted only."""
     key = secrets.token_hex(24)
     (project.root / ".vex").mkdir(exist_ok=True)
@@ -224,6 +230,8 @@ def pulse(project, trial, url, client, extra, started, allowed, client_ends=Fals
                 print(json.dumps(event), file=out, flush=True)
                 signal = event["signal"]
                 signals.append(signal)
+                if observe:
+                    observe(signal)
                 if signal["type"] == "tool_call_started":
                     seen[event["frame_id"]] = signal
                 if signal["type"] == "tool_call_status_updated" and signal["status"] == "waiting_approval":
