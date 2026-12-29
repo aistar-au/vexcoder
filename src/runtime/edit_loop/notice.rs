@@ -34,19 +34,30 @@ impl FileChecks {
         input: &Value,
         output: Result<&str, String>,
     ) -> Option<String> {
-        let path = input["path"].as_str()?;
-        let old = input["old_str"].as_str().unwrap_or_default();
-        let preferred = self.preferred(path, old);
         let prefix = match &output {
             Ok(text) => *text,
             // Keep the reason but omit the longer advice for ordinary edits.
             Err(reason) => reason.split_inclusive(". ").next()?.trim_end(),
         };
+        self.rename_feedback(ledger, id, input, prefix, output.is_err())
+    }
+
+    pub(crate) fn rename_feedback(
+        &mut self,
+        ledger: &mut PulseLedger,
+        id: &str,
+        input: &Value,
+        prefix: &str,
+        refused: bool,
+    ) -> Option<String> {
+        let path = input["path"].as_str()?;
+        let old = input["old_str"].as_str().unwrap_or_default();
+        let preferred = self.preferred(path, old);
         self.last_rename = None;
         let Remaining { index, lines } = self.remaining(ledger, Some(path), preferred)?;
         let binding = &self.task.bindings[index];
         let notice = format_lines(prefix, binding, &lines);
-        let cut = if output.is_err() {
+        let cut = if refused {
             // The full result stays in the record. Repeated refusals show
             // just the first remaining line, with the reason on every cut.
             Some(if ledger.seen_refusals.contains(&index) {

@@ -52,7 +52,7 @@ pub(super) struct Fixtures {
     long: Trial,
     shutdown: String,
     scan_source: String,
-    pages_source: String,
+    pub(super) pages_source: String,
     pub(super) patch_source: String,
     support: [String; 4],
     long_after: [String; 3],

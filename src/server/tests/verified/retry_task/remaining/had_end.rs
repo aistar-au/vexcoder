@@ -97,6 +97,13 @@ async fn hidden_had_end_refusal_keeps_the_read_reason_and_gap() {
             "{notice}"
         );
         assert!(notice.chars().count() <= 300);
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| e["type"] == "approval_request" && e["tool_name"] == "edit_file")
+                .count(),
+            1
+        );
         let shown = user_text(&requests[1]);
         assert!(shown.ends_with(notice), "{shown}");
         assert!(!requests[1]["messages"].to_string().contains("old_str"));
@@ -118,5 +125,72 @@ async fn hidden_had_end_refusal_keeps_the_read_reason_and_gap() {
             source.replace("had_end", "ended")
         );
         assert_eq!(events.last().unwrap()["status"], "completed");
+    }
+}
+
+#[tokio::test]
+async fn had_end_alias_is_refused_before_approval() {
+    for alias_line in [true, false] {
+        for api in APIS {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            let (task, source) = setup(root).await;
+            let old = source
+                .lines()
+                .skip(38)
+                .take(10)
+                .collect::<Vec<_>>()
+                .join("\n");
+            let new = old
+                .replace(
+                    DECLARATION,
+                    &format!("{DECLARATION}\n    let ended = had_end;"),
+                )
+                .replace(USE, &USE.replace("had_end", "ended"));
+            let new = if alias_line {
+                new
+            } else {
+                old.replace(
+                    DECLARATION,
+                    &format!("{DECLARATION}\n{}", DECLARATION.replace("had_end", "ended")),
+                )
+            };
+            let alias = tool_reply(
+                api,
+                "alias",
+                "edit_file",
+                json!({"path":FILE,"old_str":old,"new_str":new}),
+            );
+            let (requests, events) = run(
+                root,
+                api,
+                task,
+                vec![current(api), alias, done(api), done(api), done(api)],
+            )
+            .await;
+            assert!(
+                std::fs::read_to_string(root.join(FILE)).unwrap() == source,
+                "{api:?} wrote the alias"
+            );
+            assert!(
+                !events
+                    .iter()
+                    .any(|e| e["type"] == "approval_request" && e["tool_name"] == "edit_file")
+            );
+            let failed = events
+                .iter()
+                .find(|e| e["type"] == "tool_call_failed")
+                .unwrap();
+            let notice = failed["output"].as_str().unwrap();
+            assert!(
+                notice.starts_with("This edit adds a line at 40. Change only had_end to ended.")
+                    && notice.contains(APART)
+                    && notice.chars().count() <= 300,
+                "{notice}"
+            );
+            assert!(result(&requests[2]).ends_with(notice));
+            assert!(!root.join("checks").exists());
+            assert_eq!(events.last().unwrap()["status"], "failed");
+        }
     }
 }

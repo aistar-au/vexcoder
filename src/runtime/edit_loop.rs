@@ -1,6 +1,7 @@
 mod admission;
 mod native;
 mod notice;
+mod proposal;
 mod separated;
 use admission::Admission;
 use admission::Intent;

@@ -1,4 +1,4 @@
-use super::readback::{patch, scripted};
+use super::readback::{approved_copy, patch, scripted};
 use super::*;
 
 const SOURCE: &str = "fn patched() {\n    let had_end = true;\n    let had_ending = \"had_end\"; // had_end\n    use_it(had_end);\n}\nfn next(had_end: bool) {}\n";
@@ -10,7 +10,12 @@ fn renamed() -> String {
 
 async fn check(root: &Path, scope: &str, candidate: &str) -> EditLoopOutcome {
     std::fs::write(root.join("a.rs"), SOURCE).unwrap();
-    let (mut ctx, _) = scripted(root, vec![patch("step", candidate), vec![]], None, true);
+    let (mut ctx, _) = scripted(
+        root,
+        vec![approved_copy(root, "step", candidate), vec![]],
+        None,
+        true,
+    );
     let mut driver = EditLoop::new("native".into())
         .with_working_dir(root.into())
         .with_max_turns(1);

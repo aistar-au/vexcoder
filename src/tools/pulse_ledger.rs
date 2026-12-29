@@ -253,6 +253,28 @@ struct Identity {
 pub(crate) struct WriteConflict(String);
 
 impl ApprovedWrite {
+    pub(crate) fn proposed_change(&self) -> (&str, Option<&str>, Option<&str>) {
+        (&self.path, self.before.as_deref(), self.intended.as_deref())
+    }
+
+    pub(crate) fn aliases(&self, op: &ToolOperator, path: &str) -> Result<bool> {
+        let Some(before) = &self.before_identity else {
+            return Ok(false);
+        };
+        let Some(other) = identity(op, path)? else {
+            return Ok(false);
+        };
+        #[cfg(unix)]
+        if before.device_and_inode == other.device_and_inode {
+            return Ok(true);
+        }
+        #[cfg(windows)]
+        if before.file_id == other.file_id {
+            return Ok(true);
+        }
+        Ok(before.canonical == other.canonical)
+    }
+
     pub(crate) fn separated_edit(&self, path: &str, source: &str) -> Option<SeparatedRename> {
         let line = self.separated_line?;
         if self.path != path || self.before.as_deref() != Some(source) {
