@@ -629,4 +629,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 618 | `src/state/conversation/tests/authority.rs` | 273 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/authority.rs> |
 | 619 | `src/tools/operator/approval.rs` | 111 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/approval.rs> |
 | 620 | `src/server/tests/verified/bindings.rs` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/bindings.rs> |
-| 621 | `src/state/conversation/tests/write_result.rs` | 108 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result.rs> |
+| 621 | `src/state/conversation/tests/write_result.rs` | 160 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result.rs> |

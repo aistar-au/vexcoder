@@ -106,3 +106,55 @@ async fn cancelled_writes_settle_before_the_result() -> Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn final_recheck_refuses_changes_after_dispatch() -> Result<()> {
+    let mut missed = Vec::new();
+    for (name, input) in cases() {
+        let dir = TempDir::new()?;
+        let a = dir.path().join("a.rs");
+        let b = dir.path().join("b.rs");
+        fs::write(&a, "original\nkeep\n")?;
+        let mut op = ToolOperator::new(dir.path().into());
+        let approved = op.approval_files(name, &input)?;
+        let changed = if name == "write_file" {
+            b.clone()
+        } else {
+            a.clone()
+        };
+        op.before_persist = Some(Arc::new(move || {
+            fs::write(&changed, "external").unwrap();
+        }));
+        let manager = ConversationManager::new(
+            ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
+            op,
+        );
+        let call = checked_read("changed", name, input)?;
+        let result = manager
+            .execute_approved(
+                &mut Produced::default(),
+                &call,
+                Duration::from_secs(5),
+                None,
+                None,
+                approved,
+            )
+            .await;
+        let rejected =
+            result.is_err_and(|e| e.to_string().contains("File changed during approval"));
+        let intact = if name == "write_file" {
+            fs::read_to_string(&a).as_deref().ok() == Some("original\nkeep\n")
+                && fs::read_to_string(&b).as_deref().ok() == Some("external")
+        } else {
+            fs::read_to_string(&a).as_deref().ok() == Some("external") && !b.exists()
+        };
+        if !rejected || !intact {
+            missed.push(name);
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "missed a change before writing: {missed:?}"
+    );
+    Ok(())
+}
