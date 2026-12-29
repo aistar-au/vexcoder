@@ -13,6 +13,14 @@ use tokio::sync::{RwLock, mpsc};
 use tokio_util::sync::CancellationToken;
 
 impl ConversationManager {
+    /// Cancellation waits for the current calls to publish their file results.
+    /// A previous worker may still hold the workspace after reporting uncertainty.
+    pub(crate) fn start_file_turn(&mut self, token: CancellationToken) -> Arc<RwLock<()>> {
+        self.set_cancel(token);
+        self.file_results = Default::default();
+        Arc::clone(&self.file_results)
+    }
+
     pub(crate) fn set_cancel(&mut self, token: CancellationToken) -> Arc<RwLock<()>> {
         self.cancel = token;
         Arc::clone(&self.file_tools)

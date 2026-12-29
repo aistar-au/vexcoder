@@ -86,7 +86,7 @@ impl RuntimeContext {
             set_runtime_prompt(&conversation, supplementary_system_prompt).await;
             let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
             let mut mgr = Arc::clone(&conversation).lock_owned().await;
-            let files = mgr.set_cancel(turn_cancel.clone());
+            let results = mgr.start_file_turn(turn_cancel.clone());
             let worker_tx = delta_tx.clone();
             let mut worker = tokio::spawn(async move {
                 let result = mgr
@@ -105,7 +105,7 @@ impl RuntimeContext {
             // observes the same token and can stop before its thread starts.
             let stop = async {
                 turn_cancel.cancelled().await;
-                files.write().await
+                results.write().await
             };
             tokio::pin!(stop);
             let mut open = std::collections::BTreeSet::new();

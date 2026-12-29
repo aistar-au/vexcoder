@@ -248,6 +248,9 @@ impl ConversationManager {
             // The caller holds the turn through delivery. On timeout the worker still holds
             // it until its buffers and permit are released, including on early return.
             let turn = self.alone_or_with_readers(name, tool_timeout).await?;
+            // Register only after acquiring the workspace. A queued call can
+            // stop immediately even when an earlier write still holds it.
+            let result_guard = self.file_results.read().await;
             let running = Arc::clone(&turn);
             let mut task = tokio::task::spawn_blocking(move || {
                 // Locals drop in reverse order. Release admission before waking a writer.
@@ -359,6 +362,7 @@ impl ConversationManager {
                     }
                 },
             };
+            drop(result_guard);
             match ended {
                 Ok(join_result) => match join_result {
                     Ok(result) => result.map(|done| {

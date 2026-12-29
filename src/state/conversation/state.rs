@@ -96,7 +96,10 @@ pub struct ConversationManager {
     pub(super) current_round_entry_start: usize,
     pub(super) progress_start: usize,
     pub(super) cancel: tokio_util::sync::CancellationToken,
+    /// A worker keeps file_tools until the device returns. Only the caller
+    /// holds file_results while waiting for this turn's bounded result.
     pub(super) file_tools: Arc<tokio::sync::RwLock<()>>,
+    pub(super) file_results: Arc<tokio::sync::RwLock<()>>,
     pub(super) read_pages: super::results::HeldPages,
     pub(super) comparisons: super::comparisons::Comparisons,
     pub(super) round: super::results::RoundResults,
@@ -154,6 +157,7 @@ impl ConversationManager {
             progress_start: 0,
             cancel: Default::default(),
             file_tools: Default::default(),
+            file_results: Default::default(),
             read_pages: Default::default(),
             comparisons: Default::default(),
             round: Default::default(),
