@@ -558,10 +558,10 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 547 | `src/server/tests/repairs/cases.rs` | 257 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs/cases.rs> |
 | 548 | `src/server/tests/repairs/receipt.rs` | 298 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs/receipt.rs> |
 | 549 | `src/state/conversation/abandon.rs` | 240 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/abandon.rs> |
-| 550 | `src/state/conversation/admission.rs` | 512 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission.rs> |
+| 550 | `src/state/conversation/admission.rs` | 563 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission.rs> |
 | 551 | `src/state/conversation/admission_contract_tests.rs` | 283 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_contract_tests.rs> |
 | 552 | `src/state/conversation/admission_note_tests.rs` | 263 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
-| 553 | `src/state/conversation/admission_tests.rs` | 97 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_tests.rs> |
+| 553 | `src/state/conversation/admission_tests.rs` | 164 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_tests.rs> |
 | 554 | `src/state/conversation/admit.rs` | 114 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admit.rs> |
 | 555 | `src/state/conversation/comparisons.rs` | 204 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/comparisons.rs> |
 | 556 | `src/state/conversation/excerpt.rs` | 129 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/excerpt.rs> |
@@ -607,5 +607,5 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 596 | `src/batch_mode/tests/limit.rs` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/limit.rs> |
 | 597 | `src/runtime/edit_loop/tests/approval.rs` | 159 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/approval.rs> |
 | 598 | `src/runtime/edit_loop/tests/stops.rs` | 168 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/stops.rs> |
-| 599 | `src/server/tests/verified/retry_task.rs` | 120 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task.rs> |
+| 599 | `src/server/tests/verified/retry_task.rs` | 178 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task.rs> |
 | 600 | `src/server/tests/verified/retry_task/cut.rs` | 179 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/cut.rs> |

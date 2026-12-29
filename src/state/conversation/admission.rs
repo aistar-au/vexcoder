@@ -17,6 +17,7 @@ const NOTE_ENTRIES: usize = 40;
 /// The newest of them. The note is part of every later request.
 const NOTE_READS: usize = 12;
 const ENTRY_CHARS: usize = 160;
+const CHANGE_CHARS: usize = 120;
 const READ_REMOVED: &str = "-> result removed";
 /// Tokens that a chat template adds around one message.
 const MESSAGE_FRAME: usize = 6;
@@ -305,23 +306,20 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
 
 fn removed_entries_except(messages: &[ApiMessage], retained: Option<usize>) -> Vec<String> {
     let mut entries = Vec::new();
-    let mut calls: Vec<(String, String)> = Vec::new();
+    let mut calls: Vec<(&str, &str, Option<&serde_json::Value>)> = Vec::new();
     for (index, message) in messages.iter().enumerate() {
         match &message.content {
             Content::Text(text) if message.role == "assistant" => {
                 calls = text
                     .lines()
                     .filter_map(|line| line.strip_prefix("[tool call] "))
-                    .map(|call| (String::new(), call.to_string()))
+                    .map(|call| ("", tool_name(call), None))
                     .collect();
             }
             Content::Text(text) if is_result_text(text) => {
                 let results = text.lines().filter(|line| is_result_text(line));
-                for ((_, call), result) in calls.drain(..).zip(results) {
-                    entries.extend(call_entry(
-                        tool_name(&call),
-                        result.starts_with("tool_error "),
-                    ));
+                for ((_, name, input), result) in calls.drain(..).zip(results) {
+                    entries.extend(call_entry(name, input, result.starts_with("tool_error ")));
                 }
             }
             Content::Text(text) if is_runtime_instruction(text) => {}
@@ -340,13 +338,7 @@ fn removed_entries_except(messages: &[ApiMessage], retained: Option<usize>) -> V
                         ContentBlock::ToolUse {
                             id, name, input, ..
                         } => {
-                            let path = input["path"].as_str().unwrap_or_default();
-                            let label = if path.is_empty() {
-                                name.clone()
-                            } else {
-                                format!("{name}: {path}")
-                            };
-                            calls.push((id.clone(), label));
+                            calls.push((id, name, Some(input)));
                         }
                         ContentBlock::ToolResult {
                             tool_use_id,
@@ -354,15 +346,15 @@ fn removed_entries_except(messages: &[ApiMessage], retained: Option<usize>) -> V
                             is_error,
                             ..
                         } => {
-                            if let Some(at) = calls.iter().position(|(id, _)| id == tool_use_id) {
-                                let (_, call) = calls.remove(at);
+                            if let Some(at) = calls.iter().position(|(id, ..)| *id == tool_use_id) {
+                                let (_, name, input) = calls.remove(at);
                                 let failed = *is_error
-                                    || (tool_name(&call) == "run_command"
+                                    || (name == "run_command"
                                         && content
                                             .lines()
                                             .find_map(|l| l.strip_prefix("exit_code: "))
                                             .is_some_and(|code| code != "0"));
-                                entries.extend(call_entry(&call, failed));
+                                entries.extend(call_entry(name, input, failed));
                             }
                         }
                         _ => {}
@@ -417,8 +409,8 @@ fn tool_name(call: &str) -> &str {
     call.split([':', ' ']).next().unwrap_or(call)
 }
 
-fn call_entry(call: &str, failed: bool) -> Option<String> {
-    if is_readonly_tool(tool_name(call)) {
+fn call_entry(name: &str, input: Option<&serde_json::Value>, failed: bool) -> Option<String> {
+    if is_readonly_tool(name) {
         return None;
     }
     let outcome = if failed {
@@ -426,7 +418,66 @@ fn call_entry(call: &str, failed: bool) -> Option<String> {
     } else {
         "done"
     };
-    Some(format!("- {} -> {outcome}", first_line(call)))
+    let path = input
+        .and_then(|args| args["path"].as_str())
+        .unwrap_or_default();
+    let Some((old, new)) = input.filter(|_| name == "edit_file").and_then(first_change) else {
+        let label = if path.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name}: {path}")
+        };
+        return Some(format!("- {} -> {outcome}", first_line(&label)));
+    };
+
+    // Keep the filename and leave both sides of the change some room.
+    let path = path.lines().next().unwrap_or_default();
+    let path = excerpt_around(path, path.chars().count(), ENTRY_CHARS / 2 - name.len());
+    let mut entry = format!("- {name}: {path} -> {outcome}");
+    let room = (ENTRY_CHARS - entry.chars().count()).min(CHANGE_CHARS);
+    let room = room - ": `` to ``".len();
+    let old_room = (room / 2).max(room.saturating_sub(new.chars().count()));
+    let common = old
+        .chars()
+        .zip(new.chars())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let old = excerpt_around(old, common, old_room);
+    let new = excerpt_around(new, common, room - old.chars().count());
+    entry.push_str(&format!(": `{old}` to `{new}`"));
+    Some(entry)
+}
+
+// Use only the paired call's arguments. A failed result may quote unrelated file contents.
+fn first_change(input: &serde_json::Value) -> Option<(&str, &str)> {
+    let mut old = input["old_str"].as_str()?.lines();
+    let mut new = input["new_str"].as_str()?.lines();
+    loop {
+        match (old.next(), new.next()) {
+            (None, None) => return None,
+            (a, b) if a != b => return Some((a.unwrap_or_default(), b.unwrap_or_default())),
+            _ => {}
+        }
+    }
+}
+
+// Keep the point of difference visible even after a long common prefix.
+fn excerpt_around(line: &str, at: usize, limit: usize) -> String {
+    let length = line.chars().count();
+    let start = at
+        .saturating_sub(limit / 2)
+        .min(length.saturating_sub(limit));
+    let mut text = String::new();
+    if start > 0 {
+        text.push('…');
+    }
+    let end = length > start + limit;
+    let take = limit - usize::from(start > 0) - usize::from(end);
+    text.extend(line.chars().skip(start + usize::from(start > 0)).take(take));
+    if end {
+        text.push('…');
+    }
+    text
 }
 
 fn first_line(text: &str) -> String {

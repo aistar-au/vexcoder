@@ -95,3 +95,70 @@ fn removal_note_never_promotes_tool_output_to_user_text() {
         );
     }
 }
+
+fn edit_entry(old: &str, new: &str, failed: bool) -> String {
+    let mut pair = round(1, "edit_file", "tool output must stay out", failed);
+    let Content::Blocks(blocks) = &mut pair[0].content else {
+        unreachable!()
+    };
+    let ContentBlock::ToolUse { input, .. } = &mut blocks[0] else {
+        unreachable!()
+    };
+    *input = serde_json::json!({"path":"src/tools/scan.rs","old_str":old,"new_str":new});
+    let [entry]: [String; 1] = removed_entries(&pair).try_into().unwrap();
+    entry
+}
+
+#[test]
+fn cleared_edits_show_the_first_changed_line_and_outcome() {
+    assert_eq!(
+        edit_entry("same\r\nold line\r\nlater", "same\nnew line\nother", false),
+        "- edit_file: src/tools/scan.rs -> done: `old line` to `new line`"
+    );
+    assert_eq!(
+        edit_entry("same\nsecond", "same\nreplacement", true),
+        "- edit_file: src/tools/scan.rs -> failed or outcome unknown: `second` to `replacement`"
+    );
+    assert_eq!(
+        edit_entry("keep\nremove", "keep", false),
+        "- edit_file: src/tools/scan.rs -> done: `remove` to ``"
+    );
+    assert_eq!(
+        edit_entry("keep", "keep\nmore", false),
+        "- edit_file: src/tools/scan.rs -> done: `` to `more`"
+    );
+}
+
+#[test]
+fn cleared_edit_notes_bound_both_sides_of_a_long_change() {
+    let prefix = "é".repeat(220);
+    for failed in [true, false] {
+        let entry = edit_entry(
+            &format!("{prefix}before"),
+            &format!("{prefix}after"),
+            failed,
+        );
+        assert!(
+            entry.contains("before") && entry.contains("after"),
+            "{entry}"
+        );
+        assert!(entry.chars().count() <= ENTRY_CHARS);
+        let (_, outcome) = entry.split_once(" -> ").unwrap();
+        let (_, change) = outcome.split_once(": ").unwrap();
+        assert!(change.chars().count() <= 120);
+        assert_eq!(entry.lines().count(), 1);
+    }
+}
+
+#[test]
+fn a_long_path_leaves_room_for_the_edit() {
+    let input = serde_json::json!({"path":format!("src/{}scan.rs","module/".repeat(32)), "old_str":"let open = 1;", "new_str":"let unfinished = 1;"});
+    let entry = call_entry("edit_file", Some(&input), true).unwrap();
+    assert!(entry.chars().count() <= ENTRY_CHARS, "{entry}");
+    assert!(
+        entry.contains(
+            "scan.rs -> failed or outcome unknown: `let open = 1;` to `let unfinished = 1;`"
+        ),
+        "{entry}"
+    );
+}
