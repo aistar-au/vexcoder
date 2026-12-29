@@ -45,6 +45,21 @@ This replaces the ±3-line window, the process-global ledger and the claimed ran
 - **Seen is not shown.** An entry keeps the range that the read returned and the last line that is still whole in the prompt. Every line of the returned range counts when places are counted, so a shorter view never makes a text look unique.
 - **One ledger for each conversation.** A new pulse of one conversation no longer clears the reads of another. When an entry had to be dropped, the reads of that file no longer resolve a repeated text.
 
+### Scope of the read ledger (#502)
+
+Only a paged read can supply evidence for a repeated match. In a default session,
+`read_file` returns plain text. Even a read of one occurrence leaves repeated
+`old_str` ambiguous. The refusal lists matching lines so the next edit can
+include enough context to select one. A unique match still works directly.
+
+For a paged read, the ledger checks the file version and the complete lines
+still present in the request. The three-line margin can rule out a match.
+It grants no authority to edit nearby text.
+
+The existing file may contain at most 4 MiB (4,194,304 bytes) for a change
+with `edit_file` or a unified patch. Larger files remain available for
+paged reads and searches.
+
 ## References
 
 - ADR-023 — deterministic edit loop (uniqueness rule).

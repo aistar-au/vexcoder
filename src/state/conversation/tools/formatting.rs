@@ -80,25 +80,7 @@ pub(crate) fn render_loop_guard_message(last_assistant_text: &str, reason: Strin
     format!("{summary}\n\n[loop guard] {reason}")
 }
 
-pub(crate) fn is_read_only_tool_name(name: &str) -> bool {
-    matches!(
-        name,
-        "read_file"
-            | "search"
-            | "search_files"
-            | "search_content"
-            | "find_files"
-            | "codebase_search"
-            | "list_files"
-            | "list_directory"
-            | "list_dir"
-            | "glob_files"
-            | "git_status"
-            | "git_diff"
-            | "git_log"
-            | "git_show"
-    )
-}
+pub(crate) use crate::api::client::is_readonly_tool as is_read_only_tool_name;
 
 pub(crate) fn is_read_only_tool_round(blocks: &[ContentBlock]) -> bool {
     blocks.iter().all(|block| {

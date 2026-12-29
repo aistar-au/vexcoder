@@ -4,7 +4,6 @@ use super::config::{
 use super::index::{CODEBASE_INDEX, build_codebase_index};
 use super::*;
 use crate::config::SearchConfig;
-use crate::tools::pulse_ledger::{file_fingerprint, record_pulse_read};
 use crate::tools::search;
 use crate::tools::{ToolOperator, WriteFileOutcome, glob_files, list_dir};
 use anyhow::{Result, bail};
@@ -39,16 +38,6 @@ pub(crate) fn call_tool_blocking_with_operator(
     call_tool_routing_with_config(tool_operator, name, input, search_config)
 }
 
-#[cfg(not(test))]
-pub(crate) fn call_tool_blocking_with_operator(
-    tool_operator: &ToolOperator,
-    name: &str,
-    input: &serde_json::Value,
-    search_config: &SearchConfig,
-) -> Result<String> {
-    call_tool_routing_with_config(tool_operator, name, input, search_config)
-}
-
 #[cfg(test)]
 pub(crate) fn call_tool_routing(
     tool_operator: &ToolOperator,
@@ -56,6 +45,20 @@ pub(crate) fn call_tool_routing(
     input: &serde_json::Value,
 ) -> Result<String> {
     call_tool_routing_with_config(tool_operator, name, input, &SearchConfig::default())
+}
+
+pub(super) fn read_range(
+    files: &ToolOperator,
+    input: &serde_json::Value,
+) -> Result<(String, bool)> {
+    let path =
+        required_tool_string_any(input, "read_file", "path", &["path", "file_path", "file"])?;
+    let offset = input["offset"].as_u64().map(|v| v as usize);
+    let limit = input["limit"]
+        .as_u64()
+        .map(|v| v as usize)
+        .unwrap_or_else(read_file_max_lines);
+    files.read_range(path, offset, Some(limit))
 }
 
 pub(crate) fn call_tool_routing_with_config(
@@ -75,35 +78,7 @@ pub(crate) fn call_tool_routing_with_config(
     };
 
     match name {
-        "read_file" => {
-            let path =
-                required_tool_string_any(input, name, "path", &["path", "file_path", "file"])?;
-            let offset = input
-                .get("offset")
-                .and_then(|v| v.as_u64())
-                .map(|v| v as usize);
-            let limit = input
-                .get("limit")
-                .and_then(|v| v.as_u64())
-                .map(|v| v as usize);
-
-            let auto_limit = read_file_max_lines();
-            let effective_limit = limit.or(Some(auto_limit));
-            let rendered = tool_operator.read_file_range(path, offset, effective_limit)?;
-            let returned_content_lines = !rendered.starts_with("(file has ");
-            if returned_content_lines
-                && let Ok(Some(resolved)) = tool_operator.existing_path(path)
-                && !resolved.is_dir()
-                && let Ok(fingerprint) = file_fingerprint(&resolved)
-            {
-                let start_line = offset.unwrap_or(1).max(1);
-                let end_line = effective_limit
-                    .map(|count| start_line.saturating_add(count.saturating_sub(1)))
-                    .unwrap_or(start_line);
-                record_pulse_read(resolved, start_line, end_line, fingerprint);
-            }
-            Ok(rendered)
-        }
+        "read_file" => read_range(tool_operator, input).map(|(text, _)| text),
         "write_file" => {
             let path =
                 required_tool_string_any(input, name, "path", &["path", "file_path", "file"])?;
@@ -143,6 +118,12 @@ pub(crate) fn call_tool_routing_with_config(
         "apply_patch" => {
             let path =
                 required_tool_string_any(input, name, "path", &["path", "file_path", "file"])?;
+            if let Some(patch) = input["patch"].as_str() {
+                let pending = tool_operator.propose_unified_patch(path, patch)?;
+                tool_operator.apply_patch(pending)?;
+                refresh_codebase_index(path, tool_operator.working_dir(), search_config);
+                return Ok(format!("Applied patch to {path}."));
+            }
             let content = required_tool_string_any_preserve(
                 input,
                 name,
@@ -182,25 +163,25 @@ pub(crate) fn call_tool_routing_with_config(
                     "replacement",
                 ],
             )
-            .unwrap_or("");
-            let (old_chars, old_lines) = text_stats(old_str);
-            let (new_chars, new_lines) = text_stats(new_str);
-            let summary = if old_lines > 0 && new_lines == 0 {
-                format!(
-                    "Deleted snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            } else if old_lines == 0 && new_lines > 0 {
-                format!(
-                    "Inserted snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            } else {
-                format!(
-                    "Updated snippet in {path} ({old_chars} chars/{old_lines} lines -> {new_chars} chars/{new_lines} lines)."
-                )
-            };
-            tool_operator.edit_file(path, old_str, new_str)?;
+            .ok_or_else(|| {
+                anyhow::anyhow!("edit_file requires new_str. Use an empty string to delete.")
+            })?;
+            let line = tool_operator.edit_file_at(path, old_str, new_str)?;
             refresh_codebase_index(path, tool_operator.working_dir(), search_config);
-            Ok(summary)
+            let action = if new_str.is_empty() {
+                "Deleted"
+            } else {
+                "Updated"
+            };
+            let retained = if new_str.contains(old_str) {
+                " The replacement still contains old_str."
+            } else {
+                ""
+            };
+            let limit = new_str.lines().count().max(1);
+            Ok(format!(
+                "{action} snippet in {path} at line {line}.{retained} Verify with read_file offset={line}, limit={limit}."
+            ))
         }
         "rename_file" => {
             let old_path = required_tool_string_any(
@@ -429,7 +410,7 @@ pub(crate) fn missing_read_only_location_prompt(
 
     match name {
         "read_file" => {
-            if missing(&["path", "file_path", "file", "filename"]) {
+            if input["cursor"].is_null() && missing(&["path", "file_path", "file", "filename"]) {
                 Some("I need an explicit file path before reading a file. If the user referenced a file with `@` or a `[file: ...]` block, extract that exact path and reuse the embedded content when it is sufficient; otherwise call `read_file` or `search_files` with that concrete path for targeted inspection. Do not invent a substitute filename or retry without a non-empty `path`. No file changes were made.".to_string())
             } else {
                 None

@@ -478,6 +478,29 @@ effective ceiling of 75% of `n_ctx`; the actual `max_tokens` sent is
 The runtime also derives per-file read limits and search result budgets from
 the effective token budget when explicit overrides are not set.
 
+### `VEX_CONTEXT_TOKENS` and `VEX_TOOLS`
+
+For local reads, set `VEX_CONTEXT_TOKENS` to the per-slot context size
+(minimum 2,048). A smaller reported size wins. Setting this value or selecting
+`VEX_TOOLS=targeted` enables paged reads and pruning. Without a setting,
+the read profile caps a reported window at 16,384 and assumes 4,096 when
+discovery is unavailable. It reserves up to one quarter for output (at least
+256 tokens) and one sixteenth for overhead. Free space after admission can
+increase output up to the requested maximum. The default profile still uses
+the 75% ceiling above.
+
+When local read budgeting is active, even with the full tool list, startup
+shares up to one eighth of the prompt between loaded project instructions
+(two thirds) and notes (one third) after reserving space for two results.
+It keeps complete lines and reports kept and loaded token counts. Positive
+`VEX_MAX_PROJECT_INSTRUCTIONS_TOKENS` and `VEX_MAX_MEMORY_TOKENS` replace
+their respective shares. The request must still fit the context window.
+
+The default tool list is `full`. The targeted list contains `read_file`,
+`search_files`, `edit_file` and `apply_patch` subject to the active policy.
+Append `,compare_records` to enable comparison of previously read records.
+Continue a page with its next offset or send its cursor alone.
+
 ### `VEX_MAX_COMMAND_OUTPUT_BYTES`
 
 Maximum bytes kept in the accumulated stdout/stderr buffer returned to the
@@ -499,6 +522,16 @@ parameter is provided. When not set, derives from `VEX_MAX_TOKENS`: roughly
 
 The `read_file` tool also accepts `offset` (1-based line number) and `limit`
 parameters for targeted partial reads.
+
+In a default session, `read_file` returns plain text. If `old_str` occurs
+several times, `edit_file` lists the matching lines even after a read.
+Include enough surrounding lines in both snippets to select one occurrence.
+Only a paged read can resolve repeated text through the read ledger. The file
+must still match the read and the request must still show every matching line
+of the selected snippet.
+
+For a change with `edit_file` or a unified patch, the existing file may be up to
+4 MiB (4,194,304 bytes). Use paged reads and searches to inspect larger files.
 
 ### `VEX_DIFF_PREFERRED_ABOVE_LINES`
 

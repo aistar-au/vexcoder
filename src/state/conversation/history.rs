@@ -338,11 +338,12 @@ impl ConversationManager {
             return 0;
         }
 
+        self.rewrite_history(super::prompt_log::RewriteCause::Compaction, 0..boundary + 1, |this| {
         let removed = boundary;
-        self.api_messages.drain(0..boundary);
+        this.api_messages.drain(0..boundary);
 
         if !summary_text.is_empty()
-            && let Some(first_message) = self.api_messages.first_mut()
+            && let Some(first_message) = this.api_messages.first_mut()
             && first_message.role == "user"
             && !message_contains_tool_result(first_message)
             && let Content::Text(text) = &mut first_message.content
@@ -353,6 +354,7 @@ impl ConversationManager {
         }
 
         removed
+        })
     }
 
     pub(super) fn run_proactive_compaction(
@@ -431,6 +433,13 @@ impl ConversationManager {
                 .as_ref()
                 .err()
                 .map_or_else(|| "Unknown tool error".to_string(), ToString::to_string);
+            if self.client.targeted_reads() && matches!(name, "edit_file" | "apply_patch") {
+                // The paired call already carries the proposal. Keep the failure visible after a cut.
+                return format!(
+                    "Tool {name} failed. {}\nUse read_file. Keep each snippet or hunk contiguous.",
+                    preview_tool_output(&error)
+                );
+            }
             return format_tool_error_for_model_context(name, input, &error);
         };
 

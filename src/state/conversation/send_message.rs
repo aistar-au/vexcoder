@@ -1,16 +1,19 @@
 use super::super::stream_block::{StreamBlock, ToolStatus};
 use super::calls::{CorrectionBudget, RoundCalls};
+use super::core::Produced;
 use super::core::{CompletedToolCall, emit_server_metadata_update};
+use super::results::RoundResults;
 use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
     tools::*,
 };
+use crate::runtime::backend::ModelBackend;
 use crate::runtime::json_handoff::CallRecovery;
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{RuntimeSignal, TokenUsageEnvelope};
-use crate::tools::pulse_ledger::{ApprovedWrite, clear_pulse_ledger};
+use crate::tools::pulse_ledger::ApprovedWrite;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
 use anyhow::Result;
@@ -70,10 +73,13 @@ impl ConversationManager {
         mut checks: Option<&mut crate::runtime::edit_loop::FileChecks>,
     ) -> Result<String> {
         self.last_turn_tokens = PulseTokens::default();
-        clear_pulse_ledger();
         if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
             self.ledger = Default::default();
         }
+        self.tool_operator.begin_pulse();
+        // The targeted study opts in by registry or explicit window. Preserve
+        // full-profile handoff and the P03 transport bounds on other sessions.
+        let admitted_history = self.client.targeted_reads();
         let original_user_input = content.clone();
         self.ensure_task_doc();
         self.begin_turn_doc(content.clone(), turn_tool_policy);
@@ -107,6 +113,7 @@ impl ConversationManager {
         let mut saw_any_tool_round = false;
         let mut previous_round_signature: Option<Vec<String>> = None;
         let mut seen_read_only_signatures: HashSet<Vec<String>> = HashSet::new();
+        let mut rounds_without_progress = 0;
         let mut repeated_read_only_rounds = 0usize;
         let mut repeated_mutating_rounds = 0usize;
         let mut repeated_round_nudge_used = false;
@@ -116,16 +123,19 @@ impl ConversationManager {
         let mut overflow_retry_count = 0usize;
         let mut preserve_current_user_on_overflow = false;
         let retrying = self.ledger.retrying();
-        if !retrying {
+        if !retrying && !admitted_history {
             self.condense_old_tool_results(history_keep_turns);
         }
 
         let ctx_window = self.client.context_window_tokens();
         if !retrying
+            && (!admitted_history || self.compaction_config.enabled)
             && let Some((before, after, _heuristic_content)) =
                 self.run_proactive_compaction(ctx_window, requires_tool_evidence)
         {
+            turn_user_anchor_index = turn_user_anchor_index.saturating_sub(before - after);
             preserve_current_user_on_overflow = true;
+            self.prompt_log.compactions += 1;
             let display_summary = format!("{before} → {after} messages (proactive)");
             emit_stream_update(
                 stream_delta_tx,
@@ -138,7 +148,9 @@ impl ConversationManager {
         }
 
         loop {
-            if retrying {
+            self.unless_cancelled().await;
+            self.advance_round_start();
+            if retrying && !admitted_history {
                 let task = checks
                     .as_ref()
                     .ok_or_else(|| anyhow::anyhow!("Missing retry task"))?;
@@ -148,7 +160,7 @@ impl ConversationManager {
                     rounds,
                     task.instruction(),
                 );
-            } else {
+            } else if !admitted_history {
                 turn_user_anchor_index = self.prune_message_history_preserving(
                     limits.max_api_messages,
                     turn_user_anchor_index,
@@ -183,13 +195,43 @@ impl ConversationManager {
                 }
             }
 
-            let mut stream = match self.client.create_stream(&self.api_messages).await {
+            let mut counted = 0;
+            let mut prompt = None;
+            if admitted_history {
+                let admitted = self
+                    .admit_request(turn_user_anchor_index, 0)
+                    .map_err(|error| self.fail(error, turn_tokens))?;
+                turn_user_anchor_index = admitted.question;
+                counted = admitted.counted;
+                prompt = Some(admitted.prompt);
+                if admitted.cut.is_some() {
+                    repeated_round_nudge_used = false;
+                }
+                let rewrites = self.rewrites_before_sending();
+                tracing::debug!(counted, prompt = admitted.prompt, cut=?admitted.cut, rewrites=?rewrites, "history admission");
+            }
+            let mut stream = match self
+                .client
+                .stream_with_budget(&self.request_messages(), prompt)
+                .await
+            {
                 Ok(s) => {
                     overflow_retry_count = 0;
                     s
                 }
                 Err(e)
+                    if admitted_history
+                        && overflow_retry_count == 0
+                        && crate::api::client::is_context_overflow(&e.to_string()) =>
+                {
+                    self.learn_from_refusal(&e, counted);
+                    overflow_retry_count += 1;
+                    rounds -= 1;
+                    continue;
+                }
+                Err(e)
                     if !retrying
+                        && !admitted_history
                         && overflow_retry_count < 3
                         && crate::api::client::is_context_overflow(&e.to_string()) =>
                 {
@@ -447,6 +489,13 @@ impl ConversationManager {
                 }
             }
 
+            if admitted_history
+                && let Some(input) = stream_usage
+                    .as_ref()
+                    .and_then(|usage| usage.whole_input(self.client.protocol()))
+            {
+                self.token_ratio.observe(input, counted);
+            }
             accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
             tool_use_blocks.retain(|block| {
                 if let ContentBlock::ToolUse { id, .. } = block {
@@ -515,6 +564,7 @@ impl ConversationManager {
                 );
                 anyhow::bail!(message);
             }
+            self.accept_results();
             let assistant_text_for_history = assistant_text;
             let use_structured_round =
                 self.client.supports_structured_tool_protocol() && calls.written().is_empty();
@@ -526,7 +576,7 @@ impl ConversationManager {
                 let repeated_signature = previous_round_signature
                     .as_ref()
                     .is_some_and(|previous| previous == &current_signature);
-                if is_read_only_tool_round(&tool_use_blocks) {
+                if !admitted_history && is_read_only_tool_round(&tool_use_blocks) {
                     if !seen_read_only_signatures.insert(current_signature.clone()) {
                         repeated_read_only_rounds += 1;
                     } else {
@@ -609,7 +659,7 @@ impl ConversationManager {
                     });
                 }
                 assistant_content_blocks.extend(tool_use_blocks.clone());
-                calls.model_ids(&mut assistant_content_blocks)?;
+                calls.remember_ids(self);
 
                 self.api_messages.push(ApiMessage {
                     role: "assistant".to_string(),
@@ -634,7 +684,7 @@ impl ConversationManager {
 
             if inject_repeated_round_nudge {
                 if use_structured_round {
-                    let mut skipped = tool_use_blocks
+                    let skipped = tool_use_blocks
                         .iter()
                         .filter_map(|block| match block {
                             ContentBlock::ToolUse { id, .. } => Some(ContentBlock::ToolResult {
@@ -645,7 +695,6 @@ impl ConversationManager {
                             _ => None,
                         })
                         .collect::<Vec<_>>();
-                    calls.model_ids(&mut skipped)?;
                     self.api_messages.push(ApiMessage {
                         role: "user".into(),
                         content: Content::Blocks(skipped),
@@ -696,9 +745,11 @@ impl ConversationManager {
             }
 
             let mut write_failure = None;
-            let mut tool_result_blocks = Vec::new();
-            let mut text_protocol_tool_results = Vec::new();
+            let mut unknown_write = false;
+            let mut round =
+                RoundResults::new(use_structured_round, limits.max_tool_result_history_chars);
             if should_parallelize_tool_round(&tool_use_blocks, require_tool_approval)
+                && !tool_use_blocks.iter().any(|b|matches!(b, ContentBlock::ToolUse {input,..} if input["cursor"].is_string()))
                 && let Some(checked) = calls.parallel(&tool_use_blocks)
             {
                 let completed_calls = self
@@ -712,69 +763,24 @@ impl ConversationManager {
                     .await;
 
                 for completed in completed_calls {
-                    let CompletedToolCall {
-                        id,
-                        name,
-                        input,
-                        result,
-                    } = completed;
-                    if name == "read_file"
-                        && let Ok(output) = &result
-                    {
-                        self.ledger
-                            .delivered_read(&self.tool_operator, rounds, &input, output);
+                    if retrying && !admitted_history && completed.name == "read_file" && let Ok(output) = &completed.result {
+                        self.ledger.delivered_read(&self.tool_operator, rounds, &completed.input, output);
                     }
-
-                    let final_status = if result.is_err() {
-                        ToolStatus::Error
-                    } else {
-                        ToolStatus::Complete
-                    };
-                    self.set_tool_call_status(&id, final_status, stream_delta_tx);
-
-                    let output_for_stream = result
-                        .as_ref()
-                        .map_or_else(|e| e.to_string(), ToString::to_string);
-                    self.push_tool_result_block(
-                        StreamBlock::ToolResult {
-                            evidence: None,
-                            tool_call_id: id.clone(),
-                            output: output_for_stream,
-                            is_error: result.is_err(),
-                        },
-                        stream_delta_tx,
-                    );
-
-                    let history_content = truncate_for_history(
-                        &self.format_tool_result_for_history(&name, &input, &result),
-                        limits.max_tool_result_history_chars,
-                    );
-                    if use_structured_round {
-                        tool_result_blocks.push(ContentBlock::ToolResult {
-                            tool_use_id: id,
-                            content: history_content,
-                            is_error: result.is_err(),
-                        });
-                    } else {
-                        let rendered = result.as_ref().map_or_else(
-                            |_| format!("tool_error {name}:\n{history_content}"),
-                            |_| format!("tool_result {name}:\n{history_content}"),
-                        );
-                        text_protocol_tool_results.push(truncate_for_history(
-                            &rendered,
-                            limits.max_tool_result_history_chars,
-                        ));
+                    if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
+                        self.ledger.delivered_page(rounds, file);
                     }
                 }
             } else {
                 for block in tool_use_blocks {
-                    if let ContentBlock::ToolUse {
-                        id, name, input, ..
-                    } = block
-                    {
+                    if let ContentBlock::ToolUse {id, name, input, ..} = block {
                         let checked = if write_failure.is_some() {
-                            Err("Call skipped after a write conflict.")
+                            Err(if unknown_write {
+                                "Call skipped because the previous write result is unknown."
+                            } else {
+                                "Call skipped after a write conflict."
+                            })
                         } else {
+                            self.unless_cancelled().await;
                             calls.checked(&id)
                         };
                         let call = match checked {
@@ -794,42 +800,28 @@ impl ConversationManager {
                                     },
                                     stream_delta_tx,
                                 );
-                                emit_tool_error(
-                                    stream_delta_tx,
-                                    &name,
-                                    reason,
-                                    id,
-                                    use_structured_round,
-                                    limits.max_tool_result_history_chars,
-                                    &mut tool_result_blocks,
-                                    &mut text_protocol_tool_results,
-                                );
+                                emit_text_update(stream_delta_tx, (reason).to_string());
+                                round.refuse(id, &name, reason);
                                 continue;
                             }
                         };
 
-                        let guard = if matches!(
-                            turn_tool_policy,
-                            PulseToolPolicy::EditLoop { read_only: true }
-                        ) && !crate::api::client::is_readonly_tool(&name)
+                        // Targeted API edits need an explicit decision even when the
+                        // request also asks to read the changed lines.
+                        let review_edit = turn_tool_policy == PulseToolPolicy::LocalApi
+                            && stream_delta_tx.is_some()
+                            && self.client.targeted_edits()
+                            && matches!(name.as_str(), "edit_file" | "apply_patch");
+                        let guard = if matches!(turn_tool_policy, PulseToolPolicy::EditLoop { read_only: true })
+                            && !crate::api::client::is_readonly_tool(&name)
                         {
                             Some(format!("{name} is unavailable during a read-only task"))
                         } else if retrying {
-                            self.ledger.retry_guard(
-                                &self.tool_operator,
-                                rounds,
-                                call.name(),
-                                call.input(),
-                            )
-                        } else {
+                            self.ledger.retry_guard(&self.tool_operator, rounds, call.name(), call.input())
+                        } else if !review_edit {
                             mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
-                                .or_else(|| {
-                                    tests_only_mutation_conflict_prompt(
-                                        turn_tool_policy,
-                                        &name,
-                                        &input,
-                                    )
-                                })
+                        } else {
+                            None
                         };
                         if let Some(read_only_guard) = guard {
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
@@ -842,19 +834,42 @@ impl ConversationManager {
                                 },
                                 stream_delta_tx,
                             );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &read_only_guard,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
+                            emit_text_update(stream_delta_tx, read_only_guard.to_string());
+                            round.refuse(id,&name,&read_only_guard);
                             continue;
                         }
 
+                        if let Some(reason) =
+                            tests_only_mutation_conflict_prompt(turn_tool_policy, &name, &input)
+                                .or_else(|| {
+                                    check_patch_content(&self.tool_operator, call)
+                                        .err()
+                                        .map(|error| error.to_string())
+                                })
+                        {
+                            self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
+                            self.push_tool_result_block(
+                                StreamBlock::ToolResult {
+                                    evidence: None,
+                                    tool_call_id: id.clone(),
+                                    output: reason.clone(),
+                                    is_error: true,
+                                },
+                                stream_delta_tx,
+                            );
+                            emit_text_update(stream_delta_tx, reason.to_string());
+                            round.refuse(id,&name,&reason);
+                            continue;
+                        }
+
+                        let files = match self.tool_operator.approval_files(&name, &input) {
+                            Ok(files) => files,
+                            Err(error) => {
+                                let failed = CompletedToolCall::new(&id,&name,&input,Err(error),Produced::default());
+                                self.complete_call(failed,&mut round,stream_delta_tx);
+                                continue;
+                            }
+                        };
                         let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
                             .then(|| {
                                 crate::tools::pulse_ledger::PulseLedger::proposal(
@@ -875,7 +890,7 @@ impl ConversationManager {
                                 })
                             });
                         let tool_requires_approval = !failed_preview
-                            && (require_tool_approval || tool_requires_confirmation(&name));
+                            && (review_edit || require_tool_approval || tool_requires_confirmation(&name));
 
                         if tool_requires_approval && self.ledger.denied_call.is_none() {
                             self.set_tool_call_status(
@@ -887,7 +902,7 @@ impl ConversationManager {
                         let approved = if self.ledger.denied_call.is_some() {
                             false
                         } else if tool_requires_approval {
-                            self.request_tool_approval(call, stream_delta_tx).await
+                            self.request_tool_approval(call, &files, stream_delta_tx).await
                         } else {
                             true
                         };
@@ -912,16 +927,8 @@ impl ConversationManager {
                                 },
                                 stream_delta_tx,
                             );
-                            emit_tool_error(
-                                stream_delta_tx,
-                                &name,
-                                &denial,
-                                id,
-                                use_structured_round,
-                                limits.max_tool_result_history_chars,
-                                &mut tool_result_blocks,
-                                &mut text_protocol_tool_results,
-                            );
+                            emit_text_update(stream_delta_tx, denial.to_string());
+                            round.refuse(id,&name,&denial);
                             continue;
                         }
 
@@ -952,26 +959,28 @@ impl ConversationManager {
                         };
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
-                        let mut evidence = None;
+                        let mut produced = Produced::default();
                         let mut result = if let Some(error) = conflict {
                             write_failure = Some(error.to_string());
                             Err(error)
                         } else if let Some(error) = proposal_error {
                             Err(error)
                         } else {
-                            self.execute_approved(
-                                &mut evidence,
+                            self.execute_proposal(
+                                &mut produced,
                                 call,
                                 tool_timeout,
                                 stream_delta_tx,
                                 proposal.clone(),
+                                files,
                             )
                             .await
                         };
 
                         if let Err(error) = &result
-                            && error.is::<crate::tools::pulse_ledger::WriteConflict>()
+                            && (error.is::<crate::tools::pulse_ledger::WriteConflict>() || error.is::<UnknownWrite>())
                         {
+                            unknown_write = error.is::<UnknownWrite>();
                             write_failure = Some(error.to_string());
                         }
                         if let Err(error) = &result
@@ -982,7 +991,7 @@ impl ConversationManager {
                             self.set_tool_call_status(&id, ToolStatus::Complete, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
-                                    evidence,
+                                    evidence: produced.evidence,
                                     tool_call_id: id,
                                     output: post.output.clone(),
                                     is_error: false,
@@ -1001,7 +1010,7 @@ impl ConversationManager {
                             );
                             anyhow::bail!(message);
                         }
-                        if name == "read_file"
+                        if retrying && !admitted_history && name == "read_file"
                             && let Ok(output) = &result
                         {
                             self.ledger.delivered_read(
@@ -1030,64 +1039,16 @@ impl ConversationManager {
                             self.push_undo_checkpoint(cp);
                         }
 
-                        let final_status = if result.is_err() {
-                            ToolStatus::Error
-                        } else {
-                            ToolStatus::Complete
-                        };
-                        self.set_tool_call_status(&id, final_status, stream_delta_tx);
-
-                        let output_for_stream = result
-                            .as_ref()
-                            .map_or_else(|e| e.to_string(), ToString::to_string);
-                        self.push_tool_result_block(
-                            StreamBlock::ToolResult {
-                                evidence,
-                                tool_call_id: id.clone(),
-                                output: output_for_stream,
-                                is_error: result.is_err(),
-                            },
-                            stream_delta_tx,
-                        );
-
-                        let history_content = truncate_for_history(
-                            &self.format_tool_result_for_history(&name, &input, &result),
-                            limits.max_tool_result_history_chars,
-                        );
-                        if use_structured_round {
-                            tool_result_blocks.push(ContentBlock::ToolResult {
-                                tool_use_id: id,
-                                content: history_content,
-                                is_error: result.is_err(),
-                            });
-                        } else {
-                            let rendered = result.as_ref().map_or_else(
-                                |_| format!("tool_error {name}:\n{history_content}"),
-                                |_| format!("tool_result {name}:\n{history_content}"),
-                            );
-                            text_protocol_tool_results.push(truncate_for_history(
-                                &rendered,
-                                limits.max_tool_result_history_chars,
-                            ));
+                        let completed = CompletedToolCall::new(&id,&name,&input,result,produced);
+                        if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
+                            self.ledger.delivered_page(rounds, file);
                         }
                     }
                 }
             }
-
-            if use_structured_round {
-                calls.model_ids(&mut tool_result_blocks)?;
-                self.api_messages.push(ApiMessage {
-                    role: "user".to_string(),
-                    content: Content::Blocks(tool_result_blocks),
-                    cache_hint: None,
-                });
-            } else {
-                self.api_messages.push(ApiMessage {
-                    role: "user".to_string(),
-                    content: Content::Text(text_protocol_tool_results.join("\n\n")),
-                    cache_hint: None,
-                });
-            }
+            self.api_messages.push(round.message());
+            self.round = round;
+            self.count_results();
             if let Some(message) = write_failure {
                 self.last_turn_tokens = turn_tokens;
                 self.finish_turn_doc(
@@ -1111,10 +1072,28 @@ impl ConversationManager {
                 self.finish_turn_doc(PulseOutcome::Completed, turn_tokens);
                 return Ok(String::new());
             }
+            if admitted_history {
+                if self.round_made_progress() {
+                    rounds_without_progress = 0;
+                } else {
+                    rounds_without_progress += 1;
+                    if rounds_without_progress == 2 {
+                        self.push_user_message(
+                            core_policy.repeated_tool_round_instruction().into(),
+                            None,
+                        );
+                    } else if rounds_without_progress > 2 {
+                        let message =
+                            render_repeated_tool_guard_message(&last_assistant_text_for_history);
+                        return Err(self.fail(anyhow::anyhow!(message), turn_tokens));
+                    }
+                }
+            }
         }
     }
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit_tool_error(
     stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,

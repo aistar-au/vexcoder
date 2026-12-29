@@ -4,13 +4,12 @@ use crate::runtime::RuntimeSignal;
 use crate::runtime::backend::{ModelBackendKind, ModelProtocol, ToolCallMode};
 use crate::test_support::{RequestLog, spawn_axum_server};
 use crate::types::{ApiMessage, Content};
-use axum::Json;
-use axum::Router;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::response::sse::{Event, Sse};
 use axum::routing::post;
+use axum::{Json, Router};
 use futures::{StreamExt, stream};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -19,6 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod config_fixture;
+pub(super) mod projection;
 mod protocol;
 mod token_budget;
 
