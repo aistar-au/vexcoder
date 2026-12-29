@@ -81,3 +81,27 @@ pub fn exit_code_for_status(status: TaskStatus) -> ExitCode {
         _ => ExitCode::FAILURE,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_completed_tasks_exit_successfully() {
+        assert_eq!(
+            exit_code_for_status(TaskStatus::Completed),
+            ExitCode::SUCCESS
+        );
+        for status in [
+            TaskStatus::Ready,
+            TaskStatus::Running,
+            TaskStatus::AwaitingApproval,
+            TaskStatus::Cancelling,
+            TaskStatus::Failed,
+            TaskStatus::Cancelled,
+            TaskStatus::MaxTurnsReached,
+        ] {
+            assert_eq!(exit_code_for_status(status), ExitCode::FAILURE);
+        }
+        assert!(serde_json::from_value::<TaskStatus>(serde_json::json!("ApprovalDenied")).is_err());
+    }
+}

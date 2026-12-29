@@ -75,3 +75,36 @@ exclude = ["src", "vendor", "build/"]
         "exclude entry with trailing slash must remain unchanged"
     );
 }
+
+#[test]
+fn sandbox_selectors_match_the_configured_drivers() {
+    use crate::runtime::SandboxKind;
+    for kind in [
+        SandboxKind::Passthrough,
+        SandboxKind::MacosExec,
+        SandboxKind::Container,
+        SandboxKind::Bubblewrap,
+    ] {
+        assert_eq!(parse_sandbox_kind(kind.as_str().to_owned()), Some(kind));
+    }
+    for unsupported in ["pledge", "seccomp"] {
+        assert_eq!(parse_sandbox_kind(unsupported.to_owned()), None);
+    }
+}
+
+#[test]
+fn hook_failure_policy_accepts_abort_and_rejects_block() {
+    use crate::config::{HookOnFail, default_hook_on_fail};
+    assert_eq!(default_hook_on_fail(), HookOnFail::Warn);
+    for (name, expected) in [
+        ("warn", HookOnFail::Warn),
+        ("abort", HookOnFail::Abort),
+        ("ignore", HookOnFail::Ignore),
+    ] {
+        assert_eq!(
+            serde_json::from_value::<HookOnFail>(serde_json::json!(name)).unwrap(),
+            expected
+        );
+    }
+    assert!(serde_json::from_value::<HookOnFail>(serde_json::json!("block")).is_err());
+}
