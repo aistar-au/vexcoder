@@ -59,17 +59,23 @@ impl Version {
 
     /// `go_on` is asked before every piece.
     pub(crate) fn of(path: &Path, memory: &Memory, go_on: &dyn Fn() -> Result<()>) -> Result<Self> {
-        stable(path, |file| {
-            let mut version = Versioner::default();
-            let mut piece = vec![0; PIECE];
-            loop {
-                go_on()?;
-                match file.read(&mut piece)? {
-                    0 => return Ok(std::mem::take(&mut version).finish(memory)),
-                    count => version.update(&piece[..count]),
-                }
+        stable(path, |file| Self::read(file, memory, go_on))
+    }
+
+    pub(crate) fn read(
+        file: &mut File,
+        memory: &Memory,
+        go_on: &dyn Fn() -> Result<()>,
+    ) -> Result<Self> {
+        let mut version = Versioner::default();
+        let mut piece = vec![0; PIECE];
+        loop {
+            go_on()?;
+            match file.read(&mut piece)? {
+                0 => return Ok(std::mem::take(&mut version).finish(memory)),
+                count => version.update(&piece[..count]),
             }
-        })
+        }
     }
 
     /// Of a text that is in memory.
@@ -170,7 +176,7 @@ pub(crate) fn stable<T>(path: &Path, read: impl Fn(&mut File) -> Result<T>) -> R
 // The stable Metadata API here exposes neither part of that identity.
 #[cfg(windows)]
 #[allow(unsafe_code)]
-fn file_id(file: &File) -> std::io::Result<[u64; 3]> {
+pub(super) fn file_id(file: &File) -> std::io::Result<[u64; 3]> {
     use std::os::windows::io::{AsRawHandle, RawHandle};
 
     const FILE_ID_INFO_CLASS: i32 = 18;
@@ -201,7 +207,7 @@ fn file_id(file: &File) -> std::io::Result<[u64; 3]> {
     Ok(id)
 }
 
-fn same(one: &Metadata, other: &Metadata) -> bool {
+pub(super) fn same(one: &Metadata, other: &Metadata) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;

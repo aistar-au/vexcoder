@@ -162,6 +162,7 @@ impl ToolOperator {
         if let Some(parent) = resolved.parent() {
             fs::create_dir_all(parent)?;
         }
+        self.recheck_approval()?;
         fs::write(&resolved, content).context("Failed to write file")?;
         self.invalidate_written(&resolved);
         Ok(WriteFileOutcome::Written)
@@ -234,6 +235,7 @@ impl ToolOperator {
                     }
                 }
                 None => {
+                    self.recheck_approval()?;
                     temp.persist_noclobber(&pending.path)?;
                     self.invalidate_written(&pending.path);
                     return Ok(());
@@ -244,6 +246,7 @@ impl ToolOperator {
         if let Some(path) = &current {
             fs::set_permissions(temp.path(), fs::metadata(path)?.permissions())?;
         }
+        self.recheck_approval()?;
         temp.persist(&pending.path)
             .with_context(|| format!("Failed to apply patch to: {}", pending.path.display()))?;
         if let Some(path) = current {
@@ -271,6 +274,7 @@ impl ToolOperator {
         }
         let source = from.canonicalize()?;
         let replaced = to.canonicalize().ok();
+        self.recheck_approval()?;
         fs::rename(&from, &to).context("Failed to rename file")?;
         let mut ledger = self.reads();
         ledger.invalidate(&source);

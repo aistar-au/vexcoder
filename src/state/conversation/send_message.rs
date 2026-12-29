@@ -759,6 +759,14 @@ impl ConversationManager {
                         let tool_requires_approval =
                             review_edit || require_tool_approval || tool_requires_confirmation(&name);
 
+                        let writes = match self.tool_operator.approval_files(&name, &input) {
+                            Ok(files) => files,
+                            Err(error) => {
+                                let failed = CompletedToolCall::new(&id,&name,&input,Err(error),Produced::default());
+                                self.complete_call(failed,&mut round,stream_delta_tx);
+                                continue;
+                            }
+                        };
                         if tool_requires_approval {
                             self.set_tool_call_status(
                                 &id,
@@ -767,7 +775,7 @@ impl ConversationManager {
                             );
                         }
                         let approved = if tool_requires_approval {
-                            self.request_tool_approval(call, stream_delta_tx).await
+                            self.request_tool_approval(call, &writes, stream_delta_tx).await
                         } else {
                             true
                         };
@@ -798,11 +806,12 @@ impl ConversationManager {
 
                         let mut produced = Produced::default();
                         let result = self
-                            .execute_with_evidence(
+                            .execute_approved(
                                 &mut produced,
                                 call,
                                 tool_timeout,
                                 stream_delta_tx,
+                                writes,
                             )
                             .await;
 

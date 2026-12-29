@@ -13,6 +13,7 @@ impl ToolOperator {
         let canonical_working_dir =
             fs::canonicalize(&working_dir).unwrap_or_else(|_| working_dir.clone());
         Self {
+            approved: Default::default(),
             working_dir,
             canonical_working_dir,
             reads: Default::default(),

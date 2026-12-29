@@ -134,7 +134,10 @@ async fn exercise(case: Case) {
                 if case == Case::Deny {
                     assert!(content.contains("approval denied"), "{content}");
                 } else if case == Case::Changed {
-                    assert!(content.contains("must be unique"), "{content}");
+                    assert!(
+                        content.contains("Read repeat.rs with read_file"),
+                        "{content}"
+                    );
                 }
             }
         }

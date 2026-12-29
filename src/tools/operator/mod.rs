@@ -1,3 +1,5 @@
+mod approval;
+pub(crate) use approval::ApprovedWrite;
 mod core;
 mod edit;
 mod file_ops;
@@ -20,6 +22,7 @@ pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ToolOperator {
+    pub(crate) approved: Arc<[ApprovedWrite]>,
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
     /// Shared with the copies that run a call. Another conversation has its own.

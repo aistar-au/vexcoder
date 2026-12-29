@@ -50,10 +50,17 @@ impl ConversationManager {
     pub(super) async fn request_tool_approval(
         &self,
         call: &CheckedCall,
+        writes: &[crate::tools::operator::ApprovedWrite],
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
-        self.request_approval(Some(call.id()), call.name(), call.input(), stream_delta_tx)
-            .await
+        self.request_approval(
+            Some(call.id()),
+            call.name(),
+            call.input(),
+            writes,
+            stream_delta_tx,
+        )
+        .await
     }
 
     async fn request_approval(
@@ -61,6 +68,7 @@ impl ConversationManager {
         call_id: Option<&str>,
         name: &str,
         input: &serde_json::Value,
+        writes: &[crate::tools::operator::ApprovedWrite],
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
         let Some(tx) = stream_delta_tx else {
@@ -68,10 +76,14 @@ impl ConversationManager {
         };
 
         let (response_tx, response_rx) = oneshot::channel();
+        let mut input_preview = tool_input_preview(name, input);
+        for file in writes {
+            input_preview.push_str(&format!("\nReviewed file: {}", file.describe()));
+        }
         let request = ToolApprovalRequest {
             call_id: call_id.map(str::to_owned),
             tool_name: name.to_string(),
-            input_preview: tool_input_preview(name, input),
+            input_preview,
             response_tx,
         };
 
@@ -119,6 +131,24 @@ impl ConversationManager {
         call: &CheckedCall,
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) -> Result<String> {
+        self.execute_approved(
+            produced,
+            call,
+            tool_timeout,
+            stream_delta_tx,
+            Default::default(),
+        )
+        .await
+    }
+
+    pub(super) async fn execute_approved(
+        &self,
+        produced: &mut Produced,
+        call: &CheckedCall,
+        tool_timeout: Duration,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        writes: Arc<[crate::tools::operator::ApprovedWrite]>,
     ) -> Result<String> {
         let (name, input) = (call.name(), call.input());
 
@@ -189,7 +219,8 @@ impl ConversationManager {
             let stop = self.cancel.child_token();
             let _stop_with_the_call = stop.clone().drop_guard();
             let admitted = self.admit(name, tool_timeout).await?;
-            let task_executor = self.tool_operator.until(move || stop.is_cancelled());
+            let mut task_executor = self.tool_operator.until(move || stop.is_cancelled());
+            task_executor.approved = writes;
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
@@ -200,6 +231,7 @@ impl ConversationManager {
             let mut task = tokio::task::spawn_blocking(move || {
                 // Locals drop in reverse order. Release admission before waking a writer.
                 let (_running, admitted) = (running, admitted);
+                task_executor.recheck_approval()?;
                 #[cfg(test)]
                 if task_mock_responses.is_some() && task_name == "read_file" {
                     let text = call_tool_blocking_with_operator(
@@ -363,7 +395,7 @@ impl ConversationManager {
                 "tool": tool_name,
             });
             let approved = if stream_delta_tx.is_some() {
-                self.request_approval(None, "run_command", &approval_input, stream_delta_tx)
+                self.request_approval(None, "run_command", &approval_input, &[], stream_delta_tx)
                     .await
             } else {
                 false
