@@ -14,6 +14,14 @@ const MOST_LINES_NAMED: usize = 5;
 /// Of a line that an error quotes.
 const LINE_CHARS: usize = 120;
 
+struct PreparedEdit {
+    resolved: std::path::PathBuf,
+    version: Version,
+    edited: String,
+    line: usize,
+    _room: crate::tools::memory::Room,
+}
+
 impl ToolOperator {
     pub fn edit_file(&self, path: &str, old: &str, new: &str) -> Result<()> {
         self.edit_file_at(path, old, new).map(|_| ())
@@ -21,6 +29,29 @@ impl ToolOperator {
 
     /// Returns the line where the change begins.
     pub(crate) fn edit_file_at(&self, path: &str, old_str: &str, new_str: &str) -> Result<usize> {
+        let PreparedEdit {
+            resolved,
+            version,
+            edited,
+            line,
+            _room,
+        } = self.prepare_edit(path, old_str, new_str)?;
+        if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
+            bail!("{path} changed while it was edited. Nothing was written. Read it again.");
+        }
+        self.begin_write()?;
+        fs::write(&resolved, edited).context("Failed to edit file")?;
+        #[cfg(test)]
+        crate::test_support::reads::observe_edit(&resolved);
+        self.reads().invalidate(&resolved);
+        Ok(line)
+    }
+
+    pub(crate) fn preview_edit(&self, path: &str, old: &str, new: &str) -> Result<String> {
+        Ok(self.prepare_edit(path, old, new)?.edited)
+    }
+
+    fn prepare_edit(&self, path: &str, old_str: &str, new_str: &str) -> Result<PreparedEdit> {
         self.require_known_write_result(path)?;
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
@@ -100,15 +131,13 @@ impl ToolOperator {
             },
         };
         let edited = [&content[..at], &new, &content[at + old.len()..]].concat();
-        if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
-            bail!("{path} changed while it was edited. Nothing was written. Read it again.");
-        }
-        self.begin_write()?;
-        fs::write(&resolved, edited).context("Failed to edit file")?;
-        #[cfg(test)]
-        crate::test_support::reads::observe_edit(&resolved);
-        self.reads().invalidate(&resolved);
-        Ok(line_of(&content, at))
+        Ok(PreparedEdit {
+            resolved,
+            version,
+            edited,
+            line: line_of(&content, at),
+            _room: room,
+        })
     }
 }
 

@@ -52,11 +52,17 @@ pub(super) fn take_hook_warnings() -> Vec<String> {
     std::mem::take(&mut *HOOK_WARNINGS.lock().unwrap())
 }
 
+#[derive(Debug, thiserror::Error)]
+#[error("Post-hook failed after dispatch")]
+pub(super) struct PostHookFailure {
+    pub(super) output: String,
+}
+
 impl ConversationManager {
     pub(super) async fn request_tool_approval(
         &self,
         call: &CheckedCall,
-        writes: &[crate::tools::operator::ApprovedWrite],
+        writes: &[crate::tools::operator::ApprovalFile],
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
         self.request_approval(
@@ -74,7 +80,7 @@ impl ConversationManager {
         call_id: Option<&str>,
         name: &str,
         input: &serde_json::Value,
-        writes: &[crate::tools::operator::ApprovedWrite],
+        writes: &[crate::tools::operator::ApprovalFile],
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
         let Some(tx) = stream_delta_tx else {
@@ -154,7 +160,20 @@ impl ConversationManager {
         call: &CheckedCall,
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
-        writes: Arc<[crate::tools::operator::ApprovedWrite]>,
+        writes: Arc<[crate::tools::operator::ApprovalFile]>,
+    ) -> Result<String> {
+        self.execute_proposal(produced, call, tool_timeout, stream_delta_tx, None, writes)
+            .await
+    }
+
+    pub(super) async fn execute_proposal(
+        &self,
+        produced: &mut Produced,
+        call: &CheckedCall,
+        tool_timeout: Duration,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        proposal: Option<Arc<Vec<crate::tools::pulse_ledger::ApprovedWrite>>>,
+        writes: Arc<[crate::tools::operator::ApprovalFile]>,
     ) -> Result<String> {
         let (name, input) = (call.name(), call.input());
 
@@ -242,6 +261,7 @@ impl ConversationManager {
             let worker_keys = keys.clone();
             task_executor.write_claim = write_claim.clone();
             task_executor.approved = writes;
+            task_executor.approved_writes = proposal;
             #[cfg(test)]
             let task_mock_responses = self.mock_tool_operator_responses.clone();
 
@@ -255,6 +275,7 @@ impl ConversationManager {
             let mut task = tokio::task::spawn_blocking(move || {
                 // Locals drop in reverse order. Release admission before waking a writer.
                 let (_running, admitted) = (running, admitted);
+                task_executor.go_on()?;
                 task_executor.recheck_approval()?;
                 if let Some(keys) = worker_keys {
                     let files = task_executor.write_keys(&task_input)?;
@@ -392,12 +413,18 @@ impl ConversationManager {
             }
         };
 
-        // After a cancel the result is recorded, and nothing new starts.
-        if tool_result.is_ok() && !self.cancel.is_cancelled() {
+        if let Ok(output) = &tool_result
+            && !self.cancel.is_cancelled()
+        {
+            let failure = || PostHookFailure {
+                output: output.clone(),
+            };
             self.run_hooks(HookTrigger::PostTool, &tool_name, input, stream_delta_tx)
-                .await?;
+                .await
+                .with_context(failure)?;
             self.run_http_hooks(HookTrigger::PostTool, &tool_name, input, tool_timeout)
-                .await?;
+                .await
+                .with_context(failure)?;
         }
 
         // A nonempty page counts only when accepted. A missing or empty

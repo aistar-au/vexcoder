@@ -1,5 +1,5 @@
 mod approval;
-pub(crate) use approval::ApprovedWrite;
+pub(crate) use approval::ApprovalFile;
 mod core;
 mod edit;
 mod file_ops;
@@ -24,7 +24,7 @@ pub(crate) type BeforePiece = Arc<dyn Fn(&str) + Send + Sync>;
 #[derive(Clone)]
 pub struct ToolOperator {
     pub(crate) write_claim: Option<Arc<std::sync::atomic::AtomicBool>>,
-    pub(crate) approved: Arc<[ApprovedWrite]>,
+    pub(crate) approved: Arc<[ApprovalFile]>,
     working_dir: PathBuf,
     canonical_working_dir: PathBuf,
     ignores_case: Arc<std::sync::OnceLock<bool>>,
@@ -40,6 +40,7 @@ pub struct ToolOperator {
     pub(crate) after_claim: Option<Arc<dyn Fn() + Send + Sync>>,
     #[cfg(test)]
     pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
+    pub(crate) approved_writes: Option<std::sync::Arc<Vec<super::pulse_ledger::ApprovedWrite>>>,
 }
 
 pub struct PendingPatch {
@@ -167,6 +168,25 @@ mod tests {
                 .unwrap()
                 .contains("fn new()")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn apply_patch_uses_workspace_creation_mode_and_preserves_existing_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let op = ToolOperator::new(dir.path().into());
+        let reference = dir.path().join("ordinary");
+        let path = dir.path().join("patched");
+        fs::write(&reference, "ordinary").unwrap();
+        let mode = |file: &Path| fs::metadata(file).unwrap().permissions().mode() & 0o777;
+        let patch = op.propose_patch("patched", "", "first").unwrap();
+        op.apply_patch(patch).unwrap();
+        assert_eq!(mode(&path), mode(&reference));
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o750)).unwrap();
+        let patch = op.propose_patch("patched", "first", "second").unwrap();
+        op.apply_patch(patch).unwrap();
+        assert_eq!(mode(&path), 0o750);
     }
 
     #[test]

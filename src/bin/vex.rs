@@ -14,12 +14,12 @@ use vexcoder::batch_mode::{AutoApproveScope, BatchRunOpts, OutputFormat, run_bat
 use vexcoder::config::Config;
 use vexcoder::disk_policy::{self, DiskPolicyMode};
 use vexcoder::doctor::run_doctor;
-use vexcoder::exec::{parse_exec_command, run_exec};
+use vexcoder::exec::{exit_code_for_status, parse_exec_command, run_exec};
 use vexcoder::export::{ExportFormat, render_task_export};
 use vexcoder::init::run_init;
 use vexcoder::pr_summary::{run_branch, run_pr_summary};
 use vexcoder::privacy::render_privacy_markdown;
-use vexcoder::runtime::{TaskState, TaskStatus, ToolPolicy};
+use vexcoder::runtime::{TaskState, ToolPolicy};
 use vexcoder::serve_local_api;
 use vexcoder::startup::emit_model_endpoint_warnings;
 use vexcoder::tui_frontend::ManagedTuiFrontend;
@@ -581,12 +581,5 @@ fn map_encoding_to_output_format(encoding: &str) -> OutputFormat {
     match encoding {
         "jsonl" => OutputFormat::Jsonl,
         _ => OutputFormat::Text,
-    }
-}
-
-fn exit_code_for_status(status: TaskStatus) -> ExitCode {
-    match status {
-        TaskStatus::Completed => ExitCode::SUCCESS,
-        _ => ExitCode::FAILURE,
     }
 }

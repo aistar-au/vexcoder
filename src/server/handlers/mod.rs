@@ -509,7 +509,7 @@ async fn run_local_api_task(
 ) -> anyhow::Result<()> {
     use crate::local_api::LocalApiFrontend;
 
-    let mode = LocalApiMode::new(Arc::clone(&shared));
+    let mode = LocalApiMode::new(Arc::clone(&shared)).for_input(&config, &task_id, &input)?;
     let quit = shared
         .lock()
         .unwrap_or_else(|e| e.into_inner())

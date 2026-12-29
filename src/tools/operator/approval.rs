@@ -5,7 +5,7 @@ use anyhow::{Context, Result, ensure};
 use std::{fs, sync::Arc};
 
 #[derive(Debug)]
-pub(crate) struct ApprovedWrite {
+pub(crate) struct ApprovalFile {
     path: String,
     before: Option<Snapshot>,
 }
@@ -18,7 +18,7 @@ struct Snapshot {
     version: Option<Version>,
 }
 
-impl ApprovedWrite {
+impl ApprovalFile {
     fn capture(op: &ToolOperator, path: &str, go_on: &dyn Fn() -> Result<()>) -> Result<Self> {
         let file = op.resolve_path(path)?;
         let before = match fs::metadata(&file) {
@@ -85,7 +85,7 @@ impl ToolOperator {
         &self,
         name: &str,
         input: &serde_json::Value,
-    ) -> Result<Arc<[ApprovedWrite]>> {
+    ) -> Result<Arc<[ApprovalFile]>> {
         let fields: &[&str] = match name {
             "rename_file" => &["old_path", "new_path"],
             "edit_file" | "apply_patch" | "write_file" => &["path"],
@@ -99,12 +99,12 @@ impl ToolOperator {
                 if name == "rename_file" {
                     self.check_move_contents(path)?;
                 }
-                ApprovedWrite::capture(self, path, &|| self.go_on())
+                ApprovalFile::capture(self, path, &|| self.go_on())
             })
             .collect()
     }
 
-    pub(crate) fn recheck_approval(&self) -> Result<()> {
+    pub(super) fn recheck_files(&self) -> Result<()> {
         for file in self.approved.iter() {
             file.recheck(self)?;
         }

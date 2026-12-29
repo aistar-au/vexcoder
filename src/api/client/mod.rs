@@ -1334,7 +1334,7 @@ fn adapt_to_messages_v1_url(api_url: &str) -> String {
     format!("{normalized}/v1/messages")
 }
 
-fn chat_compat_messages(messages: &[ApiMessage], system_prompt: &str) -> Vec<Value> {
+pub(crate) fn chat_compat_messages(messages: &[ApiMessage], system_prompt: &str) -> Vec<Value> {
     let mut out = Vec::with_capacity(messages.len().saturating_add(1));
     out.push(json!({
         "role": "system",

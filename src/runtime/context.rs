@@ -14,7 +14,9 @@ pub struct RuntimeContext {
 }
 
 pub(crate) struct EditTurnResult {
-    pub patch_applied: bool,
+    pub ledger: crate::tools::pulse_ledger::PulseLedger,
+    pub checks: super::edit_loop::FileChecks,
+    pub answered: bool,
 }
 
 impl Clone for RuntimeContext {
@@ -82,13 +84,14 @@ impl RuntimeContext {
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
 
+        let supervisor = self.clone();
         tokio::spawn(async move {
             set_runtime_prompt(&conversation, supplementary_system_prompt).await;
-            let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
+            let (delta_tx, delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
             let mut mgr = Arc::clone(&conversation).lock_owned().await;
             let results = mgr.start_file_turn(turn_cancel.clone());
             let worker_tx = delta_tx.clone();
-            let mut worker = tokio::spawn(async move {
+            let worker = tokio::spawn(async move {
                 let result = mgr
                     .send_message_with_policy(
                         input,
@@ -101,63 +104,9 @@ impl RuntimeContext {
                 (result, turn_tokens, mgr.pulse_limit())
             });
 
-            // A started file operation must return its result first. A queued one
-            // observes the same token and can stop before its thread starts.
-            let stop = async {
-                turn_cancel.cancelled().await;
-                results.write().await
-            };
-            tokio::pin!(stop);
-            let mut open = std::collections::BTreeSet::new();
-            let mut forward = |update| {
-                match &update {
-                    ConversationStreamUpdate::BlockStart {
-                        index,
-                        block: StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. },
-                    } => {
-                        open.insert(*index);
-                    }
-                    ConversationStreamUpdate::BlockComplete { index } => {
-                        open.remove(index);
-                    }
-                    _ => {}
-                }
-                forward_conversation_update(update, &tx);
-            };
-            let send_result = loop {
-                tokio::select! {
-                    result = &mut worker => break result,
-                    _ = &mut stop => {
-                        worker.abort();
-                        break worker.await;
-                    }
-                    Some(update) = delta_rx.recv() => forward(update),
-                }
-            };
-
-            // A late cancellation can race a committed answer. Only a failed
-            // join needs recovery. Forward every recorded update before the end.
-            {
-                let mut manager = conversation.lock().await;
-                manager.set_cancel(CancellationToken::new());
-                if let Err(error) = &send_result {
-                    let outcome = if error.is_cancelled() {
-                        PulseOutcome::Cancelled
-                    } else {
-                        PulseOutcome::Failed {
-                            message: error.to_string(),
-                        }
-                    };
-                    manager.abandon_pulse(outcome, Some(&delta_tx));
-                }
-            }
-            drop(delta_tx);
-            while let Ok(update) = delta_rx.try_recv() {
-                forward(update);
-            }
-            for index in open {
-                let _ = tx.send(UiUpdate::StreamBlockComplete { index });
-            }
+            let send_result = supervisor
+                .supervise_turn(worker, &turn_cancel, results, delta_tx, delta_rx)
+                .await;
             set_runtime_prompt(&conversation, None).await;
 
             match send_result {
@@ -192,6 +141,75 @@ impl RuntimeContext {
                 }
             }
         });
+    }
+
+    async fn supervise_turn<T>(
+        &self,
+        mut worker: tokio::task::JoinHandle<T>,
+        turn_cancel: &CancellationToken,
+        results: Arc<tokio::sync::RwLock<()>>,
+        delta_tx: mpsc::UnboundedSender<ConversationStreamUpdate>,
+        mut delta_rx: mpsc::UnboundedReceiver<ConversationStreamUpdate>,
+    ) -> Result<T, tokio::task::JoinError> {
+        // A started file operation must return its result first. A queued one
+        // observes the same token and can stop before its thread starts.
+        let stop = async {
+            turn_cancel.cancelled().await;
+            results.write().await
+        };
+        tokio::pin!(stop);
+        let mut open = std::collections::BTreeSet::new();
+        let mut forward = |update| {
+            match &update {
+                ConversationStreamUpdate::BlockStart {
+                    index,
+                    block: StreamBlock::Thinking { .. } | StreamBlock::FinalText { .. },
+                } => {
+                    open.insert(*index);
+                }
+                ConversationStreamUpdate::BlockComplete { index } => {
+                    open.remove(index);
+                }
+                _ => {}
+            }
+            forward_conversation_update(update, &self.update_tx);
+        };
+        let send_result = loop {
+            tokio::select! {
+                result = &mut worker => break result,
+                _ = &mut stop => {
+                    worker.abort();
+                    break worker.await;
+                }
+                Some(update) = delta_rx.recv() => forward(update),
+            }
+        };
+
+        // A late cancellation can race a committed answer. Only a failed
+        // join needs recovery. Forward every recorded update before the end.
+        {
+            let mut manager = self.conversation.lock().await;
+            manager.set_cancel(CancellationToken::new());
+            if let Err(error) = &send_result {
+                let outcome = if error.is_cancelled() {
+                    PulseOutcome::Cancelled
+                } else {
+                    PulseOutcome::Failed {
+                        message: error.to_string(),
+                    }
+                };
+                manager.abandon_pulse(outcome, Some(&delta_tx));
+            }
+        }
+        drop(delta_tx);
+        while let Ok(update) = delta_rx.try_recv() {
+            forward(update);
+        }
+        for index in open {
+            let _ = self.update_tx.send(UiUpdate::StreamBlockComplete { index });
+        }
+
+        send_result
     }
 
     pub fn start_edit_loop(&mut self, mut edit_loop: EditLoop, instruction: String) {
@@ -238,27 +256,57 @@ impl RuntimeContext {
         });
     }
 
-    pub(crate) async fn drive_edit_turn(&self, input: String) -> anyhow::Result<EditTurnResult> {
-        let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
-        let conversation = Arc::clone(&self.conversation);
-        let tx = self.update_tx.clone();
-
+    pub(crate) async fn drive_edit_turn(
+        &self,
+        input: String,
+        read_only: bool,
+        ledger: crate::tools::pulse_ledger::PulseLedger,
+        mut checks: super::edit_loop::FileChecks,
+        cancel: &CancellationToken,
+    ) -> anyhow::Result<EditTurnResult> {
+        let (delta_tx, delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
+        let mut mgr = Arc::clone(&self.conversation).lock_owned().await;
+        let results = mgr.start_file_turn(cancel.clone());
+        let worker_tx = delta_tx.clone();
+        let input_for_estimate = input.clone();
         let send_handle = tokio::spawn(async move {
-            let mut mgr = conversation.lock().await;
+            mgr.ledger = ledger;
             let result = mgr
-                .send_message_with_policy(input, Some(&delta_tx), PulseToolPolicy::Default, None)
+                .send_turn(
+                    input,
+                    Some(&worker_tx),
+                    PulseToolPolicy::EditLoop { read_only },
+                    None,
+                    Some(&mut checks),
+                )
                 .await;
-            let patch_applied = mgr.current_turn_has_successful_mutation();
-            (result, patch_applied)
+            (
+                result,
+                std::mem::take(&mut mgr.ledger),
+                checks,
+                mgr.take_last_turn_tokens(),
+            )
         });
 
-        while let Some(update) = delta_rx.recv().await {
-            forward_conversation_update(update, &tx);
-        }
-
-        match send_handle.await {
-            Ok((Ok(_response_text), patch_applied)) => Ok(EditTurnResult { patch_applied }),
-            Ok((Err(e), _)) => Err(e),
+        match self
+            .supervise_turn(send_handle, cancel, results, delta_tx, delta_rx)
+            .await
+        {
+            Ok((result, ledger, checks, usage)) => {
+                let response = result?;
+                if let Ok(mut tokens) = self.session_tokens.lock() {
+                    tokens.record_pulse(normalize_turn_tokens(
+                        &input_for_estimate,
+                        &response,
+                        usage,
+                    ));
+                }
+                Ok(EditTurnResult {
+                    ledger,
+                    checks,
+                    answered: !response.trim().is_empty(),
+                })
+            }
             Err(e) => Err(anyhow::anyhow!("edit pulse task failed: {e}")),
         }
     }
@@ -278,6 +326,18 @@ impl RuntimeContext {
             .try_lock()
             .ok()
             .map(|mgr| mgr.messages_for_api().len())
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn test_task_status(&self) -> crate::runtime::task_state::TaskStatus {
+        self.conversation
+            .lock()
+            .await
+            .task_doc()
+            .unwrap()
+            .info
+            .status
+            .clone()
     }
 
     #[cfg(test)]

@@ -78,6 +78,7 @@ pub async fn run_exec(exec: ExecArgs, config: Config) -> Result<ExitCode> {
 pub fn exit_code_for_status(status: TaskStatus) -> ExitCode {
     match status {
         TaskStatus::Completed => ExitCode::SUCCESS,
+        TaskStatus::FinishedUnverified => ExitCode::from(3),
         _ => ExitCode::FAILURE,
     }
 }

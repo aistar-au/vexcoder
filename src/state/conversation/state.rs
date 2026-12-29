@@ -90,6 +90,9 @@ pub enum PulseToolPolicy {
     Default,
     LocalApi,
     TestsOnlyMutations,
+    EditLoop {
+        read_only: bool,
+    },
 }
 
 pub struct ConversationManager {
@@ -109,6 +112,7 @@ pub struct ConversationManager {
     pub(super) prompt_log: super::prompt_log::PromptLog,
     pub(super) provider_ids: HashMap<String, String>,
     pub(super) client: Arc<ApiClient>,
+    pub(crate) ledger: crate::tools::pulse_ledger::PulseLedger,
     pub(super) dispatch_counter: std::sync::atomic::AtomicU32,
     pub(super) tool_operator: ToolOperator,
     pub(super) mcp_registry: Option<Arc<McpRegistry>>,
@@ -152,6 +156,7 @@ impl ConversationManager {
     ) -> Self {
         Self {
             client: Arc::new(client),
+            ledger: Default::default(),
             dispatch_counter: Default::default(),
             current_round_entry_start: 0,
             progress_start: 0,

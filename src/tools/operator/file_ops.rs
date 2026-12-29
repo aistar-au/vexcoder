@@ -189,7 +189,9 @@ impl ToolOperator {
             fs::create_dir_all(parent)?;
         }
         self.begin_write()?;
-        fs::write(&resolved, content).context("Failed to write file")?;
+        fs::File::create_new(&resolved)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, content.as_bytes()))
+            .context("Failed to write file")?;
         self.invalidate_written(&resolved);
         Ok(WriteFileOutcome::Written)
     }

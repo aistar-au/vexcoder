@@ -33,6 +33,15 @@ impl ToolOperator {
         Ok(())
     }
 
+    pub(crate) fn recheck_approval(&self) -> Result<()> {
+        if let Some(writes) = &self.approved_writes {
+            for write in writes.iter() {
+                write.recheck(self)?;
+            }
+        }
+        self.recheck_files()
+    }
+
     pub fn new(working_dir: PathBuf) -> Self {
         let canonical_working_dir =
             fs::canonicalize(&working_dir).unwrap_or_else(|_| working_dir.clone());
@@ -41,6 +50,7 @@ impl ToolOperator {
             approved: Default::default(),
             working_dir,
             canonical_working_dir,
+            approved_writes: None,
             ignores_case: Default::default(),
             reads: Default::default(),
             memory: Memory::default(),
@@ -309,6 +319,11 @@ impl ToolOperator {
             Some(".") => Ok(self.working_dir.clone()),
             Some(value) => self.resolve_path(value),
         }
+    }
+
+    pub(crate) fn workspace_key(&self, path: &str) -> Result<String> {
+        let resolved = self.resolve_path(path)?;
+        Ok(self.to_workspace_relative_display(&resolved))
     }
 
     pub fn to_workspace_relative_display(&self, path: &Path) -> String {
