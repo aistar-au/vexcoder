@@ -10,7 +10,7 @@ use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{RuntimeSignal, TokenUsageEnvelope};
-use crate::tools::pulse_ledger::clear_pulse_ledger;
+use crate::tools::pulse_ledger::{ApprovedWrite, clear_pulse_ledger};
 use crate::types::{ApiMessage, Content, ContentBlock};
 use crate::usage::PulseTokens;
 use anyhow::Result;
@@ -19,6 +19,31 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use tokio::sync::mpsc;
 
 impl ConversationManager {
+    fn record_tool_writes(
+        &mut self,
+        id: &str,
+        proposal: std::sync::Arc<Vec<ApprovedWrite>>,
+        command: Option<Vec<ApprovedWrite>>,
+        checks: Option<&mut crate::runtime::edit_loop::FileChecks>,
+    ) -> Result<()> {
+        let writes = match command {
+            Some(files) => self.ledger.command_changes(&self.tool_operator, files)?,
+            None => std::sync::Arc::try_unwrap(proposal)
+                .map_err(|_| anyhow::anyhow!("Write still in progress"))?,
+        };
+        if !writes.is_empty() {
+            self.ledger.record(&self.tool_operator, id, writes)?;
+            if let Some(checks) = checks {
+                crate::runtime::EditLoop::check_after_write(
+                    checks,
+                    &self.ledger,
+                    self.tool_operator.working_dir(),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     pub async fn send_message_with_policy(
         &mut self,
         content: String,
@@ -904,7 +929,7 @@ impl ConversationManager {
                             Ok(writes) => (writes.map(std::sync::Arc::new), None),
                             Err(error) => (None, Some(error)),
                         };
-                        let conflict = proposal.as_ref().and_then(|writes| {
+                        let mut conflict = proposal.as_ref().and_then(|writes| {
                             self.ledger
                                 .check_before_dispatch(&self.tool_operator, writes)
                                 .err()
@@ -912,17 +937,23 @@ impl ConversationManager {
                         let command = if call.name() == "run_command"
                             && let Some(task) = checks.as_ref()
                         {
-                            Some(
-                                self.ledger
-                                    .command_snapshot(&self.tool_operator, task.baseline())?,
-                            )
+                            match self
+                                .ledger
+                                .command_snapshot(&self.tool_operator, task.baseline())
+                            {
+                                Ok(files) => Some(files),
+                                Err(error) => {
+                                    conflict = Some(error);
+                                    None
+                                }
+                            }
                         } else {
                             None
                         };
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut evidence = None;
-                        let result = if let Some(error) = conflict {
+                        let mut result = if let Some(error) = conflict {
                             write_failure = Some(error.to_string());
                             Err(error)
                         } else if let Some(error) = proposal_error {
@@ -982,24 +1013,16 @@ impl ConversationManager {
                         }
                         if result.is_ok()
                             && let Some(proposal) = proposal
+                            && let Err(error) = self.record_tool_writes(
+                                &id,
+                                proposal,
+                                command,
+                                checks.as_deref_mut(),
+                            )
                         {
-                            let writes = match command {
-                                Some(files) => {
-                                    self.ledger.command_changes(&self.tool_operator, files)?
-                                }
-                                None => std::sync::Arc::try_unwrap(proposal)
-                                    .map_err(|_| anyhow::anyhow!("Write still in progress"))?,
-                            };
-                            if !writes.is_empty() {
-                                self.ledger.record(&self.tool_operator, &id, writes)?;
-                                if let Some(checks) = checks.as_deref_mut() {
-                                    crate::runtime::EditLoop::check_after_write(
-                                        checks,
-                                        &self.ledger,
-                                        self.tool_operator.working_dir(),
-                                    )?;
-                                }
-                            }
+                            // Close this call with its readback error before ending the turn.
+                            write_failure = Some(error.to_string());
+                            result = Err(error);
                         }
                         if result.is_ok()
                             && let Some(cp) = undo_snapshot

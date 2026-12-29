@@ -123,3 +123,124 @@ async fn verified_mutation_requires_readback() {
     }
     assert_eq!(successes, [false, false, false, false, true]);
 }
+
+#[cfg(unix)]
+async fn assert_failed_readback(reply: Vec<String>, external: bool, reason: &str) {
+    use crate::state::StreamBlock;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let input = declared_rename(root);
+    let mut responses = Vec::new();
+    if external {
+        responses.push(call("inspect", "read_file", json!({"path":"a.rs"})));
+    }
+    responses.push(reply);
+    responses.push(patch("later", "unexpected"));
+    let script = Arc::new(Script {
+        requests: Default::default(),
+        overwrite: external.then(|| (root.join("a.rs"), "external".into())),
+        inner: MockApiClient::new(responses),
+    });
+    let manager = ConversationManager::new(
+        ApiClient::new_mock(script.clone()),
+        crate::tools::ToolOperator::new(root.into()),
+    );
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
+    let listener = tokio::spawn(async move {
+        let mut calls = Vec::new();
+        let mut results = Vec::new();
+        while let Some(update) = rx.recv().await {
+            match update {
+                UiUpdate::ToolApprovalRequest(req) => req.response_tx.send(true).unwrap(),
+                UiUpdate::StreamBlockStart {
+                    block:
+                        StreamBlock::ToolCall {
+                            id,
+                            name,
+                            status: crate::state::ToolStatus::Pending,
+                            ..
+                        },
+                    ..
+                } if name != "read_file" => calls.push(id),
+                UiUpdate::StreamBlockStart {
+                    block:
+                        StreamBlock::ToolResult {
+                            tool_call_id,
+                            is_error,
+                            output,
+                            ..
+                        },
+                    ..
+                } if calls.contains(&tool_call_id) => {
+                    results.push((tool_call_id, is_error, output))
+                }
+                _ => {}
+            }
+        }
+        (calls, results)
+    });
+    let error = EditLoop::new("readback".into())
+        .with_working_dir(root.into())
+        .run(input, &mut ctx, &CancellationToken::new())
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains(reason), "{error}");
+    let status = ctx.test_task_status().await;
+    drop(ctx);
+    let (calls, results) = listener.await.unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(results, vec![(calls[0].clone(), true, error)]);
+    assert_eq!(status, crate::runtime::task_state::TaskStatus::Failed);
+    assert_eq!(script.inner.remaining(), 1);
+    assert!(!root.join("checks").exists());
+    if external {
+        assert!(!root.join("ran").exists());
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn readback_failure_closes_the_call_before_a_command() {
+    assert_failed_readback(
+        call(
+            "change",
+            "run_command",
+            json!({"command":"sh","args":["-c","echo ran > ran"]}),
+        ),
+        true,
+        "Unrecorded change to a.rs",
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn readback_failure_closes_the_call_after_a_command() {
+    assert_failed_readback(
+        call(
+            "change",
+            "run_command",
+            json!({"command":"sh","args":["-c","mv a.rs saved && mkdir a.rs"]}),
+        ),
+        false,
+        "got a directory: a.rs",
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn readback_failure_closes_the_call_after_a_patch() {
+    assert_failed_readback(
+        call(
+            "change",
+            "apply_patch",
+            json!({"path":"other.rs","content":"outside the task\n"}),
+        ),
+        false,
+        "Unexpected or stale edit to other.rs",
+    )
+    .await;
+}
