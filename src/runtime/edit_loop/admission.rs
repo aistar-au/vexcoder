@@ -60,7 +60,7 @@ impl Admission {
     pub fn load(root: &Path, input: &str) -> Result<Self> {
         // Plain instructions use the edit command's policy. Only the operator's
         // initial task can select a skill or a different intent.
-        let task = if input.trim_start().starts_with("[task]") {
+        let task = if super::EditLoop::has_policy(input) {
             toml::from_str::<Policy>(input)
                 .context("Invalid task policy")?
                 .task

@@ -83,6 +83,10 @@ impl FileChecks {
 }
 
 impl EditLoop {
+    pub(crate) fn has_policy(input: &str) -> bool {
+        input.trim_start().starts_with("[task]")
+    }
+
     pub(crate) fn check_after_write(
         checks: &mut FileChecks,
         ledger: &crate::tools::pulse_ledger::PulseLedger,

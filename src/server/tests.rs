@@ -21,3 +21,6 @@ mod teams;
 mod watch;
 
 mod fixtures;
+
+#[cfg(unix)]
+mod verified;
