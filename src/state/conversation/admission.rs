@@ -217,8 +217,13 @@ impl ConversationManager {
             part.extend_from_slice(intact);
         }
 
-        let mut entries = removed_entries_except(&messages[..earlier], retain);
-        entries.extend(removed_entries(&removed));
+        let mut entries =
+            removed_entries_except(&messages[..earlier], retain, &self.ledger.partial_edits);
+        entries.extend(removed_entries_except(
+            &removed,
+            None,
+            &self.ledger.partial_edits,
+        ));
         entries.extend(removed_reads(&removed));
         let changed = earlier > 0 || !removed.is_empty() || start.is_some();
         // The start of the prompt stays when only results are cleared.
@@ -300,11 +305,16 @@ pub(super) fn is_result_text(text: &str) -> bool {
 }
 
 /// What the model must still know: earlier requests, and calls that may have changed something.
+#[cfg(test)]
 fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
-    removed_entries_except(messages, None)
+    removed_entries_except(messages, None, &Default::default())
 }
 
-fn removed_entries_except(messages: &[ApiMessage], retained: Option<usize>) -> Vec<String> {
+fn removed_entries_except(
+    messages: &[ApiMessage],
+    retained: Option<usize>,
+    partial: &std::collections::BTreeSet<String>,
+) -> Vec<String> {
     let mut entries = Vec::new();
     let mut calls: Vec<(&str, &str, Option<&serde_json::Value>)> = Vec::new();
     for (index, message) in messages.iter().enumerate() {
@@ -319,7 +329,12 @@ fn removed_entries_except(messages: &[ApiMessage], retained: Option<usize>) -> V
             Content::Text(text) if is_result_text(text) => {
                 let results = text.lines().filter(|line| is_result_text(line));
                 for ((_, name, input), result) in calls.drain(..).zip(results) {
-                    entries.extend(call_entry(name, input, result.starts_with("tool_error ")));
+                    entries.extend(call_entry(
+                        name,
+                        input,
+                        result.starts_with("tool_error "),
+                        false,
+                    ));
                 }
             }
             Content::Text(text) if is_runtime_instruction(text) => {}
@@ -354,7 +369,12 @@ fn removed_entries_except(messages: &[ApiMessage], retained: Option<usize>) -> V
                                             .lines()
                                             .find_map(|l| l.strip_prefix("exit_code: "))
                                             .is_some_and(|code| code != "0"));
-                                entries.extend(call_entry(name, input, failed));
+                                entries.extend(call_entry(
+                                    name,
+                                    input,
+                                    failed,
+                                    partial.contains(tool_use_id),
+                                ));
                             }
                         }
                         _ => {}
@@ -409,12 +429,19 @@ fn tool_name(call: &str) -> &str {
     call.split([':', ' ']).next().unwrap_or(call)
 }
 
-fn call_entry(name: &str, input: Option<&serde_json::Value>, failed: bool) -> Option<String> {
+fn call_entry(
+    name: &str,
+    input: Option<&serde_json::Value>,
+    failed: bool,
+    partial: bool,
+) -> Option<String> {
     if is_readonly_tool(name) {
         return None;
     }
     let outcome = if failed {
         "failed or outcome unknown"
+    } else if partial {
+        "partly done"
     } else {
         "done"
     };
@@ -450,15 +477,12 @@ fn call_entry(name: &str, input: Option<&serde_json::Value>, failed: bool) -> Op
 
 // Use only the paired call's arguments. A failed result may quote unrelated file contents.
 fn first_change(input: &serde_json::Value) -> Option<(&str, &str)> {
-    let mut old = input["old_str"].as_str()?.lines();
-    let mut new = input["new_str"].as_str()?.lines();
-    loop {
-        match (old.next(), new.next()) {
-            (None, None) => return None,
-            (a, b) if a != b => return Some((a.unwrap_or_default(), b.unwrap_or_default())),
-            _ => {}
-        }
+    let old = input["old_str"].as_str()?.lines();
+    let new = input["new_str"].as_str()?.lines();
+    if old.clone().count() != new.clone().count() {
+        return None;
     }
+    old.zip(new).find(|(a, b)| a != b)
 }
 
 // Keep the point of difference visible even after a long common prefix.

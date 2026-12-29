@@ -195,13 +195,17 @@ impl RoundResults {
 
     /// A call that did not run.
     pub(super) fn refuse(&mut self, id: String, name: &str, reason: &str) {
-        let prefix = self.prefix(name, true);
+        self.notice(id, name, reason, true);
+    }
+
+    fn notice(&mut self, id: String, name: &str, reason: &str, is_error: bool) {
+        let prefix = self.prefix(name, is_error);
         let excerpt = Excerpt::of(reason, self.limit);
         let text = excerpt.shown(self.limit.saturating_sub(prefix.chars().count()));
         self.items.push(RoundResult {
             id,
             name: name.into(),
-            is_error: true,
+            is_error,
             body: Body::Text(excerpt),
             text: prefix + &text,
         });
@@ -297,6 +301,7 @@ impl ConversationManager {
             name,
             input,
             mut result,
+            rename_notice,
             evidence,
             page,
             compared,
@@ -324,16 +329,22 @@ impl ConversationManager {
             }
             result = Ok(text);
         }
+        if let Some(text) = &rename_notice {
+            round.notice(id.clone(), &name, text, result.is_err());
+        }
+        let has_notice = rename_notice.is_some();
         let block = StreamBlock::ToolResult {
             evidence,
             tool_call_id: id.clone(),
-            output: result
-                .as_ref()
-                .map_or_else(ToString::to_string, Clone::clone),
+            output: rename_notice.unwrap_or_else(|| {
+                result
+                    .as_ref()
+                    .map_or_else(ToString::to_string, Clone::clone)
+            }),
             is_error: result.is_err(),
         };
         self.push_tool_result_block(block, updates);
-        if !is_part {
+        if !is_part && !has_notice {
             self.add_result(id, &name, &input, &result, None, round);
         }
         read

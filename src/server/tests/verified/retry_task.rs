@@ -2,6 +2,7 @@ use super::*;
 use std::path::Path;
 
 mod cut;
+mod remaining;
 
 fn done(protocol: ModelProtocol) -> String {
     if protocol == ModelProtocol::ChatCompat {
@@ -111,7 +112,7 @@ async fn retry_keeps_all_six_instructions_after_history_cuts() {
             );
             if n >= 6 {
                 assert!(
-                    text.contains("No workspace changes recorded. Task remains incomplete."),
+                    text.contains("No workspace changes recorded. Task remains incomplete.\nRename `a` to `b` in these lines, one line per edit:\n1: fn f(){let a=0;use_it(a);}"),
                     "{text}"
                 );
             }
@@ -159,7 +160,7 @@ async fn cleared_edits_stay_distinct_in_a_4096_token_window() {
             if saw_note || text.contains("- edit_file: a.rs ->") {
                 saw_note = true;
                 assert!(
-                    text.contains("- edit_file: a.rs -> done: `let a=0;` to `let b=0;`"),
+                    text.contains("- edit_file: a.rs -> partly done: `let a=0;` to `let b=0;`"),
                     "{protocol:?} {text}"
                 );
                 assert!(text.contains("- edit_file: a.rs -> failed or outcome unknown: `use_it(missing);` to `use_it(b);`"),"{text}");

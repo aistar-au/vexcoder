@@ -121,11 +121,11 @@ fn cleared_edits_show_the_first_changed_line_and_outcome() {
     );
     assert_eq!(
         edit_entry("keep\nremove", "keep", false),
-        "- edit_file: src/tools/scan.rs -> done: `remove` to ``"
+        "- edit_file: src/tools/scan.rs -> done"
     );
     assert_eq!(
         edit_entry("keep", "keep\nmore", false),
-        "- edit_file: src/tools/scan.rs -> done: `` to `more`"
+        "- edit_file: src/tools/scan.rs -> done"
     );
 }
 
@@ -153,12 +153,24 @@ fn cleared_edit_notes_bound_both_sides_of_a_long_change() {
 #[test]
 fn a_long_path_leaves_room_for_the_edit() {
     let input = serde_json::json!({"path":format!("src/{}scan.rs","module/".repeat(32)), "old_str":"let open = 1;", "new_str":"let unfinished = 1;"});
-    let entry = call_entry("edit_file", Some(&input), true).unwrap();
+    let entry = call_entry("edit_file", Some(&input), true, false).unwrap();
     assert!(entry.chars().count() <= ENTRY_CHARS, "{entry}");
     assert!(
         entry.contains(
             "scan.rs -> failed or outcome unknown: `let open = 1;` to `let unfinished = 1;`"
         ),
         "{entry}"
+    );
+}
+
+#[test]
+fn cleared_unequal_edits_do_not_pair_unrelated_lines() {
+    assert_eq!(
+        edit_entry("keep\nlast", "keep\ninsert\nlast", false),
+        "- edit_file: src/tools/scan.rs -> done"
+    );
+    assert_eq!(
+        edit_entry("keep\nextra\nlast", "keep\nlast", true),
+        "- edit_file: src/tools/scan.rs -> failed or outcome unknown"
     );
 }

@@ -428,14 +428,19 @@ impl ConversationManager {
                                     "That tool call was incomplete or not valid, so it did not run. Send it again.",
                                 )
                             }
-                            Some(CallRecovery::Cut { edit: true })
-                                if matches!(
-                                    turn_tool_policy,
-                                    PulseToolPolicy::EditLoop { read_only: false }
-                                ) && checks.is_some()
-                                    && !final_answer_attempted =>
+                            Some(CallRecovery::Cut {
+                                edit: true,
+                                ref rename,
+                            }) if matches!(
+                                turn_tool_policy,
+                                PulseToolPolicy::EditLoop { read_only: false }
+                            ) && checks.is_some()
+                                && !final_answer_attempted =>
                             {
                                 // No calls ran. The edit loop counts this attempt.
+                                if let Some(state) = checks.as_deref_mut() {
+                                    state.cut_rename(rename.as_ref());
+                                }
                                 accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
                                 return Err(
                                     self.fail(crate::runtime::edit_loop::CutOffEdit, turn_tokens)
@@ -750,6 +755,10 @@ impl ConversationManager {
                         let call = match checked {
                             Ok(call) => call,
                             Err(reason) => {
+                                let notice = checks.as_deref_mut()
+                                    .filter(|_| name == "edit_file" && write_failure.is_none())
+                                    .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, None));
+                                let reason = notice.as_deref().unwrap_or(reason);
                                 self.set_tool_call_status(
                                     &id,
                                     ToolStatus::Cancelled,
@@ -765,7 +774,7 @@ impl ConversationManager {
                                     stream_delta_tx,
                                 );
                                 emit_text_update(stream_delta_tx, (reason).to_string());
-                            round.refuse(id,&name,reason);
+                                round.refuse(id, &name, reason);
                                 continue;
                             }
                         };
@@ -788,6 +797,10 @@ impl ConversationManager {
                             None
                         };
                         if let Some(read_only_guard) = guard {
+                            let read_only_guard = checks.as_deref_mut()
+                                .filter(|_| name == "edit_file")
+                                .and_then(|state| state.edit_feedback(&mut self.ledger, &id, &input, None))
+                                .unwrap_or(read_only_guard);
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -892,6 +905,7 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut produced = Produced::default();
+                        let refused_edit = proposal_error.is_some();
                         let result = if let Some(error) = conflict {
                             write_failure = Some(error.to_string());
                             Err(error)
@@ -977,7 +991,14 @@ impl ConversationManager {
                             self.push_undo_checkpoint(cp);
                         }
 
-                        let completed = CompletedToolCall::new(&id,&name,&input,result,produced);
+                        let mut completed = CompletedToolCall::new(&id,&name,&input,result,produced);
+                        if name == "edit_file" && (refused_edit || completed.result.is_ok())
+                            && let Some(checks) = checks.as_deref_mut()
+                        {
+                            completed.rename_notice = checks.edit_feedback(
+                                &mut self.ledger, &id, &input, completed.result.as_deref().ok(),
+                            );
+                        }
                         if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
                             self.ledger.delivered_page(rounds, file);
                         }
