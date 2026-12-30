@@ -10,6 +10,33 @@ import matrix
 
 
 class ReadCounters(unittest.TestCase):
+    def test_each_row_records_the_actual_loading_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            args = ["server", "--load-mode", "mmap", "--no-repack"]
+            (folder / "server.json").write_text(json.dumps(args))
+            self.assertEqual(matrix.server_settings(folder), dict(command=args, no_repack=True))
+            (folder / "server.json").write_text('["server"]')
+            self.assertFalse(matrix.server_settings(folder)["no_repack"])
+
+    def test_wrong_results_are_scored_and_only_three_consecutive_gaps_stop(self):
+        check = matrix.Continuity()
+        for grade in [False, False, True, False, True, True, False, False]:
+            check.record(dict(graded=grade, fulfilled=False, false_success=True))
+        with self.assertRaisesRegex(RuntimeError, "Three consecutive"):
+            check.record(dict(graded=False))
+
+    def test_request_count_uses_recorded_exchanges_when_debug_log_omits_attempts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for i in range(2):
+                exchange = folder / f"round-{i:02}"
+                exchange.mkdir()
+                (exchange / "request.json").write_text("{}")
+            row = matrix.requests(folder)
+            self.assertEqual(row["attempts"], 2)
+            self.assertIsNone(row["rewrites"])
+
     def measure(self, report, samples=(100, 120), finish=True):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

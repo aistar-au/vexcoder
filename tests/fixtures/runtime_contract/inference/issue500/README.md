@@ -1,8 +1,8 @@
 # Read matrix for [#500](https://github.com/aistar-au/vexcoder/issues/500)
 
 This branch ports the read counters and measurement driver from
-[75fba951](https://github.com/aistar-au/vexcoder/commit/75fba951)
-onto [61ebb8e2](https://github.com/aistar-au/vexcoder/commit/61ebb8e2).
+[75fba951](https://github.com/aistar-au/vexcoder/commit/75fba951591c2decfae7fc4ec9082d5c36e45eed)
+onto [7faaa7ed](https://github.com/aistar-au/vexcoder/commit/7faaa7ed0d4a358b3820501cbd772587dcf39a50).
 The [benchmark protocol](../../../../../TASKS/REF-03-upstream.md#benchmark-protocol)
 defines the 15 tasks, two API protocols, two reader limits, cold and warm
 servers and two repeats. The 240 assignments use the same source revision,

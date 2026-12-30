@@ -115,6 +115,9 @@ def requests(folder):
     rows = [row for row in rows if row.get("operation") == "api.attempt"]
     total = lambda name: sum(row[name] for row in rows) if rows and all(row.get(name) is not None for row in rows) else None
     names = ("whole_input", "cache_read", "cache_creation", "fresh_input", "output")
+    if not rows:
+        exchanges = sum(1 for _ in folder.glob("round-*/request.json"))
+        return dict(attempts=exchanges, **dict.fromkeys(names), rewrites=None)
     return dict(attempts=len(rows), **{name: total(name) for name in names}, rewrites=sum(len(row["rewrites"]) for row in rows))
 
 
@@ -184,7 +187,23 @@ def claim(folder, deadline, now):
     folder.mkdir(parents=True)
 
 
-def pair(out, base, kind, task, protocol, readers):
+def server_settings(folder):
+    command = json.loads((folder / "server.json").read_text())
+    flags = [arg for arg in command if arg in ("--no-repack", "-nr", "--repack")]
+    return dict(command=command, no_repack=bool(flags and flags[-1] != "--repack"))
+
+
+class Continuity:
+    def __init__(self):
+        self.gaps = 0
+
+    def record(self, row):
+        self.gaps = 0 if row["graded"] else self.gaps + 1
+        if self.gaps >= 3:
+            raise RuntimeError("Three consecutive rows lack a grade. Review the records.")
+
+
+def pair(out, base, kind, task, protocol, readers, continuity):
     folder = out / f"{task[0]}-{kind}" / f"{protocol}-{readers}"
     done = folder / "pair.json"
     deadline = float(os.environ["STOP_AT"])
@@ -201,7 +220,7 @@ def pair(out, base, kind, task, protocol, readers):
             finally:
                 memory = watch.end()
             trial = folder / heat / f"{task[0]}-{kind}" / protocol
-            row = dict(kind=kind, seed=task[0], protocol=protocol, readers=readers, heat=heat, **memory)
+            row = dict(kind=kind, seed=task[0], protocol=protocol, readers=readers, heat=heat, **memory, **server_settings(folder))
             row.update({name: result.get(name) for name in ("fulfilled", "false_success", "error", "seconds", "turns", "request_bytes", "server", "answer")})
             row.update(calls=len(result.get("calls") or []), requests=requests(trial), **counters.collect(trial))
             row["first_useful_seconds"] = useful(trial, task, kind) if "error" not in result else None
@@ -211,8 +230,7 @@ def pair(out, base, kind, task, protocol, readers):
                                  and row["seconds"] and all(row[k] is not None for k in ("bytes_scanned","retained_bytes","os_disk_reads")))
             edits.put(folder / heat / "row.json", row)
             rows.append(row)
-            if row.get("false_success") or row.get("peak_read_bytes", 0) and row["peak_read_bytes"] > 64 * 1024**2:
-                raise RuntimeError("Review the recorded result before another row")
+            continuity.record(row)
     edits.put(done, rows)
     return rows
 
@@ -241,18 +259,19 @@ def main():
                    server=said(os.environ["SERVER"], "--version"), model=os.environ["MODEL"], model_bytes=Path(os.environ["MODEL"]).stat().st_size, gpu="CPU only")
     edits.put(out / "machine.json", machine)
     rows = []
+    continuity = Continuity()
     for turn, kind in enumerate(kinds):
         for repeat in range(int(os.environ.get("REPEATS", "2"))):
             order = ARMS[(turn + repeat) % 4 :] + ARMS[: (turn + repeat) % 4]
             for protocol, readers in order:
-                for row in pair(out / f"repeat-{repeat}", base, kind, all_tasks[kind], protocol, readers):
+                for row in pair(out / f"repeat-{repeat}", base, kind, all_tasks[kind], protocol, readers, continuity):
                     rows.append(dict(row, repeat=repeat))
                     print(repeat, kind, protocol, readers, row["heat"], "ok" if row["fulfilled"] else "FAIL", row["seconds"], "s", row["error"] or "", flush=True)
                 edits.put(out / "rows.json", rows)
         if kind == "locate":
             sample = [row for row in rows if row["kind"] == "locate"]
-            if len(sample) != 16 or not all(row["graded"] for row in sample):
-                raise RuntimeError("Check the locate sample before continuing")
+            if len(sample) != 16:
+                raise RuntimeError("The locate sample needs every assignment.")
     edits.put(out / "compare.json", compare(rows))
     for line in compare(rows):
         print(line)

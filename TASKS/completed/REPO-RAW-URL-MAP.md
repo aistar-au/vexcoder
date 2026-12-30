@@ -499,7 +499,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 488 | `tests/fixtures/runtime_audit/results.txt` | 155 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/results.txt> |
 | 489 | `tests/fixtures/runtime_audit/schemas.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/schemas.txt> |
 | 490 | `TASKS/REF-03-runtime-implementation.md` | 642 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-runtime-implementation.md> |
-| 491 | `TASKS/REF-03-upstream.md` | 670 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-upstream.md> |
+| 491 | `TASKS/REF-03-upstream.md` | 672 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-upstream.md> |
 | 492 | `tests/fixtures/runtime_spec/SHA256SUMS` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/SHA256SUMS> |
 | 493 | `tests/fixtures/runtime_spec/baseline.patch` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.patch> |
 | 494 | `tests/fixtures/runtime_spec/baseline.txt` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.txt> |
@@ -649,11 +649,11 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 638 | `src/tools/measurement.rs` | 76 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/measurement.rs> |
 | 639 | `src/tools/operator/source_edits.rs` | 25 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/source_edits.rs> |
 | 640 | `tests/fixtures/runtime_contract/inference/issue500/README.md` | 53 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/README.md> |
-| 641 | `tests/fixtures/runtime_contract/inference/issue500/matrix.py` | 263 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/matrix.py> |
+| 641 | `tests/fixtures/runtime_contract/inference/issue500/matrix.py` | 282 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/matrix.py> |
 | 642 | `tests/fixtures/runtime_contract/inference/issue500/model_wire.py` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/model_wire.py> |
 | 643 | `tests/fixtures/runtime_contract/inference/issue500/preflight.py` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/preflight.py> |
 | 644 | `tests/fixtures/runtime_contract/inference/issue500/real_edits.py` | 525 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/real_edits.py> |
 | 645 | `tests/fixtures/runtime_contract/inference/issue500/scripted_model.py` | 151 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/scripted_model.py> |
 | 646 | `tests/fixtures/runtime_contract/inference/issue500/supplied.patch` | 60 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/supplied.patch> |
-| 647 | `tests/fixtures/runtime_contract/inference/issue500/test_matrix.py` | 93 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/test_matrix.py> |
+| 647 | `tests/fixtures/runtime_contract/inference/issue500/test_matrix.py` | 120 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/inference/issue500/test_matrix.py> |
 | 648 | `src/server/tests/verified/compact.rs` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/compact.rs> |
