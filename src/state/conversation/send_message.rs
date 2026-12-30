@@ -406,7 +406,7 @@ impl ConversationManager {
                     } => {
                         completed_tool_call_ids.insert(tool_call_id.clone());
                         self.apply_doc_delta(signal);
-                        self.push_tool_result_block(
+                        self.publish_result_block(
                             StreamBlock::ToolResult {
                                 evidence,
                                 tool_call_id,
@@ -424,7 +424,7 @@ impl ConversationManager {
                     } => {
                         completed_tool_call_ids.insert(tool_call_id.clone());
                         self.apply_doc_delta(signal);
-                        self.push_tool_result_block(
+                        self.publish_result_block(
                             StreamBlock::ToolResult {
                                 evidence,
                                 tool_call_id,

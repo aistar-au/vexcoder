@@ -5,7 +5,7 @@ use crate::runtime::ConfiguredSandbox;
 use crate::runtime::json_handoff::RuntimeSignal;
 use crate::runtime::session_task::now_millis;
 use crate::runtime::task_document::{PulseOutcome, TaskDocument, TaskDocumentCondenser, TaskInfo};
-use crate::runtime::task_state::{TaskStatus, WorkingSetRecord};
+use crate::runtime::task_state::WorkingSetRecord;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
 use crate::tool_preview::ReadFileRollupCache;
@@ -371,23 +371,12 @@ impl ConversationManager {
             ModelBackendKind::ApiServer
         };
         let now = now_millis();
-        let info = TaskInfo {
-            id: uuid::Uuid::new_v4().to_string(),
-            status: TaskStatus::Ready,
-            parent_task_id: None,
-            agent_id: None,
-            worktree_path: None,
-            branch_name: None,
-            instructions_path: None,
-            model_name: self.client.model_name(),
+        let info = TaskInfo::initial(
+            uuid::Uuid::new_v4().to_string(),
+            self.client.model_name(),
             model_backend,
-            model_url: String::new(),
-            started_at_ms: Some(now),
-            updated_at_ms: now,
-            last_heartbeat_ms: None,
-            active_grants: std::collections::HashMap::new(),
-            next_step_id: 0,
-        };
+            now,
+        );
         self.task_doc = Some(self.condenser.begin_task(info));
     }
 

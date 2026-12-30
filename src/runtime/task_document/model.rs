@@ -47,6 +47,8 @@ pub struct ActiveTurnDocument {
     pub turn_index: usize,
     pub input: String,
     pub entries: Vec<PulseEntry>,
+    #[serde(default)]
+    pub facts: TurnFacts,
     pub started_at_ms: u64,
     pub ttft_ms: Option<u64>,
     pub prompt_progress: Option<StreamPromptProgress>,
@@ -65,6 +67,8 @@ pub struct TurnDocument {
     pub turn_index: usize,
     pub input: String,
     pub entries: Vec<PulseEntry>,
+    #[serde(default)]
+    pub facts: TurnFacts,
     pub outcome: PulseOutcome,
     pub changed_files: Vec<String>,
     pub command_history: Vec<CommandEvidence>,
@@ -206,4 +210,47 @@ impl std::str::FromStr for ApprovalScope {
             other => Err(format!("unknown scope: {other}")),
         }
     }
+}
+
+impl TaskInfo {
+    pub(crate) fn initial(
+        id: String,
+        model_name: String,
+        model_backend: ModelBackendKind,
+        now: u64,
+    ) -> Self {
+        Self {
+            id,
+            status: TaskStatus::Ready,
+            parent_task_id: None,
+            agent_id: None,
+            worktree_path: None,
+            branch_name: None,
+            instructions_path: None,
+            model_name,
+            model_backend,
+            model_url: String::new(),
+            started_at_ms: Some(now),
+            updated_at_ms: now,
+            last_heartbeat_ms: None,
+            active_grants: std::collections::HashMap::new(),
+            next_step_id: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct TurnFacts {
+    pub calls: BTreeMap<String, CallFacts>,
+    pub checks: Vec<(
+        bool,
+        Vec<crate::runtime::json_handoff::ValidationOutputEnvelope>,
+    )>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CallFacts {
+    pub started_at: Option<String>,
+    pub completed_at: String,
+    pub duration_ms: Option<u64>,
+    pub evidence: Option<Box<crate::tool_evidence::Evidence>>,
 }

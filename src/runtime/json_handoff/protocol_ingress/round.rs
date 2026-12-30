@@ -62,7 +62,7 @@ impl RoundFacts {
     }
 }
 
-impl RuntimeEnvelopeNormalizer {
+impl<Source> FrameBuilder<Source> {
     pub(super) fn protocol_start(&mut self, protocol: ModelProtocol) -> Frames {
         if let Some(active) = self.protocol_ingress.protocol {
             if active != protocol {

@@ -20,7 +20,7 @@ pub fn token_usage_from_turn_tokens(tokens: PulseTokens) -> Option<TokenUsageEnv
     }
 }
 
-pub(super) fn turn_tokens_from_usage(usage: &TokenUsageEnvelope) -> PulseTokens {
+pub(crate) fn turn_tokens_from_usage(usage: &TokenUsageEnvelope) -> PulseTokens {
     PulseTokens {
         input: usage.input,
         output: usage.output,

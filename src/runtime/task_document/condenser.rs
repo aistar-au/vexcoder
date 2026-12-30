@@ -57,6 +57,7 @@ impl TaskDocumentCondenser {
         doc.info.status = TaskStatus::Running;
         doc.info.updated_at_ms = started_at_ms;
         doc.active_pulse = Some(ActiveTurnDocument {
+            facts: Default::default(),
             turn_index,
             input: input.clone(),
             entries: vec![PulseEntry::UserInput {
@@ -80,6 +81,14 @@ impl TaskDocumentCondenser {
         &self,
         doc: &mut TaskDocument,
         signal: RuntimeSignal,
+    ) -> TaskMutationSummary {
+        self.apply_at(doc, signal, now_millis())
+    }
+    pub(crate) fn apply_at(
+        &self,
+        doc: &mut TaskDocument,
+        signal: RuntimeSignal,
+        at: u64,
     ) -> TaskMutationSummary {
         let mut summary = TaskMutationSummary::default();
 
@@ -129,7 +138,7 @@ impl TaskDocumentCondenser {
                         entry.content.push_str(&delta);
                     });
                     if active.ttft_ms.is_none() {
-                        active.ttft_ms = Some(now_millis().saturating_sub(active.started_at_ms));
+                        active.ttft_ms = Some(at.saturating_sub(active.started_at_ms));
                     }
                     summary.active_turn_changed = true;
                 }
@@ -196,71 +205,92 @@ impl TaskDocumentCondenser {
                     summary.selected_step_id = Some(step_id);
                 }
             }
-            RuntimeSignal::ToolCallArgumentsDelta { .. } => {}
-            RuntimeSignal::ToolCallCompleted {
+            RuntimeSignal::ToolCallArgumentsDelta {
                 tool_call_id,
-                tool_name,
-                output,
-                status,
+                arguments: Some(arguments),
                 ..
             } => {
-                if let Some(active) = doc.active_pulse.as_mut() {
-                    for entry in &mut active.entries {
-                        if let PulseEntry::ToolCall {
-                            id,
-                            status: entry_status,
-                            ..
-                        } = entry
-                            && *id == tool_call_id
-                        {
-                            *entry_status = status.clone();
-                            break;
-                        }
-                    }
-
-                    let step_id = Self::alloc_step(&mut doc.info.next_step_id);
-                    active.entries.push(PulseEntry::ToolResult {
-                        step_id,
-                        tool_call_id,
-                        tool_name,
-                        output,
-                        is_error: false,
-                    });
+                if let Some(active) = doc.active_pulse.as_mut()
+                    && let Some(PulseEntry::ToolCall { input, .. }) = active
+                        .entries
+                        .iter_mut()
+                        .find(|e| matches!(e,PulseEntry::ToolCall{id,..} if *id==tool_call_id))
+                {
+                    *input = arguments;
                     summary.active_turn_changed = true;
-                    summary.appended_rows += 1;
                 }
             }
-            RuntimeSignal::ToolCallFailed {
-                tool_call_id,
-                tool_name,
-                output,
-                status,
-                ..
-            } => {
+            RuntimeSignal::ToolCallArgumentsDelta { .. } => {}
+            RuntimeSignal::ToolCallCompleted { .. } | RuntimeSignal::ToolCallFailed { .. } => {
+                let is_error = matches!(signal, RuntimeSignal::ToolCallFailed { .. });
+                let (RuntimeSignal::ToolCallCompleted {
+                    tool_call_id,
+                    tool_name,
+                    output,
+                    status,
+                    started_at,
+                    completed_at,
+                    duration_ms,
+                    evidence,
+                }
+                | RuntimeSignal::ToolCallFailed {
+                    tool_call_id,
+                    tool_name,
+                    output,
+                    status,
+                    started_at,
+                    completed_at,
+                    duration_ms,
+                    evidence,
+                }) = signal
+                else {
+                    unreachable!()
+                };
                 if let Some(active) = doc.active_pulse.as_mut() {
-                    for entry in &mut active.entries {
+                    active.facts.calls.insert(
+                        tool_call_id.clone(),
+                        super::model::CallFacts {
+                            started_at,
+                            completed_at,
+                            duration_ms,
+                            evidence,
+                        },
+                    );
+                    let mut insert = active.entries.len();
+                    for (i, entry) in active.entries.iter_mut().enumerate() {
                         if let PulseEntry::ToolCall {
                             id,
-                            status: entry_status,
+                            name,
+                            status: current,
                             ..
                         } = entry
                             && *id == tool_call_id
                         {
-                            *entry_status = status.clone();
+                            *current = status;
+                            if let Some(command) =
+                                crate::pulse_evidence::command_evidence_from_tool_result(
+                                    name, is_error,
+                                )
+                            {
+                                active.command_history.push(command);
+                            }
+                            insert = i + 1;
                             break;
                         }
                     }
-
                     let step_id = Self::alloc_step(&mut doc.info.next_step_id);
-                    active.entries.push(PulseEntry::ToolResult {
-                        step_id,
-                        tool_call_id,
-                        tool_name,
-                        output,
-                        is_error: true,
-                    });
+                    active.entries.insert(
+                        insert,
+                        PulseEntry::ToolResult {
+                            step_id,
+                            tool_call_id,
+                            tool_name,
+                            output,
+                            is_error,
+                        },
+                    );
                     summary.active_turn_changed = true;
-                    summary.appended_rows += 1;
+                    summary.appended_rows = 1;
                 }
             }
             RuntimeSignal::ApprovalRequest {
@@ -312,24 +342,20 @@ impl TaskDocumentCondenser {
                         approved,
                     });
 
-                    if approved {
-                        match scope {
-                            ApprovalScope::Once => {}
-                            ApprovalScope::Task | ApprovalScope::Session => {
-                                doc.info.active_grants.insert(capability, scope);
-                            }
-                        }
-                    } else {
-                        doc.info.active_grants.remove(&capability);
-                    }
-
+                    // A recorded decision updates the display. Only the pending
+                    // approval channel can authorize a live operation.
                     doc.info.status = TaskStatus::Running;
                     summary.active_turn_changed = true;
                     summary.approval_changed = true;
                     summary.task_status_changed = true;
                 }
             }
-            RuntimeSignal::ValidationResult { .. } => {}
+            RuntimeSignal::ValidationResult { passed, outputs } => {
+                if let Some(active) = doc.active_pulse.as_mut() {
+                    active.facts.checks.push((passed, outputs));
+                    summary.active_turn_changed = true;
+                }
+            }
             RuntimeSignal::ServerMetadata { metadata } => {
                 if let Some(active) = doc.active_pulse.as_mut() {
                     if let Some(prompt_progress) = metadata.prompt_progress {
@@ -375,7 +401,7 @@ impl TaskDocumentCondenser {
             }
         }
 
-        doc.info.updated_at_ms = now_millis();
+        doc.info.updated_at_ms = at;
         summary
     }
 
@@ -408,6 +434,7 @@ impl TaskDocumentCondenser {
         summary.task_status_changed = true;
         summary.active_turn_changed = true;
         doc.completed_turns.push(TurnDocument {
+            facts: active.facts,
             turn_index: active.turn_index,
             input: active.input,
             entries: active.entries,

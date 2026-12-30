@@ -6,10 +6,11 @@ use crate::runtime::context::RuntimeContext;
 use crate::runtime::delta_accumulator::{DeltaAccumulator, PeerDelta};
 use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
 use crate::runtime::json_handoff::{
-    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
-    VERIFICATION_NOT_RUN, approval_request_signal,
+    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeSignal, VERIFICATION_NOT_RUN,
+    approval_request_signal,
 };
 use crate::runtime::mode::RuntimeMode;
+use crate::runtime::task_run::TaskRun;
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, broadcast, mpsc, oneshot};
 use crate::runtime::{EditLoop, EditLoopOutcome, UiUpdate};
 #[cfg(test)]
@@ -42,7 +43,8 @@ pub(crate) struct ActiveTask {
 }
 
 pub(crate) struct LocalApiTaskShared {
-    pub normalizer: RuntimeEnvelopeNormalizer,
+    pub run: TaskRun,
+    #[cfg(test)]
     pub envelope_tx: mpsc::UnboundedSender<String>,
     pub peer_update_rx: mpsc::Receiver<PeerDelta>,
     pub recent_peer_updates: VecDeque<PeerDelta>,
@@ -69,10 +71,8 @@ impl LocalApiTaskShared {
         ));
 
         Self {
-            normalizer: RuntimeEnvelopeNormalizer::new_with_delta_accumulator(
-                task_id,
-                delta_accumulator,
-            ),
+            run: TaskRun::new(task_id, delta_accumulator, envelope_tx.clone()),
+            #[cfg(test)]
             envelope_tx,
             peer_update_rx,
             recent_peer_updates: VecDeque::new(),
@@ -201,17 +201,17 @@ impl LocalApiMode {
             _ => return,
         };
         let request_id = uuid::Uuid::new_v4().to_string();
-        let envelope =
-            match shared
-                .normalizer
-                .approval(signal, request_id.clone(), request.call_id.as_deref())
-            {
-                Ok(frame) => frame,
-                Err(error) => {
-                    Self::emit_envelopes(shared, Err(error));
-                    return;
-                }
-            };
+        let envelope = match shared.run.normalizer.approval(
+            signal,
+            request_id.clone(),
+            request.call_id.as_deref(),
+        ) {
+            Ok(frame) => frame,
+            Err(error) => {
+                Self::emit_envelopes(shared, Err(error));
+                return;
+            }
+        };
         shared.pending_approvals.insert(
             request_id.clone(),
             PendingApproval {
@@ -228,13 +228,13 @@ impl LocalApiMode {
         shared: &mut LocalApiTaskShared,
         envelopes: Result<Vec<RuntimeEnvelope>, OrderError>,
     ) {
-        let envelopes = match envelopes {
+        let _frames = match envelopes {
             Ok(frames) => frames,
             Err(error) => {
                 shared.pending_approvals.clear();
                 shared.turn_in_progress = false;
                 shared.quit.store(true, Ordering::SeqCst);
-                let Ok(frames) = shared.normalizer.emit_error(
+                let Ok(frames) = shared.run.normalizer.emit_error(
                     "invalid_runtime_envelope".into(),
                     error.to_string(),
                     false,
@@ -245,10 +245,12 @@ impl LocalApiMode {
                 frames
             }
         };
-        shared.drain_peer_updates();
-        for envelope in envelopes {
-            if let Ok(json) = serde_json::to_string(&envelope) {
-                let _ = shared.envelope_tx.send(json);
+        #[cfg(test)]
+        if shared.run.unordered_fixture() {
+            for envelope in _frames {
+                let _ = shared
+                    .envelope_tx
+                    .send(serde_json::to_string(&envelope).unwrap());
             }
         }
         shared.drain_peer_updates();
@@ -260,6 +262,7 @@ impl LocalApiMode {
         }
 
         let envelopes = shared
+            .run
             .normalizer
             .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()));
         shared.turn_completion_pending = false;
@@ -278,7 +281,7 @@ impl RuntimeMode for LocalApiMode {
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = false;
         shared.quit.store(false, Ordering::SeqCst);
-        let start = shared.normalizer.start_pulse(1, Some(input.clone()));
+        let start = shared.run.normalizer.start_pulse(1, Some(input.clone()));
         Self::emit_envelopes(&mut shared, start.map(|frame| vec![frame]));
         if shared.quit.load(Ordering::SeqCst) {
             return;
@@ -320,7 +323,7 @@ impl RuntimeMode for LocalApiMode {
             | UiUpdate::StreamBlockStart { .. }
             | UiUpdate::StreamBlockDelta { .. }
             | UiUpdate::StreamBlockComplete { .. } => {
-                let envelopes = shared.normalizer.publish_update(update);
+                let envelopes = shared.run.normalizer.publish_update(update);
                 Self::emit_envelopes(&mut shared, envelopes);
             }
             UiUpdate::ToolApprovalRequest(request) => {
@@ -329,42 +332,41 @@ impl RuntimeMode for LocalApiMode {
             UiUpdate::ServerMetadata(_) => {}
             UiUpdate::EditLoopComplete { outcome, .. } => {
                 let end = PulseEndContext::default();
-                let frames =
-                    match outcome {
-                        EditLoopOutcome::Success { .. } => {
-                            shared.turn_completion_pending = true;
-                            Self::complete_turn_if_idle(&mut shared);
-                            return;
-                        }
-                        EditLoopOutcome::FinishedUnverified => shared.normalizer.emit_error(
-                            VERIFICATION_NOT_RUN.into(),
-                            crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
-                            false,
-                            end,
-                        ),
-                        EditLoopOutcome::Cancelled => shared.normalizer.emit_cancelled(end),
-                        EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
-                            let notice = limit.notice(last_error.as_deref());
-                            let normalizer = &mut shared.normalizer;
-                            normalizer
-                                .publish_update(UiUpdate::TranscriptLine(notice))
-                                .and_then(|mut frames| {
-                                    frames.extend(
-                                        normalizer.emit_max_turns_reached(limit.count(), end)?,
-                                    );
-                                    Ok(frames)
-                                })
-                        }
-                        EditLoopOutcome::ApprovalDenied => shared.normalizer.emit_error(
-                            "approval_denied".into(),
-                            "Edit approval denied.".into(),
-                            false,
-                            end,
-                        ),
-                        EditLoopOutcome::RepeatedFailure { notice } => shared
-                            .normalizer
-                            .emit_error("verification_failed".into(), notice, false, end),
-                    };
+                let frames = match outcome {
+                    EditLoopOutcome::Success { .. } => {
+                        shared.turn_completion_pending = true;
+                        Self::complete_turn_if_idle(&mut shared);
+                        return;
+                    }
+                    EditLoopOutcome::FinishedUnverified => shared.run.normalizer.emit_error(
+                        VERIFICATION_NOT_RUN.into(),
+                        crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
+                        false,
+                        end,
+                    ),
+                    EditLoopOutcome::Cancelled => shared.run.normalizer.emit_cancelled(end),
+                    EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
+                        let notice = limit.notice(last_error.as_deref());
+                        let normalizer = &mut shared.run.normalizer;
+                        normalizer
+                            .publish_update(UiUpdate::TranscriptLine(notice))
+                            .and_then(|mut frames| {
+                                frames
+                                    .extend(normalizer.emit_max_turns_reached(limit.count(), end)?);
+                                Ok(frames)
+                            })
+                    }
+                    EditLoopOutcome::ApprovalDenied => shared.run.normalizer.emit_error(
+                        "approval_denied".into(),
+                        "Edit approval denied.".into(),
+                        false,
+                        end,
+                    ),
+                    EditLoopOutcome::RepeatedFailure { notice } => shared
+                        .run
+                        .normalizer
+                        .emit_error("verification_failed".into(), notice, false, end),
+                };
                 shared.turn_in_progress = false;
                 shared.pending_approvals.clear();
                 shared.quit.store(true, Ordering::SeqCst);
@@ -379,7 +381,7 @@ impl RuntimeMode for LocalApiMode {
             | UiUpdate::PulseLimitReached { .. }
             | UiUpdate::Error(_)
             | UiUpdate::StreamError { .. } => {
-                let envelopes = shared.normalizer.normalize_ui_update(&update, None);
+                let envelopes = shared.run.normalizer.normalize_ui_update(&update, None);
                 shared.active_command_sessions.clear();
                 shared.turn_completion_pending = false;
                 shared.pending_approvals.clear();
@@ -440,7 +442,7 @@ mod tests {
         let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
-            normalizer: RuntimeEnvelopeNormalizer::new("task-1"),
+            run: TaskRun::fixture("task-1"),
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
@@ -476,7 +478,7 @@ mod tests {
         let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
-            normalizer: RuntimeEnvelopeNormalizer::new("task-2"),
+            run: TaskRun::fixture("task-2"),
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
@@ -521,15 +523,14 @@ mod tests {
                 .remove(request.request_id.as_ref().unwrap())
                 .unwrap();
             let _ = pending.response_tx.send(true);
-            let envelopes =
-                shared
-                    .normalizer
-                    .normalize_runtime_request(&RuntimeRequest::ApproveCapability {
-                        request_id: request.request_id.clone().unwrap(),
-                        task_id: "task-2".to_string(),
-                        capability: pending.capability,
-                        scope: pending.scope,
-                    });
+            let envelopes = shared.run.normalizer.normalize_runtime_request(
+                &RuntimeRequest::ApproveCapability {
+                    request_id: request.request_id.clone().unwrap(),
+                    task_id: "task-2".to_string(),
+                    capability: pending.capability,
+                    scope: pending.scope,
+                },
+            );
             LocalApiMode::emit_envelopes(&mut shared, envelopes);
         }
 
@@ -546,7 +547,7 @@ mod tests {
         let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
-            normalizer: RuntimeEnvelopeNormalizer::new("task-seq"),
+            run: TaskRun::fixture("task-seq"),
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
@@ -782,7 +783,7 @@ mod tests {
         let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
-            normalizer: RuntimeEnvelopeNormalizer::new("task-command-session"),
+            run: TaskRun::fixture("task-command-session"),
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
@@ -850,7 +851,7 @@ mod tests {
         let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
-            normalizer: RuntimeEnvelopeNormalizer::new("task-error"),
+            run: TaskRun::fixture("task-error"),
             envelope_tx,
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),

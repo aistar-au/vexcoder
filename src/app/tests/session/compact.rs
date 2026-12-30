@@ -44,6 +44,7 @@ fn compact_preserves_task_id_and_grants() {
 
 pub(super) fn completed_turn(input: &str, response: &str, changed_file: &str) -> TurnDocument {
     TurnDocument {
+        facts: Default::default(),
         turn_index: 0,
         input: input.to_string(),
         entries: vec![

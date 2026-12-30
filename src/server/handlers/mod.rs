@@ -435,6 +435,7 @@ pub async fn approve_handler(
     let signal = crate::runtime::json_handoff::approval_resolution_signal(&request)
         .ok_or_else(|| bad_request("invalid_request_type"))?;
     let reply = shared
+        .run
         .normalizer
         .approval_reply(signal, id, &pending.frame_id)
         .map_err(|_| conflict("no_pending_approval"))?;
@@ -446,6 +447,7 @@ pub async fn approve_handler(
     if pending.response_tx.send(approved).is_err() {
         const REASON: &str = "approval_consumer_unavailable";
         let event = shared
+            .run
             .normalizer
             .approval_reply(
                 RuntimeSignal::Error {
@@ -456,11 +458,11 @@ pub async fn approve_handler(
                 id,
                 &pending.frame_id,
             )
-            .and_then(|event| shared.normalizer.commit_preview(event));
+            .and_then(|event| shared.run.normalizer.commit_preview(event));
         LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
         return Err(conflict(REASON));
     }
-    let event = shared.normalizer.commit_preview(reply);
+    let event = shared.run.normalizer.commit_preview(reply);
     LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
 
     Ok(Json(ControlResponse {
@@ -487,7 +489,7 @@ fn spawn_local_api_task(
         .await;
         if let Err(error) = result {
             let mut shared = shared.lock().unwrap_or_else(|e| e.into_inner());
-            let envelopes = shared.normalizer.emit_error(
+            let envelopes = shared.run.normalizer.emit_error(
                 "local_api_server".to_string(),
                 error.to_string(),
                 false,

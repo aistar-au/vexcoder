@@ -142,6 +142,7 @@ async fn capture(protocol: Protocol, script: [String; 2]) -> (Value, String, Vec
         LocalApiTaskShared::new("check".into(), send, Arc::new(AtomicBool::new(false)), 0);
     shared.turn_in_progress = true;
     let first = shared
+        .run
         .normalizer
         .start_pulse(1, Some("hello".into()))
         .unwrap();

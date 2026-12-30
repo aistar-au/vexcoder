@@ -19,12 +19,16 @@ impl Fixture {
         Self::for_task(LocalApiState::new(Config::default_for_tui()), "task-a").await
     }
     async fn for_task(state: LocalApiState, task_id: &'static str) -> Self {
-        let (tx, events) = mpsc::unbounded_channel();
+        let (tx, mut events) = mpsc::unbounded_channel();
         let (interrupt_tx, interrupts) = mpsc::unbounded_channel();
         let mut task =
             LocalApiTaskShared::new(task_id.into(), tx, Arc::new(AtomicBool::new(false)), 1024);
         task.turn_in_progress = true;
-        task.normalizer.start_pulse(1, None).unwrap();
+        let first = task.run.normalizer.start_pulse(1, None).unwrap();
+        assert_eq!(
+            events.try_recv().unwrap(),
+            serde_json::to_string(&first).unwrap()
+        );
         let shared = Arc::new(Mutex::new(task));
         state.tasks.lock().await.insert(
             task_id.into(),

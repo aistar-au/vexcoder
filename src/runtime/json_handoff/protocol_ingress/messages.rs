@@ -43,7 +43,7 @@ enum ProviderContentBlock {
     },
 }
 
-impl RuntimeEnvelopeNormalizer {
+impl<Source> FrameBuilder<Source> {
     pub(crate) fn normalize_provider_stream_item(&mut self, item: ProviderStreamItem) -> Frames {
         if matches!(item, ProviderStreamItem::Ping) {
             return Ok(Vec::new());

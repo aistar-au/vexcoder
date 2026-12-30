@@ -56,7 +56,7 @@ async fn provider_evidence_round_trips_through_local_sse() {
     let mut task = LocalApiTaskShared::new(events[0].task_id.clone(), tx, Arc::default(), 1024);
     // A private result alone cannot open a public call. Use the task's
     // validated sequence to carry the same evidence through SSE.
-    let mut public = vec![task.normalizer.start_pulse(1, None).unwrap()];
+    let mut public = vec![task.run.normalizer.start_pulse(1, None).unwrap()];
     let RuntimeSignal::ToolCallCompleted {
         output, evidence, ..
     } = &results[0].signal
@@ -66,7 +66,8 @@ async fn provider_evidence_round_trips_through_local_sse() {
     use crate::app::UiUpdate;
     use crate::state::{StreamBlock, ToolStatus};
     public.extend(
-        task.normalizer
+        task.run
+            .normalizer
             .normalize_stream_block(&StreamBlock::ToolCall {
                 id: "search".into(),
                 name: "web_search".into(),
@@ -76,7 +77,8 @@ async fn provider_evidence_round_trips_through_local_sse() {
             .unwrap(),
     );
     public.extend(
-        task.normalizer
+        task.run
+            .normalizer
             .normalize_stream_block(&StreamBlock::ToolResult {
                 tool_call_id: "search".into(),
                 output: output.clone(),
@@ -86,7 +88,8 @@ async fn provider_evidence_round_trips_through_local_sse() {
             .unwrap(),
     );
     public.extend(
-        task.normalizer
+        task.run
+            .normalizer
             .normalize_ui_update(&UiUpdate::PulseComplete, None)
             .unwrap(),
     );

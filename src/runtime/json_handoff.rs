@@ -16,7 +16,8 @@ mod derived;
 mod protocol_ingress;
 mod tool_calls;
 
-use self::derived::{DerivedTurnState, turn_tokens_from_usage};
+use self::derived::DerivedTurnState;
+pub(crate) use self::derived::turn_tokens_from_usage;
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::RoundFacts;
 use self::tool_calls::{PendingToolCall, PendingToolCallContext, ResultReference};
@@ -346,7 +347,13 @@ pub fn generate_tool_call_id(counter: &AtomicU32, entropy: u16) -> Result<ToolCa
     }
 }
 
-pub struct RuntimeEnvelopeNormalizer {
+pub type RuntimeEnvelopeNormalizer = FrameBuilder<Published>;
+pub struct Published;
+pub(crate) struct Provider;
+pub(crate) type ProviderRound = FrameBuilder<Provider>;
+
+pub struct FrameBuilder<Source> {
+    source: std::marker::PhantomData<Source>,
     task_id: String,
     pulse: u32,
     next_seq: u64,
@@ -360,7 +367,8 @@ pub struct RuntimeEnvelopeNormalizer {
     next_synthetic_block_index: usize,
     published_blocks: HashMap<usize, Option<usize>>,
     public_tool_blocks: HashMap<usize, ToolCallId>,
-    publication: Option<crate::api::stream::EnvelopeCursor>,
+    publication: Option<Box<super::task_run::Replay>>,
+    pub(super) output: Option<tokio::sync::mpsc::UnboundedSender<String>>,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
     protocol_ingress: RoundFacts,
 }
@@ -376,14 +384,22 @@ impl RuntimeEnvelopeNormalizer {
     ) -> Self {
         Self::new_inner(task_id.into(), Some(delta_accumulator))
     }
-
+}
+impl ProviderRound {
+    pub(crate) fn from_connection(id: String) -> Self {
+        Self::new_inner(id, None)
+    }
+}
+impl<Source> FrameBuilder<Source> {
     pub fn delta_accumulator(&self) -> Option<Arc<DeltaAccumulator>> {
         self.delta_accumulator.clone()
     }
 
     fn new_inner(task_id: String, delta_accumulator: Option<Arc<DeltaAccumulator>>) -> Self {
         Self {
-            task_id,
+            output: None,
+            source: std::marker::PhantomData,
+            task_id: task_id.clone(),
             pulse: 0,
             next_seq: 1,
             pending_tool_calls: IndexMap::new(),
@@ -396,7 +412,14 @@ impl RuntimeEnvelopeNormalizer {
             next_synthetic_block_index: 0,
             published_blocks: HashMap::new(),
             public_tool_blocks: HashMap::new(),
-            publication: delta_accumulator.as_ref().map(|_| Default::default()),
+            publication: delta_accumulator.as_ref().map(|_| {
+                Box::new(super::task_run::Replay::new(super::TaskInfo::initial(
+                    task_id,
+                    String::new(),
+                    super::ModelBackendKind::LocalRuntime,
+                    0,
+                )))
+            }),
             delta_accumulator,
             protocol_ingress: RoundFacts::default(),
         }
@@ -792,8 +815,8 @@ impl RuntimeEnvelopeNormalizer {
             Some(parent.to_owned()),
             None,
         )?;
-        if let Some(mut cursor) = self.publication.clone() {
-            cursor.accept(&event).map_err(|_| OrderError::Correlation)?;
+        if let Some(state) = &self.publication {
+            state.check(&event)?;
         }
         Ok(event)
     }
@@ -985,9 +1008,10 @@ impl RuntimeEnvelopeNormalizer {
         let next = self.next_seq.checked_add(1).ok_or(OrderError::Exhausted)?;
         if let Some(cursor) = self.publication.as_mut() {
             envelope.emitted_at = UtcTimestamp::now().wire_millis();
-            cursor
-                .accept(&envelope)
-                .map_err(|_| OrderError::Correlation)?;
+            let accepted = cursor.apply(&envelope)?.ok_or(OrderError::Correlation)?;
+            if let Some(tx) = &self.output {
+                let _ = tx.send(accepted.json().to_owned());
+            }
         }
         self.next_seq = next;
         Ok(envelope)

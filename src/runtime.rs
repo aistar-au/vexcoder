@@ -21,6 +21,7 @@ pub mod sandbox;
 pub mod secrets;
 pub mod session_task;
 pub mod task_document;
+pub(crate) mod task_run;
 pub mod task_state;
 pub mod text_util;
 pub mod timestamp;

@@ -147,8 +147,9 @@ async fn served_envelope_matches_serialized_signals() {
     let mut task = LocalApiTaskShared::new("schema-task".into(), tx, Arc::default(), 1024);
     // The full variant inventory contains independent shape examples,
     // including one result without a start. Ordered streams have their own test.
-    task.normalizer = crate::runtime::json_handoff::RuntimeEnvelopeNormalizer::new("schema-task");
-    let start = task.normalizer.start_pulse(1, None).unwrap();
+    task.run.normalizer =
+        crate::runtime::json_handoff::RuntimeEnvelopeNormalizer::new("schema-task");
+    let start = task.run.normalizer.start_pulse(1, None).unwrap();
     LocalApiMode::emit_envelopes(&mut task, Ok(vec![start.clone()]));
     let id = "tx_1_9a2f";
     let time = "2026-04-25T02:20:30Z";
@@ -175,7 +176,7 @@ async fn served_envelope_matches_serialized_signals() {
         json!({"type":"pulse_end","status":"completed","usage":usage,"changed_files":[]}),
     ] {
         let signal: RuntimeSignal = serde_json::from_value(input).unwrap();
-        let mut frame = task.normalizer.emit_signal(signal).unwrap();
+        let mut frame = task.run.normalizer.emit_signal(signal).unwrap();
         frame.request_id = Some("request-a".into());
         frame.parent_frame_id = Some(start.frame_id.clone());
         LocalApiMode::emit_envelopes(&mut task, Ok(vec![frame]));

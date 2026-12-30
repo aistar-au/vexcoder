@@ -1,6 +1,6 @@
 use super::{
-    CallOrigin, OrderError, PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer,
-    RuntimeSignal, TokenUsageEnvelope, UiUpdate,
+    CallOrigin, FrameBuilder, OrderError, PulseEndContext, RuntimeEnvelope, RuntimeSignal,
+    TokenUsageEnvelope, UiUpdate,
 };
 use crate::api::stream::chat_compat::{ChatCompatChunk, ChatCompatPayload};
 use crate::api::stream::{MAX_TOOL_CALL_INDEX, NormalisedChunk, StreamTextNormaliser};
@@ -59,7 +59,7 @@ impl TokenUsageEnvelope {
     }
 }
 
-impl RuntimeEnvelopeNormalizer {
+impl<Source> FrameBuilder<Source> {
     pub(crate) fn protocol_stream_terminated(&self) -> bool {
         self.protocol_ingress.terminated
     }
