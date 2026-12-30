@@ -310,8 +310,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 299 | `src/runtime/context_assembler/reads.rs` | 205 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_assembler/reads.rs> |
 | 300 | `src/runtime/context_cache.rs` | 264 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_cache.rs> |
 | 301 | `src/runtime/delta_accumulator.rs` | 475 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delta_accumulator.rs> |
-| 302 | `src/runtime/edit_loop.rs` | 445 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop.rs> |
-| 303 | `src/runtime/edit_loop/tests.rs` | 260 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
+| 302 | `src/runtime/edit_loop.rs` | 453 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop.rs> |
+| 303 | `src/runtime/edit_loop/tests.rs` | 290 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
 | 304 | `src/runtime/frontend.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/frontend.rs> |
 | 305 | `src/runtime/git_parse.rs` | 504 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_parse.rs> |
 | 306 | `src/runtime/git_rollup.rs` | 379 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |

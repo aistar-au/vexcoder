@@ -215,6 +215,14 @@ impl EditLoop {
         }
         let task = std::sync::Arc::new(Admission::load(&self.working_dir, &instruction)?);
         ctx.emit_transcript_line(task.description()).await;
+        if task
+            .skill
+            .as_ref()
+            .is_some_and(|skill| skill.checks.is_empty())
+        {
+            ctx.emit_transcript_line("Skill checks not declared.".into())
+                .await;
+        }
         let read_only = task.intent == Intent::ReadOnly;
         if crate::workspace::find_repo_root(&self.working_dir).is_some() {
             #[cfg(test)]
