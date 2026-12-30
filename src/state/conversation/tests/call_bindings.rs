@@ -189,7 +189,16 @@ async fn rejected_sibling_never_repeats_an_admitted_write() -> Result<()> {
             ApiClient::new_mock(Arc::new(MockApiClient::new(replies))),
             ToolOperator::new(dir.path().to_owned()),
         );
-        let result = manager.send_message("write a and b".into(), None).await;
+        let (tx, rx) = mpsc::unbounded_channel();
+        let decisions = super::hooks::approval_responder(rx, true);
+        let result = manager
+            .send_message("write a and b".into(), Some(&tx))
+            .await;
+        drop(tx);
+        assert_eq!(
+            decisions.await??,
+            vec!["write_file"; 1 + usize::from(corrected)]
+        );
         if corrected {
             assert_eq!(result?, "done");
             assert_eq!(std::fs::read(dir.path().join("b"))?, b"new");
