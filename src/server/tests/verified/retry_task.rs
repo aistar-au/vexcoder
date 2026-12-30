@@ -193,3 +193,5 @@ async fn scripted(
         frames.into_iter().map(|mut f| f["signal"].take()).collect(),
     )
 }
+
+mod guard_receipt;

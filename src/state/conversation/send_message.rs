@@ -20,7 +20,31 @@ use futures::StreamExt;
 use std::collections::{HashMap, HashSet, VecDeque};
 use tokio::sync::mpsc;
 
+const REPEATED_CALL: &str = "Not run. The same call was already answered.";
+
 impl ConversationManager {
+    fn finish_skipped_calls(
+        &mut self,
+        blocks: &[ContentBlock],
+        updates: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+        reason: impl Fn(&str) -> String,
+    ) {
+        for block in blocks {
+            if let ContentBlock::ToolUse { id, .. } = block {
+                self.set_tool_call_status(id, ToolStatus::Cancelled, updates);
+                self.push_tool_result_block(
+                    StreamBlock::ToolResult {
+                        evidence: None,
+                        tool_call_id: id.clone(),
+                        output: reason(id),
+                        is_error: true,
+                    },
+                    updates,
+                );
+            }
+        }
+    }
+
     fn record_tool_writes(
         &mut self,
         id: &str,
@@ -520,28 +544,17 @@ impl ConversationManager {
                 calls.correction_failed(&tool_use_blocks, &mut correction_budget)
             };
             if let Some(message) = refusal {
-                for block in &tool_use_blocks {
-                    if let ContentBlock::ToolUse { id, .. } = block {
-                        self.set_tool_call_status(id, ToolStatus::Cancelled, stream_delta_tx);
-                        self.push_tool_result_block(
-                            StreamBlock::ToolResult {
-                                evidence: None,
-                                tool_call_id: id.clone(),
-                                output: if limit {
-                                    message.clone()
-                                } else {
-                                    calls
-                                        .checked(id)
-                                        .err()
-                                        .unwrap_or("The correction failed before dispatch")
-                                        .to_owned()
-                                },
-                                is_error: true,
-                            },
-                            stream_delta_tx,
-                        );
+                self.finish_skipped_calls(&tool_use_blocks, stream_delta_tx, |id| {
+                    if limit {
+                        message.clone()
+                    } else {
+                        calls
+                            .checked(id)
+                            .err()
+                            .unwrap_or("The correction failed before dispatch")
+                            .to_owned()
                     }
-                }
+                });
                 if limit {
                     self.ledger.round_limit = Some(max_tool_rounds as u32);
                     self.finish_turn_doc(PulseOutcome::MaxTurnsReached, turn_tokens);
@@ -585,6 +598,9 @@ impl ConversationManager {
                 previous_round_signature = Some(current_signature);
 
                 if repeated_mutating_rounds >= 1 {
+                    self.finish_skipped_calls(&tool_use_blocks, stream_delta_tx, |_| {
+                        REPEATED_CALL.into()
+                    });
                     let msg =
                         render_repeated_mutating_tool_guard_message(&assistant_text_for_history);
                     if let Some(guard_line) = msg.lines().find(|l| l.starts_with("[loop guard]")) {
@@ -612,6 +628,9 @@ impl ConversationManager {
                 };
 
                 if repeated_read_only_rounds >= repeat_threshold {
+                    self.finish_skipped_calls(&tool_use_blocks, stream_delta_tx, |_| {
+                        REPEATED_CALL.into()
+                    });
                     if !repeated_round_nudge_used
                         && rounds < max_tool_rounds
                         && !has_empty_path_call
@@ -680,7 +699,7 @@ impl ConversationManager {
                         .filter_map(|block| match block {
                             ContentBlock::ToolUse { id, .. } => Some(ContentBlock::ToolResult {
                                 tool_use_id: id.clone(),
-                                content: "Not run. The same call was already answered.".into(),
+                                content: REPEATED_CALL.into(),
                                 is_error: true,
                             }),
                             _ => None,
