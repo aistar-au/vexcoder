@@ -1,7 +1,7 @@
 use super::config::{
     read_file_max_lines, write_file_diff_preferred_above_lines, write_file_max_lines,
 };
-use super::index::{CODEBASE_INDEX, build_codebase_index};
+use super::index::search_index;
 use super::*;
 use crate::config::SearchConfig;
 use crate::tools::search;
@@ -10,8 +10,7 @@ use anyhow::{Result, bail};
 #[cfg(test)]
 use std::collections::HashMap;
 #[cfg(test)]
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[cfg(test)]
 pub(crate) fn call_tool_blocking_with_operator(
@@ -289,13 +288,7 @@ pub(crate) fn call_tool_routing_with_config(
                 .get("max_results")
                 .and_then(|v| v.as_u64())
                 .map(|v| v as usize);
-            let idx_mutex = CODEBASE_INDEX.get_or_init(|| {
-                let chunks = build_codebase_index(tool_operator.working_dir(), search_config);
-                Mutex::new(chunks)
-            });
-            let idx = idx_mutex
-                .lock()
-                .map_err(|_| anyhow::anyhow!("codebase index lock poisoned"))?;
+            let idx = search_index(tool_operator.working_dir(), search_config)?;
             let results = search::codebase_search(query, &idx, max_results);
             Ok(search::format_search_results(query, &results))
         }
