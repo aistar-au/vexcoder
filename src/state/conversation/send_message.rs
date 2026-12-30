@@ -123,6 +123,12 @@ impl ConversationManager {
         let mut turn_user_anchor_index = self.api_messages.len().saturating_sub(1);
 
         let core_policy = default_runtime_policy();
+        let repeat_instruction = match turn_tool_policy {
+            PulseToolPolicy::EditLoop { read_only: false } => {
+                crate::runtime::policy::REPEATED_EDIT_INSTRUCTION
+            }
+            _ => core_policy.repeated_tool_round_instruction(),
+        };
         let mut correction_budget = CorrectionBudget::default();
         let mut corrections = HashSet::new();
         let requires_tool_evidence = !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
@@ -713,9 +719,7 @@ impl ConversationManager {
                 }
                 self.api_messages.push(ApiMessage {
                     role: "user".to_string(),
-                    content: Content::Text(
-                        core_policy.repeated_tool_round_instruction().to_string(),
-                    ),
+                    content: Content::Text(repeat_instruction.to_string()),
                     cache_hint: None,
                 });
                 continue;
@@ -1121,10 +1125,7 @@ impl ConversationManager {
                 } else {
                     rounds_without_progress += 1;
                     if rounds_without_progress == 2 {
-                        self.push_user_message(
-                            core_policy.repeated_tool_round_instruction().into(),
-                            None,
-                        );
+                        self.push_user_message(repeat_instruction.into(), None);
                     } else if rounds_without_progress > 2 {
                         let message =
                             render_repeated_tool_guard_message(&last_assistant_text_for_history);
