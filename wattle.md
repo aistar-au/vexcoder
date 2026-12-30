@@ -18,7 +18,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 |
 | 4ccc8401 · 4 corrected profile | Debian-CUDA | 14/49 | 1 | 2 | 0 | 1 | 1 |
-| 4ccc8401 · 1 corrected profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 4 |
+| 4ccc8401 · 2 corrected profile | ASRock | 0/49 | 1 | 1 | 0 | 0 | 3 |
 
 ## Exceptions
 
@@ -26,6 +26,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 |---|---|---|---|---|---|---|---|
 | ASRock R2 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `6ace11ef18c8140e49e642d45da4130d54d4363d814f2c90eaddf8195ed998c6` |
 | ASRock R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
+| ASRock R4ccc8401 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `62fbc8c0c0da92bc1e5c0fc80001cdcf3854763f8e2b96f22ea740b294c59bae` |
 | Colab R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
 | Colab R1 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11` |
 | Colab-T4 R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
