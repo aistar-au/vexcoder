@@ -180,9 +180,12 @@ one cause per commit.
 
 Replay the recorded exchange offline. Correct the mechanism first. Consider a
 wording change only when the refusal reason is accurate and the advice still
-misleads. Carry each edit's evidence, counts and remaining budget across hosts
-and sessions. Apply the resource limits before requesting another model reply or
-rerunning the full task.
+misleads. Carry each edit's evidence, counts and remaining diagnosis time across
+hosts and sessions. Check that time before requesting another diagnostic
+reply. Test queues continue regardless.
+
+Never disable, hide or remove a tool to make an edit pass. Send every
+tool in the profile with its schema unchanged.
 
 ## Pull requests
 

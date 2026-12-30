@@ -12,10 +12,13 @@ We revised the refusal twice before checking whether one edit could rename `had_
 2. **Replay offline.** Restore the file and read state. Reconstruct the exact request and replay the recorded reply. Compare the proposal, approval, file bytes, verification and next request. Pause if essential evidence is missing.
 3. **Correct the mechanism.** Begin with a failing regression. Cite the edit ID in the test and commit message. Address one cause per commit.
 4. **Review the advice.** Preserve the refusal reason. Consider revised wording only when replay confirms correct behavior and the advice still misleads.
+5. **Keep every tool.** Never disable, hide or remove a tool, or change its schema, to make an edit pass. Offer the profile's complete tool set in every test. Check that the recorded request contains the same tools and schemas as the source. Correct the client's handling instead. A run with fewer tools is not acceptance evidence.
 
 ## Resource limits
 
-Limit each edit to 60 minutes of machine time and 200,000 tokens unless the maintainer sets another limit before planning. Count planning, offline replays and live runs across all hosts and sessions. Stop when the question is answered or either limit is reached.
+These limits apply only to diagnosing one failed edit. They never stop a test queue. Save a run that fails, times out or remains ungraded, then continue with the next one.
+
+Limit a diagnosis to 60 minutes of machine time unless the maintainer sets another limit. Count offline replays and live runs across all hosts and sessions. Stop when the question is answered or the time is used. There is no token limit.
 
 Before an authorized comparison of refusal messages, define success. Vary only the advice in the recorded request. Require new evidence to repeat the comparison and measurable improvement to rerun the full task.
 
