@@ -16,6 +16,10 @@ async fn run(mut replies: Vec<Vec<String>>, file: &str, expected: TaskStatus, no
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
     let input = declared_rename(root);
+    if file == WRONG {
+        replies[0] =
+            crate::runtime::edit_loop::tests::readback::approved_copy(root, "wrong", WRONG);
+    }
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();
     let mut mode = TuiMode::new_with_config(None, config);

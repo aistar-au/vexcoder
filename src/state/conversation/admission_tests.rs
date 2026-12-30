@@ -95,3 +95,130 @@ fn removal_note_never_promotes_tool_output_to_user_text() {
         );
     }
 }
+
+fn edit_entry(old: &str, new: &str, failed: bool) -> String {
+    let mut pair = round(1, "edit_file", "tool output must stay out", failed);
+    let Content::Blocks(blocks) = &mut pair[0].content else {
+        unreachable!()
+    };
+    let ContentBlock::ToolUse { input, .. } = &mut blocks[0] else {
+        unreachable!()
+    };
+    *input = serde_json::json!({"path":"src/tools/scan.rs","old_str":old,"new_str":new});
+    let [entry]: [String; 1] = removed_entries(&pair).try_into().unwrap();
+    entry
+}
+
+#[test]
+fn cleared_edits_show_the_first_changed_line_and_outcome() {
+    assert_eq!(
+        edit_entry("same\r\nold line\r\nlater", "same\nnew line\nother", false),
+        "- edit_file: src/tools/scan.rs -> done: `old line` to `new line`"
+    );
+    assert_eq!(
+        edit_entry("same\nsecond", "same\nreplacement", true),
+        "- edit_file: src/tools/scan.rs -> failed or outcome unknown: `second` to `replacement`"
+    );
+    assert_eq!(
+        edit_entry("keep\nremove", "keep", false),
+        "- edit_file: src/tools/scan.rs -> done"
+    );
+    assert_eq!(
+        edit_entry("keep", "keep\nmore", false),
+        "- edit_file: src/tools/scan.rs -> done"
+    );
+}
+
+#[test]
+fn cleared_edit_notes_bound_both_sides_of_a_long_change() {
+    let prefix = "é".repeat(220);
+    for failed in [true, false] {
+        let entry = edit_entry(
+            &format!("{prefix}before"),
+            &format!("{prefix}after"),
+            failed,
+        );
+        assert!(
+            entry.contains("before") && entry.contains("after"),
+            "{entry}"
+        );
+        assert!(entry.chars().count() <= ENTRY_CHARS);
+        let (_, outcome) = entry.split_once(" -> ").unwrap();
+        let (_, change) = outcome.split_once(": ").unwrap();
+        assert!(change.chars().count() <= 120);
+        assert_eq!(entry.lines().count(), 1);
+    }
+}
+
+#[test]
+fn a_long_path_leaves_room_for_the_edit() {
+    let input = serde_json::json!({"path":format!("src/{}scan.rs","module/".repeat(32)), "old_str":"let open = 1;", "new_str":"let unfinished = 1;"});
+    let entry = call_entry("edit_file", Some(&input), true, false).unwrap();
+    assert!(entry.chars().count() <= ENTRY_CHARS, "{entry}");
+    assert!(
+        entry.contains(
+            "scan.rs -> failed or outcome unknown: `let open = 1;` to `let unfinished = 1;`"
+        ),
+        "{entry}"
+    );
+}
+
+#[test]
+fn cleared_unequal_edits_do_not_pair_unrelated_lines() {
+    assert_eq!(
+        edit_entry("keep\nlast", "keep\ninsert\nlast", false),
+        "- edit_file: src/tools/scan.rs -> done"
+    );
+    assert_eq!(
+        edit_entry("keep\nextra\nlast", "keep\nlast", true),
+        "- edit_file: src/tools/scan.rs -> failed or outcome unknown"
+    );
+}
+
+#[test]
+fn only_the_active_edit_instruction_survives_in_full() {
+    let mut messages = vec![
+        message("user", "Finished\nEarlier details"),
+        message("assistant", "Done."),
+        message("user", "Current\nKeep these details"),
+    ];
+    messages.extend(round(1, "read_file", &"word ".repeat(9000), false));
+    messages.push(message("user", "Try again."));
+    let mut history = manager(4096, messages);
+    history.edit_instruction = Some(2);
+    let admitted = history.admit_request(5, 0).unwrap();
+    assert_eq!(admitted.question, 1);
+    assert_eq!(history.edit_instruction, Some(0));
+    let text = |at: usize| match &history.api_messages[at].content {
+        Content::Text(text) => text.as_str(),
+        _ => panic!("expected text"),
+    };
+    assert_eq!(text(0), "Current\nKeep these details");
+    assert!(text(1).starts_with("Try again."));
+    assert!(text(1).contains("- asked: Finished"));
+    assert!(!text(1).contains("Earlier details"));
+    assert!(!text(1).contains("- asked: Current"));
+}
+
+#[test]
+fn a_previous_edit_note_leaves_its_source_in_the_finished_task() {
+    let mut question = message("user", "Earlier");
+    add_note(
+        &mut question,
+        vec![edit_entry("private line", "new value", false)],
+    );
+    let mut history = manager(
+        8192,
+        vec![
+            question,
+            message("assistant", "word ".repeat(9000)),
+            message("user", QUESTION),
+        ],
+    );
+    history.admit_request(2, 0).unwrap();
+    let Content::Text(text) = &history.api_messages[0].content else {
+        panic!("missing question")
+    };
+    assert!(text.contains("- edit_file: src/tools/scan.rs -> done"));
+    assert!(!text.contains("private line") && !text.contains("new value"));
+}

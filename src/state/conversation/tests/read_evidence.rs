@@ -252,17 +252,17 @@ fn missing_old_text_locates_a_unique_replacement_without_writing() {
     let text = "first\r\né();\r\nend();\r\nsame();\r\nsame();\r\n";
     let reader = Reader::new("a.rs", text);
     let files = &reader.manager.tool_operator;
-    let refused = |new: &str| {
-        files
-            .edit_file("a.rs", "gone();", new)
-            .unwrap_err()
-            .to_string()
-    };
-    let error = refused("é();\nend();");
-    assert!(error.contains("new_str already appears"), "{error}");
-    assert!(error.contains("read_file offset=2, limit=2"), "{error}");
+    let refused = |old: &str, new: &str| files.edit_file("a.rs", old, new).unwrap_err().to_string();
+    // The first line may still match after a successful change.
+    for old in ["gone();", "é();\nbefore();"] {
+        let error = refused(old, "é();\nend();");
+        assert_eq!(
+            error,
+            "This change may already be in a.rs at line 2. Nothing changed. Check it with read_file offset=2, limit=2. If it is there, go to the next change."
+        );
+    }
     for new in ["", " ", "same();", "missing();"] {
-        assert!(!refused(new).contains("already appears"));
+        assert!(!refused("gone();", new).contains("may already be"));
     }
     assert_eq!(reader.text(), text);
     assert!(super::edit_location_probe::reads(&reader).is_empty());

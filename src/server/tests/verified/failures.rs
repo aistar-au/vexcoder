@@ -44,6 +44,18 @@ fn assert_failed(frames: &[Value], reason: &str) {
     }));
 }
 
+fn write_bytes(root: &std::path::Path, protocol: ModelProtocol, content: &str) -> String {
+    if content == EXACT {
+        return patch(protocol, "change", content);
+    }
+    std::fs::write(root.join("wrong.rs"), content).unwrap();
+    #[cfg(windows)]
+    let args = json!({"command":"cmd","args":["/C","copy","/Y","/B","wrong.rs","a.rs"]});
+    #[cfg(not(windows))]
+    let args = json!({"command":"cp","args":["wrong.rs","a.rs"]});
+    tool_reply(protocol, "change", "run_command", args)
+}
+
 async fn rejected(content: &str, reason: &str) {
     for protocol in APIS {
         let workspace = tempfile::tempdir().unwrap();
@@ -51,7 +63,7 @@ async fn rejected(content: &str, reason: &str) {
         let input = declared_rename(root);
         std::fs::write(root.join(".vex/validate.toml"),
             "[[commands]]\nlabel='fixture'\nprogram='sh'\nargs=['-c','echo ran >> checks; echo error: wrong result; exit 7']\n").unwrap();
-        let mut replies = vec![patch(protocol, "change", content)];
+        let mut replies = vec![write_bytes(root, protocol, content)];
         replies.extend(vec![done(protocol); if content == EXACT { 2 } else { 3 }]);
         let (_, frames) = scripted(root, protocol, input, replies).await;
         assert_failed(&frames, reason);
@@ -98,7 +110,8 @@ fn notice(prompt: &Value) -> &str {
 #[tokio::test]
 async fn served_repairs_one_remaining_match_then_ends_at_once() {
     const PARTIAL: &str = "fn f(){let b=0;use_it(a);}\n";
-    const NOTICE: &str = "Remaining match at a.rs:1. Read the current function before editing.";
+    const NOTICE: &str =
+        "Rename `a` to `b` in these lines, one line per edit:\n1: fn f(){let b=0;use_it(a);}";
     for protocol in APIS {
         let workspace = tempfile::tempdir().unwrap();
         let root = workspace.path();
@@ -117,7 +130,10 @@ async fn served_repairs_one_remaining_match_then_ends_at_once() {
         assert_eq!(notice(&prompts[2]), NOTICE);
         assert!(notice(&prompts[2]).chars().count() <= 300);
         assert_eq!(
-            prompts[3]["messages"].to_string().matches(NOTICE).count(),
+            prompts[3]["messages"]
+                .to_string()
+                .matches(NOTICE.replace('\n', "\\n").as_str())
+                .count(),
             1
         );
         assert!(
@@ -151,7 +167,7 @@ async fn served_stops_on_the_third_identical_failure() {
         let root = workspace.path();
         let input = declared_rename(root);
         let replies = vec![
-            patch(protocol, "wrong", WRONG),
+            write_bytes(root, protocol, WRONG),
             done(protocol),
             done(protocol),
             done(protocol),
@@ -220,7 +236,7 @@ async fn retry_after_six_tool_rounds_keeps_the_task_notice_and_current_read() {
             assert!(messages.len() <= 14 + usize::from(messages[0]["role"] == "system"));
             let sent = request["messages"].to_string();
             assert_eq!(sent.matches("Rename a to b in a.rs.").count(), 1);
-            assert_eq!(sent.matches("Remaining match at a.rs:1.").count(), 1);
+            assert_eq!(sent.matches("Rename `a` to `b` in these lines").count(), 1);
             assert!(!sent.contains("Earlier read 0"));
         }
         let current = prompts[8]["messages"].as_array().unwrap().last().unwrap();
