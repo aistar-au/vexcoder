@@ -195,3 +195,6 @@ async fn scripted(
 }
 
 mod guard_receipt;
+
+#[cfg(test)]
+mod text_limit;
