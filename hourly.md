@@ -14,6 +14,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 2 | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
 | 2 | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 5 |
 | 2 | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 3 | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 7 |
 
 
 
