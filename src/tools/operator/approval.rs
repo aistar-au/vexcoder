@@ -32,7 +32,7 @@ impl ApprovalFile {
                 Ok(Snapshot {
                     metadata: handle.metadata()?,
                     #[cfg(windows)]
-                    id: Some(source::file_id(handle)?),
+                    id: Some(source::file_id(handle.0)?),
                     version: Some(Version::read(handle, &op.memory, go_on)?),
                 })
             })?),
