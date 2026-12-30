@@ -158,3 +158,48 @@ async fn parallel_tool_round_drops_undo_snapshot_on_validation_failure() -> Resu
     );
     Ok(())
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_run_command_cancels_and_waits_after_its_pipes_close() -> Result<()> {
+    use super::hooks::approval_responder;
+    use crate::state::conversation::core::Produced;
+    let temp = TempDir::new()?;
+    let call = checked_read(
+        "command",
+        "run_command",
+        json!({"command":"sh","args":["-c",
+            "trap 'printf settled > settled; exit 0' TERM; exec >/dev/null 2>&1; touch ready; while :; do :; done"
+        ]}),
+    )?;
+    let mut manager = ConversationManager::new(
+        ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
+        ToolOperator::new(temp.path().into()),
+    );
+    let token = tokio_util::sync::CancellationToken::new();
+    let _turns = manager.set_cancel(token.clone());
+    let (tx, rx) = mpsc::unbounded_channel();
+    let approval = approval_responder(rx, true);
+    let mut produced = Produced::default();
+    let mut run = std::pin::pin!(manager.execute_with_evidence(
+        &mut produced,
+        &call,
+        Duration::from_secs(12),
+        Some(&tx)
+    ));
+    let ready = temp.path().join("ready");
+    tokio::select! {
+        result = &mut run => panic!("Command ended before cancellation: {result:?}"),
+        ready = tokio::time::timeout(Duration::from_secs(5), async {
+            while !ready.is_file() { tokio::time::sleep(Duration::from_millis(10)).await; }
+        }) => ready?,
+    }
+    token.cancel();
+    let result = tokio::time::timeout(Duration::from_secs(7), &mut run)
+        .await
+        .expect("cancellation did not stop the running command");
+    assert!(result.unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(std::fs::read(temp.path().join("settled"))?, b"settled");
+    approval.abort();
+    Ok(())
+}

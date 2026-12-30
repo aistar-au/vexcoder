@@ -131,6 +131,12 @@ pub(crate) fn format_command_session_output(chunk: OutputChunk) -> Vec<String> {
         .collect()
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum CommandStop {
+    Deadline,
+    Cancelled,
+}
+
 pub struct CommandHandle {
     cancel_tx: Option<oneshot::Sender<()>>,
     pid: Option<u32>,
@@ -160,6 +166,24 @@ impl CommandHandle {
             .context("command session completion receiver missing")?;
         rx.await
             .context("command session completion channel dropped")?
+    }
+
+    pub(crate) async fn capture_until(
+        mut self,
+        limit: std::time::Duration,
+        cancelled: &tokio_util::sync::CancellationToken,
+    ) -> (Result<Capture>, Option<CommandStop>) {
+        let signal = self.cancel_tx.take();
+        let result = self.capture();
+        tokio::pin!(result);
+        let stop = tokio::select! {
+            biased;
+            result = &mut result => return (result, None),
+            _ = cancelled.cancelled() => CommandStop::Cancelled,
+            _ = tokio::time::sleep(limit) => CommandStop::Deadline,
+        };
+        drop(signal);
+        (result.await, Some(stop))
     }
 
     #[cfg(test)]
