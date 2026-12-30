@@ -2,6 +2,55 @@
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-31 04:25 AEDT
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 14 | 43 | 4 | 119 | 60 |
+| Debian #510 | 0 | 6 | 6 | 68 | 0 |
+| ASRock (current queue) | 88 | 48 | 12 | 92 | 0 |
+| Colab (current queue) | 6 | 2 | 1 | 23 | 0 |
+| 4096 cold candidate R1 | 4 | 14 | 2 | 0 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 cold control R1 | 0 | 0 | 1 | 19 | 0 |
+| 4096 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm candidate R1 | 4 | 9 | 7 | 0 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 2 | 15 | 0 | 3 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 4 | 11 | 0 | 5 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-30T17:07:40Z — 195.51 units last observed.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| Windows | 461f4742 | Six renames | Messages | 901 | 4096 | cold | not graded | Incomplete recording | — | — | no <!-- run 66ad5ad0ed05cb45266469df --> |
+| Windows | f7a950b5 | range | Chat | 901 | 8192 | warm | failed | edit refused · task-edit/1/tx_7_0001 | 2.10 | 7 | no <!-- run df2313b3cb76684666b6ec6f --> |
+| Debian | f7a950b5 | last_line | Chat | 901 | 8192 | cold | failed | edit refused · task-edit/1/tx_41_0001 | 56.32 | 42 | no <!-- run 8494a0f76c16ccb27b4ebd8c --> |
+
 ## 2026-12-31 04:09 AEDT
 
 This update includes records received since the 22:25 report. [Wattle results by fault](wattle.md) include the interrupted attempts and recording digests. ASRock paused after three consecutive 704-guided timeouts on each lane.
