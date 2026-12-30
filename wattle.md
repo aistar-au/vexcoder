@@ -99,3 +99,16 @@ Five of the six recordings ended by the client, invalid_tool_index. The sixth co
 ## Cloud 2 · wrong completion
 
 Count boundary-find, Messages 901 on `4ccc8401`, as failed. The cloud report describes a change from a byte slice to `line.chars().take(fits).collect::<String>()` in `take`. The boundary check remained absent and the named test still failed. The client reported completion after 48 requests in 23.6 minutes, including four refused empty patches. The profile used no stop sequence. The source report omitted the call ID and recording digest. This entry is separate from the local grades.
+
+### Task policy
+
+**Cause from the cloud report and client code.** Cloud 2 sent plain text because its round 2 task policy covered only renames. With no edit task policy, the client ran no focused test before completion. The old-profile Chat 902 also reported completion with unchanged files. For a policy task the [edit loop at 4ccc8401](https://github.com/aistar-au/vexcoder/blob/4ccc840170fc9f9c5feaccfd6a024ce611fe8719/src/runtime/edit_loop.rs#L320-L325) treats unchanged work as incomplete. The original cloud recording is unavailable on the workstation. Keep the failed grade.
+
+The following local records contain an explicit edit task, a client validation result labelled `focused test` and a separate exact test run with the same exit code. The old recorder excluded the transient validation file. These entries establish the observed outcome. They cannot establish the original TOML bytes.
+
+| Host | Messages 901 | Named test | Client and independent exit | Manifest SHA-256 |
+|---|---|---|---|---|
+| Windows | boundary-find | `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so` | 101 | `a78db98f2cb9fbab315d9cbd1ef4bcf74038623209d912d342ff260044a27b68` |
+| Debian | last_line-given | `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor` | 0 | `b1bbfa27f0dd62599d74a3c44e89d3bf5cae1ac3b782c9048539c76d2e0b7dbe` |
+| ASRock | last_line-given | `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor` | 0 | `47831ddd9eb86c20b45bffb5fac97280922c2a1396710cd6ee71fac2f5f166a4` |
+| T4 | boundary-given | `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so` | 0 | `9ea3b2fcd8e1de09fb41c43293fb2f5f85946e4ac7db14ebfb57098f8dd20987` |
