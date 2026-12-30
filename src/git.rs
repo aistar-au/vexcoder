@@ -1,6 +1,9 @@
 //! Native Git boundary. Local repository maintenance uses the crate-private
 //! runner. Task operations require an exact approval and an admitted sandbox.
-use crate::runtime::{block_on_context_task, command::kill_process_group};
+use crate::runtime::{
+    block_on_context_task,
+    command::{collect_output_after_exit, kill_process_group},
+};
 use anyhow::{Context, Result, ensure};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -88,14 +91,12 @@ async fn collect(child: Child, limit: Duration) -> Result<Output> {
     let mut running = Running(child, pid);
     let stdout = running.0.stdout.take().context("Git stdout unavailable")?;
     let stderr = running.0.stderr.take().context("Git stderr unavailable")?;
-    let result = tokio::time::timeout(limit, async {
-        tokio::try_join!(bounded(stdout), bounded(stderr), async {
-            Ok(running.0.wait().await?)
-        })
-    })
-    .await;
-    let (stdout, stderr, status) =
-        result.map_err(|_| std::io::Error::from(std::io::ErrorKind::TimedOut))??;
+    let wait = async { Ok(running.0.wait().await?) };
+    let pipes = async { tokio::try_join!(bounded(stdout), bounded(stderr)) };
+    let (status, (stdout, stderr)) =
+        tokio::time::timeout(limit, collect_output_after_exit(wait, pipes))
+            .await
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::TimedOut))??;
     running.1 = None;
     Ok(Output {
         stdout,

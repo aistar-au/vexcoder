@@ -226,3 +226,30 @@ async fn hook_descendants_stop_on_timeout_and_cancellation() {
         assert!(!cwd.join("unexpected").exists());
     }
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_git_reports_an_open_pipe_after_exit() {
+    use std::os::unix::fs::PermissionsExt;
+    use tokio::time::{Instant, timeout};
+
+    let tmp = tempdir().unwrap();
+    let cwd = tmp.path();
+    init_repo(cwd);
+    let hook = cwd.join(".git/hooks/pre-commit");
+    std::fs::write(&hook, "#!/bin/sh\nsleep 20 &\nexit 0\n").unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let start = Instant::now();
+    let result = timeout(
+        Duration::from_secs(8),
+        capture(
+            cwd,
+            ["commit", "--allow-empty", "-m", "bounded"],
+            Duration::from_secs(20),
+        ),
+    )
+    .await
+    .expect("Git waited for an open pipe after exiting");
+    assert!(start.elapsed() >= Duration::from_secs(5));
+    assert!(result.unwrap_err().to_string().contains("pipe stayed open"));
+}
