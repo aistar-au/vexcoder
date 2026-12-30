@@ -303,3 +303,6 @@ mod tests {
         assert_eq!(names, vec!["src/main.rs".to_string()]);
     }
 }
+
+#[cfg(test)]
+mod source_edits;

@@ -1,6 +1,7 @@
 pub(crate) mod cursor;
 pub mod embed;
 pub mod index;
+pub(crate) mod measurement;
 pub(crate) mod memory;
 pub(crate) mod operator;
 pub(crate) mod pages;

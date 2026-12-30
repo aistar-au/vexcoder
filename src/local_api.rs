@@ -281,6 +281,7 @@ impl RuntimeMode for LocalApiMode {
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = false;
         shared.quit.store(false, Ordering::SeqCst);
+        crate::tools::measurement::begin();
         let start = shared.run.normalizer.start_pulse(1, Some(input.clone()));
         if let Ok(first) = &start {
             ctx.bind_task(&first.task_id, None);
@@ -337,6 +338,9 @@ impl RuntimeMode for LocalApiMode {
     ) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(tx) = shared.run.normalizer.output.as_mut() {
+            if frame.verdict.is_some() {
+                crate::tools::measurement::finish();
+            }
             tx.on_accepted(frame.clone());
         }
         shared.drain_peer_updates();

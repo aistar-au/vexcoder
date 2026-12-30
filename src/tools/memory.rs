@@ -103,7 +103,10 @@ impl Room {
                 };
                 match used.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
                 {
-                    Ok(_) => break,
+                    Ok(_) => {
+                        super::measurement::held(next);
+                        break;
+                    }
                     Err(actual) => current = actual,
                 }
             }
@@ -122,7 +125,9 @@ impl Room {
     pub(crate) fn follow(&mut self, bytes: usize) {
         let used = &self.budget.used;
         if bytes >= self.bytes {
-            used.fetch_add(bytes - self.bytes, Ordering::AcqRel);
+            let more = bytes - self.bytes;
+            let previous = used.fetch_add(more, Ordering::AcqRel);
+            super::measurement::held(previous + more);
         } else {
             used.fetch_sub(self.bytes - bytes, Ordering::AcqRel);
         }

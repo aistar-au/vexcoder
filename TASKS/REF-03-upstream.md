@@ -441,11 +441,13 @@ set -eu
 : "${VEX:?}" "${PREVIEW:?}" "${SOURCE:?}" "${SERVER:?}" "${MODEL:?}" "${OUT:?}" "${THREADS:?}"
 test ! -e "$OUT"
 export VEX PREVIEW SOURCE SERVER MODEL
-export ARGS="-ngl 0 --no-op-offload -t $THREADS" CONTEXT=4096 COUNT=1 REPEATS=2 TOOLS=targeted
+export ARGS="--device none -ngl 0 --no-op-offload --no-kv-offload -t $THREADS -tb $THREADS -lm mmap --no-repack" CONTEXT=4096 COUNT=1 REPEATS=2 TOOLS=targeted
 python3 tests/fixtures/runtime_contract/inference/issue500/matrix.py "$OUT" \
   locate hint patch guided hunks supplied control rust repeated tabs crlf \
   no_final_newline cancel middle compare
 ```
+
+Record the server command and memory peak in each row. Keep mapped and private memory separate. A shared file cache can reduce the amount charged to the benchmark's memory group. Check the full workload before reporting a 16 GB fit.
 
 1. Expect 240 rows (15 kinds x 2 protocols x 2 worker bounds x 2 cache states x 2 repeats). Reject missing or duplicate keys. Validate each raw request, emitted result, exact file bytes, native index and HEAD. The `middle` answer is `KX-4711-Q`. It is separate from the Unicode fixture. Require one end per call on cancellation too. Score all failed and interrupted trials separately. Report paired latency only for two correct rows.
 2. The matrix runs separate tasks. Add a distinct combined locate, range read and comparison with a dependent lookup and an unchanged repeat. Report cold server versus warm server explicitly. Do not assume a cold OS disk cache. Pin the same seed, project, model, thread count and host. On 16 GB total reserve 4 GB for other applications, one slot and a 64 MiB aggregate retained-result ceiling. Measure CPU-only first and shared graphics separately. Under pressure reduce workers then context, change the model in a new arm or refuse. Never hide missing bytes or swap pressure.
