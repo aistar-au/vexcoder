@@ -1,6 +1,6 @@
 use super::*;
 use axum::{
-    body::{Body, Bytes},
+    body::Body,
     extract::{DefaultBodyLimit, State},
     http::{Request, header},
 };
@@ -13,7 +13,11 @@ use tower::ServiceExt;
 type Script = (ModelProtocol, Vec<String>, Arc<AtomicUsize>);
 
 // Consume the entire follow-up request before replying so the client can finish sending it.
-async fn answer(State((protocol, call, requests)): State<Script>, _: Bytes) -> impl IntoResponse {
+async fn answer(
+    State((protocol, call, requests)): State<Script>,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    assert!(body["messages"].is_array());
     let first = requests.fetch_add(1, Ordering::SeqCst) == 0;
     let frames = if first { call } else { finished(protocol) };
     (
@@ -59,11 +63,14 @@ async fn follow_up_reads_the_entire_upload_before_replying() {
         let received = Arc::new(AtomicUsize::new(0));
         let count = received.clone();
         // The final fragment also exercises the route above the default body limit.
+        let mut upload = serde_json::to_vec(&json!({"messages":[]})).unwrap();
+        upload.resize(2 * LIMIT + 1, b' ');
         let chunks = [LIMIT, LIMIT, 1].into_iter().map(move |size| {
             count.fetch_add(size, Ordering::SeqCst);
-            Ok::<_, std::io::Error>(vec![b'a'; size])
+            Ok::<_, std::io::Error>(upload.drain(..size).collect::<Vec<_>>())
         });
         let request = Request::post(path)
+            .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from_stream(futures::stream::iter(chunks)))
             .unwrap();
         let response = server.oneshot(request).await.unwrap();

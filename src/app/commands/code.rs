@@ -46,7 +46,7 @@ impl TuiMode {
             .active_edit_loop
             .as_ref()
             .and_then(|l| l.last_validation_result())
-            .filter(|result| !result.passed)
+            .filter(|result| !result.passed && !result.outputs.is_empty())
             .cloned();
         let Some(result) = last_result else {
             self.push_history_line(

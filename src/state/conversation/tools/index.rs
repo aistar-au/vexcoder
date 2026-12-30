@@ -10,14 +10,14 @@ use std::sync::{Arc, Mutex, OnceLock};
 const CACHE_SIZE: usize = 4;
 static CODEBASE_INDEX: OnceLock<Mutex<VecDeque<WorkspaceIndex>>> = OnceLock::new();
 
-struct WorkspaceIndex {
+pub(super) struct WorkspaceIndex {
     root: PathBuf,
     exclude: Vec<String>,
     max_file_size: usize,
     chunks: Arc<Vec<IndexChunk>>,
 }
 
-fn cache() -> &'static Mutex<VecDeque<WorkspaceIndex>> {
+pub(super) fn cache() -> &'static Mutex<VecDeque<WorkspaceIndex>> {
     CODEBASE_INDEX.get_or_init(Default::default)
 }
 
@@ -83,6 +83,21 @@ pub(super) fn refresh_codebase_index(rel_path: &str, workspace_root: &Path, conf
             );
         }
     }
+}
+
+/// Inspect the existing default view. A rebuild here would conceal stale entries.
+#[cfg(test)]
+pub(crate) fn codebase_index_names_for_tests(root: &Path) -> Vec<String> {
+    let root = root.canonicalize().unwrap();
+    let config = SearchConfig::default();
+    let views = cache().lock().unwrap();
+    let view = views
+        .iter()
+        .find(|v| {
+            v.root == root && v.exclude == config.exclude && v.max_file_size == config.max_file_size
+        })
+        .expect("expected a cached workspace view");
+    view.chunks.iter().map(|chunk| chunk.name.clone()).collect()
 }
 
 #[cfg(test)]

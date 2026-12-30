@@ -238,9 +238,33 @@ where
         })
 }
 
+pub(crate) fn context_token_limits() -> (Option<usize>, Option<usize>) {
+    let limit = |key| {
+        std::env::var(key)
+            .ok()?
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .filter(|n| *n > 0)
+    };
+    (
+        limit("VEX_MAX_PROJECT_INSTRUCTIONS_TOKENS"),
+        limit("VEX_MAX_MEMORY_TOKENS"),
+    )
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ReadProfile {
+    pub context_tokens: Option<usize>,
+    pub targeted: bool,
+    pub compare: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ApiClientConfig {
+    #[serde(skip)]
+    pub read_profile: ReadProfile,
     pub base_url: String,
 
     #[serde(
@@ -260,6 +284,7 @@ impl Default for ApiClientConfig {
     fn default() -> Self {
         Self {
             base_url: String::new(),
+            read_profile: ReadProfile::default(),
             explicit_protocol: None,
             probe_timeout_ms: 2000,
             delta_accumulator_memory_watermark_mb: 256,

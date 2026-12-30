@@ -16,8 +16,12 @@ mod approval;
 mod core;
 mod graph;
 mod phase_e;
+mod repairs;
 mod schema;
 mod teams;
 mod watch;
 
 mod fixtures;
+
+#[cfg(unix)]
+mod verified;
