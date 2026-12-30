@@ -300,6 +300,27 @@ async fn drain(
     ))
 }
 
+pub(crate) async fn collect_output_after_exit<T, U>(
+    wait: impl std::future::Future<Output = Result<T>>,
+    read: impl std::future::Future<Output = Result<U>>,
+) -> Result<(T, U)> {
+    tokio::pin!(wait, read);
+    // Another process may still have a copy of either pipe after exit.
+    tokio::select! {
+        status = &mut wait => {
+            let status = status?;
+            let output = tokio::time::timeout(std::time::Duration::from_secs(5), read)
+                .await
+                .context("Command output is incomplete. A pipe stayed open for 5s after exit.")??;
+            Ok((status, output))
+        }
+        output = &mut read => {
+            let output = output?;
+            Ok((wait.await?, output))
+        }
+    }
+}
+
 fn supervise(
     req: CommandRequest,
     tx: Option<tokio::sync::mpsc::Sender<OutputChunk>>,
@@ -345,29 +366,22 @@ fn supervise(
                 }
                 result = process.wait() => result,
             }
+            .context("Failed to wait on command")
         };
-        tokio::pin!(wait);
         let pipes = async move {
-            tokio::join!(
+            let (stdout, stderr) = tokio::join!(
                 drain(stdout, tx.clone(), StreamKind::Stdout, cap),
                 drain(stderr, tx, StreamKind::Stderr, cap)
-            )
+            );
+            Ok((
+                stdout.context("Failed to read command output")?,
+                stderr.context("Failed to read command diagnostics")?,
+            ))
         };
-        tokio::pin!(pipes);
-        // Another process may still have a copy of either pipe after exit.
-        let (status, captured) = tokio::select! {
-            status = &mut wait => (status, tokio::time::timeout(std::time::Duration::from_secs(5), pipes).await),
-            output = &mut pipes => (wait.await, Ok(output)),
-        };
-        let result = (|| -> Result<Capture> {
-            let (stdout, stderr) = captured
-                .context("Command output is incomplete. A pipe stayed open for 5s after exit.")?;
-            let exit_code = status
-                .with_context(|| format!("Failed to wait on command: {}", req.program))?
-                .code()
-                .unwrap_or(-1);
-            let (stdout, out) = stdout.context("Failed to read command output")?;
-            let (stderr, err) = stderr.context("Failed to read command diagnostics")?;
+        let result = async {
+            let (status, ((stdout, out), (stderr, err))) =
+                collect_output_after_exit(wait, pipes).await?;
+            let exit_code = status.code().unwrap_or(-1);
             Ok(Capture {
                 result: CommandResult {
                     exit_code,
@@ -377,7 +391,8 @@ fn supervise(
                 totals: [out, err],
                 cap,
             })
-        })();
+        }
+        .await;
         let _ = completion_tx.send(result);
     });
     Ok(CommandHandle {
