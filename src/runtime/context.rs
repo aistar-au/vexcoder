@@ -72,7 +72,7 @@ impl RuntimeContext {
 
     fn submit(
         &mut self,
-        prompt: Option<String>,
+        prompt: PulsePrompt,
         work: impl std::future::Future<Output = UiUpdate> + Send + 'static,
     ) {
         use futures::FutureExt;
@@ -83,16 +83,18 @@ impl RuntimeContext {
         let conversation = self.conversation.clone();
         let tx = self.update_tx.clone();
         self.update_tx.finish_setup();
-        if prompt.is_some() {
-            set_runtime_prompt_now(&conversation, prompt.clone());
+        if !matches!(prompt, PulsePrompt::Supplement(None))
+            && let Ok(manager) = conversation.try_lock()
+        {
+            prompt.apply(&manager);
         }
         *slot = Some(tokio::spawn(async move {
-            set_runtime_prompt(&conversation, prompt).await;
+            prompt.apply(&*conversation.lock().await);
             let end = std::panic::AssertUnwindSafe(work)
                 .catch_unwind()
                 .await
                 .unwrap_or_else(|_| UiUpdate::Error("Pulse worker stopped unexpectedly.".into()));
-            set_runtime_prompt(&conversation, None).await;
+            PulsePrompt::Supplement(None).apply(&*conversation.lock().await);
             tx.publish(end).await;
         }));
     }
@@ -137,56 +139,59 @@ impl RuntimeContext {
             .filter(|value| !value.is_empty());
 
         let supervisor = self.clone();
-        self.submit(supplementary_system_prompt, async move {
-            let (delta_tx, delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
-            let mut mgr = Arc::clone(&conversation).lock_owned().await;
-            let results = mgr.start_file_turn(turn_cancel.clone());
-            let worker_tx = delta_tx.clone();
-            let worker = tokio::spawn(async move {
-                let result = mgr
-                    .send_message_with_policy(
-                        input,
-                        Some(&worker_tx),
-                        turn_tool_policy,
-                        shared_prefix_context,
-                    )
+        self.submit(
+            PulsePrompt::Supplement(supplementary_system_prompt),
+            async move {
+                let (delta_tx, delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
+                let mut mgr = Arc::clone(&conversation).lock_owned().await;
+                let results = mgr.start_file_turn(turn_cancel.clone());
+                let worker_tx = delta_tx.clone();
+                let worker = tokio::spawn(async move {
+                    let result = mgr
+                        .send_message_with_policy(
+                            input,
+                            Some(&worker_tx),
+                            turn_tool_policy,
+                            shared_prefix_context,
+                        )
+                        .await;
+                    let turn_tokens = mgr.take_last_turn_tokens();
+                    (result, turn_tokens, mgr.pulse_limit())
+                });
+
+                let send_result = supervisor
+                    .supervise_turn(worker, &turn_cancel, results, delta_tx, delta_rx)
                     .await;
-                let turn_tokens = mgr.take_last_turn_tokens();
-                (result, turn_tokens, mgr.pulse_limit())
-            });
 
-            let send_result = supervisor
-                .supervise_turn(worker, &turn_cancel, results, delta_tx, delta_rx)
-                .await;
-
-            match send_result {
-                Ok((Ok(response_text), turn_tokens, limit)) => {
-                    let recorded =
-                        normalize_turn_tokens(&input_for_estimate, &response_text, turn_tokens);
-                    if let Ok(mut tokens) = session_tokens.lock() {
-                        tokens.record_pulse(recorded);
+                match send_result {
+                    Ok((Ok(response_text), turn_tokens, limit)) => {
+                        let recorded =
+                            normalize_turn_tokens(&input_for_estimate, &response_text, turn_tokens);
+                        if let Ok(mut tokens) = session_tokens.lock() {
+                            tokens.record_pulse(recorded);
+                        }
+                        match limit {
+                            Some(max_turns) => UiUpdate::PulseLimitReached { max_turns },
+                            None => UiUpdate::PulseComplete,
+                        }
                     }
-                    match limit {
-                        Some(max_turns) => UiUpdate::PulseLimitReached { max_turns },
-                        None => UiUpdate::PulseComplete,
-                    }
-                }
-                Ok((Err(error), ..)) => match error.downcast::<crate::state::StreamFailure>() {
-                    Ok(failure) => UiUpdate::StreamError {
-                        code: failure.code,
-                        message: failure.message,
+                    Ok((Err(error), ..)) => match error.downcast::<crate::state::StreamFailure>() {
+                        Ok(failure) => UiUpdate::StreamError {
+                            code: failure.code,
+                            message: failure.message,
+                        },
+                        Err(other) => UiUpdate::Error(other.to_string()),
                     },
-                    Err(other) => UiUpdate::Error(other.to_string()),
-                },
-                Err(e) => {
-                    if e.is_cancelled() {
-                        UiUpdate::PulseCancelled
-                    } else {
-                        UiUpdate::Error(e.to_string())
+                    Err(e) => {
+                        if e.is_cancelled() {
+                            UiUpdate::PulseCancelled
+                        } else {
+                            UiUpdate::Error(e.to_string())
+                        }
                     }
                 }
-            }
-        });
+            },
+        );
     }
 
     async fn supervise_turn<T>(
@@ -279,7 +284,7 @@ impl RuntimeContext {
             }
         };
 
-        self.submit(Some(system_prompt), async move {
+        self.submit(PulsePrompt::Edit(system_prompt), async move {
             match edit_loop
                 .run(instruction, &mut loop_ctx, &loop_cancel)
                 .await
@@ -548,32 +553,23 @@ impl RuntimeContext {
     }
 }
 
-async fn set_runtime_prompt(
-    conversation: &Arc<Mutex<ConversationManager>>,
-    supplementary_system_prompt: Option<String>,
-) {
-    let (client, working_set_block) = {
-        let manager = conversation.lock().await;
-        (manager.client(), manager.working_set_prompt_block())
-    };
-    client.set_supplementary_system_prompt(merge_supplementary_prompt(
-        supplementary_system_prompt,
-        working_set_block,
-    ));
+enum PulsePrompt {
+    Supplement(Option<String>),
+    Edit(String),
 }
 
-fn set_runtime_prompt_now(
-    conversation: &Arc<Mutex<ConversationManager>>,
-    supplementary_system_prompt: Option<String>,
-) {
-    if let Ok(manager) = conversation.try_lock() {
-        let working_set_block = manager.working_set_prompt_block();
-        manager
-            .client()
-            .set_supplementary_system_prompt(merge_supplementary_prompt(
-                supplementary_system_prompt,
-                working_set_block,
-            ));
+impl PulsePrompt {
+    fn apply(&self, manager: &ConversationManager) {
+        let client = manager.client();
+        let extra = match self {
+            Self::Supplement(text) => text.clone(),
+            Self::Edit(_) if client.uses_compact_prompt() => None,
+            Self::Edit(text) => Some(text.clone()),
+        };
+        client.set_supplementary_system_prompt(merge_supplementary_prompt(
+            extra,
+            manager.working_set_prompt_block(),
+        ));
     }
 }
 
