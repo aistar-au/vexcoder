@@ -2,24 +2,24 @@
 
 Only the complete four-tool profile contributes to the table. Each row covers the records received on the workstation. Earlier sessions and hardware changes have separate rows. Left counts assignments without a verified receipt here. The original manifest identifies the local recording. The public archive carries the original manifest, a summary receipt and the evidence selected by the supplied packer. Tool schemas are checked against `4ccc8401`. A force flag records the launcher's selection. It cannot establish the unmodified client's behavior.
 
-| Round | Host | GPU layers | Passed | Failed | Refused by the client | Not graded | Left |
-|---|---|---|---|---|---|---|---|
-| 1 · 6 old profile | Windows | 0/49 | 2 | 1 | 1 | 2 | 2 |
-| 1 · 5 old profile | Colab | 49/49 | 3 | 0 | 1 | 1 | 11 |
-| 1 · 1 old profile | Debian | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 1 · 1 old profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 2 · 7 old profile | Windows-PowerShell | 16/49 | 3 | 3 | 1 | 0 | 1 |
-| 2 · 6 old profile, 1 corrected profile | Debian-CUDA | 14/49 | 3 | 3 | 0 | 1 | 1 |
-| 2 · 5 old profile, 1 corrected profile | ASRock | 0/49 | 4 | 1 | 0 | 1 | 2 |
-| 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
-| 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 5 |
-| 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 3 · 4 corrected profile | Windows-PowerShell | 16/49 | 2 | 2 | 0 | 0 | 4 |
-| d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 |
-| d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 |
-| 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 3 | 0 | 1 | 0 |
-| 4ccc8401 · 2 corrected profile | ASRock | 0/49 | 1 | 1 | 0 | 0 | 3 |
-| 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 1 | 0 | 2 | 5 |
+| Round | Host | GPU layers | Exact | Test passes, not exact | Failed | Refused by the client | Not graded | Left |
+|---|---|---|---|---|---|---|---|---|
+| 1 · 6 old profile | Windows | 0/49 | 2 | 0 | 1 | 1 | 2 | 2 |
+| 1 · 5 old profile | Colab | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
+| 1 · 1 old profile | Debian | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
+| 1 · 1 old profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
+| 2 · 7 old profile | Windows-PowerShell | 16/49 | 3 | 0 | 3 | 1 | 0 | 1 |
+| 2 · 6 old profile, 1 corrected profile | Debian-CUDA | 14/49 | 3 | 0 | 3 | 0 | 1 | 1 |
+| 2 · 5 old profile, 1 corrected profile | ASRock | 0/49 | 4 | 0 | 1 | 0 | 1 | 2 |
+| 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
+| 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 0 | 5 |
+| 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
+| 3 · 4 corrected profile | Windows-PowerShell | 16/49 | 1 | 1 | 2 | 0 | 0 | 4 |
+| d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 | 0 |
+| d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 | 0 |
+| 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 4 | 0 | 0 | 0 |
+| 4ccc8401 · 2 corrected profile | ASRock | 0/49 | 1 | 0 | 1 | 0 | 0 | 3 |
+| 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 2 | 5 |
 
 ## Exceptions
 
@@ -36,7 +36,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Debian-CUDA R2 · old profile | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
 | Debian-CUDA R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `a2216e3a0384b174d9bd4ad6c1d3abb8cc25f0644570081730764c9d6fb983d3` |
 | Debian-CUDA R2 · old profile | last_line-given | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `afc7a00c8ce4718a7857d0d9d3271dd0fa2b20ae5db0e2bc016e5f707f795b62` |
-| Debian-CUDA R4ccc8401 · corrected profile | boundary-find | messages | 901 | not graded | apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. | task-edit/1/tx_17_0001, task-edit/1/tx_26_0001, task-edit/1/tx_32_0001, task-edit/1/tx_35_0001, task-edit/1/tx_38_0001, task-edit/1/tx_39_0001 | `05a3baca788a6f14b4f605bceb74e68e70ac1c6494bed752c218b46cfee6f028` |
+| Debian-CUDA R4ccc8401 · corrected profile | boundary-find | messages | 901 | failed, does not compile | apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. | task-edit/1/tx_17_0001, task-edit/1/tx_26_0001, task-edit/1/tx_32_0001, task-edit/1/tx_35_0001, task-edit/1/tx_38_0001, task-edit/1/tx_39_0001 | `05a3baca788a6f14b4f605bceb74e68e70ac1c6494bed752c218b46cfee6f028` |
 | Debian-CUDA R4ccc8401 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `c762208c6225f599e1df68134de0632d3d98bde5519f83cfa380b2ffd16957c8` |
 | Debian-CUDA R4ccc8401 · corrected profile | last_line-find | messages | 901 | failed · file unchanged · failed | — | task-edit/1/tx_28_0001, task-edit/1/tx_35_0001 | `6489ec6cef89bbd038c0355ee89474ee1c340ff18a0f9920fe9ab68a7d8a45b3` |
 | Debian-CUDA R4ccc8401 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `20ba15df77eaa9356b8b7c7d5a457cd50c0da46a0b250c776854f0fb9e75fcff` |
@@ -95,12 +95,71 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
 
+## Find cases
+
+At the 31 December comparison checkpoint, no exact find pass had been verified. Windows carriage-find Messages 901 and the reported Duet Chat 904 both passed the named test and removed a carriage return at a mid-line cut. Both count separately from exact repairs. The named test checks a line ending but misses a carriage return at a mid-line cut. The Duet entries below come from the operator report. Their original recordings have not been graded here. Counts use the raw reply stream, one edit per tool index with max_tokens or length. Repeated headers count once. A cutoff on a read or text alone does not count. Unknown indicates unavailable evidence.
+
+| Host | Round | Task | API | Value | Result | Edits cut at output limit |
+|---|---|---|---|---|---|---|
+| Duet | 31424a41 | carriage-find | chat | 904 | test passes, not exact | unknown |
+| Duet | 31424a41 | carriage-find | chat | 902 | failed, does not compile | unknown |
+| Duet | 31424a41 | carriage-find | messages | 901 | failed, unchanged | 3 reported |
+| Duet | 31424a41 | boundary-find | chat | 902 | failed, does not compile | unknown |
+| Windows | 1 | carriage-find | messages | 901 | not graded | — |
+| Windows | 1 | range-find | messages | 901 | not graded | — |
+| Colab | 1 | carriage-find | messages | 901 | not graded | — |
+| Windows-PowerShell | 2 | carriage-find | messages | 901 | failed | 0 |
+| Windows-PowerShell | 2 | boundary-find | messages | 901 | failed | 0 |
+| Windows-PowerShell | 2 | range-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 2 | carriage-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 2 | boundary-find | messages | 901 | not graded | — |
+| Debian-CUDA | 2 | range-find | messages | 901 | failed | 0 |
+| ASRock | 2 | carriage-find | messages | 901 | not graded | — |
+| ASRock | 2 | boundary-find | messages | 901 | failed | 0 |
+| Colab-T4 | 2 | carriage-find | messages | 901 | not graded | — |
+| Windows-PowerShell | 3 | carriage-find | messages | 901 | test passes, not exact | 2 |
+| Windows-PowerShell | 3 | boundary-find | messages | 901 | failed | 0 |
+| Windows-PowerShell | 3 | range-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 4ccc8401 | carriage-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 4ccc8401 | boundary-find | messages | 901 | failed, does not compile | 0 |
+| Debian-CUDA | 4ccc8401 | range-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 4ccc8401 | last_line-find | messages | 901 | failed | 1 |
+| ASRock | 4ccc8401 | carriage-find | messages | 901 | failed | 2 |
+| Windows-PowerShell | 31424a41 | boundary-find | messages | 901 | failed | 0 |
+| Windows-PowerShell | 31424a41 | range-find | messages | 901 | not graded | — |
+| Windows-PowerShell | 31424a41 | range-find | chat | 902 | not graded | — |
+
+## Output checks
+
+A recorded compiler error in the edited source after a finished pulse counts as failed. Interrupted attempts retain their original grade. The source recordings remain unchanged.
+
+| Host | Round | Assignment | Original | Readback | Manifest SHA-256 |
+|---|---|---|---|---|---|
+| Windows | 1 | WATTLE-80a1.carriage-find.both.messages.901 | not graded | not graded | `2cb51a3648b222e55360791b8915a487339b3a6f53c4c38ed23103507efba92c` |
+| Windows | 1 | WATTLE-8a3d.range-find.both.messages.901 | not graded | not graded | `ae7c8334babe2d6d81f6f3096db34719cbdc8eb4f1d30286b4d2518b7bc4ed92` |
+| Colab | 1 | WATTLE-80a1.carriage-find.both.messages.901 | not graded | not graded | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
+| Debian-CUDA | 2 | WATTLE-b321.boundary-find.both.messages.901 | not graded | not graded | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
+| ASRock | 2 | WATTLE-80a1.carriage-find.both.messages.901 | not graded | not graded | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
+| Colab-T4 | 2 | WATTLE-80a1.carriage-find.both.messages.901 | not graded | not graded | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
+| Debian-CUDA | 4ccc8401 | WATTLE-b321.boundary-find.both.messages.901 | not graded | failed, does not compile | `05a3baca788a6f14b4f605bceb74e68e70ac1c6494bed752c218b46cfee6f028` |
+| Windows-PowerShell | 31424a41 | WATTLE-8a3d.range-find.both.messages.901 | not graded | not graded | `d1e361062fde81fb24bf053fdaad0cacab7b026da41d10b9053de2aa4ab89643` |
+| Windows-PowerShell | 31424a41 | WATTLE-8a3d.range-find.both.chat.902 | not graded | not graded | `bbf31fe7fcc97ddfff9b5637b3ec17fe5367f01558d5aa9d76686ddd433c6c5b` |
+
+## Reminder delivery on 02e25379
+
+Count each forwarded request containing the instruction, including retained history. Request numbers start at one. Each arrow points to the first tool named in that reply or a later reply. A streamed proposal does not establish that the client ran a tool.
+
+| Host | Assignment | Requests with reminder | Request → next tool |
+|---|---|---|---|
+
+
 ## Repeated reads before the first proposed edit
 
-Count earlier requests from the recorded server stream. Repeats use the same read or search tool and arguments before the first proposed edit. The file column compares the final target bytes with the fixture. An interrupted attempt without final bytes stays unverified. Each pair checks the first forwarded request byte for byte, validation file digest, server arguments, client profile and layer count.
+Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before interruption. No complete edit reached the client. Count earlier requests from the recorded server stream. Repeats use the same read or search tool and arguments before the first proposed edit. The file column compares the final target bytes with the fixture. An interrupted attempt without final bytes stays unverified. Each pair checks the first forwarded request byte for byte, validation file digest, server arguments, client profile and layer count.
 
 | Host | Task | API | Value | Revision | Earlier requests | Repeats | File | Pair inputs |
 |---|---|---|---|---|---|---|---|---|
+| Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
 | Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | pending |
 | Windows-PowerShell | range-find | messages | 901 | 31424a41 | none in 27 | 4 | unverified | pending |
 

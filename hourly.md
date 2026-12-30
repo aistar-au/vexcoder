@@ -2,24 +2,24 @@
 
 Only the complete four-tool profile contributes to the table. Each row covers the records received on the workstation. Earlier sessions and hardware changes have separate rows. Left counts assignments without a verified receipt here. The original manifest identifies the local recording. The public archive carries the original manifest, a summary receipt and the evidence selected by the supplied packer. Tool schemas are checked against `4ccc8401`. A force flag records the launcher's selection. It cannot establish the unmodified client's behavior.
 
-| Round | Host | GPU layers | Passed | Failed | Refused by the client | Not graded | Left |
-|---|---|---|---|---|---|---|---|
-| 1 · 6 old profile | Windows | 0/49 | 2 | 1 | 1 | 2 | 2 |
-| 1 · 5 old profile | Colab | 49/49 | 3 | 0 | 1 | 1 | 11 |
-| 1 · 1 old profile | Debian | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 1 · 1 old profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 2 · 7 old profile | Windows-PowerShell | 16/49 | 3 | 3 | 1 | 0 | 1 |
-| 2 · 6 old profile, 1 corrected profile | Debian-CUDA | 14/49 | 3 | 3 | 0 | 1 | 1 |
-| 2 · 5 old profile, 1 corrected profile | ASRock | 0/49 | 4 | 1 | 0 | 1 | 2 |
-| 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
-| 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 5 |
-| 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 3 · 4 corrected profile | Windows-PowerShell | 16/49 | 2 | 2 | 0 | 0 | 4 |
-| d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 |
-| d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 |
-| 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 3 | 0 | 1 | 0 |
-| 4ccc8401 · 2 corrected profile | ASRock | 0/49 | 1 | 1 | 0 | 0 | 3 |
-| 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 1 | 0 | 2 | 5 |
+| Round | Host | GPU layers | Exact | Test passes, not exact | Failed | Refused by the client | Not graded | Left |
+|---|---|---|---|---|---|---|---|---|
+| 1 · 6 old profile | Windows | 0/49 | 2 | 0 | 1 | 1 | 2 | 2 |
+| 1 · 5 old profile | Colab | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
+| 1 · 1 old profile | Debian | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
+| 1 · 1 old profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
+| 2 · 7 old profile | Windows-PowerShell | 16/49 | 3 | 0 | 3 | 1 | 0 | 1 |
+| 2 · 6 old profile, 1 corrected profile | Debian-CUDA | 14/49 | 3 | 0 | 3 | 0 | 1 | 1 |
+| 2 · 5 old profile, 1 corrected profile | ASRock | 0/49 | 4 | 0 | 1 | 0 | 1 | 2 |
+| 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
+| 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 0 | 5 |
+| 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
+| 3 · 4 corrected profile | Windows-PowerShell | 16/49 | 1 | 1 | 2 | 0 | 0 | 4 |
+| d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 | 0 |
+| d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 | 0 |
+| 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 4 | 0 | 0 | 0 |
+| 4ccc8401 · 2 corrected profile | ASRock | 0/49 | 1 | 0 | 1 | 0 | 0 | 3 |
+| 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 2 | 5 |
 
 
 
