@@ -43,7 +43,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Windows-PowerShell R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `11f60293e4549bc8a01d5a258f49775763446d1877e8caa6cab385b996dd2157` |
 | Windows-PowerShell R2 · old profile | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `bfa977419627e0c696664c0d62a20bebe27c7f626da2d48feddac63ff7f604f6` |
 
-## Historical reduced profiles
+## Launch details and excluded profiles
 
 - Round 1, Windows, `WATTLE-0022.carriage-given.edit.messages.901`, `82c05694c3038354218fdc2df2bd088c18568cf9165d88157992e56fcc277225` · reduced tools, not evidence.
 - Round 1, Windows, `WATTLE-73fd.boundary-given.edit.messages.901`, `ff83a4dba1ef2a4eccfe90517a505849eb1ad37583d7b3429ee6d8439a4c2f06` · reduced tools, not evidence.
@@ -91,3 +91,7 @@ Five of the six recordings ended by the client, invalid_tool_index. The sixth co
 
 - Windows carriage, task-edit/1, stream 15, provider `l1ha5leB4GjEXWH87KNhlIMfbqaEmrrL`, manifest `cbd4b479c5273168d26c4a405af69e4e8f2f426fb8f4b386d679436361e50c5e`.
 - Windows six renames, task-edit/1, stream 24, provider `m5K5rIIVuSJCUsFXTdItS8Qd2d4EuPOL`, manifest `4664a1b6f119dd42b78af1a040f2e4331e80a166f8bd1d69b8864d7dedd14d92`.
+
+## Cloud 2 · wrong completion
+
+Count boundary-find, Messages 901 on `4ccc8401`, as failed. The cloud report describes a change from a byte slice to `line.chars().take(fits).collect::<String>()` in `take`. The boundary check remained absent and the named test still failed. The client reported completion after 48 requests in 23.6 minutes, including four refused empty patches. The profile used no stop sequence. The source report omitted the call ID and recording digest. This entry is separate from the local grades.

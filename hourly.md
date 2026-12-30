@@ -21,7 +21,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 
 
 
-See [individual failures and original manifests](wattle.md). The earlier wrong completion belongs to comparison client `461f4742`.
+See [individual failures and original manifests](wattle.md). Cloud 2 reported a wrong completion on boundary-find, Messages 901, `4ccc8401`. Count it as failed. The comparison client `461f4742` has a separate earlier wrong completion.
 
 <!-- end wattle -->
 # Hourly run results
