@@ -113,3 +113,32 @@ fn plan_00_scan_finds_a_planted_parser() {
     let in_test = format!("fn g() {{}}\n#[cfg(test)]\nmod tests {{\n{parser}}}\n");
     assert!(violations("src/app/render.rs", &in_test).is_empty());
 }
+
+/// The model request has one HTTP sender, shared by streaming and JSON.
+#[test]
+fn plan_05_single_egress() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut paths = Vec::new();
+    rust_files(&root.join("src/api"), &mut paths);
+    let mut senders = Vec::new();
+    for path in paths {
+        let file = path
+            .strip_prefix(root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        if file.contains("/tests/") || file.ends_with("tests.rs") {
+            continue;
+        }
+        let source = fs::read_to_string(&path).unwrap();
+        for _ in source.match_indices(".post(") {
+            senders.push(file.clone());
+        }
+    }
+    senders.sort();
+    assert_eq!(
+        senders,
+        ["src/api/stream_ingress.rs"],
+        "Route model requests through the shared sender"
+    );
+}

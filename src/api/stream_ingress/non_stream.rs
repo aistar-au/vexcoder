@@ -1,4 +1,4 @@
-use super::{protocol_name, retry_local_connect_errors};
+use super::{PreparedRequest, protocol_name, retry_local_connect_errors};
 use crate::api::client::{map_api_request_error, map_api_status_error};
 use crate::api::logging::{debug_payload_enabled, emit_log_value};
 use crate::api::stream::provider::ProviderStreamItem;
@@ -12,23 +12,15 @@ use std::time::Instant;
 
 pub(super) async fn create_non_stream_fallback_stream(
     http: reqwest::Client,
-    request_url: &str,
-    payload: &serde_json::Value,
-    headers: &reqwest::header::HeaderMap,
+    request: PreparedRequest,
     protocol: ModelProtocol,
     request_id: &str,
     fallback_reason: &'static str,
 ) -> Result<SignalStream> {
+    let request_url = request.url.as_str();
     let fallback_start = Instant::now();
     let request_url_for_logs = crate::runtime::rewrite_url_for_logs(request_url);
     let is_local_endpoint = crate::util::is_local_endpoint_url(request_url);
-    let mut request_headers = headers.clone();
-    request_headers.insert(
-        reqwest::header::ACCEPT,
-        reqwest::header::HeaderValue::from_static("application/json"),
-    );
-    let fallback_payload = non_stream_payload(payload);
-
     tracing::info!(
         target: "vex::http",
         request_id = %request_id,
@@ -51,17 +43,9 @@ pub(super) async fn create_non_stream_fallback_stream(
 
     let request_future =
         retry_local_connect_errors(request_url, request_id, "non_stream_fallback", || {
-            let http = http.clone();
-            let request_headers = request_headers.clone();
-            let fallback_payload = fallback_payload.clone();
-            let request_url = request_url.to_string();
+            let send = request.send(&http);
             async move {
-                let response = http
-                    .post(&request_url)
-                    .headers(request_headers)
-                    .json(&fallback_payload)
-                    .send()
-                    .await?;
+                let response = send.await?;
                 let status = response.status();
                 let retry_after = response
                     .headers()
@@ -127,14 +111,6 @@ pub(super) async fn create_non_stream_fallback_stream(
     })?;
 
     Ok(Box::pin(stream::iter(envelopes.into_iter().map(Ok))))
-}
-
-fn non_stream_payload(payload: &serde_json::Value) -> serde_json::Value {
-    let mut payload = payload.clone();
-    if let Some(object) = payload.as_object_mut() {
-        object.insert("stream".to_string(), Value::Bool(false));
-    }
-    payload
 }
 
 fn normalize_non_stream_response(

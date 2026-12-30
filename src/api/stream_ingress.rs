@@ -23,26 +23,68 @@ const LOCAL_CONNECT_RETRY_MAX_INTERVAL: Duration = Duration::from_millis(400);
 type UpstreamByteStream =
     futures::stream::BoxStream<'static, std::result::Result<Bytes, anyhow::Error>>;
 
-pub(crate) async fn open_signal_stream(
+/// The bytes counted for a request also supply every connection attempt.
+pub(super) struct PreparedRequest {
+    url: String,
+    headers: reqwest::header::HeaderMap,
+    body: Bytes,
+    payload: serde_json::Value,
+}
+
+impl PreparedRequest {
+    pub(super) fn encode(
+        url: String,
+        headers: reqwest::header::HeaderMap,
+        payload: serde_json::Value,
+    ) -> Result<Self> {
+        Ok(Self {
+            url,
+            headers,
+            body: serde_json::to_vec(&payload)?.into(),
+            payload,
+        })
+    }
+
+    pub(super) fn inject_trace(&mut self, span: &tracing::Span) {
+        crate::observability::inject_span_context_headers(span, &mut self.headers);
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.body.len()
+    }
+
+    fn fallback(self) -> Result<Self> {
+        let mut payload = self.payload;
+        let mut headers = self.headers;
+        headers.insert(
+            reqwest::header::ACCEPT,
+            reqwest::header::HeaderValue::from_static("application/json"),
+        );
+        payload["stream"] = false.into();
+        Self::encode(self.url, headers, payload)
+    }
+
+    async fn send(&self, http: &reqwest::Client) -> reqwest::Result<reqwest::Response> {
+        tracing::debug!(payload_bytes = self.body.len(), "sending prepared request");
+        http.post(&self.url)
+            .headers(self.headers.clone())
+            .body(self.body.clone())
+            .send()
+            .await
+    }
+}
+
+pub(super) async fn open_signal_stream(
     http: reqwest::Client,
-    request_url: &str,
-    payload: &serde_json::Value,
-    serialized_payload: String,
-    headers: &reqwest::header::HeaderMap,
+    request: PreparedRequest,
     protocol: ModelProtocol,
     request_id: &str,
 ) -> Result<SignalStream> {
+    let request_url = request.url.as_str();
     let request_start = Instant::now();
     let is_local_endpoint = crate::util::is_local_endpoint_url(request_url);
     let (state, first_frame) = if is_local_endpoint {
-        let response = send_streaming_request(
-            http.clone(),
-            request_url,
-            serialized_payload.clone(),
-            headers,
-            request_id,
-        )
-        .await?;
+        let response = send_streaming_request(&http, &request, request_id).await?;
 
         if !response_is_sse(&response) {
             tracing::warn!(
@@ -58,9 +100,7 @@ pub(crate) async fn open_signal_stream(
             );
             return non_stream::create_non_stream_fallback_stream(
                 http,
-                request_url,
-                payload,
-                headers,
+                request.fallback()?,
                 protocol,
                 request_id,
                 "non_sse_streaming_response",
@@ -105,14 +145,7 @@ pub(crate) async fn open_signal_stream(
         }
         (state, first_frame)
     } else {
-        let response = send_streaming_request(
-            http.clone(),
-            request_url,
-            serialized_payload,
-            headers,
-            request_id,
-        )
-        .await?;
+        let response = send_streaming_request(&http, &request, request_id).await?;
         let mut state =
             build_signal_stream_state(response, request_url, request_id, protocol, request_start);
         let first_frame = next_stream_item(&mut state).await?;
@@ -129,9 +162,7 @@ pub(crate) async fn open_signal_stream(
         );
         return non_stream::create_non_stream_fallback_stream(
             http,
-            request_url,
-            payload,
-            headers,
+            request.fallback()?,
             protocol,
             request_id,
             "no_initial_sse_frame",
@@ -353,12 +384,11 @@ where
 }
 
 async fn send_streaming_request(
-    http: reqwest::Client,
-    request_url: &str,
-    serialized_payload: String,
-    headers: &reqwest::header::HeaderMap,
+    http: &reqwest::Client,
+    request: &PreparedRequest,
     request_id: &str,
 ) -> Result<reqwest::Response> {
+    let request_url = request.url.as_str();
     let revised_request_url = crate::runtime::rewrite_url_for_logs(request_url);
     tracing::debug!(
         target: "vex::http",
@@ -369,17 +399,7 @@ async fn send_streaming_request(
     );
 
     let response = retry_local_connect_errors(request_url, request_id, "streaming_request", || {
-        let http = http.clone();
-        let request_url = request_url.to_string();
-        let headers = headers.clone();
-        let serialized_payload = serialized_payload.clone();
-        async move {
-            let mut request = http.post(request_url).body(serialized_payload);
-            for (name, value) in &headers {
-                request = request.header(name, value);
-            }
-            request.send().await
-        }
+        request.send(http)
     })
     .await
     .map_err(|error| map_api_request_error(error, request_url))?;
