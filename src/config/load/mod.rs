@@ -323,14 +323,7 @@ pub(super) fn read_env_layer() -> Result<(ConfigLayer, Option<String>)> {
         _ => None,
     };
 
-    let max_project_instructions_tokens = std::env::var("VEX_MAX_PROJECT_INSTRUCTIONS_TOKENS")
-        .ok()
-        .and_then(|value| value.trim().parse::<usize>().ok())
-        .filter(|budget| *budget > 0);
-    let max_memory_tokens = std::env::var("VEX_MAX_MEMORY_TOKENS")
-        .ok()
-        .and_then(|value| value.trim().parse::<usize>().ok())
-        .filter(|budget| *budget > 0);
+    let (max_project_instructions_tokens, max_memory_tokens) = super::context_token_limits();
     let api_transport = match std::env::var("VEX_API_TRANSPORT") {
         Ok(v) if !v.trim().is_empty() => {
             if parse_api_transport(v.clone()).is_none() {

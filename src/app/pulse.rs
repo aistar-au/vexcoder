@@ -255,7 +255,7 @@ impl TuiMode {
         let turn_tokens = ctx.session_tokens_rollup().last_pulse();
 
         if !has_content {
-            self.task_doc.info.status = TaskStatus::Completed;
+            self.task_doc.info.status = TaskStatus::Ready;
             self.persist_task_document();
             self.reset_turn_capture();
             return;

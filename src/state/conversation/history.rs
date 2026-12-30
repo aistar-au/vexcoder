@@ -57,6 +57,61 @@ impl ConversationManager {
         }
     }
 
+    /// Preserve the original instruction and the latest retry notice. A tool
+    /// round contributes one assistant message and its complete result message.
+    pub(super) fn prune_retry_history(
+        &mut self,
+        limit: usize,
+        notice: usize,
+        rounds: usize,
+        instruction: &str,
+    ) -> usize {
+        if self.api_messages.len() <= limit {
+            return notice;
+        }
+        let messages = &mut self.api_messages;
+        let task = messages[..notice].iter().rposition(|m| {
+            m.role == "user" && matches!(&m.content, Content::Text(s) if s == instruction)
+        });
+        let mut notice = if let Some(start) = task {
+            messages.drain(..start);
+            notice - start
+        } else {
+            // Ordinary initial-turn compaction may already have removed the task.
+            messages.splice(
+                ..notice,
+                [ApiMessage {
+                    role: "user".into(),
+                    content: Content::Text(instruction.into()),
+                    cache_hint: None,
+                }],
+            );
+            1
+        };
+        while messages.len() > limit && notice > 1 {
+            let end = (2..notice)
+                .find(|&n| messages[n].role == "assistant")
+                .unwrap_or(notice);
+            messages.drain(1..end);
+            notice -= end - 1;
+        }
+        if messages.len() > limit {
+            // Only the current retry remains. A cleared read gives no authority.
+            let excess = messages.len() - limit;
+            let start = (notice + 1 + excess..messages.len())
+                .find(|&n| messages[n].role == "assistant")
+                .unwrap_or(messages.len());
+            messages.drain(notice + 1..start);
+            let kept = messages[notice + 1..]
+                .iter()
+                .filter(|m| message_contains_tool_result(m))
+                .count();
+            self.ledger
+                .forget_retry_reads_through(rounds.saturating_sub(kept));
+        }
+        notice
+    }
+
     pub(super) fn prune_message_history_preserving(
         &mut self,
         max_api_messages: usize,
@@ -283,11 +338,12 @@ impl ConversationManager {
             return 0;
         }
 
+        self.rewrite_history(super::prompt_log::RewriteCause::Compaction, 0..boundary + 1, |this| {
         let removed = boundary;
-        self.api_messages.drain(0..boundary);
+        this.api_messages.drain(0..boundary);
 
         if !summary_text.is_empty()
-            && let Some(first_message) = self.api_messages.first_mut()
+            && let Some(first_message) = this.api_messages.first_mut()
             && first_message.role == "user"
             && !message_contains_tool_result(first_message)
             && let Content::Text(text) = &mut first_message.content
@@ -298,6 +354,7 @@ impl ConversationManager {
         }
 
         removed
+        })
     }
 
     pub(super) fn run_proactive_compaction(
@@ -376,6 +433,13 @@ impl ConversationManager {
                 .as_ref()
                 .err()
                 .map_or_else(|| "Unknown tool error".to_string(), ToString::to_string);
+            if self.client.targeted_reads() && matches!(name, "edit_file" | "apply_patch") {
+                // The paired call already carries the proposal. Keep the failure visible after a cut.
+                return format!(
+                    "Tool {name} failed. {}\nUse read_file. Keep each snippet or hunk contiguous.",
+                    preview_tool_output(&error)
+                );
+            }
             return format_tool_error_for_model_context(name, input, &error);
         };
 
