@@ -249,6 +249,20 @@ impl DefaultCommandRunner {
         Self { pty_policy }
     }
 
+    pub(crate) async fn run_one_shot_until(
+        &self,
+        req: CommandRequest,
+        limit: std::time::Duration,
+        cancelled: &tokio_util::sync::CancellationToken,
+    ) -> (Result<CommandResult>, Option<CommandStop>) {
+        let handle = match supervise(req, None) {
+            Ok(handle) => handle,
+            Err(error) => return (Err(error), None),
+        };
+        let (result, stop) = handle.capture_until(limit, cancelled).await;
+        (result.map(|capture| capture.result), stop)
+    }
+
     fn admit_pty<T>(&self, launch: impl FnOnce() -> Result<T>) -> Result<T> {
         if cfg!(windows) {
             return Err(UnsupportedCapability::WindowsAgentPty.into());

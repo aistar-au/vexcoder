@@ -199,3 +199,60 @@ async fn plan_12_cleanup_plain_turn_preserves_result_before_hook_notice() -> Res
     assert!(format!("{:#}", result.unwrap_err()).contains("exit code 7"));
     Ok(())
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cancelled_hook_finishes_before_a_write_can_start() -> Result<()> {
+    use crate::state::conversation::core::Produced;
+    let _guard = HOOK_TEST_LOCK.lock().await;
+    let temp = TempDir::new()?;
+    let marker = temp.path().join("ready");
+    let settled = temp.path().join("settled");
+    let output = temp.path().join("a.rs");
+    let hook = HookConfig {
+        trigger: HookTrigger::PreTool,
+        tool: "write_file".into(),
+        command: "sh".into(),
+        args: vec![
+            "-c".into(),
+            "trap 'printf settled > \"$2\"; exit 0' TERM; touch \"$1\"; while :; do :; done".into(),
+            "hook".into(),
+            marker.display().to_string(),
+            settled.display().to_string(),
+        ],
+        on_fail: HookOnFail::Warn,
+    };
+    let mut manager = hook_manager(&temp, vec![hook]);
+    let token = tokio_util::sync::CancellationToken::new();
+    let _turns = manager.set_cancel(token.clone());
+    let call = checked_read(
+        "pending",
+        "write_file",
+        json!({"path":"a.rs","content":"new"}),
+    )?;
+    let (tx, rx) = mpsc::unbounded_channel();
+    let approval = approval_responder(rx, true);
+    let mut produced = Produced::default();
+    let mut pending = std::pin::pin!(manager.execute_with_evidence(
+        &mut produced,
+        &call,
+        Duration::from_secs(12),
+        Some(&tx)
+    ));
+    tokio::select! {
+        result = &mut pending => panic!("Hook ended before cancellation: {result:?}"),
+        ready = tokio::time::timeout(Duration::from_secs(5), async {
+            while !marker.is_file() { tokio::time::sleep(Duration::from_millis(10)).await; }
+        }) => ready?,
+    }
+    token.cancel();
+    let error = tokio::time::timeout(Duration::from_secs(7), &mut pending)
+        .await
+        .expect("the cancelled hook did not settle")
+        .unwrap_err();
+    assert!(error.to_string().contains("cancelled"));
+    assert_eq!(std::fs::read(settled)?, b"settled");
+    assert!(!output.exists());
+    approval.abort();
+    Ok(())
+}
