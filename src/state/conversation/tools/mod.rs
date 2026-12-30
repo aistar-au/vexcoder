@@ -233,9 +233,10 @@ impl ConversationManager {
         } else if name == "codebase_search" {
             execute_codebase_search_tool(&self.tool_operator, &self.search_config, input).await
         } else if name.starts_with("mcp.") {
-            let record =
+            let mut record =
                 execute_mcp_tool(self.mcp_registry.as_ref(), name, input, tool_timeout).await;
             let result = record.as_result();
+            record.full_text = None;
             produced.evidence = Some(Box::new(record));
             result
         } else {

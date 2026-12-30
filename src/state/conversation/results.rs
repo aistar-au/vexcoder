@@ -326,11 +326,16 @@ impl ConversationManager {
             result = Ok(text);
         }
         let block = StreamBlock::ToolResult {
+            output: evidence.as_ref().map_or_else(
+                || {
+                    result
+                        .as_ref()
+                        .map_or_else(ToString::to_string, Clone::clone)
+                },
+                |record| record.projection(),
+            ),
             evidence,
             tool_call_id: id.clone(),
-            output: result
-                .as_ref()
-                .map_or_else(ToString::to_string, Clone::clone),
             is_error: result.is_err(),
         };
         self.push_tool_result_block(block, updates);

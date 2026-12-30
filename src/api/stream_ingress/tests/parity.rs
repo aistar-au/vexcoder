@@ -230,3 +230,55 @@ async fn compare_transports() {
         ));
     }
 }
+
+#[tokio::test]
+async fn server_evidence_keeps_identity_without_local_dispatch() {
+    crate::test_support::PARITY_INPUT
+        .scope(
+            (41, "2026-05-12T00:00:00.000Z".parse().unwrap()),
+            compare_server_results(),
+        )
+        .await;
+}
+
+async fn compare_server_results() {
+    let blocks = json!([
+        {"type":"server_tool_use","id":"svc","name":"web_search","input":{}},
+        {"type":"web_search_tool_result","tool_use_id":"svc","content":[{"id":"one"},{"id":"two"}]},
+        {"type":"tool_result","tool_use_id":"remote","content":"response"}
+    ]);
+    let mut wire = vec![
+        json!({"type":"message_start","message":{"id":"m","model":"test","role":"assistant","content":[]}}),
+    ];
+    for (i, b) in blocks.as_array().unwrap().iter().enumerate() {
+        wire.push(json!({"type":"content_block_start","index":i,"content_block":b}));
+        wire.push(json!({"type":"content_block_stop","index":i}));
+    }
+    wire.push(json!({"type":"message_delta","delta":{"stop_reason":"end_turn"}}));
+    wire.push(json!({"type":"message_stop"}));
+    let full = json!({"id":"m","model":"test","role":"assistant","content":blocks,"stop_reason":"end_turn"});
+    let a = capture(ModelProtocol::MessagesV1, sse(&wire), false, false).await;
+    let b = capture(ModelProtocol::MessagesV1, full.to_string(), true, false).await;
+    assert_eq!(a, b);
+    let results = a
+        .iter()
+        .filter_map(|f| match &f.signal {
+            RuntimeSignal::ToolCallStarted { .. } => {
+                panic!("provider result requested local dispatch")
+            }
+            RuntimeSignal::ToolCallCompleted { evidence, .. } => Some(evidence.as_ref().unwrap()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    use crate::tool_evidence::Source;
+    assert_eq!(results.len(), 2);
+    assert_eq!(results[0].provider_id.as_deref(), Some("svc"));
+    assert_eq!(results[0].source, Source::WebSearch);
+    assert_eq!(
+        results[0].citations,
+        [json!({"id":"one"}), json!({"id":"two"})]
+    );
+    assert_eq!(results[1].source, Source::ServerTool);
+    assert_eq!(results[1].provider_id.as_deref(), Some("remote"));
+    assert_eq!(results[1].projection(), "response");
+}

@@ -20,7 +20,7 @@ pub(super) fn convert(result: &CallToolResult, schema: Option<&Value>) -> Eviden
         return evidence;
     }
     evidence.structured = result.structured_content.clone();
-    for (index, item) in result.content.iter().take(65).enumerate() {
+    for (index, item) in result.content.iter().enumerate() {
         let value = serde_json::to_value(item).unwrap_or_default();
         if let Some(a) = value.get("annotations") {
             evidence.annotations.insert(index.to_string(), a.clone());
@@ -40,8 +40,15 @@ pub(super) fn convert(result: &CallToolResult, schema: Option<&Value>) -> Eviden
                 }
                 Some("resource" | "resource_link") => {
                     let resource = value.get("resource").unwrap_or(&value);
-                    let uri = field(resource, "uri")
-                        .filter(|s| !s.contains(['?', '#', '@']) && !s.starts_with("file:"));
+                    let uri = resource["uri"]
+                        .as_str()
+                        .and_then(|uri| uri.split(['?', '#']).next())
+                        .filter(|s| {
+                            !s.is_empty()
+                                && !s.contains('@')
+                                && !s.to_ascii_lowercase().starts_with("file:")
+                        })
+                        .map(str::to_owned);
                     if uri.is_none() {
                         Part::Omitted {
                             reason: Omission::Restricted,
