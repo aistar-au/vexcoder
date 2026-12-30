@@ -292,7 +292,7 @@ impl EditLoop {
             let (key, notice) = if !patch_applied {
                 (
                     FailureKey::Missing,
-                    "Apply the requested workspace change before finishing.".into(),
+                    "The workspace is unchanged. The task is incomplete.".into(),
                 )
             } else if let Some(failure) = &checks.failure {
                 let path = &task.bindings[failure.binding].file;

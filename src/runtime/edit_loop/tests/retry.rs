@@ -57,7 +57,7 @@ async fn retry_preserves_prefix_and_authority() {
         };
         assert_eq!(
             notice,
-            "Apply the requested workspace change before finishing."
+            "The workspace is unchanged. The task is incomplete."
         );
     }
 }
