@@ -2,6 +2,163 @@
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-31 04:09 AEDT
+
+This update includes records received since the 22:25 report. [Wattle results by fault](wattle.md) include the interrupted attempts and recording digests. ASRock paused after three consecutive 704-guided timeouts on each lane.
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 14 | 42 | 3 | 181 | 0 |
+| Debian #510 | 0 | 5 | 6 | 69 | 0 |
+| ASRock (current queue) | 88 | 48 | 12 | 92 | 0 |
+| Colab (current queue) | 6 | 2 | 1 | 23 | 0 |
+| 4096 cold candidate R1 | 4 | 14 | 2 | 0 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm candidate R1 | 4 | 9 | 7 | 0 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 2 | 14 | 0 | 4 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 4 | 10 | 0 | 6 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-30T17:07:40Z — 195.51 units last observed.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| Windows | f7a950b5 | boundary | Messages | 902 | 4096 | warm | failed | edit refused · task-edit/1/tx_4_0001 | 1.07 | 4 | no <!-- run 64b50890d3876ad7c70fbb1f --> |
+| Windows | f7a950b5 | boundary | Chat | 901 | 4096 | warm | not graded | Incomplete recording | — | — | no <!-- run e49399421979978a5eaecbe1 --> |
+| Windows | f7a950b5 | boundary | Chat | 902 | 4096 | warm | failed | edit refused · task-edit/1/tx_4_0001 | 1.11 | 4 | no <!-- run f5c1737a0215b2ce2ec3f04c --> |
+| Windows | f7a950b5 | range | Messages | 901 | 4096 | warm | failed | wrong file · task-edit/1/tx_42_0001 | 9.95 | 46 | no <!-- run fe801969bd08259f23cd1bfb --> |
+| Windows | f7a950b5 | range | Messages | 902 | 4096 | warm | failed | edit refused · task-edit/1/tx_15_0001 | 3.20 | 15 | no <!-- run add93805ea801cfcfa4cb9a1 --> |
+| Windows | f7a950b5 | range | Chat | 901 | 4096 | warm | failed | edit refused · task-edit/1/tx_20_0001 | 5.35 | 22 | no <!-- run 72ed94a303daca2bab88c629 --> |
+| Windows | f7a950b5 | Six renames | Messages | 901 | 8192 | cold | failed | Verification failed | 7.46 | 23 | no <!-- run 0f29486beef4a44a5744edb2 --> |
+| Windows | f7a950b5 | Six renames | Messages | 902 | 8192 | cold | passed | — | 5.69 | 20 | no <!-- run 5fd29ce6e1b7858007e6b9e1 --> |
+| Windows | f7a950b5 | Six renames | Chat | 901 | 8192 | cold | failed | Verification failed | 7.42 | 23 | no <!-- run eb8c62f1028ab86db9ed813c --> |
+| Windows | f7a950b5 | Six renames | Chat | 902 | 8192 | cold | passed | — | 5.75 | 20 | no <!-- run d0199ebde5ba8c60b02e3532 --> |
+| Windows | f7a950b5 | carriage | Messages | 901 | 8192 | cold | failed | edit refused · task-edit/1/tx_8_0001 | 3.48 | 8 | no <!-- run dabd6ac279f4d920ac08c289 --> |
+| Windows | f7a950b5 | carriage | Messages | 902 | 8192 | cold | failed | edit refused · task-edit/1/tx_6_0001 | 2.59 | 6 | no <!-- run bf4aa63b32eda05dfa7e58fb --> |
+| Windows | f7a950b5 | carriage | Chat | 901 | 8192 | cold | failed | edit refused · task-edit/1/tx_8_0001 | 3.42 | 8 | no <!-- run ae184e5f0f10a5eb478a9fd2 --> |
+| Windows | f7a950b5 | carriage | Chat | 902 | 8192 | cold | failed | edit refused · task-edit/1/tx_6_0001 | 2.59 | 6 | no <!-- run 3461c8c5c1627177f583b101 --> |
+| Windows | f7a950b5 | boundary | Messages | 901 | 8192 | cold | failed | edit refused · task-edit/1/tx_5_0001 | 1.58 | 5 | no <!-- run a21200a4c0fa0799c4e50ed4 --> |
+| Windows | f7a950b5 | boundary | Messages | 902 | 8192 | cold | failed | edit refused · task-edit/1/tx_5_0001 | 1.63 | 5 | no <!-- run 584e84cf847351938089cbc9 --> |
+| Windows | f7a950b5 | boundary | Chat | 901 | 8192 | cold | failed | edit refused · task-edit/1/tx_5_0001 | 1.59 | 5 | no <!-- run 8c490764d40510619c220af4 --> |
+| Windows | f7a950b5 | boundary | Chat | 902 | 8192 | cold | failed | edit refused · task-edit/1/tx_5_0001 | 1.62 | 5 | no <!-- run b862ea07a4c7bc76f0a02fbe --> |
+| Windows | f7a950b5 | range | Messages | 901 | 8192 | cold | failed | edit refused · task-edit/1/tx_19_0001 | 5.19 | 20 | no <!-- run b8c3f9ecd74a976459c43c3d --> |
+| Windows | f7a950b5 | range | Messages | 902 | 8192 | cold | failed | edit refused · task-edit/1/tx_18_0001 | 6.01 | 19 | no <!-- run 50405f7fec0293ba6cb6a1f9 --> |
+| Windows | f7a950b5 | range | Chat | 901 | 8192 | cold | failed | edit refused · task-edit/1/tx_21_0001 | 6.49 | 22 | no <!-- run 950ba28642c7c7beefb85242 --> |
+| Windows | f7a950b5 | Six renames | Messages | 901 | 8192 | warm | passed | — | 5.38 | 18 | no <!-- run fdfe253b880475273b648438 --> |
+| Windows | f7a950b5 | Six renames | Messages | 902 | 8192 | warm | passed | — | 5.49 | 19 | no <!-- run 97762154d3bf8302cece8f85 --> |
+| Windows | f7a950b5 | Six renames | Chat | 901 | 8192 | warm | passed | — | 5.37 | 18 | no <!-- run a0cb9588bc26b718af499094 --> |
+| Windows | f7a950b5 | Six renames | Chat | 902 | 8192 | warm | passed | — | 5.53 | 19 | no <!-- run 13685cd596426629f4b25423 --> |
+| Windows | f7a950b5 | carriage | Messages | 901 | 8192 | warm | failed | edit refused · task-edit/1/tx_9_0001 | 2.93 | 9 | no <!-- run e581ae359db6f5452b091ed7 --> |
+| Windows | f7a950b5 | carriage | Messages | 902 | 8192 | warm | failed | edit refused · task-edit/1/tx_7_0001 | 2.95 | 7 | no <!-- run 678e4b124d38016c0b2d5dea --> |
+| Windows | f7a950b5 | carriage | Chat | 901 | 8192 | warm | failed | edit refused · task-edit/1/tx_9_0001 | 2.94 | 9 | no <!-- run 670fffae0861af6ac6cbd791 --> |
+| Windows | f7a950b5 | carriage | Chat | 902 | 8192 | warm | failed | edit refused · task-edit/1/tx_7_0001 | 2.80 | 7 | no <!-- run 9f1285afa6ad078ba8f75cf2 --> |
+| Windows | f7a950b5 | boundary | Messages | 901 | 8192 | warm | failed | edit refused · task-edit/1/tx_5_0001 | 1.80 | 5 | no <!-- run f6238e3402a3344d5de780b6 --> |
+| Windows | f7a950b5 | boundary | Messages | 902 | 8192 | warm | failed | edit refused (stream error) · task-edit/1/tx_18_0001 | 7.08 | 20 | no <!-- run 332549cdb36ffeff041b7ab7 --> |
+| Windows | f7a950b5 | boundary | Chat | 901 | 8192 | warm | failed | edit refused · task-edit/1/tx_5_0001 | 1.75 | 5 | no <!-- run e3627b837d26de713d599b20 --> |
+| Windows | f7a950b5 | boundary | Chat | 902 | 8192 | warm | failed | wrong file · task-edit/1/tx_28_0001 | 13.92 | 30 | no <!-- run ed6530dbc8862e2a613c567d --> |
+| Windows | f7a950b5 | range | Messages | 901 | 8192 | warm | failed | edit refused · task-edit/1/tx_7_0001 | 2.09 | 7 | no <!-- run 81f8249ceeda4394e98920b6 --> |
+| Windows | f7a950b5 | range | Messages | 902 | 8192 | warm | failed | edit refused · task-edit/1/tx_35_0001 | 9.76 | 40 | no <!-- run 0274b5d46a6f061899b47b22 --> |
+| Debian | f7a950b5 | range | Chat | 902 | 4096 | warm | failed | edit refused · task-edit/1/tx_15_0001 | 8.50 | 15 | no <!-- run 5ae1c21132e25aff3dfccc80 --> |
+| Debian | f7a950b5 | last_line | Messages | 901 | 4096 | warm | not graded | Incomplete recording | — | — | — <!-- run 6c5e8f60e8c7e6b9af68e1bf --> |
+| Debian | f7a950b5 | last_line | Messages | 902 | 4096 | warm | not graded | Incomplete recording | — | — | — <!-- run 98586295098eed43d840ce15 --> |
+| Debian | f7a950b5 | last_line | Chat | 901 | 4096 | warm | not graded | Incomplete recording | — | — | — <!-- run 81f144da54bcf76a6c081b21 --> |
+| Debian | f7a950b5 | last_line | Chat | 902 | 4096 | warm | not graded | Incomplete recording | — | — | — <!-- run c6b2fc97b5e15afecde62be8 --> |
+| Debian | f7a950b5 | last_line | Chat | 902 | 8192 | cold | failed | edit refused · task-edit/1/tx_37_0001 | 44.71 | 39 | no <!-- run ddc604ec7e08adc3b1b71fe2 --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 1 1800s | Chat | 715 | 4096 | warm | passed | — | 3.58 | 8 | no <!-- run b173602ef2fc517195261629 --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 2 1800s | Chat | 715 | 4096 | cold | passed | — | 3.88 | 7 | no <!-- run 28ec2fa1bb3dae655c257c46 --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 2 1800s | Chat | 715 | 4096 | warm | passed | — | 3.58 | 8 | no <!-- run 7d4aa30e7eb40f0c20c504ed --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 1 1800s | Chat | 716 | 4096 | cold | passed | — | 3.81 | 8 | no <!-- run fbeec2954ce28823edae3065 --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 1 1800s | Chat | 716 | 4096 | warm | passed | — | 1.96 | 6 | no <!-- run a719d4a2f552b7f3a98fc51c --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 2 1800s | Chat | 716 | 4096 | cold | passed | — | 3.81 | 8 | no <!-- run a34996cc1ba3367ecff68703 --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 2 1800s | Chat | 716 | 4096 | warm | passed | — | 1.98 | 6 | no <!-- run 3b5ad4623f911905dd23be08 --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 1 1800s | Chat | 717 | 4096 | cold | passed | — | 2.07 | 3 | — <!-- run eb9048e50eeb4700866eb05d --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 1 1800s | Chat | 717 | 4096 | warm | passed | — | 1.12 | 3 | — <!-- run 8b1e5f997fef7481bbe0cde3 --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 2 1800s | Chat | 717 | 4096 | cold | passed | — | 2.09 | 3 | — <!-- run 81357bbdce6e46d832b2671c --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 2 1800s | Chat | 717 | 4096 | warm | passed | — | 1.13 | 3 | — <!-- run 56e6d060e83cc0b3304d25cf --> |
+| ASRock | 5a1d30a9 | middle R1 readers 1 1800s | Chat | 721 | 4096 | cold | failed | Task requirements | 2.75 | 3 | — <!-- run f7cf0966358f2ee617f29a77 --> |
+| ASRock | 5a1d30a9 | middle R1 readers 1 1800s | Chat | 721 | 4096 | warm | failed | Task requirements | 12.22 | 12 | — <!-- run ca2c3e938e1ea12e1f4adae5 --> |
+| ASRock | 5a1d30a9 | middle R1 readers 2 1800s | Chat | 721 | 4096 | cold | failed | Task requirements | 2.76 | 3 | — <!-- run 2b9bbf8733f8ec092bdc502c --> |
+| ASRock | 5a1d30a9 | middle R1 readers 2 1800s | Chat | 721 | 4096 | warm | failed | Task requirements | 12.27 | 12 | — <!-- run c3c35cf0c8038fe21d2c20db --> |
+| ASRock | 5a1d30a9 | compare R1 readers 1 1800s | Chat | 722 | 4096 | cold | failed | Task requirements | 4.52 | 3 | — <!-- run 4a100162efe13fafe084f6c1 --> |
+| ASRock | 5a1d30a9 | compare R1 readers 1 1800s | Chat | 722 | 4096 | warm | failed | Task requirements | 2.79 | 3 | — <!-- run 6b4f38337b90bebe61623986 --> |
+| ASRock | 5a1d30a9 | compare R1 readers 2 1800s | Chat | 722 | 4096 | cold | failed | Task requirements | 4.52 | 3 | — <!-- run fc48c8be6041fac2ba65a4fc --> |
+| ASRock | 5a1d30a9 | compare R1 readers 2 1800s | Chat | 722 | 4096 | warm | failed | Task requirements | 2.79 | 3 | — <!-- run 046be5ba20305277704bcd9c --> |
+| ASRock | 5a1d30a9 | locate R2 readers 1 1800s | Chat | 701 | 4096 | cold | passed | — | 10.13 | 7 | no <!-- run ff3c4cef15ff5cf48ad15751 --> |
+| ASRock | 5a1d30a9 | locate R2 readers 1 1800s | Chat | 701 | 4096 | warm | passed | — | 8.75 | 7 | no <!-- run 5d18a4d84bb08404fffb9ed4 --> |
+| ASRock | 5a1d30a9 | locate R2 readers 2 1800s | Chat | 701 | 4096 | cold | passed | — | 10.10 | 7 | no <!-- run ac3d3bcf0f9cd740786891f0 --> |
+| ASRock | 5a1d30a9 | locate R2 readers 2 1800s | Chat | 701 | 4096 | warm | passed | — | 8.73 | 7 | no <!-- run 5f464b26303a8c0994d774de --> |
+| ASRock | 5a1d30a9 | hint R2 readers 1 1800s | Chat | 702 | 4096 | cold | passed | — | 5.14 | 5 | no <!-- run cd2fc5e34e75a081da2a5b86 --> |
+| ASRock | 5a1d30a9 | hint R2 readers 1 1800s | Chat | 702 | 4096 | warm | passed | — | 3.78 | 5 | no <!-- run da3d9204b7336017b591fa86 --> |
+| ASRock | 5a1d30a9 | hint R2 readers 2 1800s | Chat | 702 | 4096 | cold | passed | — | 5.13 | 5 | no <!-- run 6b695f41652a3e448f907926 --> |
+| ASRock | 5a1d30a9 | hint R2 readers 2 1800s | Chat | 702 | 4096 | warm | passed | — | 3.75 | 5 | no <!-- run 555b2df8decb1ebae95a413a --> |
+| ASRock | 5a1d30a9 | patch R2 readers 1 1800s | Chat | 703 | 4096 | cold | failed | Task requirements | 13.56 | 7 | no <!-- run 4acc096f1f01d3b12ef28fce --> |
+| ASRock | 5a1d30a9 | patch R2 readers 1 1800s | Chat | 703 | 4096 | warm | failed | Task requirements | 5.30 | 4 | no <!-- run 0250f973d70a9c24ecd0782b --> |
+| ASRock | 5a1d30a9 | patch R2 readers 2 1800s | Chat | 703 | 4096 | cold | failed | Task requirements | 13.63 | 7 | no <!-- run e81d45e7398e8577f4694759 --> |
+| ASRock | 5a1d30a9 | patch R2 readers 2 1800s | Chat | 703 | 4096 | warm | failed | Task requirements | 5.31 | 4 | no <!-- run add5c20d601eb67e7ccb6201 --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 1800s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 30.02 | 25 | — <!-- run f6ff13265485b44943f3cb02 --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 1800s | Chat | 704 | 4096 | warm | not graded | Pulse time limit | 30.13 | 25 | — <!-- run 0fe7a7fc4d258e4905c41481 --> |
+| ASRock | 5a1d30a9 | guided R2 readers 2 1800s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 30.01 | 25 | — <!-- run 1b5abe09222c37b289c07dbb --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 1 1800s | Messages | 715 | 4096 | warm | passed | — | 3.61 | 8 | no <!-- run 23b017a05f22d9b6366fa3a0 --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 2 1800s | Messages | 715 | 4096 | cold | passed | — | 3.88 | 7 | no <!-- run bbd20b988930e582791d4dec --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 2 1800s | Messages | 715 | 4096 | warm | passed | — | 3.58 | 8 | no <!-- run 87cd5b25f30c118b8dacaeb5 --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 1 1800s | Messages | 716 | 4096 | cold | passed | — | 3.87 | 8 | no <!-- run 67f22d765fe983d50be86130 --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 1 1800s | Messages | 716 | 4096 | warm | passed | — | 2.03 | 6 | no <!-- run 804ad9c786e8c89f9ff2dd19 --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 2 1800s | Messages | 716 | 4096 | cold | passed | — | 3.83 | 8 | no <!-- run bdaa435bed83f64d68f021bc --> |
+| ASRock | 5a1d30a9 | no_final_newline R1 readers 2 1800s | Messages | 716 | 4096 | warm | passed | — | 1.99 | 6 | no <!-- run c63c51cb273f10e5332a6f5f --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 1 1800s | Messages | 717 | 4096 | cold | passed | — | 2.09 | 3 | — <!-- run 4c459f72a0c3ba0bb94ebb30 --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 1 1800s | Messages | 717 | 4096 | warm | passed | — | 1.13 | 3 | — <!-- run 43ac847e90223470f28a01ba --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 2 1800s | Messages | 717 | 4096 | cold | passed | — | 2.09 | 3 | — <!-- run 739f17a277e371f91891e462 --> |
+| ASRock | 5a1d30a9 | cancel R1 readers 2 1800s | Messages | 717 | 4096 | warm | passed | — | 1.14 | 3 | — <!-- run 1b6e283c1bf1ac7898b24469 --> |
+| ASRock | 5a1d30a9 | middle R1 readers 1 1800s | Messages | 721 | 4096 | cold | failed | Task requirements | 2.77 | 3 | — <!-- run 160c7b5c168ed9e7180e2156 --> |
+| ASRock | 5a1d30a9 | middle R1 readers 1 1800s | Messages | 721 | 4096 | warm | failed | Task requirements | 12.32 | 12 | — <!-- run db835005ff80e7d991847a3a --> |
+| ASRock | 5a1d30a9 | middle R1 readers 2 1800s | Messages | 721 | 4096 | cold | failed | Task requirements | 2.78 | 3 | — <!-- run d4f668f3857033dd89a35ac5 --> |
+| ASRock | 5a1d30a9 | middle R1 readers 2 1800s | Messages | 721 | 4096 | warm | failed | Task requirements | 12.31 | 12 | — <!-- run 1a6bb3d5da8b40cab2339e12 --> |
+| ASRock | 5a1d30a9 | compare R1 readers 1 1800s | Messages | 722 | 4096 | cold | failed | Task requirements | 4.52 | 3 | — <!-- run a94291587d309191d879e569 --> |
+| ASRock | 5a1d30a9 | compare R1 readers 1 1800s | Messages | 722 | 4096 | warm | failed | Task requirements | 2.80 | 3 | — <!-- run 0eafb23f90c85e30fcff79e3 --> |
+| ASRock | 5a1d30a9 | compare R1 readers 2 1800s | Messages | 722 | 4096 | cold | failed | Task requirements | 4.52 | 3 | — <!-- run a18e2b3772b01d2eb02320c3 --> |
+| ASRock | 5a1d30a9 | compare R1 readers 2 1800s | Messages | 722 | 4096 | warm | failed | Task requirements | 2.82 | 3 | — <!-- run fd4071051936ab13d5f7d132 --> |
+| ASRock | 5a1d30a9 | locate R2 readers 1 1800s | Messages | 701 | 4096 | cold | passed | — | 10.12 | 7 | no <!-- run c0b9b14b50e6a6aea4db1198 --> |
+| ASRock | 5a1d30a9 | locate R2 readers 1 1800s | Messages | 701 | 4096 | warm | passed | — | 8.77 | 7 | no <!-- run 04d6e8510a424f362be3f840 --> |
+| ASRock | 5a1d30a9 | locate R2 readers 2 1800s | Messages | 701 | 4096 | cold | passed | — | 10.09 | 7 | no <!-- run f4fe67796d12c9d41cbb932b --> |
+| ASRock | 5a1d30a9 | locate R2 readers 2 1800s | Messages | 701 | 4096 | warm | passed | — | 8.71 | 7 | no <!-- run c1bd0fd4a53927406505068d --> |
+| ASRock | 5a1d30a9 | hint R2 readers 1 1800s | Messages | 702 | 4096 | cold | passed | — | 5.16 | 5 | no <!-- run 764cca37e4c14f53bf809b1f --> |
+| ASRock | 5a1d30a9 | hint R2 readers 1 1800s | Messages | 702 | 4096 | warm | passed | — | 3.79 | 5 | no <!-- run 5e6abb075bd27b7e2a42d832 --> |
+| ASRock | 5a1d30a9 | hint R2 readers 2 1800s | Messages | 702 | 4096 | cold | passed | — | 5.17 | 5 | no <!-- run 9830a3e245545112bb6777ff --> |
+| ASRock | 5a1d30a9 | hint R2 readers 2 1800s | Messages | 702 | 4096 | warm | passed | — | 3.79 | 5 | no <!-- run 93896086cf31f862a884abd0 --> |
+| ASRock | 5a1d30a9 | patch R2 readers 1 1800s | Messages | 703 | 4096 | cold | failed | Task requirements | 13.53 | 7 | no <!-- run 5173110d6c0627c8df3180f2 --> |
+| ASRock | 5a1d30a9 | patch R2 readers 1 1800s | Messages | 703 | 4096 | warm | failed | Task requirements | 5.29 | 4 | no <!-- run d015783d8c2e428172656c54 --> |
+| ASRock | 5a1d30a9 | patch R2 readers 2 1800s | Messages | 703 | 4096 | cold | failed | Task requirements | 13.51 | 7 | no <!-- run afe78340ddc1e83ab86899a7 --> |
+| ASRock | 5a1d30a9 | patch R2 readers 2 1800s | Messages | 703 | 4096 | warm | failed | Task requirements | 5.29 | 4 | no <!-- run 8c23c32ad15fc81d1c174c76 --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 1800s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 30.24 | 25 | — <!-- run 872cb794549639e6154fa49b --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 1800s | Messages | 704 | 4096 | warm | not graded | Pulse time limit | 30.24 | 25 | — <!-- run 0b26ac310bab17f33fe69a62 --> |
+| ASRock | 5a1d30a9 | guided R2 readers 2 1800s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 30.16 | 25 | — <!-- run 7b63a339c6e938db378888f8 --> |
+
 ## 2026-12-30 22:25 AEDT
 
 ## Queue totals
