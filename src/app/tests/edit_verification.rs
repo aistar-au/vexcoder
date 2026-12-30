@@ -25,7 +25,7 @@ async fn run(mut replies: Vec<Vec<String>>, file: &str, expected: TaskStatus, no
         ApiClient::new_mock(Arc::new(script.clone())),
         ToolOperator::new(root.into()),
     );
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
     mode.on_user_input(format!("/edit {input}"), &mut ctx);
     assert!(mode.is_pulse_in_progress());

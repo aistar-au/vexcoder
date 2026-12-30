@@ -8,7 +8,7 @@ use futures::StreamExt;
 /// All ends that the surfaces get for the pulses of `ctx`, which is dropped to close the updates.
 async fn all_ends(
     ctx: RuntimeContext,
-    mut updates: mpsc::UnboundedReceiver<UiUpdate>,
+    mut updates: crate::runtime::inbox::Receiver,
 ) -> Vec<Result<PulseOutcome, StreamFailure>> {
     drop(ctx);
     let mut ends = Vec::new();
@@ -118,7 +118,7 @@ async fn cancelled_at_the_answer(silent: bool) -> (PulseOutcome, PulseOutcome, b
         ApiClient::new_mock(Arc::new(client)),
         ToolOperator::new(space.path().to_path_buf()),
     );
-    let (tx, updates) = mpsc::unbounded_channel();
+    let (tx, updates) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(manager, tx, cancel);
     ctx.start_pulse("write a.txt".into());
     let conversation = Arc::clone(&ctx.conversation);
@@ -165,7 +165,7 @@ async fn plan_05_the_limit_of_the_rounds_is_the_end() {
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(rounds.collect())));
     let space = tempfile::tempdir().unwrap();
     let operator = ToolOperator::new(space.path().to_path_buf());
-    let (tx, updates) = mpsc::unbounded_channel();
+    let (tx, updates) = crate::runtime::inbox::channel();
     let manager = ConversationManager::new(client, operator);
     let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
     ctx.start_pulse("write many files".into());

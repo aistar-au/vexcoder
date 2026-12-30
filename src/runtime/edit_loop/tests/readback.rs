@@ -53,7 +53,7 @@ pub(super) fn scripted(
         ApiClient::new_mock(script.clone()),
         crate::tools::ToolOperator::new(root.into()),
     );
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     tokio::spawn(async move {
         while let Some(update) = rx.recv().await {
             if let UiUpdate::ToolApprovalRequest(request) = update {
@@ -145,7 +145,7 @@ async fn assert_failed_readback(reply: Vec<String>, external: bool, reason: &str
         ApiClient::new_mock(script.clone()),
         crate::tools::ToolOperator::new(root.into()),
     );
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
     let listener = tokio::spawn(async move {
         let mut calls = Vec::new();

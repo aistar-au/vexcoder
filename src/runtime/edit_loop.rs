@@ -51,7 +51,7 @@ pub struct EditLoop {
     processes: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EditLimit {
     ToolRounds(u32),
     Attempts(u32),
@@ -78,7 +78,7 @@ impl EditLimit {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EditLoopOutcome {
     Success {
         patch_applied: bool,
@@ -203,7 +203,7 @@ impl EditLoop {
             return Ok(EditLoopOutcome::Cancelled);
         }
         let task = std::sync::Arc::new(Admission::load(&self.working_dir, &instruction)?);
-        ctx.emit_transcript_line(task.description());
+        ctx.emit_transcript_line(task.description()).await;
         let read_only = task.intent == Intent::ReadOnly;
         if crate::workspace::find_repo_root(&self.working_dir).is_some() {
             #[cfg(test)]
@@ -212,11 +212,13 @@ impl EditLoop {
             }
             match Self::check_workspace_dirty(&self.working_dir, &[]) {
                 Ok(true) => {
-                    ctx.emit_transcript_line("Workspace has uncommitted changes.".to_string());
+                    ctx.emit_transcript_line("Workspace has uncommitted changes.".to_string())
+                        .await;
                 }
                 Ok(false) => {}
                 Err(error) => {
-                    ctx.emit_transcript_line(format!("Workspace status unavailable. {error}"));
+                    ctx.emit_transcript_line(format!("Workspace status unavailable. {error}"))
+                        .await;
                 }
             }
         }
@@ -252,7 +254,8 @@ impl EditLoop {
             if pulse > 0 {
                 ledger.begin_retry();
             }
-            ctx.emit_transcript_line(format!("Edit attempt {} of {}.", pulse + 1, self.max_turns));
+            ctx.emit_transcript_line(format!("Edit attempt {} of {}.", pulse + 1, self.max_turns))
+                .await;
 
             let turn = ctx
                 .drive_edit_turn(message, read_only, ledger, checks, cancel)
@@ -317,7 +320,8 @@ impl EditLoop {
                     {
                         self.processes += validation_suite.commands.len();
                     }
-                    ctx.emit_transcript_line("Running validation.".to_string());
+                    ctx.emit_transcript_line("Running validation.".to_string())
+                        .await;
                     let result = tokio::select! {
                         biased;
                         _=cancel.cancelled()=>return Ok(EditLoopOutcome::Cancelled),
@@ -335,7 +339,8 @@ impl EditLoop {
                     .as_ref()
                     .ok_or_else(|| anyhow::anyhow!("Missing validation result"))?;
                 if result.passed {
-                    ctx.emit_transcript_line("Validation passed. Exit 0.".into());
+                    ctx.emit_transcript_line("Validation passed. Exit 0.".into())
+                        .await;
                     if self.stop_on_clean_validate {
                         return Ok(EditLoopOutcome::Success {
                             patch_applied,

@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-fn make_runtime_context() -> (RuntimeContext, mpsc::UnboundedReceiver<UiUpdate>) {
+fn make_runtime_context() -> (RuntimeContext, crate::runtime::inbox::Receiver) {
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![vec![]])));
     let conversation = ConversationManager::new_mock(client, HashMap::new());
-    let (tx, rx) = mpsc::unbounded_channel();
+    let (tx, rx) = crate::runtime::inbox::channel();
     (
         RuntimeContext::new(conversation, tx, CancellationToken::new()),
         rx,

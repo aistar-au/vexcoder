@@ -82,7 +82,7 @@ async fn two_calls(unknown: bool) {
     let script = MockApiClient::new(vec![reply, patch("extra", "unexpected")]);
     let mut manager = ConversationManager::new(ApiClient::new_mock(Arc::new(script.clone())), op);
     let workspace = manager.set_cancel(CancellationToken::new());
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let cancel = CancellationToken::new();
     let mut ctx = RuntimeContext::new(manager, tx, cancel.clone());
     let file = path.clone();
@@ -167,7 +167,7 @@ async fn edit_cancel_returns_while_an_earlier_write_holds_the_workspace() {
     let mut manager = ConversationManager::new(ApiClient::new_mock(Arc::new(script.clone())), op);
     let workspace = manager.set_cancel(CancellationToken::new());
     let held = workspace.write().await;
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let cancel = CancellationToken::new();
     let mut ctx = RuntimeContext::new(manager, tx, cancel.clone());
     let mut driver = EditLoop::new("edit".into()).with_working_dir(dir.path().into());

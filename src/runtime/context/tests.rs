@@ -5,14 +5,13 @@ use crate::state::ConversationManager;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 mod early_stop;
 
 #[tokio::test]
 async fn start_pulse_dispatches_stream_delta_and_completion() {
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![vec![
         "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n".to_string(),
         "data: {\"choices\":[{\"delta\":{\"content\":\" world\"},\"finish_reason\":\"stop\"}]}\n\n"
@@ -45,7 +44,7 @@ async fn start_pulse_dispatches_stream_delta_and_completion() {
 
 #[test]
 fn start_pulse_without_tokio_runtime_emits_error() {
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(
         ConversationManager::new_mock(
             ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
@@ -61,4 +60,54 @@ fn start_pulse_without_tokio_runtime_emits_error() {
         }
         _ => panic!("expected UiUpdate::Error"),
     }
+}
+
+#[tokio::test]
+async fn plan_10_delivery_waits_for_screen_capacity() {
+    let (tx, mut rx) = crate::runtime::inbox::channel();
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+    let ctx = RuntimeContext::new(
+        ConversationManager::new_mock(client, HashMap::new()),
+        tx,
+        CancellationToken::new(),
+    );
+    let mut producer = tokio::spawn(async move {
+        for n in 0..129 {
+            ctx.emit_transcript_line(n.to_string()).await;
+        }
+    });
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut producer)
+            .await
+            .is_err()
+    );
+    for n in 0..129 {
+        assert!(
+            matches!(rx.recv().await,Some(UiUpdate::TranscriptLine(line)) if line==n.to_string())
+        );
+    }
+    producer.await.unwrap();
+}
+
+#[tokio::test]
+async fn plan_10_delivery_keeps_one_decision_for_a_large_preview() {
+    let (tx, mut rx) = crate::runtime::inbox::channel();
+    let (response_tx, answer) = tokio::sync::oneshot::channel();
+    let preview = "é雪".repeat(100_000);
+    let request = crate::state::ToolApprovalRequest {
+        call_id: Some("tx_1_0001".into()),
+        tool_name: "write_file".into(),
+        input_preview: preview.clone(),
+        response_tx,
+    };
+    let sender =
+        tokio::spawn(async move { tx.publish(UiUpdate::ToolApprovalRequest(request)).await });
+    let Some(UiUpdate::ToolApprovalRequest(restored)) = rx.recv().await else {
+        panic!("expected one approval")
+    };
+    assert_eq!(restored.input_preview, preview);
+    restored.response_tx.send(true).unwrap();
+    assert!(answer.await.unwrap());
+    sender.await.unwrap();
+    assert!(rx.recv().await.is_none());
 }

@@ -1,13 +1,13 @@
 use super::*;
 
 pub(super) fn setup_ctx() -> RuntimeContext {
-    let (tx, _rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (tx, _rx) = crate::runtime::inbox::channel();
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
     let conversation = ConversationManager::new_mock(client, HashMap::new());
     RuntimeContext::new(conversation, tx, CancellationToken::new())
 }
-pub(super) fn setup_ctx_with_updates() -> (RuntimeContext, mpsc::UnboundedReceiver<UiUpdate>) {
-    let (tx, rx) = mpsc::unbounded_channel::<UiUpdate>();
+pub(super) fn setup_ctx_with_updates() -> (RuntimeContext, crate::runtime::inbox::Receiver) {
+    let (tx, rx) = crate::runtime::inbox::channel();
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
     let conversation = ConversationManager::new_mock(client, HashMap::new());
     (
@@ -40,7 +40,7 @@ pub(super) fn successful_bang_input() -> String {
 pub(super) async fn drain_until_turn_complete(
     mode: &mut TuiMode,
     ctx: &mut RuntimeContext,
-    rx: &mut mpsc::UnboundedReceiver<UiUpdate>,
+    rx: &mut crate::runtime::inbox::Receiver,
 ) {
     loop {
         let update = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())

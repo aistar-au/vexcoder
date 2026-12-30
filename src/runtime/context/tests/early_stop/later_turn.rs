@@ -51,7 +51,7 @@ async fn later_turn(silent: bool) {
         waiting: Default::default(),
     });
     let manager = ConversationManager::new(ApiClient::new_mock(replies.clone()), operator);
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
     ctx.start_pulse("write".into());
     tokio::time::timeout(Duration::from_secs(9), async {

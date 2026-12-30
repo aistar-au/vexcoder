@@ -58,7 +58,7 @@ fn test_runtime_context_cancel_turn_replaces_child_token() {
     let config = Config::default_for_tui();
     let client = ApiClient::new(&config).expect("api client");
     let manager = ConversationManager::new(client, ToolOperator::new(workspace.path().into()));
-    let (update_tx, _update_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (update_tx, _update_rx) = vexcoder::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(manager, update_tx, CancellationToken::new());
 
     let first = ctx.turn_cancellation_token();

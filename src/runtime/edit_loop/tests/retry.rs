@@ -197,7 +197,7 @@ async fn failed_post_hook_stops_after_the_landed_edit() {
             on_fail: HookOnFail::Abort,
         }],
     );
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let listener = tokio::spawn(async move {
         let mut primary = false;
         let mut notice = false;
@@ -243,7 +243,7 @@ async fn cancelled_approval_never_retries() {
         "cancel", "fn f(){}",
     )])));
     let manager = ConversationManager::new(client, crate::tools::ToolOperator::new(root.into()));
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let cancel = CancellationToken::new();
     let mut ctx = RuntimeContext::new(manager, tx, cancel.clone());
     let mut driver = EditLoop::new("interrupt".into()).with_working_dir(root.into());

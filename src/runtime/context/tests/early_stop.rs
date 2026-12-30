@@ -86,7 +86,7 @@ fn tool_round(protocol: ModelProtocol, calls: &[(&str, Value)]) -> String {
 
 struct Session {
     ctx: RuntimeContext,
-    updates: mpsc::UnboundedReceiver<UiUpdate>,
+    updates: crate::runtime::inbox::Receiver,
     requests: RequestLog,
     workspace: tempfile::TempDir,
     protocol: ModelProtocol,
@@ -122,7 +122,7 @@ impl Session {
         let mut config = Config::default_for_tui();
         config.model_url = format!("http://{addr}");
         config.model_protocol = protocol;
-        let (tx, updates) = mpsc::unbounded_channel();
+        let (tx, updates) = crate::runtime::inbox::channel();
         let workspace = tempfile::tempdir().unwrap();
         let manager = ConversationManager::new(
             ApiClient::new(&config).unwrap(),
@@ -178,7 +178,7 @@ fn is_complete(update: &UiUpdate) -> bool {
 }
 
 async fn wait_for(
-    updates: &mut mpsc::UnboundedReceiver<UiUpdate>,
+    updates: &mut crate::runtime::inbox::Receiver,
     mut stop: impl FnMut(&UiUpdate) -> bool,
 ) {
     loop {
@@ -280,7 +280,7 @@ async fn plan_00_crashed_pulse_lets_the_next_one_start() {
     }
     let answers = MockApiClient::new(vec![vec![answer(ModelProtocol::ChatCompat)]]);
     let client = ApiClient::new_mock(Arc::new(CrashesOnce(Mutex::new(false), answers)));
-    let (tx, mut updates) = mpsc::unbounded_channel();
+    let (tx, mut updates) = crate::runtime::inbox::channel();
     let manager = ConversationManager::new_mock(client, HashMap::new());
     let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
 

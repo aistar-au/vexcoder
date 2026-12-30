@@ -1,4 +1,3 @@
-use crate::runtime::tokio::sync::mpsc;
 use anyhow::Result;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use tokio_util::sync::CancellationToken;
@@ -553,7 +552,7 @@ pub fn build_batch_runtime(
         .with_mcp_registry(mcp_registry)
         .with_compaction_config(config.compaction.clone());
 
-    let (update_tx, update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (update_tx, update_rx) = crate::runtime::inbox::channel();
     let ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
     let mode = BatchMode::new(
         task_id.clone(),
@@ -629,7 +628,7 @@ pub async fn run_batch(task: String, opts: BatchRunOpts, config: &Config) -> Res
                 .with_mcp_registry(mcp_registry)
                 .with_compaction_config(config.compaction.clone());
 
-        let (update_tx, mut update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+        let (update_tx, mut update_rx) = crate::runtime::inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
         let mut mode = BatchMode::new(
             task_id.clone(),
@@ -705,7 +704,7 @@ pub async fn run_batch_mode(task: &str, _max_turns: usize) -> Result<BatchResult
     let client = ApiClient::new_mock(mock);
     let conversation = ConversationManager::new_mock(client, HashMap::new());
 
-    let (update_tx, mut update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (update_tx, mut update_rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
     let opts = BatchRunOpts {
         max_turns: Some(_max_turns),
@@ -751,7 +750,7 @@ pub async fn run_batch_mode_with_opts(task: &str, opts: BatchRunOpts) -> Result<
     let client = ApiClient::new_mock(mock);
     let conversation = ConversationManager::new_mock(client, HashMap::new());
 
-    let (update_tx, mut update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (update_tx, mut update_rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
     let task_id = "test-task".to_string();
     let mut mode = BatchMode::new(task_id.clone(), opts, None, None);
@@ -799,7 +798,7 @@ pub async fn capture_batch_text(task: &str, max_turns: usize) -> Result<String> 
     let client = ApiClient::new_mock(mock);
     let conversation = ConversationManager::new_mock(client, HashMap::new());
 
-    let (update_tx, mut update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (update_tx, mut update_rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
     let opts = BatchRunOpts {
         max_turns: Some(max_turns),

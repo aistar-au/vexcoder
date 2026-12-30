@@ -3,16 +3,22 @@ use futures::{Stream, StreamExt};
 use std::convert::Infallible;
 use std::time::Duration;
 use tokio::sync::mpsc;
-use tokio_stream::wrappers::UnboundedReceiverStream;
+use tokio_stream::wrappers::ReceiverStream;
 
 use super::SSE_KEEPALIVE_TEXT;
 
-pub fn runtime_sse_response(
-    envelope_rx: mpsc::UnboundedReceiver<String>,
+pub(crate) fn runtime_sse_response(
+    envelope_rx: mpsc::Receiver<crate::local_api::delivery::Pending>,
     keepalive_interval: Duration,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let stream = UnboundedReceiverStream::new(envelope_rx)
-        .map(|payload| Ok::<Event, Infallible>(Event::default().data(payload)));
+    let stream = ReceiverStream::new(envelope_rx).map(|payload| {
+        let e = payload.frame.envelope();
+        Ok::<Event, Infallible>(
+            Event::default()
+                .id(format!("{}:{}", e.pulse, e.seq))
+                .data(payload.frame.json()),
+        )
+    });
 
     Sse::new(stream).keep_alive(
         KeepAlive::new()

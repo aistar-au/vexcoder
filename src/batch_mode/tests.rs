@@ -5,7 +5,7 @@ fn batch_mode_exits_zero_on_completion() {
     use crate::api::{ApiClient, mock_client::MockApiClient};
     let client = ApiClient::new_mock(std::sync::Arc::new(MockApiClient::new(vec![])));
     let conversation = ConversationManager::new_mock(client, HashMap::new());
-    let (tx, _rx) = mpsc::unbounded_channel();
+    let (tx, _rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
     let mut mode = BatchMode::new("task".into(), BatchRunOpts::default(), None, None);
     mode.turn_in_progress = true;
@@ -42,7 +42,7 @@ fn batch_mode_ignores_non_task_ui_updates() {
     let mut mode = BatchMode::new("task".to_string(), BatchRunOpts::default(), None, None);
     let client = crate::api::ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
     let conversation = crate::state::ConversationManager::new_mock(client, HashMap::new());
-    let (tx, _rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (tx, _rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
 
     mode.on_model_update(UiUpdate::TranscriptLine("noise".to_string()), &mut ctx);
@@ -130,7 +130,7 @@ async fn empty_stop_needs_a_verdict() {
         let client = ApiClient::new_mock(std::sync::Arc::new(MockApiClient::new(vec![script])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(workspace.path().into()));
-        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (tx, mut rx) = crate::runtime::inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
         let mut mode = BatchMode::new(
             "test".into(),
@@ -180,7 +180,7 @@ async fn batch_stops_after_declared_edits() {
     let replies = queued_edits();
     let client = crate::api::ApiClient::new_mock(replies.clone());
     let conversation = ConversationManager::new(client, ToolOperator::new(root.into()));
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
     let mut mode = BatchMode::new(
         "batch".into(),
@@ -245,7 +245,7 @@ async fn read_only_question_finishes_without_validation() {
         let script = crate::api::mock_client::MockApiClient::new(vec![reply, vec![]]);
         let client = crate::api::ApiClient::new_mock(std::sync::Arc::new(script.clone()));
         let conversation = ConversationManager::new(client, ToolOperator::new(root.into()));
-        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (tx, mut rx) = crate::runtime::inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
         let mut mode = BatchMode::new(
             "question".into(),

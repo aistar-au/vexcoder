@@ -368,7 +368,7 @@ pub struct FrameBuilder<Source> {
     published_blocks: HashMap<usize, Option<usize>>,
     public_tool_blocks: HashMap<usize, ToolCallId>,
     publication: Option<Box<super::task_run::Replay>>,
-    pub(super) output: Option<tokio::sync::mpsc::UnboundedSender<String>>,
+    pub(crate) output: Option<super::delivery::Observer>,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
     protocol_ingress: RoundFacts,
 }
@@ -1009,8 +1009,8 @@ impl<Source> FrameBuilder<Source> {
         if let Some(cursor) = self.publication.as_mut() {
             envelope.emitted_at = UtcTimestamp::now().wire_millis();
             let accepted = cursor.apply(&envelope)?.ok_or(OrderError::Correlation)?;
-            if let Some(tx) = &self.output {
-                let _ = tx.send(accepted.json().to_owned());
+            if let Some(tx) = &mut self.output {
+                tx.on_accepted(accepted);
             }
         }
         self.next_seq = next;

@@ -80,7 +80,7 @@ async fn cancellation_waits_for_active_file_write() {
         patch("later", "unexpected"),
     ]);
     let client = ApiClient::new_mock(Arc::new(replies.clone()));
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(ConversationManager::new(client, files), tx, cancel.clone());
     let mut driver = EditLoop::new("write".into()).with_working_dir(root.into());
     let stop = cancel.clone();
@@ -231,7 +231,7 @@ async fn unknown_write_stops_the_edit_task_before_validation() {
         patch("later", "unexpected"),
     ]);
     let client = ApiClient::new_mock(Arc::new(replies.clone()));
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let cancel = CancellationToken::new();
     let mut ctx = RuntimeContext::new(ConversationManager::new(client, files), tx, cancel.clone());
     let mut driver = EditLoop::new("write".into()).with_working_dir(root.into());

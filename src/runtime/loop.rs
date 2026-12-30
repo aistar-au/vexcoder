@@ -1,12 +1,13 @@
-use crate::runtime::{UiUpdate, frontend::FrontendAdapter, mode::RuntimeMode};
-use tokio::sync::mpsc;
+#[cfg(test)]
+use crate::runtime::UiUpdate;
+use crate::runtime::{frontend::FrontendAdapter, mode::RuntimeMode};
 use tokio::time::{Duration, Instant, sleep};
 
 use super::context::RuntimeContext;
 
 pub struct Runtime<M: RuntimeMode> {
     pub mode: M,
-    update_rx: mpsc::UnboundedReceiver<UiUpdate>,
+    update_rx: crate::runtime::inbox::Receiver,
 }
 
 const IDLE_RENDER_TICK: Duration = Duration::from_millis(120);
@@ -14,7 +15,7 @@ const IDLE_RENDER_TICK: Duration = Duration::from_millis(120);
 const IDLE_LOOP_BACKOFF: Duration = Duration::from_millis(4);
 
 impl<M: RuntimeMode> Runtime<M> {
-    pub fn new(mode: M, update_rx: mpsc::UnboundedReceiver<UiUpdate>) -> Self {
+    pub fn new(mode: M, update_rx: crate::runtime::inbox::Receiver) -> Self {
         Self { mode, update_rx }
     }
 
@@ -179,7 +180,7 @@ mod tests {
         let client = ApiClient::new_mock(mock);
         let conversation = ConversationManager::new_mock(client, HashMap::new());
 
-        let (tx, update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+        let (tx, update_rx) = crate::runtime::inbox::channel();
         let mut ctx =
             RuntimeContext::new(conversation, tx, tokio_util::sync::CancellationToken::new());
         let mode = crate::app::TuiMode::new();
@@ -200,7 +201,7 @@ mod tests {
         let client = ApiClient::new_mock(mock);
         let conversation = ConversationManager::new_mock(client, HashMap::new());
 
-        let (tx, update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+        let (tx, update_rx) = crate::runtime::inbox::channel();
         let mut ctx =
             RuntimeContext::new(conversation, tx, tokio_util::sync::CancellationToken::new());
         let mode = crate::app::TuiMode::new();
@@ -218,7 +219,7 @@ mod tests {
         let client = ApiClient::new_mock(mock);
         let conversation = ConversationManager::new_mock(client, HashMap::new());
 
-        let (tx, update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+        let (tx, update_rx) = crate::runtime::inbox::channel();
         let mut ctx =
             RuntimeContext::new(conversation, tx, tokio_util::sync::CancellationToken::new());
         let mode = InterruptMode {
@@ -240,7 +241,7 @@ mod tests {
         let client = ApiClient::new_mock(mock);
         let conversation = ConversationManager::new_mock(client, HashMap::new());
 
-        let (tx, update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+        let (tx, update_rx) = crate::runtime::inbox::channel();
         let mut ctx =
             RuntimeContext::new(conversation, tx, tokio_util::sync::CancellationToken::new());
         let mode = InterruptMode {

@@ -315,15 +315,19 @@ pub async fn join_status_handler(
 }
 
 pub async fn turns_handler(
+    headers: axum::http::HeaderMap,
     State(state): State<LocalApiState>,
     ValidatedRequest(request): ValidatedRequest,
 ) -> Result<impl IntoResponse, ProblemDetailsResponse> {
+    if headers.contains_key("last-event-id") {
+        return Err(conflict("resume_unavailable"));
+    }
     let RuntimeRequest::SubmitInput { task_id, input, .. } = request else {
         return Err(bad_request("invalid_request_type"));
     };
 
     let task_id = task_id.unwrap_or_else(new_server_task_id);
-    let (envelope_tx, envelope_rx) = mpsc::unbounded_channel::<String>();
+    let (envelope_tx, envelope_rx) = crate::local_api::delivery::channel();
     let (interrupt_tx, interrupt_rx) = mpsc::unbounded_channel::<FrontendCommand>();
     let quit = Arc::new(AtomicBool::new(false));
     let shared = Arc::new(Mutex::new(LocalApiTaskShared::new(
@@ -459,11 +463,11 @@ pub async fn approve_handler(
                 &pending.frame_id,
             )
             .and_then(|event| shared.run.normalizer.commit_preview(event));
-        LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
+        LocalApiMode::finish_publication(&mut shared, event.map(|frame| vec![frame]));
         return Err(conflict(REASON));
     }
     let event = shared.run.normalizer.commit_preview(reply);
-    LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
+    LocalApiMode::finish_publication(&mut shared, event.map(|frame| vec![frame]));
 
     Ok(Json(ControlResponse {
         ok: true,
@@ -496,7 +500,7 @@ fn spawn_local_api_task(
                 PulseEndContext::default(),
             );
             shared.quit.store(true, Ordering::SeqCst);
-            LocalApiMode::emit_envelopes(&mut shared, envelopes);
+            LocalApiMode::finish_publication(&mut shared, envelopes);
         }
         state.tasks.lock().await.remove(&task_id);
     });

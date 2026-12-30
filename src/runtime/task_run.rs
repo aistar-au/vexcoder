@@ -162,7 +162,7 @@ impl TaskRun {
     pub(crate) fn new(
         task_id: String,
         peers: Arc<DeltaAccumulator>,
-        output: tokio::sync::mpsc::UnboundedSender<String>,
+        output: super::delivery::Observer,
     ) -> Self {
         let mut normalizer = RuntimeEnvelopeNormalizer::new_with_delta_accumulator(task_id, peers);
         normalizer.output = Some(output);
@@ -171,12 +171,20 @@ impl TaskRun {
 }
 #[cfg(test)]
 impl TaskRun {
-    pub(crate) fn unordered_fixture(&self) -> bool {
-        self.normalizer.output.is_none()
-    }
     pub(crate) fn fixture(task: &str) -> Self {
         Self {
             normalizer: RuntimeEnvelopeNormalizer::new(task),
         }
+    }
+}
+
+#[cfg(test)]
+impl AcceptedFrame {
+    // The schema inventory includes disconnected examples of every signal.
+    pub(crate) fn example(envelope: RuntimeEnvelope) -> Arc<Self> {
+        Arc::new(Self {
+            json: serde_json::to_string(&envelope).unwrap(),
+            envelope,
+        })
     }
 }

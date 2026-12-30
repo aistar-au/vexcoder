@@ -3,8 +3,11 @@ use crate::api::ApiClient;
 use crate::app::FacadeSessionTaskRollup;
 use crate::config::Config;
 use crate::runtime::context::RuntimeContext;
+pub(crate) use crate::runtime::delivery;
 use crate::runtime::delta_accumulator::{DeltaAccumulator, PeerDelta};
 use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
+#[cfg(test)]
+pub(crate) use crate::runtime::inbox;
 use crate::runtime::json_handoff::{
     OrderError, PulseEndContext, RuntimeEnvelope, RuntimeSignal, VERIFICATION_NOT_RUN,
     approval_request_signal,
@@ -45,7 +48,7 @@ pub(crate) struct ActiveTask {
 pub(crate) struct LocalApiTaskShared {
     pub run: TaskRun,
     #[cfg(test)]
-    pub envelope_tx: mpsc::UnboundedSender<String>,
+    pub examples: Option<delivery::Observer>,
     pub peer_update_rx: mpsc::Receiver<PeerDelta>,
     pub recent_peer_updates: VecDeque<PeerDelta>,
     /// Decisions must echo the request_id issued in the approval envelope.
@@ -60,7 +63,7 @@ pub(crate) struct LocalApiTaskShared {
 impl LocalApiTaskShared {
     pub fn new(
         task_id: String,
-        envelope_tx: mpsc::UnboundedSender<String>,
+        envelope_tx: delivery::Observer,
         quit: Arc<AtomicBool>,
         memory_watermark_bytes: usize,
     ) -> Self {
@@ -71,9 +74,9 @@ impl LocalApiTaskShared {
         ));
 
         Self {
-            run: TaskRun::new(task_id, delta_accumulator, envelope_tx.clone()),
+            run: TaskRun::new(task_id, delta_accumulator, envelope_tx),
             #[cfg(test)]
-            envelope_tx,
+            examples: None,
             peer_update_rx,
             recent_peer_updates: VecDeque::new(),
             pending_approvals: HashMap::new(),
@@ -208,7 +211,7 @@ impl LocalApiMode {
         ) {
             Ok(frame) => frame,
             Err(error) => {
-                Self::emit_envelopes(shared, Err(error));
+                Self::finish_publication(shared, Err(error));
                 return;
             }
         };
@@ -221,10 +224,10 @@ impl LocalApiMode {
                 response_tx: request.response_tx,
             },
         );
-        Self::emit_envelopes(shared, Ok(vec![envelope]));
+        Self::finish_publication(shared, Ok(vec![envelope]));
     }
 
-    pub fn emit_envelopes(
+    pub fn finish_publication(
         shared: &mut LocalApiTaskShared,
         envelopes: Result<Vec<RuntimeEnvelope>, OrderError>,
     ) {
@@ -246,11 +249,9 @@ impl LocalApiMode {
             }
         };
         #[cfg(test)]
-        if shared.run.unordered_fixture() {
-            for envelope in _frames {
-                let _ = shared
-                    .envelope_tx
-                    .send(serde_json::to_string(&envelope).unwrap());
+        if let Some(examples) = shared.examples.as_mut() {
+            for frame in _frames {
+                examples.on_accepted(crate::runtime::task_run::AcceptedFrame::example(frame));
             }
         }
         shared.drain_peer_updates();
@@ -269,7 +270,7 @@ impl LocalApiMode {
         shared.pending_approvals.clear();
         shared.turn_in_progress = false;
         shared.quit.store(true, Ordering::SeqCst);
-        Self::emit_envelopes(shared, envelopes);
+        Self::finish_publication(shared, envelopes);
     }
 }
 
@@ -282,7 +283,7 @@ impl RuntimeMode for LocalApiMode {
         shared.turn_completion_pending = false;
         shared.quit.store(false, Ordering::SeqCst);
         let start = shared.run.normalizer.start_pulse(1, Some(input.clone()));
-        Self::emit_envelopes(&mut shared, start.map(|frame| vec![frame]));
+        Self::finish_publication(&mut shared, start.map(|frame| vec![frame]));
         if shared.quit.load(Ordering::SeqCst) {
             return;
         }
@@ -324,7 +325,7 @@ impl RuntimeMode for LocalApiMode {
             | UiUpdate::StreamBlockDelta { .. }
             | UiUpdate::StreamBlockComplete { .. } => {
                 let envelopes = shared.run.normalizer.publish_update(update);
-                Self::emit_envelopes(&mut shared, envelopes);
+                Self::finish_publication(&mut shared, envelopes);
             }
             UiUpdate::ToolApprovalRequest(request) => {
                 Self::request_approval(&mut shared, request);
@@ -370,7 +371,7 @@ impl RuntimeMode for LocalApiMode {
                 shared.turn_in_progress = false;
                 shared.pending_approvals.clear();
                 shared.quit.store(true, Ordering::SeqCst);
-                Self::emit_envelopes(&mut shared, frames);
+                Self::finish_publication(&mut shared, frames);
             }
             UiUpdate::PulseComplete => {
                 // A completed join takes precedence over a late interrupt.
@@ -387,7 +388,7 @@ impl RuntimeMode for LocalApiMode {
                 shared.pending_approvals.clear();
                 shared.turn_in_progress = false;
                 shared.quit.store(true, Ordering::SeqCst);
-                Self::emit_envelopes(&mut shared, envelopes);
+                Self::finish_publication(&mut shared, envelopes);
             }
             UiUpdate::CommandSessionStarted { session_id, .. } => {
                 shared.active_command_sessions.insert(session_id);
@@ -439,11 +440,11 @@ mod tests {
 
     #[tokio::test]
     async fn test_local_api_mode_interrupt_emits_cancelled_turn_end() {
-        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let (envelope_tx, mut envelope_rx) = delivery::channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
             run: TaskRun::fixture("task-1"),
-            envelope_tx,
+            examples: Some(envelope_tx),
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
             pending_approvals: HashMap::new(),
@@ -457,7 +458,7 @@ mod tests {
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(std::env::temp_dir()));
-        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let (update_tx, _update_rx) = inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
 
         mode.on_user_input("review src/app.rs".to_string(), &mut ctx);
@@ -475,11 +476,11 @@ mod tests {
 
     #[tokio::test]
     async fn test_local_api_mode_emits_approval_request_and_resolution() {
-        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let (envelope_tx, mut envelope_rx) = delivery::channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
             run: TaskRun::fixture("task-2"),
-            envelope_tx,
+            examples: Some(envelope_tx),
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
             pending_approvals: HashMap::new(),
@@ -493,7 +494,7 @@ mod tests {
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(std::env::temp_dir()));
-        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let (update_tx, _update_rx) = inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
         let (response_tx, _response_rx) = tokio::sync::oneshot::channel();
 
@@ -531,7 +532,7 @@ mod tests {
                     scope: pending.scope,
                 },
             );
-            LocalApiMode::emit_envelopes(&mut shared, envelopes);
+            LocalApiMode::finish_publication(&mut shared, envelopes);
         }
 
         let resolved: RuntimeEnvelope =
@@ -544,11 +545,11 @@ mod tests {
 
     #[tokio::test]
     async fn test_local_api_mode_emits_stream_sequence_in_order() {
-        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let (envelope_tx, mut envelope_rx) = delivery::channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
             run: TaskRun::fixture("task-seq"),
-            envelope_tx,
+            examples: Some(envelope_tx),
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
             pending_approvals: HashMap::new(),
@@ -562,7 +563,7 @@ mod tests {
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(std::env::temp_dir()));
-        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let (update_tx, _update_rx) = inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
 
         mode.on_user_input("review src/local_api.rs".to_string(), &mut ctx);
@@ -612,7 +613,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_local_api_mode_emits_transcript_block_signals() {
-        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let (envelope_tx, mut envelope_rx) = delivery::channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared::new(
             "task-transcript".to_string(),
@@ -624,7 +625,7 @@ mod tests {
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(std::env::temp_dir()));
-        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let (update_tx, _update_rx) = inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
 
         mode.on_user_input("review src/local_api.rs".to_string(), &mut ctx);
@@ -712,7 +713,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_local_api_mode_materialized_tool_calls_seed_peer_updates() {
-        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let (envelope_tx, mut envelope_rx) = delivery::channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared::new(
             "task-materialized-peer-updates".to_string(),
@@ -724,7 +725,7 @@ mod tests {
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(std::env::temp_dir()));
-        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let (update_tx, _update_rx) = inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
 
         mode.on_user_input("review src/local_api.rs".to_string(), &mut ctx);
@@ -780,11 +781,11 @@ mod tests {
 
     #[tokio::test]
     async fn test_local_api_mode_waits_for_command_sessions_before_turn_end() {
-        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let (envelope_tx, mut envelope_rx) = delivery::channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
             run: TaskRun::fixture("task-command-session"),
-            envelope_tx,
+            examples: Some(envelope_tx),
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
             pending_approvals: HashMap::new(),
@@ -798,7 +799,7 @@ mod tests {
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(std::env::temp_dir()));
-        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let (update_tx, _update_rx) = inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
 
         mode.on_user_input("run delayed command".to_string(), &mut ctx);
@@ -848,11 +849,11 @@ mod tests {
 
     #[tokio::test]
     async fn test_local_api_mode_error_emits_failed_turn_end() {
-        let (envelope_tx, mut envelope_rx) = mpsc::unbounded_channel();
+        let (envelope_tx, mut envelope_rx) = delivery::channel();
         let quit = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(LocalApiTaskShared {
             run: TaskRun::fixture("task-error"),
-            envelope_tx,
+            examples: Some(envelope_tx),
             peer_update_rx: mpsc::channel(1).1,
             recent_peer_updates: VecDeque::new(),
             pending_approvals: HashMap::new(),
@@ -866,7 +867,7 @@ mod tests {
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
         let conversation =
             ConversationManager::new(client, ToolOperator::new(std::env::temp_dir()));
-        let (update_tx, _update_rx) = mpsc::unbounded_channel();
+        let (update_tx, _update_rx) = inbox::channel();
         let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
 
         mode.on_user_input("review src/local_api.rs".to_string(), &mut ctx);

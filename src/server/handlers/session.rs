@@ -23,7 +23,7 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::convert::TryFrom;
-use tokio_stream::wrappers::UnboundedReceiverStream;
+use tokio_stream::wrappers::ReceiverStream;
 
 #[derive(Debug, Serialize)]
 pub struct TaskSummaryResponse {
@@ -173,7 +173,7 @@ pub async fn watch_session_task_handler(
         .map_err(internal_anyhow)?
         .ok_or_else(|| not_found("session_task_not_found"))?;
 
-    let (tx, rx) = mpsc::unbounded_channel::<Result<Event, Infallible>>();
+    let (tx, rx) = mpsc::channel::<Result<Event, Infallible>>(64);
     let initial_is_terminal = lifecycle_state_is_terminal(&initial_rollup.lifecycle_state);
     let mut last_updated_at = initial_rollup.updated_at_ms;
 
@@ -182,25 +182,31 @@ pub async fn watch_session_task_handler(
             "failed to serialize session-task watch rollup: {err}"
         ))
     })?;
-    tx.send(Ok(initial_signal)).map_err(|_| {
+    tx.try_send(Ok(initial_signal)).map_err(|_| {
         internal_anyhow(anyhow::anyhow!("failed to seed session-task watch stream"))
     })?;
 
     if !initial_is_terminal {
+        let root = state.config.working_dir.clone();
         spawn(async move {
             loop {
-                let snapshot = match updates.recv().await {
+                let input = tokio::select! {_ = tx.closed()=>break, input=updates.recv()=>input};
+                let snapshot = match input {
                     Ok(snapshot) if snapshot.id == id => snapshot,
                     Ok(_) => continue,
-                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        match facade_get_session_task(&root, &id) {
+                            Ok(Some(snapshot)) => snapshot,
+                            _ => break,
+                        }
+                    }
                     Err(broadcast::error::RecvError::Closed) => break,
                 };
 
                 let is_terminal = lifecycle_state_is_terminal(&snapshot.lifecycle_state);
-                if snapshot.updated_at_ms <= last_updated_at {
-                    if is_terminal {
-                        break;
-                    }
+                if snapshot.updated_at_ms < last_updated_at
+                    || (snapshot.updated_at_ms == last_updated_at && !is_terminal)
+                {
                     continue;
                 }
                 last_updated_at = snapshot.updated_at_ms;
@@ -209,7 +215,7 @@ pub async fn watch_session_task_handler(
                     Ok(sse_frame) => sse_frame,
                     Err(_) => break,
                 };
-                if tx.send(Ok(sse_frame)).is_err() {
+                if tx.try_send(Ok(sse_frame)).is_err() {
                     break;
                 }
                 if is_terminal {
@@ -219,7 +225,7 @@ pub async fn watch_session_task_handler(
         });
     }
 
-    let stream = UnboundedReceiverStream::new(rx);
+    let stream = ReceiverStream::new(rx);
     let mut response = Sse::new(stream)
         .keep_alive(
             KeepAlive::new()
