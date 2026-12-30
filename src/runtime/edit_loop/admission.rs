@@ -111,7 +111,7 @@ impl Admission {
                 "Instruction must name file {}",
                 binding.file
             );
-            // A file name cannot supply a missing rename operand.
+            // Check both rename operands independently of the file name.
             words = std::borrow::Cow::Owned(words.replace(&binding.file, " "));
         }
         for binding in &mut task.bindings {
@@ -184,7 +184,7 @@ impl Admission {
                     .join(", ");
                 format!("{} {} requires {names}.", skill.name, skill.version)
             }
-            _ => "File checks not declared.".into(),
+            _ => "This task uses the default verification policy.".into(),
         }
     }
 }

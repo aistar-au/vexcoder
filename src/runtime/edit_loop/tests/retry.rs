@@ -57,7 +57,7 @@ async fn retry_preserves_prefix_and_authority() {
         };
         assert_eq!(
             notice,
-            "No workspace changes recorded. Task remains incomplete."
+            "The workspace is unchanged. The task is incomplete."
         );
     }
 }

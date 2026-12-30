@@ -215,7 +215,7 @@ fn declared_rename_requires_both_checks() {
             let unbound = task.split("[[task.bindings]]").next().unwrap();
             assert_eq!(
                 Admission::load(root, unbound).unwrap().description(),
-                "File checks not declared."
+                "This task uses the default verification policy."
             );
         }
         let Err(error) = Admission::load(root, &task) else {
