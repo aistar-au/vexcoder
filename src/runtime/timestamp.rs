@@ -19,6 +19,10 @@ pub struct UtcTimestamp(jiff::Timestamp);
 
 impl UtcTimestamp {
     pub fn now() -> Self {
+        #[cfg(test)]
+        if let Ok(now) = crate::test_support::PARITY_INPUT.try_with(|input| input.1) {
+            return now;
+        }
         Self(jiff::Timestamp::now())
     }
 

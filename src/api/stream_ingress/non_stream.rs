@@ -561,3 +561,7 @@ fn evidence_tests_stream_and_fallback_agree_on_result() {
 #[cfg(test)]
 #[path = "tests/fallback_calls.rs"]
 mod fallback_calls;
+
+#[cfg(test)]
+#[path = "tests/parity.rs"]
+mod parity;

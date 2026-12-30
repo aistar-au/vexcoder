@@ -13,6 +13,10 @@ pub(super) struct IngressProtocolAdapter {
 impl IngressProtocolAdapter {
     fn new() -> Self {
         let id = NEXT_STREAM_TASK_ID.fetch_add(1, Ordering::Relaxed);
+        #[cfg(test)]
+        let id = crate::test_support::PARITY_INPUT
+            .try_with(|input| input.0)
+            .unwrap_or(id);
         Self {
             normalizer: RuntimeEnvelopeNormalizer::new(format!("api_stream_{id}")),
         }

@@ -5,6 +5,9 @@ impl ProtocolIngressState {
         if let Some(fault) = self.failure {
             return Err(fault);
         }
+        if self.calls.has_candidates() && self.unsupported_choice {
+            return Err(Fault::Index);
+        }
         if self.calls.has_candidates() && !self.answer_ended {
             return Err(Fault::Incomplete);
         }

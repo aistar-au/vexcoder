@@ -249,3 +249,7 @@ pub(crate) mod reads {
 }
 
 pub(crate) use crate::runtime::{context::RuntimeContext, mode::RuntimeMode};
+
+tokio::task_local! {
+    pub(crate) static PARITY_INPUT: (u64, crate::runtime::timestamp::UtcTimestamp);
+}
