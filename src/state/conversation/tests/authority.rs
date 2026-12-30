@@ -54,7 +54,7 @@ async fn exercise(case: Case) {
     let file = root.join(PATH);
     let activity = crate::test_support::reads::Count::start(&file);
     rebuild_codebase_index_for_tests(&root);
-    let before = codebase_index_names_for_tests();
+    let before = codebase_index_names_for_tests(&root);
     assert_eq!(before.iter().filter(|name| *name == "repeated").count(), 2);
     let mut second = pulse(&root);
     let cancel = second.cancel.clone();
@@ -95,7 +95,7 @@ async fn exercise(case: Case) {
         .unwrap_err();
         assert!(error.to_string().contains("must be unique"), "{error}");
         assert_eq!(fs::read(&file).unwrap(), source.as_bytes());
-        assert_eq!(codebase_index_names_for_tests(), before);
+        assert_eq!(codebase_index_names_for_tests(&root), before);
 
         assert_eq!(activity.edits(), 0);
         match case {
@@ -145,7 +145,7 @@ async fn exercise(case: Case) {
     assert_eq!(activity.edits(), usize::from(case == Case::Allow));
     assert_eq!(fs::read(file).unwrap(), expected.as_bytes());
     if case == Case::Allow {
-        let names = codebase_index_names_for_tests();
+        let names = codebase_index_names_for_tests(&root);
         for name in ["repeated", "renamed"] {
             assert_eq!(names.iter().filter(|n| *n == name).count(), 1);
         }
@@ -157,7 +157,7 @@ async fn exercise(case: Case) {
         .unwrap();
         assert!(result.contains("repeat.rs:64-64"), "{result}");
     } else {
-        assert_eq!(codebase_index_names_for_tests(), before);
+        assert_eq!(codebase_index_names_for_tests(&root), before);
     }
 }
 
