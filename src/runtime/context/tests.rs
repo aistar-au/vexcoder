@@ -95,6 +95,7 @@ async fn plan_10_delivery_keeps_one_decision_for_a_large_preview() {
     let (response_tx, answer) = tokio::sync::oneshot::channel();
     let preview = "é雪".repeat(100_000);
     let request = crate::state::ToolApprovalRequest {
+        request_id: uuid::Uuid::new_v4().to_string(),
         call_id: Some("tx_1_0001".into()),
         tool_name: "write_file".into(),
         input_preview: preview.clone(),

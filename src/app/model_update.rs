@@ -102,6 +102,7 @@ impl TuiMode {
                 }
             }
             UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+                request_id: _,
                 call_id: _,
                 tool_name,
                 input_preview,

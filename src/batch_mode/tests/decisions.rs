@@ -87,6 +87,7 @@ async fn plan_11_approval_leaves_once_for_the_first_eligible_call() {
             let (response_tx, rx) = tokio::sync::oneshot::channel();
             mode.on_model_update(
                 UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+                    request_id: uuid::Uuid::new_v4().to_string(),
                     call_id: Some(format!("request-{index}")),
                     tool_name: tool.into(),
                     input_preview: String::new(),

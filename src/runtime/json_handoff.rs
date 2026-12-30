@@ -748,7 +748,11 @@ impl<Source> FrameBuilder<Source> {
             }
             UiUpdate::ToolApprovalRequest(request) => {
                 let mut envelopes = self.close_open_final_text_block()?;
-                envelopes.push(self.next_envelope(approval_request_signal(request))?);
+                envelopes.push(self.approval(
+                    approval_request_signal(request),
+                    request.request_id.clone(),
+                    request.call_id.as_deref(),
+                )?);
                 envelopes
             }
             UiUpdate::ServerMetadata(metadata) => {
