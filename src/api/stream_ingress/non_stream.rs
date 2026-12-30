@@ -131,7 +131,7 @@ fn normalize_non_stream_response(
         bail!("expected a provider completion");
     }
     log_non_stream_response_shape(protocol, &response, request_id, request_url_for_logs);
-    let mut parser = StreamParser::new();
+    let mut parser = StreamParser::for_provider();
     let mut envelopes = Vec::new();
 
     // The fallback has no SSE frames. Send the same typed events directly

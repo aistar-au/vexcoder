@@ -220,7 +220,7 @@ fn build_signal_stream_state(
 ) -> SignalStreamState {
     SignalStreamState {
         upstream: response_to_upstream_bytes(response, request_url),
-        parser: StreamParser::new(),
+        parser: StreamParser::for_provider(),
         pending: VecDeque::new(),
         terminal_outcome: None,
         request_url: request_url.to_string(),

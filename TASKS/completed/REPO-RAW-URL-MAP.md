@@ -181,7 +181,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 170 | `src/api/mock_client.rs` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/mock_client.rs> |
 | 171 | `src/api/stream.rs` | 118 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream.rs> |
 | 172 | `src/api/stream/chat_compat.rs` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/chat_compat.rs> |
-| 173 | `src/api/stream/ingress_adapter.rs` | 104 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/ingress_adapter.rs> |
+| 173 | `src/api/stream/ingress_adapter.rs` | 113 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/ingress_adapter.rs> |
 | 174 | `src/api/stream/provider.rs` | 92 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/provider.rs> |
 | 175 | `src/api/stream/sse_framing.rs` | 235 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/sse_framing.rs> |
 | 176 | `src/api/stream/tests.rs` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/tests.rs> |
@@ -189,7 +189,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 178 | `src/api/stream/text_normaliser.rs` | 319 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/text_normaliser.rs> |
 | 179 | `src/api/stream_ingress.rs` | 556 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress.rs> |
 | 180 | `src/api/stream_ingress/non_stream.rs` | 563 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/non_stream.rs> |
-| 181 | `src/api/stream_ingress/tests.rs` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests.rs> |
+| 181 | `src/api/stream_ingress/tests.rs` | 119 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests.rs> |
 | 182 | `src/api/stream_ingress/tests/local_retry.rs` | 110 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/local_retry.rs> |
 | 183 | `src/api/stream_ingress/tests/stream_lifecycle.rs` | 143 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/stream_lifecycle.rs> |
 | 184 | `src/app.rs` | 511 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app.rs> |

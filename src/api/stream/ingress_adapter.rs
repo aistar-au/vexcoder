@@ -31,6 +31,15 @@ impl IngressProtocolAdapter {
 }
 
 impl StreamParser {
+    /// The connection selects provider input before the first record arrives.
+    pub(crate) fn for_provider() -> Self {
+        Self {
+            output_mode: StreamOutputMode::ProtocolAdapter,
+            protocol_adapter: Some(IngressProtocolAdapter::new()),
+            ..Self::new()
+        }
+    }
+
     pub fn finish(&mut self) -> Result<Vec<RuntimeEnvelope>> {
         if let Some(error) = self.take_error() {
             return Err(error);
