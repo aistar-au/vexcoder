@@ -13,6 +13,11 @@ pub struct MockApiClient {
 }
 
 impl MockApiClient {
+    #[cfg(test)]
+    pub(crate) fn remaining(&self) -> usize {
+        self.responses.lock().unwrap().len()
+    }
+
     pub fn new(responses: Vec<Vec<String>>) -> Self {
         Self {
             responses: Arc::new(Mutex::new(responses)),

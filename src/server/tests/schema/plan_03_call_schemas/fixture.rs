@@ -12,6 +12,7 @@ pub(super) struct Capture {
     pub frames: Vec<Value>,
     pub requests: Vec<Value>,
     pub reads: usize,
+    pub attempts: Vec<(bool, bool)>,
 }
 
 impl Capture {
@@ -29,13 +30,60 @@ pub(super) async fn capture(
     json_fallback: bool,
     response: String,
 ) -> Capture {
+    capture_change(
+        protocol,
+        json_fallback,
+        response,
+        FILE,
+        FILE,
+        Action::Deny,
+        None,
+    )
+    .await
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Action<'a> {
+    Refuse(&'a str),
+    Deny,
+    Approve,
+    ReplaceAndApprove(&'a str),
+}
+
+pub(super) async fn capture_change(
+    protocol: ModelProtocol,
+    json_fallback: bool,
+    response: String,
+    before: &str,
+    after: &str,
+    action: Action<'_>,
+    task: Option<&str>,
+) -> Capture {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let workspace = tempfile::tempdir().unwrap();
     let file = workspace.path().join("a.rs");
     let other = workspace.path().join("b.rs");
-    std::fs::write(&file, FILE).unwrap();
+    std::fs::write(&file, before).unwrap();
     std::fs::write(&other, "inert").unwrap();
+    let root = workspace.path();
+    let git_state = || {
+        [".git/index", ".git/HEAD", ".git/refs/heads/main"]
+            .map(|name| std::fs::read(root.join(name)).unwrap())
+    };
+    let mode = || std::fs::metadata(&file).unwrap().permissions();
+    let baseline = task.map(|id| {
+        use crate::test_support::git::{init_repo, run};
+        init_repo(root);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o750)).unwrap();
+        }
+        run(root, &["add", "--", "a.rs"]);
+        run(root, &["commit", "-m", "Record the original file"]);
+        (id, git_state(), mode())
+    });
     let reads = crate::test_support::reads::Count::start(&file);
     let inert = crate::test_support::reads::Count::start(&other);
     let mut config = Config::default_for_tui();
@@ -44,7 +92,13 @@ pub(super) async fn capture(
     config.model_protocol = protocol;
     let requests = Arc::new(Mutex::new(Vec::new()));
     let log = requests.clone();
+    let attempts = Arc::new(Mutex::new(Vec::new()));
+    let wire = attempts.clone();
     let answer = move |axum::Json(body): axum::Json<Value>| {
+        wire.lock().unwrap().push((
+            body["stream"].as_bool().unwrap(),
+            body.get("previous_response_id").is_some(),
+        ));
         let mut guard = log.lock().unwrap();
         let is_retry = json_fallback && body["stream"] == true;
         let first = guard.is_empty();
@@ -86,12 +140,13 @@ pub(super) async fn capture(
             .body(Body::from(v.to_string()))
             .unwrap()
     };
+    let mut submit = json!({"type":"submit_input","request_id":"r","input":"hello"});
+    if let Some(id) = task {
+        submit["task_id"] = json!(id);
+    }
     let response = router
         .clone()
-        .oneshot(request(
-            "/v1/pulses",
-            json!({"type":"submit_input","request_id":"r","input":"hello"}),
-        ))
+        .oneshot(request("/v1/pulses", submit))
         .await
         .unwrap();
     assert_eq!(response.status(), 200);
@@ -102,7 +157,14 @@ pub(super) async fn capture(
         for frame in parser.process(&chunk.unwrap()).unwrap() {
             let value = serde_json::to_value(frame).unwrap();
             if value["signal"]["type"] == "approval_request" {
-                let approval = json!({"type":"deny_capability","task_id":value["task_id"],"request_id":value["request_id"],"capability":value["signal"]["capability"]});
+                let mut approval = json!({"type":"deny_capability","task_id":value["task_id"],"request_id":value["request_id"],"capability":value["signal"]["capability"]});
+                if let Action::ReplaceAndApprove(text) = action {
+                    std::fs::write(&file, text).unwrap();
+                }
+                if matches!(action, Action::Approve | Action::ReplaceAndApprove(_)) {
+                    approval["type"] = json!("approve_capability");
+                    approval["scope"] = json!("once");
+                }
                 router
                     .clone()
                     .oneshot(request("/v1/approve", approval))
@@ -114,13 +176,21 @@ pub(super) async fn capture(
     }
     server.abort();
     parser.finish().unwrap();
-    assert_eq!(std::fs::read(&file).unwrap(), FILE.as_bytes());
+    assert_eq!(std::fs::read(&file).unwrap(), after.as_bytes());
     assert_eq!(std::fs::read(&other).unwrap(), b"inert");
     assert_eq!(inert.get(), 0, "a suppressed call ran");
+    if let Some((id, [index, head, commit], permissions)) = baseline {
+        let [current_index, current_head, current_commit] = git_state();
+        assert_eq!(current_index, index, "Git index changed for {id}");
+        assert_eq!(current_head, head, "HEAD changed for {id}");
+        assert_eq!(current_commit, commit, "Branch moved for {id}");
+        assert_eq!(mode(), permissions, "File mode changed for {id}");
+    }
     let requests = std::mem::take(&mut *requests.lock().unwrap());
     Capture {
         frames,
         requests,
         reads: reads.get(),
+        attempts: std::mem::take(&mut *attempts.lock().unwrap()),
     }
 }

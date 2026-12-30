@@ -186,3 +186,28 @@ fn unclassified_reasoning_cannot_authorize_calls() {
     assert_eq!(read("<think>secret"), vec![NormalisedChunk::Reasoning]);
     assert_eq!(read_all("outside `</think>`").1, "outside `</think>`");
 }
+
+#[test]
+fn classify_reasoning_before_decoding_calls() {
+    for prefix in ["<tool_call>broken", "<function=read_file>", XML] {
+        let input = format!("{prefix}</think>public");
+        for split in 0..=input.len() {
+            let mut parser = StreamTextNormaliser::new();
+            for part in [&input[..split], &input[split..]] {
+                assert!(parser.normalise(part).is_empty());
+            }
+            assert_eq!(
+                parser.finish(),
+                [
+                    NormalisedChunk::Reasoning,
+                    NormalisedChunk::Text("public".into())
+                ]
+            );
+        }
+    }
+    assert_eq!(
+        read_all("a `</think>` b"),
+        (vec![], "a `</think>` b".into())
+    );
+    assert_eq!(read("<think>private"), vec![NormalisedChunk::Reasoning]);
+}

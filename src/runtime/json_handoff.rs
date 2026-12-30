@@ -18,8 +18,8 @@ mod tool_calls;
 
 use self::derived::{DerivedTurnState, turn_tokens_from_usage};
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
-use self::protocol_ingress::ProtocolIngressState;
-use self::tool_calls::{PendingToolCall, PendingToolCallContext};
+use self::protocol_ingress::RoundFacts;
+use self::tool_calls::{PendingToolCall, PendingToolCallContext, ResultReference};
 
 mod publication;
 
@@ -65,7 +65,7 @@ pub struct RuntimeEnvelope {
     pub(crate) recovery: Option<CallRecovery>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum CallRecovery {
     BrokenWritten,
     Cut,
@@ -362,7 +362,7 @@ pub struct RuntimeEnvelopeNormalizer {
     public_tool_blocks: HashMap<usize, ToolCallId>,
     publication: Option<crate::api::stream::EnvelopeCursor>,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
-    protocol_ingress: ProtocolIngressState,
+    protocol_ingress: RoundFacts,
 }
 
 impl RuntimeEnvelopeNormalizer {
@@ -398,7 +398,7 @@ impl RuntimeEnvelopeNormalizer {
             public_tool_blocks: HashMap::new(),
             publication: delta_accumulator.as_ref().map(|_| Default::default()),
             delta_accumulator,
-            protocol_ingress: ProtocolIngressState::default(),
+            protocol_ingress: RoundFacts::default(),
         }
     }
 
@@ -427,7 +427,7 @@ impl RuntimeEnvelopeNormalizer {
         self.open_final_text_block = None;
         self.next_synthetic_block_index = 0;
         self.published_blocks.clear();
-        self.protocol_ingress = ProtocolIngressState::default();
+        self.protocol_ingress = RoundFacts::default();
 
         Ok(start)
     }
@@ -476,10 +476,16 @@ impl RuntimeEnvelopeNormalizer {
             },
         );
         evidence.provider_id = Some(id.into());
-        if let Some(name) = self.protocol_ingress.server_names.remove(id) {
+        let server = self.protocol_ingress.server_names.get(id);
+        let reference = if web || server.is_some() {
+            ResultReference::Server
+        } else {
+            ResultReference::Provider(id)
+        };
+        if let Some(name) = server {
             evidence
                 .annotations
-                .insert("server_tool".into(), name.into());
+                .insert("server_tool".into(), name.clone().into());
         }
         if let Some(text) = content.as_str() {
             evidence.parts.push(Part::Text { text: text.into() });
@@ -489,38 +495,14 @@ impl RuntimeEnvelopeNormalizer {
             evidence.structured = Some(content);
         }
         let evidence = evidence.bound();
-        // A remote server result is private provider evidence. It has no
-        // local dispatch and must never authorize an orphan public result.
-        if !self.pending_tool_calls.contains_key(id) && self.publication.is_none() {
-            let tool_call_id = self.generate_tool_call_id()?;
-            let output = evidence.projection();
-            let completed_at = UtcTimestamp::now().wire_millis();
-            let evidence = Some(Box::new(evidence));
-            return self.emit_signal(if failed {
-                RuntimeSignal::ToolCallFailed {
-                    tool_call_id,
-                    tool_name: None,
-                    status: ToolStatus::Error,
-                    started_at: None,
-                    completed_at,
-                    duration_ms: None,
-                    output,
-                    evidence,
-                }
-            } else {
-                RuntimeSignal::ToolCallCompleted {
-                    tool_call_id,
-                    tool_name: None,
-                    status: ToolStatus::Complete,
-                    started_at: None,
-                    completed_at,
-                    duration_ms: None,
-                    output,
-                    evidence,
-                }
-            });
-        }
-        self.record_tool_result(id, evidence.projection(), failed, Some(Box::new(evidence)))
+        let frame = self.record_tool_result(
+            reference,
+            evidence.projection(),
+            failed,
+            Some(Box::new(evidence)),
+        )?;
+        self.protocol_ingress.server_names.remove(id);
+        Ok(frame)
     }
 
     pub fn normalize_content_block(
@@ -574,7 +556,7 @@ impl RuntimeEnvelopeNormalizer {
                 output,
                 is_error,
             } => vec![self.record_tool_result(
-                tool_call_id,
+                ResultReference::Runtime(tool_call_id),
                 output.clone(),
                 *is_error,
                 evidence.clone(),
@@ -633,6 +615,8 @@ impl RuntimeEnvelopeNormalizer {
             }
             UiUpdate::StreamBlockComplete { .. }
             | UiUpdate::PulseComplete
+            | UiUpdate::PulseCancelled
+            | UiUpdate::PulseLimitReached { .. }
             | UiUpdate::StreamError { .. }
             | UiUpdate::Error(_) => 0,
             _ => 1,
@@ -716,6 +700,10 @@ impl RuntimeEnvelopeNormalizer {
                 vec![frame]
             }
             UiUpdate::PulseComplete => return self.complete_turn(turn_end.unwrap_or_default()),
+            UiUpdate::PulseCancelled => return self.emit_cancelled(turn_end.unwrap_or_default()),
+            UiUpdate::PulseLimitReached { max_turns } => {
+                return self.emit_max_turns_reached(*max_turns, turn_end.unwrap_or_default());
+            }
             UiUpdate::StreamError { code, message } => {
                 return self.emit_error(
                     code.clone(),
@@ -878,7 +866,7 @@ impl RuntimeEnvelopeNormalizer {
             while let Some((key, _)) = self.pending_tool_calls.first() {
                 let key = key.clone();
                 frames.push(self.record_tool_result(
-                    &key,
+                    ResultReference::Runtime(&key),
                     "Call ended without a result".into(),
                     true,
                     None,
@@ -1064,6 +1052,8 @@ pub fn approval_resolution_signal(request: &RuntimeRequest) -> Option<RuntimeSig
     }
 }
 
+pub(crate) const VERIFICATION_NOT_RUN: &str = "verification_not_run";
+
 pub fn derive_batch_records(
     envelopes: &[RuntimeEnvelope],
     instructions_path: Option<String>,
@@ -1076,7 +1066,10 @@ pub fn derive_batch_records(
     let mut max_turns_reached = false;
 
     for envelope in envelopes {
-        task_id.get_or_insert_with(|| envelope.task_id.clone());
+        let task = task_id.get_or_insert_with(|| envelope.task_id.clone());
+        if *task != envelope.task_id {
+            continue;
+        }
         match &envelope.signal {
             RuntimeSignal::PulseStart { input } => {
                 if let Some(state) = current_turn.take() {
@@ -1127,12 +1120,25 @@ pub fn derive_batch_records(
                     state.command_history.push(evidence);
                 }
             }
+            RuntimeSignal::Error {
+                code,
+                recoverable: false,
+                ..
+            } => {
+                if let Some(state) = current_turn.as_mut()
+                    && state.pulse == envelope.pulse as usize
+                {
+                    state.error_code = Some(code.clone());
+                }
+            }
             RuntimeSignal::PulseEnd {
                 status,
                 usage,
                 changed_files,
             } => {
-                if let Some(mut state) = current_turn.take() {
+                if let Some(mut state) =
+                    current_turn.take_if(|s| s.pulse == envelope.pulse as usize)
+                {
                     state.changed_files = changed_files.clone();
                     state.tokens = usage
                         .as_ref()
@@ -1140,7 +1146,16 @@ pub fn derive_batch_records(
                     for path in &state.changed_files {
                         all_changed_files.insert(path.clone());
                     }
-                    last_status = Some(status.clone());
+                    // v1 closes an unverified finish with a failed end.
+                    last_status = Some(
+                        if status == "failed"
+                            && state.error_code.as_deref() == Some(VERIFICATION_NOT_RUN)
+                        {
+                            super::TaskStatus::FinishedUnverified.to_string()
+                        } else {
+                            status.clone()
+                        },
+                    );
                     pulses.push(state.into_record(instructions_path.clone()));
                 }
             }

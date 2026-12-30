@@ -13,6 +13,10 @@ pub(super) struct IngressProtocolAdapter {
 impl IngressProtocolAdapter {
     fn new() -> Self {
         let id = NEXT_STREAM_TASK_ID.fetch_add(1, Ordering::Relaxed);
+        #[cfg(test)]
+        let id = crate::test_support::PARITY_INPUT
+            .try_with(|input| input.0)
+            .unwrap_or(id);
         Self {
             normalizer: RuntimeEnvelopeNormalizer::new(format!("api_stream_{id}")),
         }
@@ -31,6 +35,15 @@ impl IngressProtocolAdapter {
 }
 
 impl StreamParser {
+    /// The connection selects provider input before the first record arrives.
+    pub(crate) fn for_provider() -> Self {
+        Self {
+            output_mode: StreamOutputMode::ProtocolAdapter,
+            protocol_adapter: Some(IngressProtocolAdapter::new()),
+            ..Self::new()
+        }
+    }
+
     pub fn finish(&mut self) -> Result<Vec<RuntimeEnvelope>> {
         if let Some(error) = self.take_error() {
             return Err(error);

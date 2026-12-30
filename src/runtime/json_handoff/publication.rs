@@ -79,8 +79,12 @@ impl RuntimeEnvelopeNormalizer {
                 } => {
                     self.check_block_slot(index)?;
                     shorten(&mut output);
-                    let frame =
-                        self.record_tool_result(&tool_call_id, output, is_error, evidence)?;
+                    let frame = self.record_tool_result(
+                        super::ResultReference::Runtime(&tool_call_id),
+                        output,
+                        is_error,
+                        evidence,
+                    )?;
                     self.published_blocks.insert(index, None);
                     Ok(vec![frame])
                 }

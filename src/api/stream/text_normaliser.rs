@@ -66,44 +66,47 @@ impl StreamTextNormaliser {
 }
 
 fn read_block(block: &str) -> Vec<NormalisedChunk> {
+    // Classify the prefix before interpreting markup inside it.
     let mut code = CodeMarks::default();
     let mut chunks = Vec::new();
     let mut rest = block;
-    let mut text_start = rest;
-    let mut private = block.trim_start().starts_with("<think>");
-    let mut classified = false;
-    while let Some(ch) = rest.chars().next() {
-        if ch == '<' && !code.is_open() {
-            if !classified && let Some(after) = rest.strip_prefix("</think>") {
-                chunks.clear();
-                chunks.push(NormalisedChunk::Reasoning);
-                classified = true;
-                private = false;
+    if block.contains("</think>") {
+        for (at, ch) in block.char_indices() {
+            if ch == '<'
+                && !code.is_open()
+                && let Some(after) = block[at..].strip_prefix("</think>")
+            {
                 rest = after;
-                text_start = after;
-                continue;
+                chunks.push(NormalisedChunk::Reasoning);
+                break;
             }
-            if !private && is_mark(rest) {
-                let text = &text_start[..text_start.len() - rest.len()];
-                if !text.is_empty() {
-                    chunks.push(NormalisedChunk::Text(text.into()));
+            code.step(ch);
+        }
+    }
+    if chunks.is_empty() && block.trim_start().starts_with("<think>") {
+        return vec![NormalisedChunk::Reasoning];
+    }
+    let mut code = CodeMarks::default();
+    let mut text_start = rest;
+    while let Some(ch) = rest.chars().next() {
+        if ch == '<' && !code.is_open() && is_mark(rest) {
+            let text = &text_start[..text_start.len() - rest.len()];
+            if !text.is_empty() {
+                chunks.push(NormalisedChunk::Text(text.into()));
+            }
+            match read_mark(rest) {
+                Some((calls, after)) => {
+                    chunks.extend(calls);
+                    rest = after;
+                    text_start = rest;
+                    continue;
                 }
-                match read_mark(rest) {
-                    Some((calls, after)) => {
-                        chunks.extend(calls);
-                        rest = after;
-                        text_start = rest;
-                        continue;
-                    }
-                    None => return vec![NormalisedChunk::BrokenCall],
-                }
+                None => return vec![NormalisedChunk::BrokenCall],
             }
         }
+
         code.step(ch);
         rest = &rest[ch.len_utf8()..];
-    }
-    if private {
-        return vec![NormalisedChunk::Reasoning];
     }
     if !text_start.is_empty() {
         chunks.push(NormalisedChunk::Text(text_start.into()));

@@ -66,28 +66,60 @@ pub struct Evidence {
     pub structured: Option<Value>,
     pub citations: Vec<Value>,
     pub annotations: std::collections::BTreeMap<String, Value>,
+    /// Model text is consumed before publishing the bounded record.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) full_text: Option<String>,
+}
+
+fn secret(key: &str) -> bool {
+    [
+        "token",
+        "secret",
+        "password",
+        "authorization",
+        "signature",
+        "base64",
+        "encrypted",
+        "cookie",
+        "api_key",
+    ]
+    .iter()
+    .any(|part| key.contains(part))
+        || matches!(key, "data" | "blob" | "_meta" | "result_type")
+}
+
+fn sanitize(value: &mut Value) {
+    match value {
+        Value::Object(map) => map.retain(|key, item| {
+            let name = key.to_ascii_lowercase();
+            if matches!(name.as_str(), "_meta" | "signature" | "result_type") {
+                return false;
+            }
+            if secret(&name) {
+                *item = "[not shown]".into();
+            } else {
+                sanitize(item);
+            }
+            true
+        }),
+        Value::Array(items) => items.iter_mut().for_each(sanitize),
+        Value::String(text)
+            if text.starts_with("data:")
+                || (text.len() > 4096 && !text.contains(char::is_whitespace)) =>
+        {
+            *text = format!("[{} bytes not shown]", text.len());
+        }
+        other if restricted(other) => *other = "[not shown]".into(),
+        _ => {}
+    }
 }
 
 pub(crate) fn restricted(value: &Value) -> bool {
     match value {
-        Value::Object(map) => map.iter().any(|(key, v)| {
-            let key = key.to_ascii_lowercase();
-            [
-                "token",
-                "secret",
-                "password",
-                "authorization",
-                "signature",
-                "base64",
-                "encrypted",
-                "cookie",
-                "api_key",
-            ]
+        Value::Object(map) => map
             .iter()
-            .any(|k| key.contains(k))
-                || matches!(key.as_str(), "blob" | "data" | "_meta")
-                || restricted(v)
-        }),
+            .any(|(k, v)| secret(&k.to_ascii_lowercase()) || restricted(v)),
         Value::Array(items) => items.iter().any(restricted),
         Value::String(text) => {
             text.starts_with("data:")
@@ -109,17 +141,36 @@ impl Evidence {
             structured: None,
             citations: vec![],
             annotations: Default::default(),
+            full_text: None,
         }
     }
     pub fn bound(mut self) -> Self {
         let wire = serde_json::to_value(&self).expect("serializable evidence");
-        let reason = if restricted(&wire) {
+        let mut sanitized = self.structured.clone();
+        if let Some(value) = &mut sanitized {
+            sanitize(value);
+        }
+        let reason = if restricted(&wire) || sanitized != self.structured {
             Omission::Restricted
         } else if self.parts.len() > MAX_PARTS || wire.to_string().len() > LIMIT {
             Omission::Budget
         } else {
             return self;
         };
+        if self.source == Source::Mcp {
+            self.structured = sanitized;
+            for part in &mut self.parts {
+                if let Part::Text { text }
+                | Part::Resource {
+                    text: Some(text), ..
+                } = part
+                    && restricted(&Value::String(text.clone()))
+                {
+                    *text = "[not shown]".into();
+                }
+            }
+            self.full_text = Some(self.projection());
+        }
         self.parts = vec![Part::Omitted { reason }];
         self.structured = None;
         self.annotations.clear();
@@ -146,10 +197,11 @@ impl Evidence {
         result.bound()
     }
     pub fn as_result(&self) -> anyhow::Result<String> {
+        let text = self.full_text.clone().unwrap_or_else(|| self.projection());
         if self.outcome == Outcome::Success {
-            Ok(self.projection())
+            Ok(text)
         } else {
-            Err(anyhow::Error::new(self.outcome.clone()))
+            Err(anyhow::Error::new(self.outcome.clone()).context(text))
         }
     }
     pub fn projection(&self) -> String {

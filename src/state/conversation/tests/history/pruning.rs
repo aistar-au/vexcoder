@@ -168,3 +168,78 @@ fn history_pruning_and_overflow_compaction_fallback_to_recent_tool_window() {
     assert_eq!(manager.api_messages.len(), 4);
     assert_eq!(manager.api_messages[0].role, "assistant");
 }
+
+#[test]
+fn retry_discards_read_authority_with_the_oldest_exchange() {
+    let dir = tempfile::tempdir().unwrap();
+    let op = ToolOperator::new(dir.path().into());
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+    let mut manager = ConversationManager::new(client, op.clone());
+    manager.push_user_message("task".into(), None);
+    manager.push_user_message("retry".into(), None);
+    manager.ledger.begin_retry();
+    for (n, path) in ["first", "second"].iter().enumerate() {
+        std::fs::write(dir.path().join(path), path).unwrap();
+        manager.api_messages.push(ApiMessage {
+            role: "assistant".into(),
+            content: Content::Text(format!("read {path}")),
+            cache_hint: None,
+        });
+        manager.push_user_message(format!("tool_result read_file: {path}"), None);
+        manager
+            .ledger
+            .delivered_read(&op, n + 1, &json!({"path":path}), path);
+    }
+    assert_eq!(manager.prune_retry_history(4, 1, 2, "task"), 1);
+    assert_eq!(manager.api_messages.len(), 4);
+    for path in ["first", "second"] {
+        let reason = manager
+            .ledger
+            .retry_guard(&op, 3, "edit_file", &json!({"path":path}));
+        assert_eq!(reason.is_some(), path == "first");
+    }
+}
+
+#[test]
+fn retry_restores_the_task_after_compaction() {
+    let dir = tempfile::tempdir().unwrap();
+    let op = ToolOperator::new(dir.path().into());
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+    let mut manager = ConversationManager::new(client, op);
+    let instruction = "Rename a to b.\nKeep the other lines.";
+    manager.push_user_message(instruction.into(), None);
+    for i in 0..4 {
+        manager.api_messages.push(ApiMessage {
+            role: "assistant".into(),
+            content: Content::Text(format!("read {i}")),
+            cache_hint: None,
+        });
+        manager.push_user_message(format!("tool_result read_file: {i}"), None);
+    }
+    manager.compact_for_context_overflow();
+    assert!(
+        !manager
+            .api_messages
+            .iter()
+            .any(|m| matches!(&m.content, Content::Text(s) if s == instruction))
+    );
+    let notice = manager.api_messages.len();
+    manager.push_user_message("retry".into(), None);
+    manager.api_messages.push(ApiMessage {
+        role: "assistant".into(),
+        content: Content::Text("read latest".into()),
+        cache_hint: None,
+    });
+    manager.push_user_message("tool_result read_file: latest".into(), None);
+    assert_eq!(manager.prune_retry_history(4, notice, 1, instruction), 1);
+    assert_eq!(manager.api_messages.len(), 4);
+    for (msg, (role, text)) in manager.api_messages.iter().zip([
+        ("user", instruction),
+        ("user", "retry"),
+        ("assistant", "read latest"),
+        ("user", "tool_result read_file: latest"),
+    ]) {
+        assert_eq!(msg.role, role);
+        assert!(matches!(&msg.content, Content::Text(s) if s == text));
+    }
+}

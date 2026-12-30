@@ -194,32 +194,51 @@ mod tests {
     }
 }
 
-/// Count actual range reads only while a fixture owns the canonical path.
+/// Count range reads and successful edit writes only while a fixture owns the canonical path.
 /// Other tests can read files concurrently without sharing a global count.
 pub(crate) mod reads {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
     use std::sync::{LazyLock, Mutex};
 
-    static ACTIVE: LazyLock<Mutex<HashMap<PathBuf, usize>>> = LazyLock::new(Default::default);
+    #[derive(Default)]
+    struct Activity {
+        reads: usize,
+        edits: usize,
+    }
+
+    static ACTIVE: LazyLock<Mutex<HashMap<PathBuf, Activity>>> = LazyLock::new(Default::default);
 
     pub(crate) fn observe(path: &Path) {
         let Ok(path) = path.canonicalize() else {
             return;
         };
         if let Some(count) = ACTIVE.lock().unwrap().get_mut(&path) {
-            *count += 1;
+            count.reads += 1;
         }
     }
+
+    pub(crate) fn observe_edit(canonical_path: &Path) {
+        if let Some(count) = ACTIVE.lock().unwrap().get_mut(canonical_path) {
+            count.edits += 1;
+        }
+    }
+
     pub(crate) struct Count(PathBuf);
     impl Count {
         pub(crate) fn start(path: &Path) -> Self {
             let path = path.canonicalize().unwrap();
-            ACTIVE.lock().unwrap().insert(path.clone(), 0);
+            ACTIVE
+                .lock()
+                .unwrap()
+                .insert(path.clone(), Activity::default());
             Self(path)
         }
         pub(crate) fn get(&self) -> usize {
-            ACTIVE.lock().unwrap()[&self.0]
+            ACTIVE.lock().unwrap()[&self.0].reads
+        }
+        pub(crate) fn edits(&self) -> usize {
+            ACTIVE.lock().unwrap()[&self.0].edits
         }
     }
     impl Drop for Count {
@@ -227,4 +246,10 @@ pub(crate) mod reads {
             ACTIVE.lock().unwrap().remove(&self.0);
         }
     }
+}
+
+pub(crate) use crate::runtime::{context::RuntimeContext, mode::RuntimeMode};
+
+tokio::task_local! {
+    pub(crate) static PARITY_INPUT: (u64, crate::runtime::timestamp::UtcTimestamp);
 }

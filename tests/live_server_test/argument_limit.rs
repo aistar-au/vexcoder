@@ -1,11 +1,10 @@
 //! Limit the decoded argument JSON across HTTP fragments before parsing it.
 
 use super::*;
-use axum::{extract::State, http::header};
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+#[path = "argument_server.rs"]
+mod server;
+use server::serve;
+use std::sync::atomic::Ordering;
 use tokio::process::Command;
 
 const LIMIT: usize = 1_048_576;
@@ -119,35 +118,6 @@ struct Outcome {
     files: Vec<(String, String)>,
 }
 
-type Script = (ModelProtocol, Vec<String>, Arc<AtomicUsize>);
-
-async fn answer(State((protocol, call, requests)): State<Script>) -> impl IntoResponse {
-    let first = requests.fetch_add(1, Ordering::SeqCst) == 0;
-    let frames = if first { call } else { finished(protocol) };
-    (
-        [(header::CONTENT_TYPE, "text/event-stream")],
-        frames.concat(),
-    )
-}
-
-async fn serve(protocol: ModelProtocol, text: &str) -> (String, Arc<AtomicUsize>, JoinHandle<()>) {
-    let frames = call(protocol, text);
-    assert!(frames.len() > 16 && frames.iter().all(|frame| frame.len() < LIMIT / 4));
-    assert!(frames.concat().len() > LIMIT * 5 / 4);
-    let requests = Arc::new(AtomicUsize::new(0));
-    // A window that has room for the arguments, so the token budget refuses nothing here.
-    let props = json!({ "default_generation_settings": { "n_ctx": 4 * LIMIT }, "total_slots": 1 });
-    let router = Router::new()
-        .route("/props", get(move || async move { Json(props) }))
-        .route("/v1/chat/completions", post(answer))
-        .route("/v1/messages", post(answer))
-        .with_state((protocol, frames, Arc::clone(&requests)));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = format!("http://{}", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-    (address, requests, server)
-}
-
 /// What the runtime reads from the answer: the codes of its errors, the parsed arguments, and the
 /// bytes of argument text that it passed on.
 async fn signals(protocol: ModelProtocol, text: &str) -> (Vec<String>, Vec<Value>, usize) {
@@ -249,13 +219,13 @@ async fn arguments_of_exactly_the_limit_run_once() {
         let outcome = run(protocol, &text).await;
         assert_eq!(
             status(&outcome),
-            "Completed",
+            "FinishedUnverified",
             "{protocol:?}: {:?}",
             outcome.records
         );
         assert_eq!(
             (outcome.code, outcome.requests),
-            (Some(0), 2),
+            (Some(3), 2),
             "{protocol:?}"
         );
         let same = outcome.files == [("out.txt".to_string(), content.clone())];
