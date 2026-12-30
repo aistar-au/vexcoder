@@ -1,7 +1,7 @@
 use anyhow::Result;
 use std::fs;
 use std::path::Path;
-use tokio::time::{Duration, timeout};
+use tokio::time::Duration;
 
 use crate::runtime::text_util::truncate_tail_bytes;
 use crate::runtime::{CommandRequest, CommandRunner, SandboxDriver};
@@ -410,11 +410,9 @@ where
         Err(error) => return stopped(ValidationStop::Sandbox, Some(error.to_string())),
     };
 
-    let result = timeout(
-        Duration::from_secs(timeout_secs),
-        runner.run_one_shot(wrapped_request),
-    )
-    .await;
+    let result = runner
+        .run_with_timeout(wrapped_request, Duration::from_secs(timeout_secs))
+        .await;
 
     match result {
         Ok(Ok(result)) => command_output(command, result),

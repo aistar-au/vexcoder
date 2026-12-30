@@ -186,6 +186,16 @@ pub trait CommandRunner: Send + Sync {
         &self,
         req: CommandRequest,
     ) -> impl std::future::Future<Output = Result<CommandResult>> + Send;
+    fn run_with_timeout(
+        &self,
+        req: CommandRequest,
+        limit: std::time::Duration,
+    ) -> impl std::future::Future<
+        Output = Result<Result<CommandResult>, tokio::time::error::Elapsed>,
+    > + Send {
+        tokio::time::timeout(limit, self.run_one_shot(req))
+    }
+
     fn run_streaming(
         &self,
         req: CommandRequest,
@@ -381,6 +391,29 @@ impl CommandRunner for DefaultCommandRunner {
     async fn run_one_shot(&self, req: CommandRequest) -> Result<CommandResult> {
         supervise(req, None)?.wait().await
     }
+    async fn run_with_timeout(
+        &self,
+        req: CommandRequest,
+        limit: std::time::Duration,
+    ) -> Result<Result<CommandResult>, tokio::time::error::Elapsed> {
+        let mut handle = match supervise(req, None) {
+            Ok(handle) => handle,
+            Err(error) => return Ok(Err(error)),
+        };
+        let cancel = handle.cancel_tx.take();
+        let wait = handle.wait();
+        tokio::pin!(wait);
+        match tokio::time::timeout(limit, &mut wait).await {
+            Ok(result) => Ok(result),
+            Err(elapsed) => {
+                // Retain the timeout reason while the supervisor finishes stopping the group.
+                drop(cancel);
+                let _ = wait.await;
+                Err(elapsed)
+            }
+        }
+    }
+
     async fn run_streaming(
         &self,
         req: CommandRequest,
