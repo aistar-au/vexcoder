@@ -282,6 +282,18 @@ impl LocalApiMode {
         {
             return None;
         }
+        // A v1 decision carries a capability and duration. Repository access
+        // requires the operator to see the account, repository and operation.
+        if request.tool_name == crate::state::ToolApprovalRequest::REPOSITORY {
+            let error = shared.run.normalizer.emit_error(
+                "unsupported_scope".into(),
+                "Repository access requires a scoped approval.".into(),
+                true,
+                PulseEndContext::default(),
+            );
+            Self::finish_publication(shared, error);
+            return None;
+        }
         let signal = approval_request_signal(&request);
         let (capability, scope) = match &signal {
             RuntimeSignal::ApprovalRequest {

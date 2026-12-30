@@ -8,7 +8,9 @@ use std::{
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
 mod scope;
-pub use scope::{Approval, Operation, Scope, verify};
+#[cfg(all(test, unix))]
+use scope::{Approval, Binding, verify};
+pub use scope::{Operation, Scope};
 #[cfg(all(test, unix))]
 mod tests;
 
