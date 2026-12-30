@@ -55,7 +55,7 @@ pub(super) fn validation(root: &Path) {
     std::fs::create_dir_all(root.join(".vex")).unwrap();
     std::fs::write(
         root.join(".vex/validate.toml"),
-        "[[commands]]\nlabel='check'\nprogram='cmd'\nargs=['/C','exit 0']\n",
+        "[[commands]]\nlabel='check'\nprogram='cmd'\nargs=['/C','echo checked>>checks']\n",
     )
     .unwrap();
 }

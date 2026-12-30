@@ -2,6 +2,12 @@ use super::readback::{call, scripted};
 use super::*;
 use serde_json::json;
 
+const CHECKED: &str = if cfg!(windows) {
+    "checked\r\n"
+} else {
+    "checked\n"
+};
+
 #[tokio::test]
 async fn combined_edits_verify_the_prepared_bytes() {
     for (name, input) in [
@@ -49,7 +55,7 @@ async fn combined_edits_verify_the_prepared_bytes() {
         );
         assert_eq!(
             std::fs::read_to_string(root.join("checks")).unwrap(),
-            "checked\n"
+            CHECKED
         );
     }
 }
@@ -117,7 +123,7 @@ async fn paged_retry_needs_a_delivered_read() {
             );
             assert_eq!(
                 std::fs::read_to_string(root.join("checks")).unwrap(),
-                "checked\n"
+                CHECKED
             );
         } else {
             assert!(

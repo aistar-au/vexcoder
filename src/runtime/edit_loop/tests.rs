@@ -113,7 +113,6 @@ mod retry;
 
 mod round;
 
-#[cfg(unix)]
 pub(crate) fn declared_rename(root: &Path) -> String {
     registry(root);
     round::validation(root);
