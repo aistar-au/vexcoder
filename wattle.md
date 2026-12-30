@@ -4,38 +4,40 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 
 | Round | Host | GPU layers | Passed | Failed | Refused by the client | Not graded | Left |
 |---|---|---|---|---|---|---|---|
-| 1 | Windows | 0/49 | 2 | 1 | 1 | 2 | 2 |
-| 1 | Colab | 49/49 | 3 | 0 | 1 | 1 | 11 |
-| 1 | Debian | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 1 | ASRock | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 2 | Windows-PowerShell | 16/49 | 3 | 3 | 1 | 0 | 1 |
-| 2 | Debian-CUDA | 14/49 | 3 | 2 | 0 | 1 | 2 |
-| 2 | ASRock | 0/49 | 4 | 0 | 0 | 1 | 3 |
-| 2 | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
-| 2 | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 5 |
-| 2 | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 3 | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 7 |
+| 1 · 6 old profile | Windows | 0/49 | 2 | 1 | 1 | 2 | 2 |
+| 1 · 5 old profile | Colab | 49/49 | 3 | 0 | 1 | 1 | 11 |
+| 1 · 1 old profile | Debian | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 1 · 1 old profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 2 · 7 old profile | Windows-PowerShell | 16/49 | 3 | 3 | 1 | 0 | 1 |
+| 2 · 6 old profile, 1 corrected profile | Debian-CUDA | 14/49 | 3 | 3 | 0 | 1 | 1 |
+| 2 · 5 old profile | ASRock | 0/49 | 4 | 0 | 0 | 1 | 3 |
+| 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
+| 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 5 |
+| 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 3 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 7 |
+| d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 |
 
 ## Exceptions
 
 | Host and round | Test | API | Value | Outcome | Client words | Edit IDs | Original manifest SHA-256 |
 |---|---|---|---|---|---|---|---|
-| ASRock R2 | carriage-find | messages | 901 | not graded | — | No recorded write | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
-| Colab R1 | carriage-find | messages | 901 | not graded | — | No recorded write | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
-| Colab R1 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11` |
-| Colab-T4 R2 | carriage-find | messages | 901 | not graded | — | No recorded write | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
-| Colab-T4 R2 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `fcebdc2e466f352a477d4b733e5fc97c291639533436e053c4334822dc25b486` |
-| Debian-CUDA R2 | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
-| Debian-CUDA R2 | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `a2216e3a0384b174d9bd4ad6c1d3abb8cc25f0644570081730764c9d6fb983d3` |
-| Debian-CUDA R2 | last_line-given | messages | 901 | failed · file unchanged · failed | — | No recorded write | `afc7a00c8ce4718a7857d0d9d3271dd0fa2b20ae5db0e2bc016e5f707f795b62` |
-| Windows R1 | boundary-given | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_2_0001, task-edit/1/tx_3_0001 | `a8bd3d2444603e2eb380c6e841dd55d82802f31ba75d5c36131a82888656b967` |
-| Windows R1 | carriage-find | messages | 901 | not graded | — | No recorded write | `2cb51a3648b222e55360791b8915a487339b3a6f53c4c38ed23103507efba92c` |
-| Windows R1 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_2_0001, task-edit/1/tx_5_0001 | `5e1a7c4191df4919e4f2351065e2a031c9f9d33566f373adf2c4d4039e04e903` |
-| Windows R1 | range-find | messages | 901 | not graded | — | No recorded write | `ae7c8334babe2d6d81f6f3096db34719cbdc8eb4f1d30286b4d2518b7bc4ed92` |
-| Windows-PowerShell R2 | boundary-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `6aee82cbbf09aca7b61276ceb50dad04f1d62ae1181be9e78e76a9773711d2ff` |
-| Windows-PowerShell R2 | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `fb059b6eef54fa03c05817c6671e53fcc6c6890ba8d172031d941d0e30e2250b` |
-| Windows-PowerShell R2 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `11f60293e4549bc8a01d5a258f49775763446d1877e8caa6cab385b996dd2157` |
-| Windows-PowerShell R2 | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `bfa977419627e0c696664c0d62a20bebe27c7f626da2d48feddac63ff7f604f6` |
+| ASRock R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
+| Colab R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
+| Colab R1 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11` |
+| Colab-T4 R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
+| Colab-T4 R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `fcebdc2e466f352a477d4b733e5fc97c291639533436e053c4334822dc25b486` |
+| Debian-CUDA R2 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `48729398ef8677cfbb55f86d0a86d54f3b80e572514429ec62fb287e54a658c7` |
+| Debian-CUDA R2 · old profile | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
+| Debian-CUDA R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `a2216e3a0384b174d9bd4ad6c1d3abb8cc25f0644570081730764c9d6fb983d3` |
+| Debian-CUDA R2 · old profile | last_line-given | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `afc7a00c8ce4718a7857d0d9d3271dd0fa2b20ae5db0e2bc016e5f707f795b62` |
+| Windows R1 · old profile | boundary-given | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_2_0001, task-edit/1/tx_3_0001 | `a8bd3d2444603e2eb380c6e841dd55d82802f31ba75d5c36131a82888656b967` |
+| Windows R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `2cb51a3648b222e55360791b8915a487339b3a6f53c4c38ed23103507efba92c` |
+| Windows R1 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_2_0001, task-edit/1/tx_5_0001 | `5e1a7c4191df4919e4f2351065e2a031c9f9d33566f373adf2c4d4039e04e903` |
+| Windows R1 · old profile | range-find | messages | 901 | not graded | — | No recorded write | `ae7c8334babe2d6d81f6f3096db34719cbdc8eb4f1d30286b4d2518b7bc4ed92` |
+| Windows-PowerShell R2 · old profile | boundary-find | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `6aee82cbbf09aca7b61276ceb50dad04f1d62ae1181be9e78e76a9773711d2ff` |
+| Windows-PowerShell R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `fb059b6eef54fa03c05817c6671e53fcc6c6890ba8d172031d941d0e30e2250b` |
+| Windows-PowerShell R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `11f60293e4549bc8a01d5a258f49775763446d1877e8caa6cab385b996dd2157` |
+| Windows-PowerShell R2 · old profile | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `bfa977419627e0c696664c0d62a20bebe27c7f626da2d48feddac63ff7f604f6` |
 
 ## Historical reduced profiles
 
