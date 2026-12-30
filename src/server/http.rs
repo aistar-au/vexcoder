@@ -54,9 +54,12 @@ pub fn build_router_with_state(state: LocalApiState) -> Router {
         .route("/v1/health", get(health_handler))
         .route("/v1/privacy", get(privacy_handler))
         .route("/v1/schema", get(schema_handler))
+        .route("/v2/schema", get(super::handlers::scoped_schema_handler))
         .route("/v1/agents", get(agents_handler))
         .route("/v1/delegate", post(delegate_handler))
         .route("/v1/pulses", post(turns_handler))
+        .route("/v2/pulses", post(turns_handler))
+        .route("/v2/approve", post(approve_handler))
         .route("/v1/watch/{id}", get(watch_handler))
         .route(
             "/v1/session-tasks/{id}/release",

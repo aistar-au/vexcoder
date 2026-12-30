@@ -294,3 +294,5 @@ fn check_schema<T: schemars::JsonSchema>(filename: &str) {
     );
 }
 pub(super) mod projections;
+
+mod repository_wire;

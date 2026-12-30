@@ -18,6 +18,25 @@ pub struct AcceptedFrame {
 }
 
 impl AcceptedFrame {
+    pub(super) fn projected(
+        &self,
+        scope: Option<&crate::wire::scoped::Repository>,
+    ) -> Option<Arc<Self>> {
+        let mut envelope = self.envelope.clone();
+        envelope.version = 2;
+        let mut value = serde_json::to_value(&envelope).ok()?;
+        if let Some(repo) = scope {
+            value["signal"]["repository_scope"] = serde_json::to_value(repo).ok()?;
+        }
+        if !crate::wire::scoped::VALID_ENVELOPE.is_valid(&value) {
+            return None;
+        }
+        Some(Arc::new(Self {
+            envelope,
+            json: serde_json::to_string(&value).ok()?,
+            verdict: self.verdict.clone(),
+        }))
+    }
     pub fn envelope(&self) -> &RuntimeEnvelope {
         &self.envelope
     }
@@ -175,6 +194,7 @@ pub(crate) struct EndState {
     validated: bool,
     usage: PulseTokens,
 }
+#[derive(Clone)]
 pub(crate) struct Verdict {
     pub(crate) status: TaskStatus,
     pub(crate) notice: Option<String>,

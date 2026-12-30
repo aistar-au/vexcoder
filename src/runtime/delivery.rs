@@ -62,6 +62,8 @@ impl std::ops::Deref for Pending {
 }
 
 pub(crate) struct Observer {
+    pub(crate) version: crate::wire::scoped::Version,
+    pub(crate) repository: Option<crate::wire::scoped::Repository>,
     queue: Option<mpsc::Sender<Pending>>,
     budget: Arc<Semaphore>,
     last: Option<(u32, u64)>,
@@ -75,6 +77,8 @@ fn limited(slots: usize, bytes: usize) -> (Observer, mpsc::Receiver<Pending>) {
     let (tx, rx, budget) = bounded(slots, bytes);
     (
         Observer {
+            version: Default::default(),
+            repository: None,
             queue: Some(tx),
             budget,
             last: None,
@@ -101,6 +105,19 @@ impl Observer {
         }) {
             return Err(Missed);
         }
+        let frame = match self.version {
+            crate::wire::scoped::Version::V1 => frame,
+            crate::wire::scoped::Version::V2 => {
+                let scope = matches!(
+                    e.signal,
+                    crate::runtime::RuntimeSignal::ApprovalRequest { .. }
+                        | crate::runtime::RuntimeSignal::ApprovalResolved { .. }
+                )
+                .then(|| self.repository.take())
+                .flatten();
+                frame.projected(scope.as_ref()).ok_or(Missed)?
+            }
+        };
         let size = frame.json().len();
         offer(
             self.queue.as_ref().ok_or(Closed)?,

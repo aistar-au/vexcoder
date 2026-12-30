@@ -117,6 +117,14 @@ pub async fn schema_handler() -> Result<Json<SchemaBundle>, ProblemDetailsRespon
     }))
 }
 
+pub async fn scoped_schema_handler() -> Json<SchemaBundle> {
+    Json(SchemaBundle {
+        version: 2,
+        request_schema: crate::wire::scoped::REQUEST.clone(),
+        envelope_schema: crate::wire::scoped::ENVELOPE.clone(),
+    })
+}
+
 pub async fn privacy_handler() -> Json<PrivacyStatement> {
     Json(privacy_statement())
 }
@@ -317,7 +325,7 @@ pub async fn join_status_handler(
 pub async fn turns_handler(
     headers: axum::http::HeaderMap,
     State(state): State<LocalApiState>,
-    ValidatedRequest(request): ValidatedRequest,
+    ValidatedRequest(request, version, _): ValidatedRequest,
 ) -> Result<impl IntoResponse, ProblemDetailsResponse> {
     if headers.contains_key("last-event-id") {
         return Err(conflict("resume_unavailable"));
@@ -327,7 +335,8 @@ pub async fn turns_handler(
     };
 
     let task_id = task_id.unwrap_or_else(new_server_task_id);
-    let (envelope_tx, envelope_rx) = crate::local_api::delivery::channel();
+    let (mut envelope_tx, envelope_rx) = crate::local_api::delivery::channel();
+    envelope_tx.version = version;
     let (interrupt_tx, interrupt_rx) = mpsc::unbounded_channel::<FrontendCommand>();
     let quit = Arc::new(AtomicBool::new(false));
     let shared = Arc::new(Mutex::new(LocalApiTaskShared::new(
@@ -371,7 +380,7 @@ pub async fn turns_handler(
 
 pub async fn interrupt_handler(
     State(state): State<LocalApiState>,
-    ValidatedRequest(request): ValidatedRequest,
+    ValidatedRequest(request, _, _): ValidatedRequest,
 ) -> Result<Json<ControlResponse>, ProblemDetailsResponse> {
     let RuntimeRequest::Interrupt { task_id, .. } = request else {
         return Err(bad_request("invalid_request_type"));
@@ -398,7 +407,7 @@ pub async fn interrupt_handler(
 
 pub async fn approve_handler(
     State(state): State<LocalApiState>,
-    ValidatedRequest(request): ValidatedRequest,
+    ValidatedRequest(request, version, repository): ValidatedRequest,
 ) -> Result<Json<ControlResponse>, ProblemDetailsResponse> {
     let task_id = match &request {
         RuntimeRequest::ApproveCapability { task_id, .. }
@@ -410,7 +419,9 @@ pub async fn approve_handler(
         .get(task_id)
         .ok_or_else(|| not_found("task_not_found"))?;
     let mut shared = task.shared.lock().unwrap_or_else(|e| e.into_inner());
-    shared.decide(&request).map_err(conflict)?;
+    shared
+        .decide(&request, version, repository)
+        .map_err(conflict)?;
 
     Ok(Json(ControlResponse {
         ok: true,

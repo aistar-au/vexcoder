@@ -47,6 +47,7 @@ fn capability_name_for_tool(tool_name: &str) -> Option<&'static str> {
         "write_file" | "edit_file" | "rename_file" => Some("write-file"),
         "apply_patch" | "git_add" | "git_commit" => Some("apply-patch"),
         "run_command" => Some("run-command"),
+        ToolApprovalRequest::REPOSITORY => Some("network"),
         _ => None,
     }
 }
