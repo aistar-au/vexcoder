@@ -12,11 +12,11 @@ pub(crate) fn runtime_sse_response(
     keepalive_interval: Duration,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let stream = ReceiverStream::new(envelope_rx).map(|payload| {
-        let e = payload.frame.envelope();
+        let e = payload.value.envelope();
         Ok::<Event, Infallible>(
             Event::default()
                 .id(format!("{}:{}", e.pulse, e.seq))
-                .data(payload.frame.json()),
+                .data(payload.value.json()),
         )
     });
 

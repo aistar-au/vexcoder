@@ -372,7 +372,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 361 | `src/state/conversation/core.rs` | 146 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core.rs> |
 | 362 | `src/state/conversation/core_tests.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core_tests.rs> |
 | 363 | `src/state/conversation/history.rs` | 929 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/history.rs> |
-| 364 | `src/state/conversation/send_message.rs` | 1121 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/send_message.rs> |
+| 364 | `src/state/conversation/send_message.rs` | 1110 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/send_message.rs> |
 | 365 | `src/state/conversation/state.rs` | 488 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/state.rs> |
 | 366 | `src/state/conversation/streaming.rs` | 209 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/streaming.rs> |
 | 367 | `src/state/conversation/tests/approval.rs` | 255 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/approval.rs> |
@@ -636,7 +636,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 625 | `TASKS/REF-05-stdio-transport.md` | 707 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-stdio-transport.md> |
 | 626 | `tests/fixtures/stdio_507/check-edit-fixture.py` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/stdio_507/check-edit-fixture.py> |
 | 627 | `tests/fixtures/stdio_507/check-v1-boundaries.py` | 87 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/stdio_507/check-v1-boundaries.py> |
-| 628 | `src/runtime/delivery.rs` | 143 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delivery.rs> |
-| 629 | `src/runtime/inbox.rs` | 174 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/inbox.rs> |
+| 628 | `src/runtime/delivery.rs` | 162 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delivery.rs> |
+| 629 | `src/runtime/inbox.rs` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/inbox.rs> |
 | 630 | `src/runtime/task_run.rs` | 190 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_run.rs> |
 | 631 | `src/server/tests/schema/delivery.rs` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/delivery.rs> |

@@ -403,25 +403,14 @@ impl ConversationManager {
                         tool_call_id,
                         output,
                         ..
-                    } => {
-                        completed_tool_call_ids.insert(tool_call_id.clone());
-                        self.apply_doc_delta(signal);
-                        self.publish_result_block(
-                            StreamBlock::ToolResult {
-                                evidence,
-                                tool_call_id,
-                                output,
-                                is_error: false,
-                            },
-                            stream_delta_tx,
-                        );
                     }
-                    RuntimeSignal::ToolCallFailed {
+                    | RuntimeSignal::ToolCallFailed {
                         evidence,
                         tool_call_id,
                         output,
                         ..
                     } => {
+                        let is_error = matches!(signal, RuntimeSignal::ToolCallFailed { .. });
                         completed_tool_call_ids.insert(tool_call_id.clone());
                         self.apply_doc_delta(signal);
                         self.publish_result_block(
@@ -429,7 +418,7 @@ impl ConversationManager {
                                 evidence,
                                 tool_call_id,
                                 output,
-                                is_error: true,
+                                is_error,
                             },
                             stream_delta_tx,
                         );

@@ -13,14 +13,51 @@ pub(crate) enum DeliveryError {
     Missed,
 }
 
-pub(crate) struct Pending {
-    pub frame: Arc<AcceptedFrame>,
-    _bytes: OwnedSemaphorePermit,
+pub(crate) type Pending = Item<Arc<AcceptedFrame>>;
+pub(crate) struct Item<T> {
+    pub value: T,
+    pub(super) _bytes: OwnedSemaphorePermit,
+}
+
+pub(super) fn bounded<T>(
+    slots: usize,
+    bytes: usize,
+) -> (
+    mpsc::Sender<Item<T>>,
+    mpsc::Receiver<Item<T>>,
+    Arc<Semaphore>,
+) {
+    let (tx, rx) = mpsc::channel(slots);
+    (tx, rx, Arc::new(Semaphore::new(bytes)))
+}
+pub(super) fn offer<T>(
+    tx: &mpsc::Sender<Item<T>>,
+    budget: &Arc<Semaphore>,
+    value: T,
+    size: usize,
+) -> Result<(), DeliveryError> {
+    use DeliveryError::*;
+    if size > crate::wire::MAX_FRAME_BYTES {
+        return Err(TooLarge);
+    }
+    let slot = tx.try_reserve().map_err(|e| match e {
+        mpsc::error::TrySendError::Full(_) => Full,
+        mpsc::error::TrySendError::Closed(_) => Closed,
+    })?;
+    let bytes = budget
+        .clone()
+        .try_acquire_many_owned(size as u32)
+        .map_err(|_| Full)?;
+    slot.send(Item {
+        value,
+        _bytes: bytes,
+    });
+    Ok(())
 }
 impl std::ops::Deref for Pending {
     type Target = str;
     fn deref(&self) -> &str {
-        self.frame.json()
+        self.value.json()
     }
 }
 
@@ -35,11 +72,11 @@ pub(crate) fn channel() -> (Observer, mpsc::Receiver<Pending>) {
 }
 
 fn limited(slots: usize, bytes: usize) -> (Observer, mpsc::Receiver<Pending>) {
-    let (tx, rx) = mpsc::channel(slots);
+    let (tx, rx, budget) = bounded(slots, bytes);
     (
         Observer {
             queue: Some(tx),
-            budget: Arc::new(Semaphore::new(bytes)),
+            budget,
             last: None,
         },
         rx,
@@ -65,30 +102,12 @@ impl Observer {
             return Err(Missed);
         }
         let size = frame.json().len();
-        if size > crate::wire::MAX_FRAME_BYTES {
-            return Err(TooLarge);
-        }
-        let slot = self
-            .queue
-            .as_ref()
-            .ok_or(Closed)?
-            .try_reserve()
-            .map_err(|e| {
-                if matches!(e, mpsc::error::TrySendError::Full(_)) {
-                    Full
-                } else {
-                    Closed
-                }
-            })?;
-        let permit = self
-            .budget
-            .clone()
-            .try_acquire_many_owned(size as u32)
-            .map_err(|_| Full)?;
-        slot.send(Pending {
+        offer(
+            self.queue.as_ref().ok_or(Closed)?,
+            &self.budget,
             frame,
-            _bytes: permit,
-        });
+            size,
+        )?;
         self.last = Some(position);
         Ok(())
     }
@@ -119,7 +138,7 @@ mod tests {
         observer.on_accepted(three.clone());
         assert_eq!(observer.last, Some((1, 1)));
         let pending = rx.try_recv().unwrap();
-        assert!(Arc::ptr_eq(&pending.frame, &one));
+        assert!(Arc::ptr_eq(&pending.value, &one));
         assert_eq!(
             observer.budget.available_permits(),
             BYTES - one.json().len()
