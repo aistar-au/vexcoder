@@ -88,6 +88,29 @@ mod tool_tests {
         }
     }
 
+    #[rstest::rstest]
+    #[case::change("change x to y")]
+    #[case::replace("replace x with y")]
+    #[case::correct("correct the return value")]
+    #[case::set("set x to y")]
+    #[case::insert("insert the missing line")]
+    fn directed_change_after_inspection(#[case] instruction: &str) {
+        use super::super::validation::mutating_tool_read_only_conflict_prompt as conflict;
+        let _lock = crate::test_support::ENV_LOCK.blocking_lock();
+        for tool in ["edit_file", "apply_patch"] {
+            for question in [
+                format!("Read src/a.rs. Do not {instruction}."),
+                format!("Read-only inspect src/a.rs, then {instruction}."),
+                format!("Show how to {instruction}."),
+                "Read src/change.rs, do not change the tests.".into(),
+            ] {
+                assert!(conflict(&question, tool).is_some(), "{question}");
+            }
+            let request = format!("Read src/a.rs, then {instruction}. Do not change the tests.");
+            assert_eq!(conflict(&request, tool), None, "{request}");
+        }
+    }
+
     #[test]
     fn test_vex_force_mutating_turn_overrides_heuristic() {
         let _lock = crate::test_support::ENV_LOCK.blocking_lock();
