@@ -1,28 +1,30 @@
 use anyhow::Result;
-use std::collections::{BTreeSet, HashMap, VecDeque};
+#[cfg(test)]
+use std::collections::HashMap;
+use std::collections::VecDeque;
 #[cfg(test)]
 use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
-use crate::pulse_evidence::{
-    SummaryRecord, TurnEvidenceRecord, command_evidence_from_tool_result,
-    note_changed_files_from_tool_call,
-};
+use crate::pulse_evidence::{SummaryRecord, TurnEvidenceRecord};
+#[cfg(test)]
+use crate::runtime::EditLoopOutcome;
 use crate::runtime::{
-    EditLoop, EditLoopOutcome, TaskState, UiUpdate,
+    AcceptedFrame, EditLoop, TaskState, UiUpdate,
     context::RuntimeContext,
     frontend::{FrontendAdapter, InputOccurrence},
+    json_handoff::BatchProjection,
     r#loop::Runtime,
     mode::RuntimeMode,
-    task_state::{CommandEvidence, TaskId, TaskStatus},
+    task_run::TaskRun,
+    task_state::{TaskId, TaskStatus},
 };
 use crate::session_notes::clear_notes_file;
 #[cfg(test)]
 use crate::state::ConversationManager;
-use crate::state::{StreamBlock, ToolApprovalRequest};
 #[cfg(test)]
 use crate::tools::ToolOperator;
-use crate::usage::PulseTokens;
+
 use opentelemetry::KeyValue;
 use std::path::PathBuf;
 use tracing::Instrument;
@@ -76,35 +78,13 @@ pub struct BatchMode {
     format: OutputFormat,
     notes_path: Option<PathBuf>,
     instructions_path: Option<String>,
-    current_response: String,
     current_turn: usize,
-    current_turn_input: String,
-    current_turn_changed_files: BTreeSet<String>,
-    current_turn_text_block_indices: BTreeSet<usize>,
-    task_changed_files: BTreeSet<String>,
-    current_turn_command_history: Vec<CommandEvidence>,
-    current_turn_tokens: PulseTokens,
-    pending_tool_calls: HashMap<String, PendingToolCall>,
+    writer: Option<TaskRun>,
+    current_response: BatchProjection,
     output_lines: Vec<String>,
 }
 
-#[derive(Clone)]
-struct PendingToolCall {
-    name: String,
-    input: serde_json::Value,
-}
-
 impl BatchMode {
-    fn finish_model_error(&mut self, msg: String) {
-        self.current_response.push_str(&msg);
-        self.finish_turn(PulseTokens::default());
-        if !self.done {
-            self.status = TaskStatus::Failed;
-            self.append_summary();
-            self.done = true;
-        }
-    }
-
     pub fn new(
         task_id: TaskId,
         opts: BatchRunOpts,
@@ -125,16 +105,10 @@ impl BatchMode {
             auto_approve: opts.auto_approve,
             format: opts.format,
             notes_path,
+            current_response: BatchProjection::new(instructions_path.clone()),
             instructions_path,
-            current_response: String::new(),
             current_turn: 0,
-            current_turn_input: String::new(),
-            current_turn_changed_files: BTreeSet::new(),
-            current_turn_text_block_indices: BTreeSet::new(),
-            task_changed_files: BTreeSet::new(),
-            current_turn_command_history: Vec::new(),
-            current_turn_tokens: PulseTokens::default(),
-            pending_tool_calls: HashMap::new(),
+            writer: None,
             output_lines: Vec::new(),
         }
     }
@@ -164,109 +138,75 @@ impl BatchMode {
         self.auto_approve.is_some()
     }
 
-    fn reset_current_turn_state(&mut self) {
-        self.current_response.clear();
-        self.current_turn_input.clear();
-        self.current_turn_changed_files.clear();
-        self.current_turn_text_block_indices.clear();
-        self.current_turn_command_history.clear();
-        self.current_turn_tokens = PulseTokens::default();
-        self.pending_tool_calls.clear();
-    }
-
-    fn mark_max_turns_reached(&mut self) {
-        self.status = TaskStatus::MaxTurnsReached;
-        self.append_summary();
-        self.done = true;
-        self.turn_in_progress = false;
-    }
-
-    fn finish_turn(&mut self, tokens: PulseTokens) {
+    fn write_record(&mut self, record: TurnEvidenceRecord) {
         self.current_turn += 1;
-        self.current_turn_tokens = tokens;
-
-        let response = std::mem::take(&mut self.current_response);
-        let input_text = std::mem::take(&mut self.current_turn_input);
-        let changed_files = self
-            .current_turn_changed_files
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>();
-        self.task_changed_files
-            .extend(changed_files.iter().cloned());
-        let command_history = std::mem::take(&mut self.current_turn_command_history);
         match self.format {
-            OutputFormat::Jsonl => {
-                let record = TurnEvidenceRecord {
-                    pulse: self.current_turn,
-                    input: input_text,
-                    response,
-                    instructions_path: self.instructions_path.clone(),
-                    changed_files,
-                    command_history,
-                    tokens: self.current_turn_tokens,
-                };
-                let line = serde_json::to_string(&record)
-                    .expect("batch JSONL pulse record serialization must succeed");
-                self.output_lines.push(line);
-            }
+            OutputFormat::Jsonl => self
+                .output_lines
+                .push(serde_json::to_string(&record).expect("pulse record")),
             OutputFormat::Text => {
                 if self.current_turn > 1 {
                     self.output_lines.push(String::new());
                 }
-                self.output_lines.push(response);
+                self.output_lines.push(record.response);
             }
         }
-
-        self.turn_in_progress = false;
-        self.current_turn_tokens = PulseTokens::default();
-        self.current_turn_text_block_indices.clear();
-        self.pending_tool_calls.clear();
     }
 
-    fn append_summary(&mut self) {
+    fn finish_summary(&mut self, status: TaskStatus) {
+        self.done = true;
+        self.turn_in_progress = false;
+        self.status = status;
+        let summary = std::mem::take(&mut self.current_response).finish().summary;
         if self.format == OutputFormat::Jsonl {
-            let status_str = format!("{:?}", self.status);
-            let record = SummaryRecord {
+            let mut record = summary.unwrap_or_else(|| SummaryRecord {
                 summary: true,
-                status: status_str,
+                status: String::new(),
                 task_id: self.task_id.clone(),
                 total_turns: self.current_turn,
                 instructions_path: self.instructions_path.clone(),
-                changed_files: self.task_changed_files.iter().cloned().collect(),
-                session_tasks: Vec::new(),
-            };
-            let line = serde_json::to_string(&record)
-                .expect("batch JSONL summary record serialization must succeed");
-            self.output_lines.push(line);
+                changed_files: vec![],
+                session_tasks: vec![],
+            });
+            record.status = format!("{:?}", self.status);
+            self.output_lines
+                .push(serde_json::to_string(&record).expect("summary record"));
         }
     }
 
-    fn complete_without_model(&mut self, input: &str, message: String) {
-        self.reset_current_turn_state();
-        self.status = TaskStatus::Running;
-        self.turn_in_progress = true;
-        self.current_turn_input = input.to_string();
-        self.current_response = message;
-        self.finish_turn(PulseTokens::default());
-        if !self.done {
-            self.status = TaskStatus::Completed;
-            self.append_summary();
-            self.done = true;
-        }
+    fn local_result(&mut self, input: &str, message: String, status: TaskStatus) {
+        self.write_record(TurnEvidenceRecord {
+            pulse: self.current_turn + 1,
+            input: input.into(),
+            response: message,
+            instructions_path: self.instructions_path.clone(),
+            changed_files: vec![],
+            command_history: vec![],
+            tokens: Default::default(),
+        });
+        self.finish_summary(status);
     }
 
-    fn fail_without_model(&mut self, input: &str, message: String) {
-        self.reset_current_turn_state();
-        self.status = TaskStatus::Running;
-        self.turn_in_progress = true;
-        self.current_turn_input = input.to_string();
-        self.current_response = message;
-        self.finish_turn(PulseTokens::default());
-        if !self.done {
-            self.status = TaskStatus::Failed;
-            self.append_summary();
-            self.done = true;
+    fn publish(&mut self, input: Option<String>, update: Option<UiUpdate>, ctx: &RuntimeContext) {
+        let init = self.writer.is_none();
+        let writer = self
+            .writer
+            .get_or_insert_with(|| TaskRun::local(self.task_id.clone()));
+        let publish = || -> Result<()> {
+            if init {
+                writer.begin(1, input.unwrap_or_default())?;
+            }
+            if let Some(update) = update {
+                writer.ingest(update, ctx.session_tokens_rollup().last_pulse())?;
+            }
+            Ok(())
+        };
+        if let Err(e) = publish() {
+            self.local_result("", e.to_string(), TaskStatus::Failed);
+            return;
+        }
+        for frame in writer.drain() {
+            self.on_accepted(&frame, ctx);
         }
     }
 
@@ -276,28 +216,27 @@ impl BatchMode {
         }
 
         if self.auto_approve.is_none() {
-            self.fail_without_model(
+            self.local_result(
                 input,
                 "[memory] /memory clear requires --auto-approve in batch mode".to_string(),
+                TaskStatus::Failed,
             );
             return true;
         }
 
         match clear_notes_file(self.notes_path.as_deref()) {
-            Ok(()) => self.complete_without_model(input, "[memory: cleared]".to_string()),
-            Err(e) => self.fail_without_model(input, format!("[memory] error clearing: {e}")),
+            Ok(()) => self.local_result(
+                input,
+                "[memory: cleared]".to_string(),
+                TaskStatus::Completed,
+            ),
+            Err(e) => self.local_result(
+                input,
+                format!("[memory] error clearing: {e}"),
+                TaskStatus::Failed,
+            ),
         }
         true
-    }
-
-    fn note_changed_files_from_tool_call(&mut self, name: &str, input: &serde_json::Value) {
-        note_changed_files_from_tool_call(&mut self.current_turn_changed_files, name, input);
-    }
-
-    fn note_command_history_from_tool_result(&mut self, name: &str, is_error: bool) {
-        if let Some(evidence) = command_evidence_from_tool_result(name, is_error) {
-            self.current_turn_command_history.push(evidence);
-        }
     }
 }
 
@@ -311,128 +250,56 @@ impl RuntimeMode for BatchMode {
             .map(|max| self.current_turn >= max)
             .unwrap_or(false);
         if max_reached {
-            self.mark_max_turns_reached();
+            self.finish_summary(TaskStatus::MaxTurnsReached);
             return;
         }
         if self.try_handle_batch_memory_clear(&input) {
             return;
         }
-        self.reset_current_turn_state();
         self.status = TaskStatus::Running;
         self.turn_in_progress = true;
-        self.current_turn_input = input.clone();
+        self.publish(Some(input.clone()), None, ctx);
+        if ctx.project_results
+            && let Some(writer) = self.writer.take()
+        {
+            ctx.project_local(writer);
+        }
+        if self.done {
+            return;
+        }
         ctx.start_edit_loop(self.edit_loop.clone(), input);
     }
 
+    fn on_accepted(&mut self, frame: &std::sync::Arc<AcceptedFrame>, _: &RuntimeContext) {
+        if self.done {
+            return;
+        }
+        self.current_response.accepted(frame);
+        for record in self.current_response.take_completed() {
+            self.write_record(record);
+        }
+        if let Some(status) = self.current_response.status() {
+            self.finish_summary(status);
+        }
+    }
+
     fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
+        if self.done {
+            return;
+        }
         match update {
-            UiUpdate::TranscriptLine(_) => {}
-            UiUpdate::StreamDelta(text) => {
-                self.current_response.push_str(&text);
+            UiUpdate::Accepted(frame) => self.on_accepted(&frame, ctx),
+            UiUpdate::ValidationReady(_) => {}
+            UiUpdate::ToolApprovalRequest(req) => {
+                let _ = req.response_tx.send(self.approval_decision());
             }
-            UiUpdate::PulseComplete => self.finish_model_error("Missing completion verdict".into()),
-            UiUpdate::EditLoopComplete { outcome, .. } if self.turn_in_progress => {
-                let limit_notice;
-                let notice = match &outcome {
-                    EditLoopOutcome::FinishedUnverified => {
-                        Some(crate::runtime::edit_loop::UNVERIFIED_NOTICE)
-                    }
-                    EditLoopOutcome::Success {
-                        validate_passed: true,
-                        ..
-                    } => Some("Validation passed. Exit 0."),
-                    EditLoopOutcome::RepeatedFailure { notice } => Some(notice.as_str()),
-                    EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
-                        limit_notice = limit.notice(last_error.as_deref());
-                        Some(limit_notice.as_str())
-                    }
-                    EditLoopOutcome::ApprovalDenied => Some("Edit approval denied."),
-                    _ => None,
-                };
-                if let Some(notice) = notice {
-                    if !self.current_response.is_empty() && !self.current_response.ends_with('\n') {
-                        self.current_response.push('\n');
-                    }
-                    self.current_response.push_str(notice);
-                }
-                self.finish_turn(ctx.session_tokens_rollup().last_pulse());
-                self.status = match outcome {
-                    EditLoopOutcome::Success { .. } => TaskStatus::Completed,
-                    EditLoopOutcome::FinishedUnverified => TaskStatus::FinishedUnverified,
-                    EditLoopOutcome::MaxTurnsReached { .. } => TaskStatus::MaxTurnsReached,
-                    EditLoopOutcome::RepeatedFailure { .. } | EditLoopOutcome::ApprovalDenied => {
-                        TaskStatus::Failed
-                    }
-                    EditLoopOutcome::Cancelled => TaskStatus::Cancelled,
-                };
-                self.append_summary();
-                self.done = true;
-            }
-            UiUpdate::PulseCancelled => {
-                self.finish_turn(PulseTokens::default());
-                self.status = TaskStatus::Cancelled;
-                self.append_summary();
-                self.done = true;
-            }
-            UiUpdate::PulseLimitReached { .. } => {
-                self.finish_turn(ctx.session_tokens_rollup().last_pulse());
-                self.mark_max_turns_reached();
-            }
-            UiUpdate::Error(msg) => self.finish_model_error(msg),
-            UiUpdate::StreamError { code, message } => {
-                self.finish_model_error(crate::state::StreamFailure { code, message }.to_string());
-            }
-            UiUpdate::StreamBlockStart { index, block } => match block {
-                StreamBlock::Thinking { .. } => {
-                    self.current_turn_text_block_indices.remove(&index);
-                }
-                StreamBlock::FinalText { content } => {
-                    self.current_turn_text_block_indices.insert(index);
-                    if !content.is_empty() {
-                        self.current_response.push_str(&content);
-                    }
-                }
-                StreamBlock::ToolCall {
-                    id, name, input, ..
-                } => {
-                    // A tool round supersedes the provisional answer.
-                    self.current_response.clear();
-                    self.current_turn_text_block_indices.clear();
-                    self.pending_tool_calls
-                        .insert(id, PendingToolCall { name, input });
-                }
-                StreamBlock::ToolResult {
-                    tool_call_id,
-                    is_error,
-                    ..
-                } => {
-                    if let Some(pending) = self.pending_tool_calls.remove(&tool_call_id) {
-                        if !is_error {
-                            self.note_changed_files_from_tool_call(&pending.name, &pending.input);
-                        }
-                        self.note_command_history_from_tool_result(&pending.name, is_error);
-                    }
-                }
-            },
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                if self.current_turn_text_block_indices.contains(&index) {
-                    self.current_response.push_str(&delta);
-                }
-            }
-            UiUpdate::ToolCallArgumentsUpdated { .. } => {}
-            UiUpdate::StreamBlockComplete { index } => {
-                self.current_turn_text_block_indices.remove(&index);
-            }
-            UiUpdate::ToolApprovalRequest(ToolApprovalRequest { response_tx, .. }) => {
-                let approved = self.approval_decision();
-                let _ = response_tx.send(approved);
-            }
-            UiUpdate::ServerMetadata(_) => {}
-            UiUpdate::CommandSessionStarted { .. } => {}
-            UiUpdate::CommandSessionAttached { .. } => {}
-            UiUpdate::CommandSessionFinished { .. } => {}
-            UiUpdate::EditLoopComplete { .. } => {}
-            UiUpdate::ContextCompacted { .. } => {}
+            _ if !self.turn_in_progress => {}
+            UiUpdate::PulseComplete => self.publish(
+                None,
+                Some(UiUpdate::Error("Missing completion verdict".into())),
+                ctx,
+            ),
+            other => self.publish(None, Some(other), ctx),
         }
     }
 
@@ -747,10 +614,3 @@ pub async fn capture_batch_text(task: &str, max_turns: usize) -> Result<String> 
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-impl BatchMode {
-    pub(crate) fn finish_projection(&mut self) {
-        self.finish_turn(PulseTokens::default());
-    }
-}

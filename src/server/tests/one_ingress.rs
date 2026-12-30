@@ -95,28 +95,6 @@ fn forms() -> Vec<(&'static str, Protocol, [String; 2])> {
     forms
 }
 
-// Only a result can be observed by multiple modes. Decisions stay with the caller.
-fn project(u: &UiUpdate) -> Option<UiUpdate> {
-    use UiUpdate::*;
-    Some(match u {
-        TranscriptLine(line) => TranscriptLine(line.clone()),
-        StreamDelta(text) => StreamDelta(text.clone()),
-        StreamBlockStart { index, block } => StreamBlockStart {
-            index: *index,
-            block: block.clone(),
-        },
-        StreamBlockDelta { index, delta } => StreamBlockDelta {
-            index: *index,
-            delta: delta.clone(),
-        },
-        StreamBlockComplete { index } => StreamBlockComplete { index: *index },
-        PulseComplete => PulseComplete,
-        ServerMetadata(_) | ToolCallArgumentsUpdated { .. } => return None,
-        Error(msg) | StreamError { message: msg, .. } => panic!("{msg}"),
-        _ => panic!("unexpected update in a read-only pulse"),
-    })
-}
-
 async fn capture(protocol: Protocol, script: [String; 2]) -> (Value, String, Vec<String>) {
     let root = tempfile::tempdir().unwrap();
     let a = root.path().join("a.txt");
@@ -138,36 +116,28 @@ async fn capture(protocol: Protocol, script: [String; 2]) -> (Value, String, Vec
     let mut screen = TuiMode::new_with_config(None, config);
     let mut batch = BatchMode::new("check".into(), Default::default(), None, None);
     let (send, mut frames) = crate::local_api::delivery::channel();
-    let mut shared =
-        LocalApiTaskShared::new("check".into(), send, Arc::new(AtomicBool::new(false)), 0);
-    shared.turn_in_progress = true;
-    let first = shared
-        .run
-        .normalizer
-        .start_pulse(1, Some("hello".into()))
-        .unwrap();
-    LocalApiMode::finish_publication(&mut shared, Ok(vec![first]));
+    let shared = LocalApiTaskShared::new("check".into(), send, Arc::new(AtomicBool::new(false)), 0);
     let mut api = LocalApiMode::new(Arc::new(Mutex::new(shared)));
-    screen.on_user_input("hello".into(), &mut ctx);
+    ctx.project_results = true;
+    api.on_user_input("hello".into(), &mut ctx);
     loop {
-        let update = rx.recv().await.unwrap();
-        let last = matches!(update, UiUpdate::PulseComplete);
-        if let Some(copy) = project(&update) {
-            api.on_model_update(copy, &mut ctx);
-            if !last {
-                batch.on_model_update(project(&update).unwrap(), &mut ctx);
-            }
-        }
-        screen.on_model_update(update, &mut ctx);
-        if last {
+        let UiUpdate::Accepted(frame) = rx.recv().await.unwrap() else {
+            panic!("expected an accepted result")
+        };
+        api.on_accepted(&frame, &ctx);
+        if frame.verdict.is_some() {
             break;
         }
     }
-    batch.finish_projection();
+    let mut accepted = Vec::new();
     let mut signals = Vec::new();
     while let Ok(raw) = frames.try_recv() {
+        accepted.push(raw.value.clone());
+        screen.on_accepted(&raw.value, &ctx);
+        batch.on_accepted(&raw.value, &ctx);
         signals.push(serde_json::from_str::<Value>(&raw).unwrap()["signal"].take());
     }
+    super::schema::projections::wire_copy(&accepted).await;
     let mut text = String::new();
     let mut calls = vec![];
     for signal in &signals {
@@ -215,6 +185,7 @@ async fn plan_00_one_call_three_consumers() {
         assert_eq!(api["calls"].as_array().unwrap().len(), 2);
         assert_eq!(api["calls"][0], json!(["read_file",{"path":"a.txt"}]));
         assert!(api["calls"][1].as_str().unwrap().contains(IN_FILE));
+        assert_eq!(batch, ANSWER);
         assert!(batch.ends_with(ANSWER), "batch lost quoted text: {batch:?}");
         assert!(
             screen

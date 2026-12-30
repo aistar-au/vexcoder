@@ -248,7 +248,14 @@ pub(crate) mod reads {
     }
 }
 
-pub(crate) use crate::runtime::{context::RuntimeContext, mode::RuntimeMode};
+pub(crate) use crate::runtime::{
+    AcceptedFrame, EditLoopOutcome, ModelBackendKind, RuntimeEnvelope, RuntimeSignal, TaskInfo,
+    TaskStatus, ValidationResult,
+    context::RuntimeContext,
+    edit_loop::EditLimit,
+    mode::RuntimeMode,
+    task_run::{Replay, TaskRun},
+};
 
 tokio::task_local! {
     pub(crate) static PARITY_INPUT: (u64, crate::runtime::timestamp::UtcTimestamp);

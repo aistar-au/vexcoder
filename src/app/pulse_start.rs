@@ -35,6 +35,7 @@ impl TuiMode {
         {
             self.last_turn_input = Some(rendered.clone());
         }
+        self.start_projection(ctx);
         ctx.start_pulse_with_system_prompt_and_policy(
             rendered,
             supplementary_system_prompt.map(ToString::to_string),

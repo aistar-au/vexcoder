@@ -15,8 +15,12 @@ enum Payload {
     Approval(crate::state::ToolApprovalRequest),
 }
 
+type Accepted = Result<Vec<Arc<super::AcceptedFrame>>, super::json_handoff::OrderError>;
+type Publisher = Arc<std::sync::Mutex<dyn FnMut(UiUpdate) -> Accepted + Send>>;
+
 #[derive(Clone)]
 pub struct Sender {
+    publisher: Option<Publisher>,
     queue: mpsc::Sender<Item<Payload>>,
     order: Arc<tokio::sync::Mutex<()>>,
     budget: Arc<Semaphore>,
@@ -28,6 +32,7 @@ pub fn channel() -> (Sender, Receiver) {
     let (queue, rx, budget) = delivery::bounded(SLOTS, BYTES);
     (
         Sender {
+            publisher: None,
             queue,
             order: Arc::default(),
             budget,
@@ -98,7 +103,55 @@ impl Sender {
             self.warn();
         }
     }
+    pub(super) fn project(&mut self, accept: impl FnMut(UiUpdate) -> Accepted + Send + 'static) {
+        self.publisher = Some(Arc::new(std::sync::Mutex::new(accept)));
+    }
+    pub(super) fn finish_setup(&mut self) {
+        self.publisher = None;
+    }
+
     async fn transfer(&self, update: UiUpdate) -> Result<(), ()> {
+        if let Some(publish) = &self.publisher
+            && !matches!(
+                &update,
+                UiUpdate::ToolApprovalRequest(_)
+                    | UiUpdate::CommandSessionStarted { .. }
+                    | UiUpdate::CommandSessionAttached { .. }
+                    | UiUpdate::CommandSessionFinished { .. }
+                    | UiUpdate::ContextCompacted { .. }
+            )
+        {
+            if let UiUpdate::EditLoopComplete {
+                last_validation_result: Some(result),
+                ..
+            } = &update
+            {
+                self.control(UiUpdate::ValidationReady(result.clone()))
+                    .await?;
+            }
+            let frames = publish.lock().unwrap_or_else(|e| e.into_inner())(update);
+            match frames {
+                Ok(frames) => {
+                    for frame in frames {
+                        let size = frame.json().len();
+                        self.send(Payload::Update(UiUpdate::Accepted(frame)), size)
+                            .await?;
+                    }
+                }
+                Err(error) => {
+                    self.control(UiUpdate::StreamError {
+                        code: "invalid_runtime_envelope".into(),
+                        message: error.to_string(),
+                    })
+                    .await?
+                }
+            }
+            return Ok(());
+        }
+        self.control(update).await
+    }
+
+    async fn control(&self, update: UiUpdate) -> Result<(), ()> {
         let data = match serde_json::to_vec(&update) {
             Ok(bytes) => bytes,
             Err(_) => {

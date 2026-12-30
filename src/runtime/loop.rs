@@ -1,4 +1,3 @@
-#[cfg(test)]
 use crate::runtime::UiUpdate;
 use crate::runtime::{frontend::FrontendAdapter, mode::RuntimeMode};
 use tokio::time::{Duration, Instant, sleep};
@@ -23,6 +22,7 @@ impl<M: RuntimeMode> Runtime<M> {
     where
         F: FrontendAdapter<M>,
     {
+        ctx.project_results = true;
         let mut last_render_at = Instant::now();
         let mut first_render_pending = true;
         loop {
@@ -42,7 +42,10 @@ impl<M: RuntimeMode> Runtime<M> {
                     break;
                 };
                 state_changed = true;
-                self.mode.on_model_update(update, ctx);
+                match update {
+                    UiUpdate::Accepted(frame) => self.mode.on_accepted(&frame, ctx),
+                    control => self.mode.on_model_update(control, ctx),
+                }
             }
 
             let now = Instant::now();

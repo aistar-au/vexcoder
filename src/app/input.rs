@@ -81,6 +81,7 @@ impl TuiMode {
             self.last_turn_input = Some(turn_input.clone());
         }
 
+        self.start_projection(ctx);
         ctx.start_pulse(turn_input);
     }
 
