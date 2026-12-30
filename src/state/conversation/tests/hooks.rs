@@ -140,3 +140,62 @@ async fn hook_on_fail_abort_interrupts_turn_and_warn_continues() -> Result<()> {
     assert!(!result.is_empty(), "warn hook must let tool succeed");
     Ok(())
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_plain_turn_preserves_result_before_hook_notice() -> Result<()> {
+    use crate::runtime::edit_loop::tests::readback::patch;
+    let _guard = HOOK_TEST_LOCK.lock().await;
+    let temp = TempDir::new()?;
+    let mut manager = ConversationManager::new_with_hooks(
+        ApiClient::new_mock(Arc::new(MockApiClient::new(vec![patch(
+            "saved", "after\n",
+        )]))),
+        ToolOperator::new(temp.path().to_path_buf()),
+        vec![shell_hook(
+            HookTrigger::PostTool,
+            "apply_patch",
+            "exit 7".into(),
+            HookOnFail::Abort,
+        )],
+    );
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let observe = tokio::spawn(async move {
+        let mut events = Vec::new();
+        while let Some(update) = rx.recv().await {
+            match update {
+                ConversationStreamUpdate::ToolApprovalRequest(req) => {
+                    let _ = req.response_tx.send(true);
+                }
+                ConversationStreamUpdate::BlockStart {
+                    block:
+                        crate::state::StreamBlock::ToolResult {
+                            tool_call_id,
+                            is_error,
+                            output,
+                            ..
+                        },
+                    ..
+                } => {
+                    assert_eq!(tool_call_id, "tx_1_0001");
+                    assert!(!is_error && output.contains("Applied patch"), "{output}");
+                    events.push("result");
+                }
+                ConversationStreamUpdate::TranscriptLine(line) if line.contains("exit code 7") => {
+                    events.push("notice")
+                }
+                _ => {}
+            }
+        }
+        events
+    });
+    let result = manager.send_message("Apply".into(), Some(&tx)).await;
+    drop(tx);
+    assert_eq!(
+        std::fs::read_to_string(temp.path().join("a.rs"))?,
+        "after\n"
+    );
+    assert_eq!(observe.await?, ["result", "notice"]);
+    assert!(format!("{:#}", result.unwrap_err()).contains("exit code 7"));
+    Ok(())
+}

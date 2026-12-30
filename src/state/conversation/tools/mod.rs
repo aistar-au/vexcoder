@@ -53,7 +53,19 @@ pub(super) fn take_hook_warnings() -> Vec<String> {
 #[derive(Debug, thiserror::Error)]
 #[error("Post-hook failed after dispatch")]
 pub(super) struct PostHookFailure {
-    pub(super) output: String,
+    output: String,
+}
+
+impl PostHookFailure {
+    // The hook ran after the tool succeeded. Keep the tool output in its own result.
+    pub(super) fn separate(result: &mut Result<String>, notices: &mut Vec<String>) {
+        if let Err(error) = result
+            && let Some(post) = error.downcast_ref::<Self>()
+        {
+            notices.push(format!("{error:#}"));
+            *result = Ok(post.output.clone());
+        }
+    }
 }
 
 impl ConversationManager {

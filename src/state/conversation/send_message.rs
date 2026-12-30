@@ -755,6 +755,7 @@ impl ConversationManager {
             }
 
             let mut write_failure = None;
+            let mut hook_notices = Vec::new();
             let mut unknown_write = false;
             let mut round =
                 RoundResults::new(use_structured_round, limits.max_tool_result_history_chars);
@@ -772,7 +773,8 @@ impl ConversationManager {
                     )
                     .await;
 
-                for completed in completed_calls {
+                for mut completed in completed_calls {
+                    PostHookFailure::separate(&mut completed.result, &mut hook_notices);
                     if track_read && completed.name == "read_file" && let Ok(output) = &completed.result {
                         self.ledger.delivered_read(&self.tool_operator, rounds, &completed.input, output);
                     }
@@ -783,7 +785,9 @@ impl ConversationManager {
             } else {
                 for block in tool_use_blocks {
                     if let ContentBlock::ToolUse {id, name, input, ..} = block {
-                        let checked = if write_failure.is_some() {
+                        let checked = if !hook_notices.is_empty() {
+                            Err("Call skipped after a post-tool hook failed.")
+                        } else if write_failure.is_some() {
                             Err(if unknown_write {
                                 "Call skipped because the previous write result is unknown."
                             } else {
@@ -797,7 +801,7 @@ impl ConversationManager {
                             Ok(call) => call,
                             Err(reason) => {
                                 let notice = checks.as_deref_mut()
-                                    .filter(|_| name == "edit_file" && write_failure.is_none())
+                                    .filter(|_| name == "edit_file" && write_failure.is_none() && hook_notices.is_empty())
                                     .and_then(|state| state.edit_feedback(&self.tool_operator, &mut self.ledger, &id, &input, Err(reason.to_owned())));
                                 let reason = notice.as_deref().unwrap_or(reason);
                                 self.set_tool_call_status(
@@ -913,7 +917,7 @@ impl ConversationManager {
                                 let mut completed = CompletedToolCall::new(
                                     &id, &name, &input, Err(anyhow::anyhow!("{reason}")), Produced::default(),
                                 );
-                                if name == "edit_file" && write_failure.is_none() {
+                                if name == "edit_file" && write_failure.is_none() && hook_notices.is_empty() {
                                     completed.rename_notice = state.rename_feedback(
                                         &self.tool_operator, &mut self.ledger, &id, &input, &reason, true,
                                     );
@@ -1035,33 +1039,7 @@ impl ConversationManager {
                             unknown_write = error.is::<UnknownWrite>();
                             write_failure = Some(error.to_string());
                         }
-                        if let Err(error) = &result
-                            && let Some(post) = error.downcast_ref::<PostHookFailure>()
-                            && matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
-                        {
-                            let message = format!("{error:#}");
-                            self.set_tool_call_status(&id, ToolStatus::Complete, stream_delta_tx);
-                            self.push_tool_result_block(
-                                StreamBlock::ToolResult {
-                                    evidence: produced.evidence,
-                                    tool_call_id: id,
-                                    output: post.output.clone(),
-                                    is_error: false,
-                                },
-                                stream_delta_tx,
-                            );
-                            emit_stream_update(
-                                stream_delta_tx,
-                                ConversationStreamUpdate::TranscriptLine(message.clone()),
-                            );
-                            self.finish_turn_doc(
-                                PulseOutcome::Failed {
-                                    message: message.clone(),
-                                },
-                                turn_tokens,
-                            );
-                            anyhow::bail!(message);
-                        }
+                        PostHookFailure::separate(&mut result, &mut hook_notices);
                         if track_read && name == "read_file"
                             && let Ok(output) = &result
                         {
@@ -1108,7 +1086,13 @@ impl ConversationManager {
             self.api_messages.push(round.message());
             self.round = round;
             self.count_results();
-            if let Some(message) = write_failure {
+            for notice in &hook_notices {
+                emit_stream_update(
+                    stream_delta_tx,
+                    ConversationStreamUpdate::TranscriptLine(notice.clone()),
+                );
+            }
+            if let Some(message) = write_failure.or_else(|| hook_notices.into_iter().next()) {
                 self.last_turn_tokens = turn_tokens;
                 self.finish_turn_doc(
                     PulseOutcome::Failed {
