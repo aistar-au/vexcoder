@@ -5,6 +5,7 @@ use crate::app::runtime_tokio::{net::TcpListener, spawn};
 use crate::local_api::declared_rename;
 use futures::StreamExt;
 use serde_json::json;
+mod compact;
 mod failures;
 
 const APIS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];
