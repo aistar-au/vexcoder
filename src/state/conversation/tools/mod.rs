@@ -5,6 +5,7 @@ use super::{ConversationManager, ConversationStreamUpdate, PulseToolPolicy, Tool
 use crate::api::client::is_readonly_tool;
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
+use crate::runtime::command::CommandStop;
 use crate::runtime::{
     CommandRequest, CommandRunner, ConfiguredSandbox, DefaultCommandRunner, SandboxDriver,
     ToolPolicy, format_command_session_cancelled, format_command_session_exit,
@@ -251,6 +252,7 @@ impl ConversationManager {
                 &self.sandbox,
                 input,
                 tool_timeout,
+                &self.cancel,
                 stream_delta_tx,
             )
             .await
@@ -750,8 +752,12 @@ async fn execute_run_command_tool(
     sandbox: &ConfiguredSandbox,
     input: &serde_json::Value,
     tool_timeout: Duration,
+    cancel: &tokio_util::sync::CancellationToken,
     stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
 ) -> Result<String> {
+    if cancel.is_cancelled() {
+        bail!("Command cancelled before start");
+    }
     let program = required_tool_string(input, "run_command", "command")?;
     let args = input
         .get("args")
@@ -775,7 +781,7 @@ async fn execute_run_command_tool(
     })?;
     let runner = DefaultCommandRunner::new();
     let (output_tx, mut output_rx) = mpsc::channel(128);
-    let mut handle = match runner.run_streaming(request, output_tx).await {
+    let handle = match runner.run_streaming(request, output_tx).await {
         Ok(handle) => handle,
         Err(error) => {
             if let Some(tx) = stream_delta_tx {
@@ -798,65 +804,46 @@ async fn execute_run_command_tool(
         ));
     }
 
-    let mut timed_out = false;
-    let sleep = tokio::time::sleep(tool_timeout);
-    tokio::pin!(sleep);
-
-    loop {
-        tokio::select! {
-            _ = &mut sleep, if !timed_out => {
-                timed_out = true;
-                let _ = handle.cancel();
-            }
-            chunk = output_rx.recv() => {
-                match chunk {
-                    Some(chunk) => {
-                        if let Some(tx) = stream_delta_tx {
-                            for line in format_command_session_output(chunk) {
-                                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(line));
-                            }
-                        }
-                    }
-                    None => break,
+    let output = async {
+        while let Some(chunk) = output_rx.recv().await {
+            if let Some(tx) = stream_delta_tx {
+                for line in format_command_session_output(chunk) {
+                    let _ = tx.send(ConversationStreamUpdate::TranscriptLine(line));
                 }
             }
         }
-    }
-
-    let wait_result = handle.capture().await;
+    };
+    let ((wait_result, stop), ()) =
+        tokio::join!(handle.capture_until(tool_timeout, cancel), output);
     if let Some(tx) = stream_delta_tx {
-        match &wait_result {
-            Ok(result) if timed_out => {
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(format!(
-                    "[command session] error: timed out after {}s",
-                    tool_timeout.as_secs()
-                )));
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_cancelled(),
-                ));
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_exit(result.result.exit_code),
-                ));
-            }
-            Ok(result) => {
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_exit(result.result.exit_code),
-                ));
-            }
-            Err(error) => {
-                let _ = tx.send(ConversationStreamUpdate::TranscriptLine(format!(
-                    "[command session] error: {error}"
-                )));
-            }
+        if let Some(CommandStop::Deadline) = stop {
+            let _ = tx.send(ConversationStreamUpdate::TranscriptLine(format!(
+                "[command session] error: timed out after {}s",
+                tool_timeout.as_secs()
+            )));
         }
+        if stop.is_some() {
+            let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
+                format_command_session_cancelled(),
+            ));
+        }
+        let message = match &wait_result {
+            Ok(result) => format_command_session_exit(result.result.exit_code),
+            Err(error) => format!("[command session] error: {error}"),
+        };
+        let _ = tx.send(ConversationStreamUpdate::TranscriptLine(message));
         let _ = tx.send(ConversationStreamUpdate::CommandSessionFinished { session_id });
     }
 
-    if timed_out {
-        return Err(anyhow::anyhow!(
-            "Tool execution timed out after {}s for run_command",
-            tool_timeout.as_secs()
-        ));
+    match stop {
+        Some(CommandStop::Cancelled) => bail!("Command cancelled"),
+        Some(CommandStop::Deadline) => {
+            bail!(
+                "Tool execution timed out after {}s for run_command",
+                tool_timeout.as_secs()
+            )
+        }
+        None => {}
     }
 
     let captured = wait_result?;
