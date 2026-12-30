@@ -9,13 +9,12 @@ use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
 #[cfg(test)]
 pub(crate) use crate::runtime::inbox;
 use crate::runtime::json_handoff::{
-    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeSignal, VERIFICATION_NOT_RUN,
-    approval_request_signal,
+    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeSignal, approval_request_signal,
 };
 use crate::runtime::mode::RuntimeMode;
 use crate::runtime::task_run::TaskRun;
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, broadcast, mpsc, oneshot};
-use crate::runtime::{EditLoop, EditLoopOutcome, UiUpdate};
+use crate::runtime::{EditLoop, UiUpdate};
 #[cfg(test)]
 use crate::state::ConversationManager;
 use crate::state::PulseToolPolicy;
@@ -298,6 +297,18 @@ impl RuntimeMode for LocalApiMode {
         shared.interrupt = ctx.interrupt_token();
         drop(shared);
 
+        if ctx.project_results {
+            let owner = self.shared.clone();
+            ctx.project(move |update, tokens| {
+                let mut state = owner.lock().unwrap_or_else(|e| e.into_inner());
+                let run = &mut state.run;
+                let observer = run.normalizer.output.take();
+                let result = run.ingest(update, tokens);
+                run.normalizer.output = observer;
+                result?;
+                Ok(run.drain())
+            });
+        }
         if let Some(driver) = &self.edit_loop {
             ctx.start_edit_loop(driver.clone(), input);
         } else {
@@ -319,86 +330,68 @@ impl RuntimeMode for LocalApiMode {
         shared.pending_approvals.clear();
     }
 
-    fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
+    fn on_accepted(
+        &mut self,
+        frame: &std::sync::Arc<crate::runtime::AcceptedFrame>,
+        _ctx: &RuntimeContext,
+    ) {
+        let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(tx) = shared.run.normalizer.output.as_mut() {
+            tx.on_accepted(frame.clone());
+        }
+        shared.drain_peer_updates();
+        if frame.verdict.is_some() {
+            shared.active_command_sessions.clear();
+            shared.turn_completion_pending = false;
+            shared.pending_approvals.clear();
+            shared.turn_in_progress = false;
+            shared.quit.store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         match update {
-            UiUpdate::TranscriptLine(_)
+            UiUpdate::Accepted(frame) => {
+                drop(shared);
+                self.on_accepted(&frame, ctx);
+            }
+            UiUpdate::ValidationReady(_) => {}
+            UiUpdate::ToolApprovalRequest(request) => Self::request_approval(&mut shared, request),
+            UiUpdate::PulseComplete if !shared.active_command_sessions.is_empty() => {
+                shared.turn_completion_pending = true;
+            }
+            UiUpdate::ServerMetadata(_)
+            | UiUpdate::TranscriptLine(_)
             | UiUpdate::StreamDelta(_)
             | UiUpdate::StreamBlockStart { .. }
             | UiUpdate::StreamBlockDelta { .. }
-            | UiUpdate::StreamBlockComplete { .. } => {
-                let envelopes = shared.run.normalizer.publish_update(update);
-                Self::finish_publication(&mut shared, envelopes);
-            }
-            UiUpdate::ToolApprovalRequest(request) => {
-                Self::request_approval(&mut shared, request);
-            }
-            UiUpdate::ServerMetadata(_) => {}
-            UiUpdate::EditLoopComplete { outcome, .. } => {
-                let end = PulseEndContext::default();
-                let frames = match outcome {
-                    EditLoopOutcome::Success { .. } => {
-                        shared.turn_completion_pending = true;
-                        Self::complete_turn_if_idle(&mut shared);
-                        return;
-                    }
-                    EditLoopOutcome::FinishedUnverified => shared.run.normalizer.emit_error(
-                        VERIFICATION_NOT_RUN.into(),
-                        crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
-                        false,
-                        end,
-                    ),
-                    EditLoopOutcome::Cancelled => shared.run.normalizer.emit_cancelled(end),
-                    EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
-                        let notice = limit.notice(last_error.as_deref());
-                        let normalizer = &mut shared.run.normalizer;
-                        normalizer
-                            .publish_update(UiUpdate::TranscriptLine(notice))
-                            .and_then(|mut frames| {
-                                frames
-                                    .extend(normalizer.emit_max_turns_reached(limit.count(), end)?);
-                                Ok(frames)
-                            })
-                    }
-                    EditLoopOutcome::ApprovalDenied => shared.run.normalizer.emit_error(
-                        "approval_denied".into(),
-                        "Edit approval denied.".into(),
-                        false,
-                        end,
-                    ),
-                    EditLoopOutcome::RepeatedFailure { notice } => shared
-                        .run
-                        .normalizer
-                        .emit_error("verification_failed".into(), notice, false, end),
-                };
-                shared.turn_in_progress = false;
-                shared.pending_approvals.clear();
-                shared.quit.store(true, Ordering::SeqCst);
-                Self::finish_publication(&mut shared, frames);
-            }
-            UiUpdate::PulseComplete => {
-                // A completed join takes precedence over a late interrupt.
-                shared.turn_completion_pending = true;
-                Self::complete_turn_if_idle(&mut shared);
-            }
-            UiUpdate::PulseCancelled
+            | UiUpdate::StreamBlockComplete { .. }
+            | UiUpdate::EditLoopComplete { .. }
+            | UiUpdate::PulseComplete
+            | UiUpdate::PulseCancelled
             | UiUpdate::PulseLimitReached { .. }
             | UiUpdate::Error(_)
             | UiUpdate::StreamError { .. } => {
-                let envelopes = shared.run.normalizer.normalize_ui_update(&update, None);
-                shared.active_command_sessions.clear();
-                shared.turn_completion_pending = false;
-                shared.pending_approvals.clear();
-                shared.turn_in_progress = false;
-                shared.quit.store(true, Ordering::SeqCst);
-                Self::finish_publication(&mut shared, envelopes);
+                let frames = shared
+                    .run
+                    .ingest(update, ctx.session_tokens_rollup().last_pulse());
+                if frames.as_ref().is_ok_and(|f| {
+                    f.last()
+                        .is_some_and(|e| matches!(e.signal, RuntimeSignal::PulseEnd { .. }))
+                }) {
+                    shared.active_command_sessions.clear();
+                    shared.turn_completion_pending = false;
+                    shared.pending_approvals.clear();
+                    shared.turn_in_progress = false;
+                    shared.quit.store(true, Ordering::SeqCst);
+                }
+                Self::finish_publication(&mut shared, frames);
             }
             UiUpdate::CommandSessionStarted { session_id, .. } => {
                 shared.active_command_sessions.insert(session_id);
             }
-            UiUpdate::CommandSessionAttached { .. }
-            | UiUpdate::ToolCallArgumentsUpdated { .. }
-            | UiUpdate::ContextCompacted { .. } => {}
+            UiUpdate::CommandSessionAttached { .. } | UiUpdate::ContextCompacted { .. } => {}
             UiUpdate::CommandSessionFinished { session_id } => {
                 shared.active_command_sessions.remove(&session_id);
                 Self::complete_turn_if_idle(&mut shared);

@@ -5,6 +5,9 @@ use crate::types::StreamChunkMetadata;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum UiUpdate {
+    #[serde(skip)]
+    Accepted(std::sync::Arc<super::AcceptedFrame>),
+    ValidationReady(ValidationResult),
     TranscriptLine(String),
     StreamDelta(String),
     StreamBlockStart {
@@ -14,11 +17,6 @@ pub enum UiUpdate {
     StreamBlockDelta {
         index: usize,
         delta: String,
-    },
-    ToolCallArgumentsUpdated {
-        tool_call_id: String,
-        tool_name: Option<String>,
-        arguments: serde_json::Value,
     },
     StreamBlockComplete {
         index: usize,

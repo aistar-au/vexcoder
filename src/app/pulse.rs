@@ -84,6 +84,7 @@ impl TuiMode {
     }
 
     pub(super) fn reset_turn_capture(&mut self) {
+        self.writer = None;
         self.task_doc.active_pulse = None;
         self.stream_uses_structured_final_output = false;
         self.overlay_state.approved_tool_steps.clear();
@@ -255,7 +256,12 @@ impl TuiMode {
         let turn_tokens = ctx.session_tokens_rollup().last_pulse();
 
         if !has_content {
-            self.task_doc.info.status = TaskStatus::Ready;
+            self.task_doc_condenser.finish_turn(
+                &mut self.task_doc,
+                PulseOutcome::Completed,
+                turn_tokens,
+                now_millis(),
+            );
             self.persist_task_document();
             self.reset_turn_capture();
             return;

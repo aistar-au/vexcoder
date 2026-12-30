@@ -11,16 +11,17 @@ const LOG_ITEMS: usize = 1024;
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Position(u32, u64);
 
-pub(crate) struct AcceptedFrame {
+pub struct AcceptedFrame {
     envelope: RuntimeEnvelope,
     json: String,
+    pub(crate) verdict: Option<Verdict>,
 }
 
 impl AcceptedFrame {
-    pub(crate) fn envelope(&self) -> &RuntimeEnvelope {
+    pub fn envelope(&self) -> &RuntimeEnvelope {
         &self.envelope
     }
-    pub(crate) fn json(&self) -> &str {
+    pub fn json(&self) -> &str {
         &self.json
     }
     fn position(&self) -> Position {
@@ -36,8 +37,7 @@ pub(crate) struct Replay {
     cursor: EnvelopeCursor,
     log: VecDeque<Arc<AcceptedFrame>>,
     bytes: usize,
-    usage: PulseTokens,
-    limit: bool,
+    end: EndState,
 }
 
 impl Replay {
@@ -48,8 +48,7 @@ impl Replay {
             cursor: Default::default(),
             log: Default::default(),
             bytes: 0,
-            usage: Default::default(),
-            limit: false,
+            end: EndState::default(),
         }
     }
     pub(crate) fn document(&self) -> &TaskDocument {
@@ -93,10 +92,11 @@ impl Replay {
             .as_millisecond()
             .max(0) as u64;
         self.cursor.accept(e).map_err(|_| OrderError::Correlation)?;
-        self.fold(&e.signal, at);
+        let verdict = self.fold(&e.signal, at);
         let frame = Arc::new(AcceptedFrame {
             envelope: e.clone(),
             json,
+            verdict,
         });
         self.bytes += frame.json.len();
         self.log.push_back(frame.clone());
@@ -105,50 +105,24 @@ impl Replay {
         }
         Ok(Some(frame))
     }
-    fn fold(&mut self, signal: &RuntimeSignal, at: u64) {
+    fn fold(&mut self, signal: &RuntimeSignal, at: u64) -> Option<Verdict> {
         let doc = &mut self.doc;
         let reducer = TaskDocumentCondenser;
-        match signal {
-            RuntimeSignal::PulseStart { input } => {
-                self.usage = PulseTokens::default();
-                self.limit = false;
-                doc.last_error = None;
-                reducer.begin_turn(
-                    doc,
-                    input.clone().unwrap_or_default(),
-                    at,
-                    PulseToolPolicy::Default,
-                );
-                return;
-            }
-            RuntimeSignal::UsageUpdated { usage } => self.usage = turn_tokens_from_usage(usage),
-            RuntimeSignal::MaxTurnsReached { .. } => self.limit = true,
-            _ => {}
-        }
-        reducer.apply_at(doc, signal.clone(), at);
-        if let RuntimeSignal::PulseEnd { status, usage, .. } = signal {
-            let outcome = match status.as_str() {
-                "cancelled" => PulseOutcome::Cancelled,
-                _ if self.limit => PulseOutcome::MaxTurnsReached,
-                "completed" => PulseOutcome::Completed,
-                _ => PulseOutcome::Failed {
-                    message: doc
-                        .last_error
-                        .as_ref()
-                        .map(|e| e.message.clone())
-                        .unwrap_or_default(),
-                },
-            };
-            reducer.finish_turn(
+        if let RuntimeSignal::PulseStart { input } = signal {
+            doc.last_error = None;
+            reducer.begin_turn(
                 doc,
-                outcome,
-                usage
-                    .as_ref()
-                    .map(turn_tokens_from_usage)
-                    .unwrap_or(self.usage),
+                input.clone().unwrap_or_default(),
                 at,
+                PulseToolPolicy::Default,
             );
         }
+        let verdict = self.end.observe(signal);
+        reducer.apply_at(doc, signal.clone(), at);
+        if let Some(v) = &verdict {
+            v.finish(doc, at);
+        }
+        verdict
     }
 }
 
@@ -164,7 +138,7 @@ impl TaskRun {
         peers: Arc<DeltaAccumulator>,
         output: super::delivery::Observer,
     ) -> Self {
-        let mut normalizer = RuntimeEnvelopeNormalizer::new_with_delta_accumulator(task_id, peers);
+        let mut normalizer = Self::with_peers(task_id, peers).normalizer;
         normalizer.output = Some(output);
         Self { normalizer }
     }
@@ -185,6 +159,187 @@ impl AcceptedFrame {
         Arc::new(Self {
             json: serde_json::to_string(&envelope).unwrap(),
             envelope,
+            verdict: None,
         })
+    }
+}
+
+use super::TaskStatus;
+
+/// v1 carries a finish across the error or limit signal and the matching end.
+#[derive(Default, Clone)]
+pub(crate) struct EndState {
+    error: Option<(String, String)>,
+    limit: bool,
+    line: Option<String>,
+    validated: bool,
+    usage: PulseTokens,
+}
+pub(crate) struct Verdict {
+    pub(crate) status: TaskStatus,
+    pub(crate) notice: Option<String>,
+    pub(crate) tokens: PulseTokens,
+    outcome: PulseOutcome,
+}
+impl Verdict {
+    pub(crate) fn finish(&self, doc: &mut TaskDocument, at: u64) {
+        TaskDocumentCondenser.finish_turn(doc, self.outcome.clone(), self.tokens, at);
+        doc.info.status = self.status.clone();
+    }
+}
+impl EndState {
+    pub(crate) fn observe(&mut self, signal: &RuntimeSignal) -> Option<Verdict> {
+        match signal {
+            RuntimeSignal::PulseStart { .. } => *self = Self::default(),
+            RuntimeSignal::TranscriptLine { line } => self.line = Some(line.clone()),
+            RuntimeSignal::Error {
+                code,
+                message,
+                recoverable: false,
+            } => self.error = Some((code.clone(), message.clone())),
+            RuntimeSignal::ValidationResult { passed, .. } => self.validated = *passed,
+            RuntimeSignal::MaxTurnsReached { .. } => self.limit = true,
+            RuntimeSignal::UsageUpdated { usage } => self.usage = turn_tokens_from_usage(usage),
+            RuntimeSignal::PulseEnd { status, usage, .. } => {
+                let status = match status.as_str() {
+                    "cancelled" => TaskStatus::Cancelled,
+                    _ if self.limit => TaskStatus::MaxTurnsReached,
+                    "failed"
+                        if self.error.as_ref().is_some_and(|(c, _)| {
+                            c == super::json_handoff::VERIFICATION_NOT_RUN
+                        }) =>
+                    {
+                        TaskStatus::FinishedUnverified
+                    }
+                    "completed" => TaskStatus::Completed,
+                    _ => TaskStatus::Failed,
+                };
+                return Some(Verdict {
+                    notice: self.notice(&status).map(String::from),
+                    outcome: self.outcome(&status),
+                    status,
+                    tokens: usage.as_ref().map_or(self.usage, turn_tokens_from_usage),
+                });
+            }
+            _ => {}
+        }
+        None
+    }
+    fn notice(&self, status: &TaskStatus) -> Option<&str> {
+        match status {
+            TaskStatus::MaxTurnsReached => self.line.as_deref(),
+            TaskStatus::Completed if self.validated => Some("Validation passed. Exit 0."),
+            TaskStatus::Failed | TaskStatus::FinishedUnverified => {
+                self.error.as_ref().map(|(_, s)| s.as_str())
+            }
+            _ => None,
+        }
+    }
+    fn outcome(&self, status: &TaskStatus) -> PulseOutcome {
+        match status {
+            TaskStatus::Cancelled => PulseOutcome::Cancelled,
+            TaskStatus::MaxTurnsReached => PulseOutcome::MaxTurnsReached,
+            TaskStatus::Completed | TaskStatus::FinishedUnverified => PulseOutcome::Completed,
+            _ => PulseOutcome::Failed {
+                message: self.notice(status).unwrap_or_default().into(),
+            },
+        }
+    }
+}
+
+use super::json_handoff::{
+    PulseEndContext, VERIFICATION_NOT_RUN, ValidationOutputEnvelope, token_usage_from_turn_tokens,
+};
+use super::{EditLoopOutcome, UiUpdate};
+impl TaskRun {
+    fn with_peers(id: String, peers: Arc<DeltaAccumulator>) -> Self {
+        Self {
+            normalizer: RuntimeEnvelopeNormalizer::new_with_delta_accumulator(id, peers),
+        }
+    }
+
+    pub(crate) fn local(id: String) -> Self {
+        Self::with_peers(id, Arc::new(DeltaAccumulator::new(0)))
+    }
+
+    pub(crate) fn begin(&mut self, pulse: u32, input: String) -> Result<(), OrderError> {
+        self.normalizer.start_pulse(pulse, Some(input))?;
+        Ok(())
+    }
+
+    pub(crate) fn drain(&mut self) -> Vec<Arc<AcceptedFrame>> {
+        std::mem::take(&mut self.normalizer.local)
+    }
+
+    pub(crate) fn ingest(
+        &mut self,
+        update: UiUpdate,
+        tokens: PulseTokens,
+    ) -> Result<Vec<RuntimeEnvelope>, OrderError> {
+        let end = PulseEndContext {
+            usage: token_usage_from_turn_tokens(tokens),
+            ..Default::default()
+        };
+        let writer = &mut self.normalizer;
+        match update {
+            UiUpdate::EditLoopComplete {
+                outcome,
+                last_validation_result,
+            } => {
+                let mut frames = Vec::new();
+                if let Some(result) = last_validation_result {
+                    // Publish the check and exit code. Command logs stay private.
+                    let outputs = result
+                        .outputs
+                        .into_iter()
+                        .map(|o| ValidationOutputEnvelope {
+                            label: o.label,
+                            exit_code: o.exit_code,
+                            stdout_tail: String::new(),
+                            stderr_tail: String::new(),
+                        })
+                        .collect();
+                    frames.push(writer.emit_signal(RuntimeSignal::ValidationResult {
+                        passed: result.passed,
+                        outputs,
+                    })?);
+                }
+                let ending = match outcome {
+                    EditLoopOutcome::Success { .. } => {
+                        writer.normalize_ui_update(&UiUpdate::PulseComplete, Some(end))
+                    }
+                    EditLoopOutcome::FinishedUnverified => writer.emit_error(
+                        VERIFICATION_NOT_RUN.into(),
+                        super::edit_loop::UNVERIFIED_NOTICE.into(),
+                        false,
+                        end,
+                    ),
+                    EditLoopOutcome::ApprovalDenied => writer.emit_error(
+                        "approval_denied".into(),
+                        "Edit approval denied.".into(),
+                        false,
+                        end,
+                    ),
+                    EditLoopOutcome::RepeatedFailure { notice } => {
+                        writer.emit_error("verification_failed".into(), notice, false, end)
+                    }
+                    EditLoopOutcome::Cancelled => writer.emit_cancelled(end),
+                    EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
+                        frames.extend(writer.publish_update(UiUpdate::TranscriptLine(
+                            limit.notice(last_error.as_deref()),
+                        ))?);
+                        writer.emit_max_turns_reached(limit.count(), end)
+                    }
+                }?;
+                frames.extend(ending);
+                Ok(frames)
+            }
+            UiUpdate::PulseComplete
+            | UiUpdate::PulseCancelled
+            | UiUpdate::PulseLimitReached { .. }
+            | UiUpdate::Error(_)
+            | UiUpdate::StreamError { .. } => writer.normalize_ui_update(&update, Some(end)),
+            other => writer.publish_update(other),
+        }
     }
 }

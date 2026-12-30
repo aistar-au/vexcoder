@@ -29,6 +29,9 @@ fn parts(text: &str) -> impl Iterator<Item = &str> {
 }
 
 impl RuntimeEnvelopeNormalizer {
+    pub(crate) fn has_call(&self, id: &str) -> bool {
+        self.pending_tool_calls.contains_key(id)
+    }
     pub(crate) fn publish_update(
         &mut self,
         update: UiUpdate,

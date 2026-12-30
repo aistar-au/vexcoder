@@ -293,3 +293,4 @@ fn check_schema<T: schemars::JsonSchema>(filename: &str) {
         "{filename} drifted. Regenerate with UPDATE_RUNTIME_SCHEMA=1 cargo test --lib runtime_schema_matches_types"
     );
 }
+pub(super) mod projections;

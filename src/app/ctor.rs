@@ -62,6 +62,7 @@ impl TuiMode {
             custom_commands,
             last_assembled_context: None,
             task_doc,
+            writer: None,
             task_doc_condenser,
             pre_session_notices: Vec::new(),
             stream_uses_structured_final_output: false,

@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Clone)]
 pub struct RuntimeContext {
+    pub(crate) project_results: bool,
     worker: Arc<StdMutex<Option<tokio::task::JoinHandle<()>>>>,
     conversation: Arc<Mutex<ConversationManager>>,
     update_tx: crate::runtime::inbox::Sender,
@@ -28,6 +29,7 @@ impl RuntimeContext {
         cancel: CancellationToken,
     ) -> Self {
         Self {
+            project_results: false,
             worker: Arc::default(),
             conversation: Arc::new(Mutex::new(conversation)),
             update_tx,
@@ -43,8 +45,33 @@ impl RuntimeContext {
             .bind_task(id, record);
     }
 
+    pub(crate) fn project(
+        &mut self,
+        mut accept: impl FnMut(
+            UiUpdate,
+            PulseTokens,
+        ) -> Result<
+            Vec<Arc<super::AcceptedFrame>>,
+            super::json_handoff::OrderError,
+        > + Send
+        + 'static,
+    ) {
+        let usage = self.session_tokens.clone();
+        self.update_tx.project(move |u| {
+            let tokens = usage.lock().unwrap_or_else(|e| e.into_inner()).last_pulse();
+            accept(u, tokens)
+        });
+    }
+
+    pub(crate) fn project_local(&mut self, mut writer: super::task_run::TaskRun) {
+        self.project(move |u, tokens| {
+            writer.ingest(u, tokens)?;
+            Ok(writer.drain())
+        });
+    }
+
     fn submit(
-        &self,
+        &mut self,
         prompt: Option<String>,
         work: impl std::future::Future<Output = UiUpdate> + Send + 'static,
     ) {
@@ -55,6 +82,7 @@ impl RuntimeContext {
         }
         let conversation = self.conversation.clone();
         let tx = self.update_tx.clone();
+        self.update_tx.finish_setup();
         if prompt.is_some() {
             set_runtime_prompt_now(&conversation, prompt.clone());
         }
@@ -636,15 +664,6 @@ pub(crate) fn screen_update(update: ConversationStreamUpdate) -> UiUpdate {
         ConversationStreamUpdate::BlockDelta { index, delta } => {
             UiUpdate::StreamBlockDelta { index, delta }
         }
-        ConversationStreamUpdate::ToolCallArgumentsUpdated {
-            tool_call_id,
-            tool_name,
-            arguments,
-        } => UiUpdate::ToolCallArgumentsUpdated {
-            tool_call_id,
-            tool_name,
-            arguments,
-        },
         ConversationStreamUpdate::BlockComplete { index } => {
             UiUpdate::StreamBlockComplete { index }
         }

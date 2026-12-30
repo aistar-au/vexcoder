@@ -32,6 +32,7 @@ impl TuiMode {
         {
             self.last_turn_input = Some(instruction.clone());
         }
+        self.start_projection(ctx);
         ctx.start_edit_loop(edit_loop, instruction);
     }
     pub(crate) fn handle_fix_command(&mut self, ctx: &mut RuntimeContext) {
@@ -79,6 +80,7 @@ impl TuiMode {
         {
             self.last_turn_input = Some(instruction.clone());
         }
+        self.start_projection(ctx);
         ctx.start_edit_loop(edit_loop, instruction);
     }
     pub(crate) fn handle_explain_command(&mut self, path_hint: &str, ctx: &mut RuntimeContext) {

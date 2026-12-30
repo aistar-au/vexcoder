@@ -24,10 +24,9 @@ use crate::runtime::tokio::sync::{mpsc, oneshot};
 use crate::runtime::validation::ValidationSuite;
 use crate::runtime::{
     ApprovalScope, Capability, CommandRequest, CommandRunner, ConfiguredSandbox,
-    DefaultCommandRunner, EditLoopOutcome, PulseOutcome, SandboxDriver, TaskDocument,
-    TaskDocumentCondenser, TaskStatus, format_command_session_cancelled,
-    format_command_session_exit, format_command_session_output, format_command_session_started,
-    truncate_head_bytes,
+    DefaultCommandRunner, PulseOutcome, SandboxDriver, TaskDocument, TaskDocumentCondenser,
+    TaskStatus, format_command_session_cancelled, format_command_session_exit,
+    format_command_session_output, format_command_session_started, truncate_head_bytes,
 };
 use crate::runtime::{
     AssembledContext, ContextAssembler, block_on_context_task, resolve_git_timeout_ms,
@@ -404,6 +403,7 @@ pub struct TuiMode {
     last_assembled_context: Option<AssembledContext>,
 
     task_doc: TaskDocument,
+    writer: Option<crate::runtime::task_run::TaskRun>,
     task_doc_condenser: TaskDocumentCondenser,
 
     pre_session_notices: Vec<String>,
@@ -498,6 +498,13 @@ impl RuntimeMode for TuiMode {
         TuiMode::on_user_input(self, input, ctx);
     }
 
+    fn on_accepted(
+        &mut self,
+        frame: &std::sync::Arc<crate::runtime::AcceptedFrame>,
+        ctx: &RuntimeContext,
+    ) {
+        self.display_frame(frame, ctx);
+    }
     fn on_model_update(&mut self, update: UiUpdate, ctx: &mut RuntimeContext) {
         TuiMode::on_model_update(self, update, ctx);
     }
