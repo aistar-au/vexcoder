@@ -38,6 +38,9 @@ impl RoundFacts {
         if self.calls.has_candidates() && self.unsupported_choice {
             return Err(Fault::Index);
         }
+        if self.calls.has_repeated_start() && !self.tool_stop {
+            return Err(Fault::Incomplete);
+        }
         if self.calls.has_candidates() && !self.answer_ended {
             return Err(Fault::Incomplete);
         }
@@ -55,6 +58,7 @@ impl RoundFacts {
 
     pub(super) fn stop(&mut self, reason: &str, protocol: ModelProtocol) {
         self.answer_ended = true;
+        self.tool_stop = reason == "tool_use";
         let fault = match (protocol, reason) {
             (ModelProtocol::MessagesV1, "tool_use" | "end_turn" | "stop_sequence")
             | (ModelProtocol::ChatCompat, "tool_calls" | "stop") => return,
