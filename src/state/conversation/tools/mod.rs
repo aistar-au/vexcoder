@@ -238,8 +238,14 @@ impl ConversationManager {
             bail!("The call or its policy changed after approval. Request a new decision.");
         }
         let tool_name = name.to_string();
-        self.run_hooks(HookTrigger::PreTool, &tool_name, input, stream_delta_tx)
-            .await?;
+        self.run_hooks(
+            HookTrigger::PreTool,
+            &tool_name,
+            input,
+            tool_timeout,
+            stream_delta_tx,
+        )
+        .await?;
         self.run_http_hooks(HookTrigger::PreTool, &tool_name, input, tool_timeout)
             .await?;
 
@@ -445,9 +451,15 @@ impl ConversationManager {
             let failure = || PostHookFailure {
                 output: output.clone(),
             };
-            self.run_hooks(HookTrigger::PostTool, &tool_name, input, stream_delta_tx)
-                .await
-                .with_context(failure)?;
+            self.run_hooks(
+                HookTrigger::PostTool,
+                &tool_name,
+                input,
+                tool_timeout,
+                stream_delta_tx,
+            )
+            .await
+            .with_context(failure)?;
             self.run_http_hooks(HookTrigger::PostTool, &tool_name, input, tool_timeout)
                 .await
                 .with_context(failure)?;
@@ -496,6 +508,7 @@ impl ConversationManager {
         trigger: HookTrigger,
         tool_name: &str,
         input: &serde_json::Value,
+        tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Result<()> {
         if self.hooks.is_empty() {
@@ -558,7 +571,21 @@ impl ConversationManager {
                 args,
                 working_dir: None,
             })?;
-            match runner.run_one_shot(wrapped_req).await {
+            if self.cancel.is_cancelled() {
+                bail!("Hook cancelled");
+            }
+            let (result, stop) = runner
+                .run_one_shot_until(wrapped_req, tool_timeout, &self.cancel)
+                .await;
+            let result = match stop {
+                Some(CommandStop::Cancelled) => bail!("Hook cancelled"),
+                Some(CommandStop::Deadline) => Err(anyhow::anyhow!(
+                    "Hook timed out after {}s",
+                    tool_timeout.as_secs()
+                )),
+                None => result,
+            };
+            match result {
                 Ok(result) if result.exit_code == 0 => {}
                 Ok(result) => {
                     let msg = format!(
