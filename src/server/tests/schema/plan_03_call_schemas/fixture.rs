@@ -12,6 +12,7 @@ pub(super) struct Capture {
     pub frames: Vec<Value>,
     pub requests: Vec<Value>,
     pub reads: usize,
+    pub attempts: Vec<(bool, bool)>,
 }
 
 impl Capture {
@@ -91,7 +92,13 @@ pub(super) async fn capture_change(
     config.model_protocol = protocol;
     let requests = Arc::new(Mutex::new(Vec::new()));
     let log = requests.clone();
+    let attempts = Arc::new(Mutex::new(Vec::new()));
+    let wire = attempts.clone();
     let answer = move |axum::Json(body): axum::Json<Value>| {
+        wire.lock().unwrap().push((
+            body["stream"].as_bool().unwrap(),
+            body.get("previous_response_id").is_some(),
+        ));
         let mut guard = log.lock().unwrap();
         let is_retry = json_fallback && body["stream"] == true;
         let first = guard.is_empty();
@@ -184,5 +191,6 @@ pub(super) async fn capture_change(
         frames,
         requests,
         reads: reads.get(),
+        attempts: std::mem::take(&mut *attempts.lock().unwrap()),
     }
 }
