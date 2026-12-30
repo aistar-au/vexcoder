@@ -37,6 +37,7 @@ pub(super) enum Fault {
     Oversized,
     BrokenText,
     Incomplete,
+    TextLimit,
     Cut,
     NoAnswer,
 }
@@ -64,7 +65,7 @@ impl Fault {
                 "tool_call_in_text",
                 "The written tool call was incomplete or invalid",
             ),
-            Self::Incomplete => (
+            Self::Incomplete | Self::TextLimit => (
                 "incomplete_response",
                 "The provider did not complete the answer",
             ),
