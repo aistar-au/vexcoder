@@ -37,3 +37,106 @@ fn evidence_streamed_server_result_is_preserved() {
     );
     assert!(serde_json::to_string(&out).unwrap().contains("server-123"));
 }
+
+#[test]
+fn server_result_does_not_consume_pending_local_call() {
+    let mut n = RuntimeEnvelopeNormalizer::new("task");
+    n.start_pulse(1, None).unwrap();
+    let call = n
+        .normalize_content_block(&ContentBlock::ToolUse {
+            id: "shared-id".into(),
+            name: "read_file".into(),
+            input: json!({}),
+            metadata: None,
+        })
+        .unwrap()
+        .pop()
+        .unwrap();
+    let RuntimeSignal::ToolCallStarted { tool_call_id, .. } = call.signal else {
+        panic!("missing local start")
+    };
+    assert!(
+        n.normalize_content_block(&ContentBlock::ServerToolUse {
+            id: "shared-id".into(),
+            name: "remote_read".into(),
+            input: json!({}),
+        })
+        .unwrap()
+        .is_empty()
+    );
+    let remote = n
+        .normalize_content_block(&ContentBlock::ToolResult {
+            tool_use_id: "shared-id".into(),
+            content: "remote".into(),
+            is_error: false,
+        })
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert!(
+        matches!(remote.signal, RuntimeSignal::ToolCallCompleted{tool_call_id: ref id,..} if id != &tool_call_id),
+        "server result claimed the local call"
+    );
+    let local = n
+        .normalize_stream_block(&StreamBlock::ToolResult {
+            tool_call_id: "shared-id".into(),
+            output: "local".into(),
+            is_error: false,
+            evidence: None,
+        })
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(local.parent_frame_id, Some(call.frame_id));
+    assert!(
+        matches!(local.signal, RuntimeSignal::ToolCallCompleted{tool_call_id:id,..} if id == tool_call_id)
+    );
+}
+
+#[test]
+fn reused_provider_id_stays_with_its_task_and_pulse() {
+    for task in ["one", "two"] {
+        let mut n = RuntimeEnvelopeNormalizer::new(task);
+        for pulse in 1..=2 {
+            n.start_pulse(pulse, None).unwrap();
+            let key = "tx_1_0001";
+            let result = StreamBlock::ToolResult {
+                tool_call_id: key.into(),
+                output: "local".into(),
+                is_error: false,
+                evidence: None,
+            };
+            assert!(matches!(
+                n.normalize_stream_block(&result),
+                Err(OrderError::Correlation)
+            ));
+            let start = n
+                .normalize_stream_block(&StreamBlock::ToolCall {
+                    id: key.into(),
+                    name: "read_file".into(),
+                    input: json!({"path":"src/a.rs"}),
+                    status: ToolStatus::Pending,
+                })
+                .unwrap()
+                .pop()
+                .unwrap();
+            let remote = n
+                .normalize_content_block(&ContentBlock::WebSearchToolResult {
+                    tool_use_id: key.into(),
+                    content: json!([]),
+                })
+                .unwrap()
+                .pop()
+                .unwrap();
+            assert_eq!(remote.task_id, task);
+            assert!(remote.parent_frame_id.is_none());
+            let end = n.normalize_stream_block(&result).unwrap().pop().unwrap();
+            assert_eq!(end.parent_frame_id, Some(start.frame_id));
+            assert_eq!(end.task_id, task);
+            assert!(matches!(
+                n.normalize_stream_block(&result),
+                Err(OrderError::Correlation)
+            ));
+        }
+    }
+}

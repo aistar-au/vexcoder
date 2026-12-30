@@ -19,7 +19,7 @@ mod tool_calls;
 use self::derived::{DerivedTurnState, turn_tokens_from_usage};
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
 use self::protocol_ingress::RoundFacts;
-use self::tool_calls::{PendingToolCall, PendingToolCallContext};
+use self::tool_calls::{PendingToolCall, PendingToolCallContext, ResultReference};
 
 mod publication;
 
@@ -476,10 +476,16 @@ impl RuntimeEnvelopeNormalizer {
             },
         );
         evidence.provider_id = Some(id.into());
-        if let Some(name) = self.protocol_ingress.server_names.remove(id) {
+        let server = self.protocol_ingress.server_names.get(id);
+        let reference = if web || server.is_some() {
+            ResultReference::Server
+        } else {
+            ResultReference::Provider(id)
+        };
+        if let Some(name) = server {
             evidence
                 .annotations
-                .insert("server_tool".into(), name.into());
+                .insert("server_tool".into(), name.clone().into());
         }
         if let Some(text) = content.as_str() {
             evidence.parts.push(Part::Text { text: text.into() });
@@ -489,38 +495,14 @@ impl RuntimeEnvelopeNormalizer {
             evidence.structured = Some(content);
         }
         let evidence = evidence.bound();
-        // A remote server result is private provider evidence. It has no
-        // local dispatch and must never authorize an orphan public result.
-        if !self.pending_tool_calls.contains_key(id) && self.publication.is_none() {
-            let tool_call_id = self.generate_tool_call_id()?;
-            let output = evidence.projection();
-            let completed_at = UtcTimestamp::now().wire_millis();
-            let evidence = Some(Box::new(evidence));
-            return self.emit_signal(if failed {
-                RuntimeSignal::ToolCallFailed {
-                    tool_call_id,
-                    tool_name: None,
-                    status: ToolStatus::Error,
-                    started_at: None,
-                    completed_at,
-                    duration_ms: None,
-                    output,
-                    evidence,
-                }
-            } else {
-                RuntimeSignal::ToolCallCompleted {
-                    tool_call_id,
-                    tool_name: None,
-                    status: ToolStatus::Complete,
-                    started_at: None,
-                    completed_at,
-                    duration_ms: None,
-                    output,
-                    evidence,
-                }
-            });
-        }
-        self.record_tool_result(id, evidence.projection(), failed, Some(Box::new(evidence)))
+        let frame = self.record_tool_result(
+            reference,
+            evidence.projection(),
+            failed,
+            Some(Box::new(evidence)),
+        )?;
+        self.protocol_ingress.server_names.remove(id);
+        Ok(frame)
     }
 
     pub fn normalize_content_block(
@@ -574,7 +556,7 @@ impl RuntimeEnvelopeNormalizer {
                 output,
                 is_error,
             } => vec![self.record_tool_result(
-                tool_call_id,
+                ResultReference::Runtime(tool_call_id),
                 output.clone(),
                 *is_error,
                 evidence.clone(),
@@ -884,7 +866,7 @@ impl RuntimeEnvelopeNormalizer {
             while let Some((key, _)) = self.pending_tool_calls.first() {
                 let key = key.clone();
                 frames.push(self.record_tool_result(
-                    &key,
+                    ResultReference::Runtime(&key),
                     "Call ended without a result".into(),
                     true,
                     None,

@@ -1,6 +1,8 @@
 # ADR-047 amendment · Written calls and model history
 
-**Status** Proposed in #519 under [REF-04 sections 4.2 and 5](../TASKS/REF-04-runtime-contract.md#52-calls-written-as-text).
+**Status:** Amended
+
+Merged in #519 under [REF-04 sections 4.2 and 5](../TASKS/REF-04-runtime-contract.md#52-calls-written-as-text).
 
 ## Decision
 
