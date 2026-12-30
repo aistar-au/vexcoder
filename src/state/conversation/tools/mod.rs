@@ -27,7 +27,6 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
-use self::config::{append_capped, max_command_output_bytes};
 use self::index::{refresh_codebase_index, search_index};
 
 #[cfg(all(test, not(windows)))]
@@ -787,11 +786,6 @@ async fn execute_run_command_tool(
         ));
     }
 
-    let mut stdout = String::new();
-    let mut stderr = String::new();
-    let mut stdout_total: usize = 0;
-    let mut stderr_total: usize = 0;
-    let cap = max_command_output_bytes();
     let mut timed_out = false;
     let sleep = tokio::time::sleep(tool_timeout);
     tokio::pin!(sleep);
@@ -805,16 +799,6 @@ async fn execute_run_command_tool(
             chunk = output_rx.recv() => {
                 match chunk {
                     Some(chunk) => {
-                        match &chunk.stream {
-                            crate::runtime::StreamKind::Stdout => {
-                                stdout_total += chunk.text.len();
-                                append_capped(&mut stdout, &chunk.text, cap);
-                            }
-                            crate::runtime::StreamKind::Stderr => {
-                                stderr_total += chunk.text.len();
-                                append_capped(&mut stderr, &chunk.text, cap);
-                            }
-                        }
                         if let Some(tx) = stream_delta_tx {
                             for line in format_command_session_output(chunk) {
                                 let _ = tx.send(ConversationStreamUpdate::TranscriptLine(line));
@@ -827,7 +811,7 @@ async fn execute_run_command_tool(
         }
     }
 
-    let wait_result = handle.wait().await;
+    let wait_result = handle.capture().await;
     if let Some(tx) = stream_delta_tx {
         match &wait_result {
             Ok(result) if timed_out => {
@@ -839,12 +823,12 @@ async fn execute_run_command_tool(
                     format_command_session_cancelled(),
                 ));
                 let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_exit(result.exit_code),
+                    format_command_session_exit(result.result.exit_code),
                 ));
             }
             Ok(result) => {
                 let _ = tx.send(ConversationStreamUpdate::TranscriptLine(
-                    format_command_session_exit(result.exit_code),
+                    format_command_session_exit(result.result.exit_code),
                 ));
             }
             Err(error) => {
@@ -863,7 +847,11 @@ async fn execute_run_command_tool(
         ));
     }
 
-    let output = wait_result?;
+    let captured = wait_result?;
+    let [stdout_total, stderr_total] = captured.totals;
+    let cap = captured.cap;
+    let output = captured.result;
+    let (stdout, stderr) = (output.stdout, output.stderr);
     let mut result = format!("exit_code: {}\n", output.exit_code);
     if !stdout.is_empty() {
         if stdout_total > cap {

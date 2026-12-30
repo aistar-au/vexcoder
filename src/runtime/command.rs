@@ -4,7 +4,7 @@ use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 use tokio::sync::oneshot;
 
@@ -69,6 +69,7 @@ pub struct OutputChunk {
     pub text: String,
 }
 
+#[derive(Clone, Copy)]
 pub enum StreamKind {
     Stdout,
     Stderr,
@@ -103,7 +104,7 @@ pub(crate) fn format_command_session_output(chunk: OutputChunk) -> Vec<String> {
 pub struct CommandHandle {
     cancel_tx: Option<oneshot::Sender<()>>,
     pid: Option<u32>,
-    completion_rx: Option<oneshot::Receiver<Result<CommandResult>>>,
+    completion_rx: Option<oneshot::Receiver<Result<Capture>>>,
 }
 
 impl CommandHandle {
@@ -118,7 +119,11 @@ impl CommandHandle {
         Ok(())
     }
 
-    pub async fn wait(mut self) -> Result<CommandResult> {
+    pub async fn wait(self) -> Result<CommandResult> {
+        Ok(self.capture().await?.result)
+    }
+
+    pub(crate) async fn capture(mut self) -> Result<Capture> {
         let rx = self
             .completion_rx
             .take()
@@ -197,129 +202,147 @@ impl Default for DefaultCommandRunner {
     }
 }
 
-impl CommandRunner for DefaultCommandRunner {
-    async fn run_one_shot(&self, req: CommandRequest) -> Result<CommandResult> {
-        let mut command = Command::new(&req.program);
-        command.args(&req.args);
-        if let Some(working_dir) = &req.working_dir {
-            validate_working_dir(working_dir)?;
-            command.current_dir(working_dir);
+const DEFAULT_MAX_COMMAND_OUTPUT_BYTES: usize = 50 * 1024;
+
+fn max_command_output_bytes() -> usize {
+    std::env::var("VEX_MAX_COMMAND_OUTPUT_BYTES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(DEFAULT_MAX_COMMAND_OUTPUT_BYTES)
+}
+
+pub(crate) struct Capture {
+    pub result: CommandResult,
+    pub totals: [usize; 2],
+    pub cap: usize,
+}
+
+async fn drain(
+    mut pipe: impl AsyncRead + Unpin,
+    tx: Option<tokio::sync::mpsc::Sender<OutputChunk>>,
+    stream: StreamKind,
+    cap: usize,
+) -> std::io::Result<(String, usize)> {
+    let mut total = 0;
+    let mut tail = std::collections::VecDeque::new();
+    let mut buf = [0u8; 8192];
+    let mut preview = Vec::new();
+    loop {
+        let n = pipe.read(&mut buf).await?;
+        if n == 0 {
+            break;
         }
-        command.stdin(Stdio::null()).kill_on_drop(true);
-        let output = command
-            .output()
-            .await
-            .with_context(|| format!("Failed to call command: {}", req.program))?;
+        total += n;
+        let bytes = &buf[n.saturating_sub(cap)..n];
+        tail.drain(..(tail.len() + bytes.len()).saturating_sub(cap));
+        tail.extend(bytes.iter().copied());
+        if let Some(sender) = &tx {
+            preview.extend_from_slice(&buf[..n]);
+            // Carry a partial character into the next display update.
+            let end = match std::str::from_utf8(&preview) {
+                Err(err) if err.error_len().is_none() => err.valid_up_to(),
+                _ => preview.len(),
+            };
+            if end > 0 {
+                if let Ok(slot) = sender.try_reserve() {
+                    slot.send(OutputChunk {
+                        stream,
+                        text: String::from_utf8_lossy(&preview[..end]).into_owned(),
+                    });
+                }
+                preview.drain(..end);
+            }
+        }
+    }
+    Ok((
+        String::from_utf8_lossy(tail.make_contiguous()).into_owned(),
+        total,
+    ))
+}
 
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-        let exit_code = output.status.code().unwrap_or(-1);
+fn supervise(
+    req: CommandRequest,
+    tx: Option<tokio::sync::mpsc::Sender<OutputChunk>>,
+) -> Result<CommandHandle> {
+    let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
+    let (completion_tx, completion_rx) = oneshot::channel::<Result<Capture>>();
 
-        Ok(CommandResult {
-            exit_code,
-            stdout,
-            stderr,
-        })
+    let mut command = Command::new(&req.program);
+    command.args(&req.args);
+    if let Some(working_dir) = &req.working_dir {
+        validate_working_dir(working_dir)?;
+        command.current_dir(working_dir);
     }
 
+    #[cfg(unix)]
+    command.process_group(0);
+
+    let mut process = command
+        .stdin(Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .with_context(|| format!("Failed to spawn command: {}", req.program))?;
+    let pid = process.id();
+
+    let stdout = process.stdout.take().context("Failed to capture stdout")?;
+    let stderr = process.stderr.take().context("Failed to capture stderr")?;
+
+    let cap = max_command_output_bytes();
+    tokio::spawn(async move {
+        let wait = async {
+            tokio::select! {
+                _ = cancel_rx => {
+                    kill_process_group(pid);
+                    let _ = process.start_kill();
+                    process.wait().await
+                }
+                result = process.wait() => result,
+            }
+        };
+        let (status, stdout, stderr) = tokio::join!(
+            wait,
+            drain(stdout, tx.clone(), StreamKind::Stdout, cap),
+            drain(stderr, tx, StreamKind::Stderr, cap)
+        );
+        let result = (|| -> Result<Capture> {
+            let exit_code = status
+                .with_context(|| format!("Failed to wait on command: {}", req.program))?
+                .code()
+                .unwrap_or(-1);
+            let (stdout, out) = stdout.context("Failed to read command output")?;
+            let (stderr, err) = stderr.context("Failed to read command diagnostics")?;
+            Ok(Capture {
+                result: CommandResult {
+                    exit_code,
+                    stdout,
+                    stderr,
+                },
+                totals: [out, err],
+                cap,
+            })
+        })();
+        let _ = completion_tx.send(result);
+    });
+    Ok(CommandHandle {
+        cancel_tx: Some(cancel_tx),
+        pid,
+        completion_rx: Some(completion_rx),
+    })
+}
+
+impl CommandRunner for DefaultCommandRunner {
+    async fn run_one_shot(&self, req: CommandRequest) -> Result<CommandResult> {
+        supervise(req, None)?.wait().await
+    }
     async fn run_streaming(
         &self,
         req: CommandRequest,
         tx: tokio::sync::mpsc::Sender<OutputChunk>,
     ) -> Result<CommandHandle> {
-        let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
-        let (completion_tx, completion_rx) = oneshot::channel::<Result<CommandResult>>();
-
-        let mut command = Command::new(&req.program);
-        command.args(&req.args);
-        if let Some(working_dir) = &req.working_dir {
-            validate_working_dir(working_dir)?;
-            command.current_dir(working_dir);
-        }
-
-        #[cfg(unix)]
-        command.process_group(0);
-
-        let mut process = command
-            .stdin(Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .with_context(|| format!("Failed to spawn command: {}", req.program))?;
-        let pid = process.id();
-
-        let stdout = process.stdout.take().context("Failed to capture stdout")?;
-        let stderr = process.stderr.take().context("Failed to capture stderr")?;
-
-        let tx_stdout = tx.clone();
-        let stdout_task = tokio::spawn(async move {
-            let mut reader = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = reader.next_line().await {
-                if tx_stdout
-                    .send(OutputChunk {
-                        stream: StreamKind::Stdout,
-                        text: line + "\n",
-                    })
-                    .await
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        });
-
-        let tx_stderr = tx;
-        let stderr_task = tokio::spawn(async move {
-            let mut reader = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = reader.next_line().await {
-                if tx_stderr
-                    .send(OutputChunk {
-                        stream: StreamKind::Stderr,
-                        text: line + "\n",
-                    })
-                    .await
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        });
-
-        tokio::spawn(async move {
-            let (cancelled, wait_result) = tokio::select! {
-                _ = cancel_rx => {
-                    kill_process_group(pid);
-                    let _ = process.kill().await;
-                    (true, process.wait().await)
-                }
-                result = process.wait() => (false, result),
-            };
-
-            if cancelled {
-                stdout_task.abort();
-                stderr_task.abort();
-            }
-
-            let _ = stdout_task.await;
-            let _ = stderr_task.await;
-            let result = wait_result
-                .map(|status| CommandResult {
-                    exit_code: status.code().unwrap_or(-1),
-                    stdout: String::new(),
-                    stderr: String::new(),
-                })
-                .with_context(|| format!("Failed to wait on command: {}", req.program));
-            let _ = completion_tx.send(result);
-        });
-
-        Ok(CommandHandle {
-            cancel_tx: Some(cancel_tx),
-            pid,
-            completion_rx: Some(completion_rx),
-        })
+        supervise(req, Some(tx))
     }
-
     async fn cancel(&self, mut handle: CommandHandle) -> Result<()> {
         handle.cancel()
     }
@@ -582,3 +605,6 @@ mod restricted_pty {
         listener.accept().unwrap();
     }
 }
+
+#[cfg(test)]
+mod cleanup;
