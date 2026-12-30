@@ -258,3 +258,33 @@ pub(crate) fn limited_edits() -> Arc<readback::Script> {
 
 mod combined;
 mod handoff;
+
+#[tokio::test]
+async fn skill_without_check_kinds_records_not_declared() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    registry(root);
+    let path = root.join(".agents/skills/registry.toml");
+    let legacy = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, legacy.split_once("checks=").unwrap().0).unwrap();
+    let task = "[task]\nintent='edit'\nskill='rename'\ninstruction='Update a.rs.'";
+    let (mut ctx, mut rx) = make_runtime_context();
+    EditLoop::new("legacy".into())
+        .with_max_turns(1)
+        .with_working_dir(root.into())
+        .run(task.into(), &mut ctx, &CancellationToken::new())
+        .await
+        .unwrap();
+    let mut lines = Vec::new();
+    while let Ok(update) = rx.try_recv() {
+        if let UiUpdate::TranscriptLine(line) = update {
+            lines.push(line);
+        }
+    }
+    assert!(
+        lines
+            .iter()
+            .any(|line| line == "Skill checks not declared."),
+        "{lines:?}"
+    );
+}
