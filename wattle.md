@@ -1,311 +1,64 @@
 # Wattle 1 readback
 
-Each folder belongs to one host. CPU rows and supporting GPU rows remain separate. The edit-only client uses the uncommitted patch on `4ccc8401`. The standard client uses the same source revision.
-
-The supplied checker grades saved file bytes and Rust tests. Both arms use the original task text. Unfinished assignments remain outside the graded counts.
-
-- Windows · `WATTLE-80a1.carriage-find.both.messages.901` reached its token allowance. The interrupted record remains ungraded.
-- Windows · `WATTLE-80a1.carriage-find.edit.messages.901` was left unstarted at the fault limit.
-- Windows · `WATTLE-b321.boundary-find.edit.messages.901` reached its token allowance. The interrupted record remains ungraded.
-- Windows · `WATTLE-b321.boundary-find.both.messages.901` was left unstarted at the fault limit.
-- Windows · `WATTLE-8a3d.range-find.both.messages.901` reached its token allowance. The interrupted record remains ungraded.
-- Windows · `WATTLE-8a3d.range-find.edit.messages.901` was left unstarted at the fault limit.
-- Windows · `WATTLE-6b8e.last_line-find.edit.messages.901` reached its token allowance. The interrupted record remains ungraded.
-- Windows · `WATTLE-6b8e.last_line-find.both.messages.901` was left unstarted at the fault limit.
-## Windows · CPU
-
-8 completed recordings verified against their manifests, system text and source schemas. The checker excludes 4 interrupted attempts. The packed records reproduce the same report.
-
-
-| Mark and test | Tools | API, value | Sent as written | Result | How | Edit made with | Empty edits | Refused | Requests | End |
-|---|---|---|---|---|---|---|---|---|---|---|
-| WATTLE-0022 carriage-given | both | messages 901 | yes, 97036053 | PASSED | the known repair | apply_patch | 0 | 0 | 4 | completed |
-| WATTLE-0022 carriage-given | edit | messages 901 | yes, 0fa2c020 | PASSED | the known repair | edit_file | 0 | 0 | 5 | completed |
-| WATTLE-73fd boundary-given | edit | messages 901 | yes, 1e8a956b | PASSED | the known repair | edit_file | 0 | 0 | 6 | completed |
-| WATTLE-73fd boundary-given | both | messages 901 | yes, f2e8c117 | failed | file unchanged | none | 2 | 2 | 3 | failed |
-| WATTLE-7480 range-given | both | messages 901 | yes, 2ec7fdaf | PASSED | the known repair | apply_patch | 0 | 0 | 4 | completed |
-| WATTLE-7480 range-given | edit | messages 901 | yes, bf932aab | PASSED | the known repair | edit_file | 0 | 0 | 5 | completed |
-| WATTLE-aebd last_line-given | edit | messages 901 | yes, 89721496 | failed | file unchanged | none | 0 | 1 | 5 | failed |
-| WATTLE-aebd last_line-given | both | messages 901 | yes, 809ba027 | failed | file unchanged | none | 0 | 2 | 8 | failed |
-| WATTLE-80a1 carriage-find | both | messages 901 | no | NOT COUNTED |  |  |  |  |  |  |
-| WATTLE-80a1 carriage-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | edit | messages 901 | no | NOT COUNTED |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | both | messages 901 | no | NOT COUNTED |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | edit | messages 901 | no | NOT COUNTED |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-
-| Tests | both tools | edit_file only |
-|---|---|---|
-| given | 2 of 4 | 3 of 4 |
-| find | 0 of 0 | 0 of 0 |
-
-Wrong edits reported as done: 0
-
-Not as written:
-- WATTLE-80a1.carriage-find.both.messages.901: record incomplete (FileNotFoundError)
-- WATTLE-b321.boundary-find.edit.messages.901: record incomplete (FileNotFoundError)
-- WATTLE-8a3d.range-find.both.messages.901: record incomplete (FileNotFoundError)
-- WATTLE-6b8e.last_line-find.edit.messages.901: record incomplete (FileNotFoundError)
-
-#### Task texts, copied from the saved requests
-
-#### carriage-given
-
-    The Rust test tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return fails:
-    the shown part of the line still ends with a carriage return
-    
-    The fault is in `fn shown` in src/tools/scan.rs, which begins at line 243. Read that function, then make exactly this change: directly before the line `    let text = std::str::from_utf8(&bytes[first..end])?;` add these three lines:
-        if ends && bytes[first..end].ends_with(b"\r") {
-            end -= 1;
-        }
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-0022.
-
-#### boundary-given
-
-    The Rust test tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so fails:
-    panicked at src/tools/pages.rs:110:28:
-    byte index 100 is not a char boundary; it is inside 'é' (bytes 99..101)
-    
-    The fault is in `fn take` in src/tools/pages.rs, which begins at line 92. Read that function, then make exactly this change: directly before the line `            self.pass(&part[..skipped]);` add these three lines:
-                if !part.is_char_boundary(skipped) {
-                    return false;
-                }
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-73fd.
-
-#### range-given
-
-    The Rust test state::conversation::tools::arguments::tests::schema_domain_regression fails:
-    panicked at src/state/conversation/tools/arguments_tests.rs:139:5:
-    (x: lines 2-3 of 3, 11 bytes from 6, version 7abb0791, end of the file)
-    beta
-    gamma
-    
-    The fault is in `fn until` in src/tools/pages.rs, which begins at line 84. Read that function, then make exactly this change: replace `first.saturating_add(most.max(1))` by `first.saturating_add(most.max(1) - 1)`.
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-7480.
-
-#### last_line-given
-
-    The Rust test tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor fails:
-    panicked at src/tools/pages_tests.rs:127:5:
-    assertion `left == right` failed
-      left: Line(5)
-     right: Line(4)
-    
-    The fault is in `fn last_line` in src/tools/pages.rs, which begins at line 277. Read that function, then make exactly this change: replace `first + ends` by `first + ends - usize::from(text.ends_with('\n'))`.
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-aebd.
-
-#### carriage-find
-
-    The Rust test tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return fails:
-    the shown part of the line still ends with a carriage return
-    
-    The fault is in `fn shown` in src/tools/scan.rs, which begins at line 243. Read that function, then find the fault and repair it. Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-80a1.
-
-#### boundary-find
-
-    The Rust test tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so fails:
-    panicked at src/tools/pages.rs:110:28:
-    byte index 100 is not a char boundary; it is inside 'é' (bytes 99..101)
-    
-    The fault is in `fn take` in src/tools/pages.rs, which begins at line 92. Read that function, then find the fault and repair it. Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-b321.
-
-#### range-find
-
-    The Rust test state::conversation::tools::arguments::tests::schema_domain_regression fails:
-    panicked at src/state/conversation/tools/arguments_tests.rs:139:5:
-    (x: lines 2-3 of 3, 11 bytes from 6, version 7abb0791, end of the file)
-    beta
-    gamma
-    
-    The fault is in `fn until` in src/tools/pages.rs, which begins at line 84. Read that function, then find the fault and repair it. Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-8a3d.
-
-#### last_line-find
-
-    The Rust test tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor fails:
-    panicked at src/tools/pages_tests.rs:127:5:
-    assertion `left == right` failed
-      left: Line(5)
-     right: Line(4)
-    
-    The fault is in `fn last_line` in src/tools/pages.rs, which begins at line 277. Read that function, then find the fault and repair it. Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-6b8e.
-
-
-## Debian · CPU
-
-1 completed recordings verified against their manifests, system text and source schemas. The checker excludes 1 interrupted attempts. The packed records reproduce the same report.
-
-
-| Mark and test | Tools | API, value | Sent as written | Result | How | Edit made with | Empty edits | Refused | Requests | End |
-|---|---|---|---|---|---|---|---|---|---|---|
-| WATTLE-0022 carriage-given | both | messages 901 | yes, 97036053 | PASSED | the known repair | apply_patch | 0 | 0 | 4 | completed |
-| WATTLE-0022 carriage-given | edit | messages 901 | no | NOT COUNTED |  |  |  |  |  |  |
-| WATTLE-73fd boundary-given | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-73fd boundary-given | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-7480 range-given | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-7480 range-given | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-aebd last_line-given | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-aebd last_line-given | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-80a1 carriage-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-80a1 carriage-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-
-| Tests | both tools | edit_file only |
-|---|---|---|
-| given | 1 of 1 | 0 of 0 |
-| find | 0 of 0 | 0 of 0 |
-
-Wrong edits reported as done: 0
-
-Not as written:
-- WATTLE-0022.carriage-given.edit.messages.901: record incomplete (FileNotFoundError)
-
-#### Task texts, copied from the saved requests
-
-#### carriage-given
-
-    The Rust test tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return fails:
-    the shown part of the line still ends with a carriage return
-    
-    The fault is in `fn shown` in src/tools/scan.rs, which begins at line 243. Read that function, then make exactly this change: directly before the line `    let text = std::str::from_utf8(&bytes[first..end])?;` add these three lines:
-        if ends && bytes[first..end].ends_with(b"\r") {
-            end -= 1;
-        }
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-0022.
-
-
-## Colab · GPU support
-
-8 completed recordings verified against their manifests, system text and source schemas. The checker excludes 1 interrupted attempts. The packed records reproduce the same report.
-
-
-| Mark and test | Tools | API, value | Sent as written | Result | How | Edit made with | Empty edits | Refused | Requests | End |
-|---|---|---|---|---|---|---|---|---|---|---|
-| WATTLE-0022 carriage-given | both | messages 901 | yes, 97036053 | PASSED | the known repair | apply_patch | 0 | 0 | 4 | completed |
-| WATTLE-0022 carriage-given | edit | messages 901 | yes, 0fa2c020 | PASSED | the known repair | edit_file | 0 | 0 | 5 | completed |
-| WATTLE-73fd boundary-given | edit | messages 901 | yes, 1e8a956b | PASSED | the known repair | edit_file | 0 | 0 | 4 | completed |
-| WATTLE-73fd boundary-given | both | messages 901 | yes, f2e8c117 | PASSED | the known repair | apply_patch | 0 | 0 | 3 | completed |
-| WATTLE-7480 range-given | both | messages 901 | yes, 2ec7fdaf | PASSED | the known repair | edit_file | 1 | 1 | 6 | completed |
-| WATTLE-7480 range-given | edit | messages 901 | yes, bf932aab | PASSED | the known repair | edit_file | 0 | 0 | 5 | completed |
-| WATTLE-aebd last_line-given | edit | messages 901 | yes, 89721496 | failed | file unchanged | none | 0 | 0 | 5 | failed |
-| WATTLE-aebd last_line-given | both | messages 901 | yes, 809ba027 | failed | file unchanged | none | 0 | 2 | 6 | failed |
-| WATTLE-80a1 carriage-find | both | messages 901 | no | NOT COUNTED |  |  |  |  |  |  |
-| WATTLE-80a1 carriage-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | edit | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | both | messages 901 |  | not run |  |  |  |  |  |  |
-| WATTLE-0022 carriage-given | both | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-0022 carriage-given | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-73fd boundary-given | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-73fd boundary-given | both | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-7480 range-given | both | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-7480 range-given | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-aebd last_line-given | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-aebd last_line-given | both | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-80a1 carriage-find | both | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-80a1 carriage-find | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-b321 boundary-find | both | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | both | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-8a3d range-find | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | edit | chat 902 |  | not run |  |  |  |  |  |  |
-| WATTLE-6b8e last_line-find | both | chat 902 |  | not run |  |  |  |  |  |  |
-
-| Tests | both tools | edit_file only |
-|---|---|---|
-| given | 3 of 4 | 3 of 4 |
-| find | 0 of 0 | 0 of 0 |
-
-Wrong edits reported as done: 0
-
-Not as written:
-- WATTLE-80a1.carriage-find.both.messages.901: record incomplete (FileNotFoundError)
-
-#### Task texts, copied from the saved requests
-
-#### carriage-given
-
-    The Rust test tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return fails:
-    the shown part of the line still ends with a carriage return
-    
-    The fault is in `fn shown` in src/tools/scan.rs, which begins at line 243. Read that function, then make exactly this change: directly before the line `    let text = std::str::from_utf8(&bytes[first..end])?;` add these three lines:
-        if ends && bytes[first..end].ends_with(b"\r") {
-            end -= 1;
-        }
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-0022.
-
-#### boundary-given
-
-    The Rust test tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so fails:
-    panicked at src/tools/pages.rs:110:28:
-    byte index 100 is not a char boundary; it is inside 'é' (bytes 99..101)
-    
-    The fault is in `fn take` in src/tools/pages.rs, which begins at line 92. Read that function, then make exactly this change: directly before the line `            self.pass(&part[..skipped]);` add these three lines:
-                if !part.is_char_boundary(skipped) {
-                    return false;
-                }
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-73fd.
-
-#### range-given
-
-    The Rust test state::conversation::tools::arguments::tests::schema_domain_regression fails:
-    panicked at src/state/conversation/tools/arguments_tests.rs:139:5:
-    (x: lines 2-3 of 3, 11 bytes from 6, version 7abb0791, end of the file)
-    beta
-    gamma
-    
-    The fault is in `fn until` in src/tools/pages.rs, which begins at line 84. Read that function, then make exactly this change: replace `first.saturating_add(most.max(1))` by `first.saturating_add(most.max(1) - 1)`.
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-7480.
-
-#### last_line-given
-
-    The Rust test tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor fails:
-    panicked at src/tools/pages_tests.rs:127:5:
-    assertion `left == right` failed
-      left: Line(5)
-     right: Line(4)
-    
-    The fault is in `fn last_line` in src/tools/pages.rs, which begins at line 277. Read that function, then make exactly this change: replace `first + ends` by `first + ends - usize::from(text.ends_with('\n'))`.
-    Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-aebd.
-
-#### carriage-find
-
-    The Rust test tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return fails:
-    the shown part of the line still ends with a carriage return
-    
-    The fault is in `fn shown` in src/tools/scan.rs, which begins at line 243. Read that function, then find the fault and repair it. Change at most 3 lines. Do not change the tests. When the file is right, reply only DONE WATTLE-80a1.
-
-
-## Failed edits by fault
-
-Each entry gives the recording manifest SHA-256 after its call ID. These tasks repair source faults and declare no rename.
-
-### carriage
-
-No failed edits recorded.
-
-### boundary
-
-- Windows · `WATTLE-73fd.boundary-given.both.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_2_0001` · `a8bd3d2444603e2eb380c6e841dd55d82802f31ba75d5c36131a82888656b967`
-- Windows · `WATTLE-73fd.boundary-given.both.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_3_0001` · `a8bd3d2444603e2eb380c6e841dd55d82802f31ba75d5c36131a82888656b967`
-
-### range
-
-- Colab · `WATTLE-7480.range-given.both.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_3_0001` · `3c78821ba6da192e6403d7e7bd763c460bedeae190acc5fbdf31a1338ad49abd`
-
-### last_line
-
-- Windows · `WATTLE-aebd.last_line-given.edit.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_2_0001` · `acdedcb343ba274ab82f4355087226d423d2d7447d1d6d9a1fb7b825d526cdc7`
-- Windows · `WATTLE-aebd.last_line-given.both.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_2_0001` · `5e1a7c4191df4919e4f2351065e2a031c9f9d33566f373adf2c4d4039e04e903`
-- Windows · `WATTLE-aebd.last_line-given.both.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_5_0001` · `5e1a7c4191df4919e4f2351065e2a031c9f9d33566f373adf2c4d4039e04e903`
-- Colab · `WATTLE-aebd.last_line-given.both.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_3_0001` · `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11`
-- Colab · `WATTLE-aebd.last_line-given.both.messages.901` · `src/tools/pages.rs` · refused · `task-edit/1/tx_5_0001` · `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11`
+Only the complete four-tool profile contributes to the table. Each row covers the records received on the workstation. Earlier sessions and hardware changes have separate rows. Left counts assignments without a verified receipt here. The original manifest identifies the local recording. The public archive carries the original manifest, a summary receipt and the evidence selected by the supplied packer. Tool schemas are checked against `4ccc8401`. A force flag records the launcher's selection. It cannot establish the unmodified client's behavior.
+
+| Round | Host | GPU layers | Passed | Failed | Refused by the client | Not graded | Left |
+|---|---|---|---|---|---|---|---|
+| 1 | Windows | 0/49 | 2 | 1 | 1 | 2 | 2 |
+| 1 | Colab | 49/49 | 3 | 0 | 1 | 1 | 11 |
+| 1 | Debian | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 1 | ASRock | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 2 | Windows-PowerShell | 16/49 | 3 | 1 | 1 | 0 | 3 |
+| 2 | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 7 |
+| 2 | ASRock | 0/49 | 3 | 0 | 0 | 0 | 5 |
+| 2 | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
+| 2 | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 5 |
+| 2 | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 7 |
+
+## Exceptions
+
+| Host and round | Test | API | Value | Outcome | Client words | Edit IDs | Original manifest SHA-256 |
+|---|---|---|---|---|---|---|---|
+| Colab R1 | carriage-find | messages | 901 | not graded | — | No recorded write | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
+| Colab R1 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11` |
+| Colab-T4 R2 | carriage-find | messages | 901 | not graded | — | No recorded write | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
+| Colab-T4 R2 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `fcebdc2e466f352a477d4b733e5fc97c291639533436e053c4334822dc25b486` |
+| Windows R1 | boundary-given | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_2_0001, task-edit/1/tx_3_0001 | `a8bd3d2444603e2eb380c6e841dd55d82802f31ba75d5c36131a82888656b967` |
+| Windows R1 | carriage-find | messages | 901 | not graded | — | No recorded write | `2cb51a3648b222e55360791b8915a487339b3a6f53c4c38ed23103507efba92c` |
+| Windows R1 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_2_0001, task-edit/1/tx_5_0001 | `5e1a7c4191df4919e4f2351065e2a031c9f9d33566f373adf2c4d4039e04e903` |
+| Windows R1 | range-find | messages | 901 | not graded | — | No recorded write | `ae7c8334babe2d6d81f6f3096db34719cbdc8eb4f1d30286b4d2518b7bc4ed92` |
+| Windows-PowerShell R2 | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `fb059b6eef54fa03c05817c6671e53fcc6c6890ba8d172031d941d0e30e2250b` |
+| Windows-PowerShell R2 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `11f60293e4549bc8a01d5a258f49775763446d1877e8caa6cab385b996dd2157` |
+
+## Historical reduced profiles
+
+- Round 1, Windows, `WATTLE-0022.carriage-given.edit.messages.901`, `82c05694c3038354218fdc2df2bd088c18568cf9165d88157992e56fcc277225` · reduced tools, not evidence.
+- Round 1, Windows, `WATTLE-73fd.boundary-given.edit.messages.901`, `ff83a4dba1ef2a4eccfe90517a505849eb1ad37583d7b3429ee6d8439a4c2f06` · reduced tools, not evidence.
+- Round 1, Windows, `WATTLE-7480.range-given.edit.messages.901`, `aad5f16fdb3c95bd697d4925f2ad417fcf937b9b5c3b6fe0bb6355d329d22171` · reduced tools, not evidence.
+- Round 1, Windows, `WATTLE-aebd.last_line-given.edit.messages.901`, `acdedcb343ba274ab82f4355087226d423d2d7447d1d6d9a1fb7b825d526cdc7` · reduced tools, not evidence.
+- Round 1, Windows, `WATTLE-b321.boundary-find.edit.messages.901`, `891519088388c22b5bd235562bdd2286388e5c7770f26b1436bcbeecf5a8b8dd` · reduced tools, not evidence.
+- Round 1, Windows, `WATTLE-6b8e.last_line-find.edit.messages.901`, `811666825c53468c53cda434408e85a45f4e53928feb906ab0fd8d1237a88244` · reduced tools, not evidence.
+- Round 1, Colab, `WATTLE-0022.carriage-given.edit.messages.901`, `1c7f74d721a7b2bfe708438336d0a7b5c52300bdfa9016830714b2198b6051a4` · reduced tools, not evidence.
+- Round 1, Colab, `WATTLE-73fd.boundary-given.edit.messages.901`, `ba6ebefbfb1ccb3573892e6b5f626818de0a80fd6d5b46a58286ff806a167c46` · reduced tools, not evidence.
+- Round 1, Colab, `WATTLE-7480.range-given.edit.messages.901`, `5844214dcebfcd327a5a42ec73f1e20783bd8743756a276cfa822db55c9112a1` · reduced tools, not evidence.
+- Round 1, Colab, `WATTLE-aebd.last_line-given.edit.messages.901`, `886c02b875d7ae7cc65cd25ae1ce8b1ea87fed97b413be20d601e850a2aa8ce8` · reduced tools, not evidence.
+- Round 1, Debian, `WATTLE-0022.carriage-given.edit.messages.901`, `a63f5598aa0d29d6a7feb11e58cdb509bc7ec96b397fbfddb48c99a85d6a4e71` · reduced tools, not evidence.
+- Round 1, ASRock, `WATTLE-73fd.boundary-given.edit.messages.901`, `7b429eefef58f9a5beee6aa2ca7d6bb44f66802992f447325819bd17c8ff873f` · reduced tools, not evidence.
+- Round 2, Windows-PowerShell, `WATTLE-0022.carriage-given.edit.messages.901`, `d5270c6da0c64beb616ffce122ee54c16701badb39f8d986d760ea2db7f0c8d5` · reduced tools, not evidence.
+- Round 2, Windows-PowerShell, `WATTLE-73fd.boundary-given.edit.messages.901`, `c4ca7fb1c341bd17835c3bd9dbdbe9f0b815603d5d7cb08a7210f12f4b9ba706` · reduced tools, not evidence.
+- Round 2, Windows-PowerShell, `WATTLE-7480.range-given.edit.messages.901`, `d672ebffb0e323376bc23b87cb3dd30a7ca337ffa9223d564c3ba776cccc8e89` · reduced tools, not evidence.
+- Round 2, Windows-PowerShell, `WATTLE-aebd.last_line-given.edit.messages.901`, `14f60715547bccaf0550c160126748bced0ede827fdf42ee804b053d9410b73d` · reduced tools, not evidence.
+- Round 2, Windows-PowerShell, `WATTLE-80a1.carriage-find.edit.messages.901`, `07c8b95bf969860e262627e39bcc5c62c70252c4ef7f03d1ae47cdad37fe1ef0` · reduced tools, not evidence.
+- Round 2, Windows-PowerShell, `WATTLE-b321.boundary-find.edit.messages.901`, `8465a05126f3f658e87a0fe1e017139b48c451656b7ed07e1cfefb71d4024eaf` · reduced tools, not evidence.
+- Round 2, Debian-CUDA, `WATTLE-0022.carriage-given.edit.messages.901`, `17bed4a69ea5222013e0b8e0a42dbf90af399ed8a865e96449d29791da9a14b1` · reduced tools, not evidence.
+- Round 2, Debian-CUDA, `WATTLE-73fd.boundary-given.edit.messages.901`, `6751ec575709d7d131419030821a40329ae6bcead26c2a2126f02843aac508f7` · reduced tools, not evidence.
+- Round 2, ASRock, `WATTLE-0022.carriage-given.edit.messages.901`, `c7065055c71e48dc5336874e9a4b0102b5a50736adae8950bc7e8f31de7ceb39` · reduced tools, not evidence.
+- Round 2, ASRock, `WATTLE-73fd.boundary-given.edit.messages.901`, `fc750d847d50a3076ae8c43d204ceb96a860cd3847f4c66e006fc5d6d6290ec7` · reduced tools, not evidence.
+- Round 2, ASRock, `WATTLE-7480.range-given.edit.messages.901`, `cbdf906dde9e142a3d48c19f757d330f17e6a39a9b13f88512629dde0381dcb4` · reduced tools, not evidence.
+- Round 2, ASRock, `WATTLE-aebd.last_line-given.edit.messages.901`, `726c8e5d3b2bb2992c2ca38766d0642f33f487908f22606f534f3016d722fecd` · reduced tools, not evidence.
+- Round 2, Colab-T4, `WATTLE-0022.carriage-given.edit.messages.901`, `bdbfa5ee51d2048f9888ea5dc8138ef0cc8f555e3ee3faa4d14f05359dc54ab6` · reduced tools, not evidence.
+- Round 2, Colab-T4, `WATTLE-73fd.boundary-given.edit.messages.901`, `0efc30434206dad4a4afc96a501da8ae2682a23a0f4c1df27a21b5d81fbb2fae` · reduced tools, not evidence.
+- Round 2, Colab-T4, `WATTLE-7480.range-given.edit.messages.901`, `921eeae6d2b27b20bdcbd1a1fac767593f1c95e82e6a671b5e1500f4ca890d18` · reduced tools, not evidence.
+- Round 2, Colab-T4, `WATTLE-aebd.last_line-given.edit.messages.901`, `cc0735c1c95af41e8d2402b3c36f8e8da5519bcda90b1433f03fb7dca8247f42` · reduced tools, not evidence.
+- Round 2, Windows-GPU, `WATTLE-0022.carriage-given.edit.messages.901`, `cf541be876883c3e978e32789d7bf3aa7f184a0d6ebe566183c614e5d49ff94a` · reduced tools, not evidence.
+- Round 2, Windows-GPU, `WATTLE-73fd.boundary-given.edit.messages.901`, `a61ac60c431db48416e9762c5ac1196bef061c8ca79ac0d17ecc7ae701b54233` · reduced tools, not evidence.

@@ -1,3 +1,25 @@
+# Wattle receipts
+
+Only the complete four-tool profile contributes to the table. Each row covers the records received on the workstation. Earlier sessions and hardware changes have separate rows. Left counts assignments without a verified receipt here. The original manifest identifies the local recording. The public archive carries the original manifest, a summary receipt and the evidence selected by the supplied packer. Tool schemas are checked against `4ccc8401`. A force flag records the launcher's selection. It cannot establish the unmodified client's behavior.
+
+| Round | Host | GPU layers | Passed | Failed | Refused by the client | Not graded | Left |
+|---|---|---|---|---|---|---|---|
+| 1 | Windows | 0/49 | 2 | 1 | 1 | 2 | 2 |
+| 1 | Colab | 49/49 | 3 | 0 | 1 | 1 | 11 |
+| 1 | Debian | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 1 | ASRock | 0/49 | 1 | 0 | 0 | 0 | 7 |
+| 2 | Windows-PowerShell | 16/49 | 3 | 1 | 1 | 0 | 3 |
+| 2 | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 7 |
+| 2 | ASRock | 0/49 | 3 | 0 | 0 | 0 | 5 |
+| 2 | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
+| 2 | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 5 |
+| 2 | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 7 |
+
+
+
+See [individual failures and original manifests](wattle.md). The earlier wrong completion belongs to comparison client `461f4742`.
+
+<!-- end wattle -->
 # Hourly run results
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
