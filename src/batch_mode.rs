@@ -134,8 +134,32 @@ impl BatchMode {
         &self.output_lines
     }
 
-    fn approval_decision(&self) -> bool {
-        self.auto_approve.is_some()
+    fn approval_decision(&mut self, request: &crate::state::ToolApprovalRequest) -> bool {
+        use crate::runtime::approval::{Capability, capability_for_tool_name};
+        // Match the registered local capabilities. External operations need a scoped grant.
+        if !matches!(
+            capability_for_tool_name(&request.tool_name),
+            Some(
+                Capability::ReadFile
+                    | Capability::WriteFile
+                    | Capability::ApplyPatch
+                    | Capability::RunCommand
+            )
+        ) {
+            return false;
+        }
+        self.consume_approval()
+    }
+
+    fn consume_approval(&mut self) -> bool {
+        match self.auto_approve {
+            Some(AutoApproveScope::Once) => {
+                self.auto_approve.take();
+                true
+            }
+            Some(AutoApproveScope::Task) => true,
+            None => false,
+        }
     }
 
     fn write_record(&mut self, record: TurnEvidenceRecord) {
@@ -215,7 +239,7 @@ impl BatchMode {
             return false;
         }
 
-        if self.auto_approve.is_none() {
+        if !self.consume_approval() {
             self.local_result(
                 input,
                 "[memory] /memory clear requires --auto-approve in batch mode".to_string(),
@@ -291,7 +315,8 @@ impl RuntimeMode for BatchMode {
             UiUpdate::Accepted(frame) => self.on_accepted(&frame, ctx),
             UiUpdate::ValidationReady(_) => {}
             UiUpdate::ToolApprovalRequest(req) => {
-                let _ = req.response_tx.send(self.approval_decision());
+                let approved = self.approval_decision(&req);
+                let _ = req.response_tx.send(approved);
             }
             _ if !self.turn_in_progress => {}
             UiUpdate::PulseComplete => self.publish(
