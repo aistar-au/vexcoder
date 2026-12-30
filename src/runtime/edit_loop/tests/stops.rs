@@ -233,7 +233,9 @@ async fn unknown_write_stops_the_edit_task_before_validation() {
     let client = ApiClient::new_mock(Arc::new(replies.clone()));
     let (tx, mut rx) = crate::runtime::inbox::channel();
     let cancel = CancellationToken::new();
-    let mut ctx = RuntimeContext::new(ConversationManager::new(client, files), tx, cancel.clone());
+    let mut manager = ConversationManager::new(client, files);
+    let workspace = manager.set_cancel(cancel.clone());
+    let mut ctx = RuntimeContext::new(manager, tx, cancel.clone());
     let mut driver = EditLoop::new("write".into()).with_working_dir(root.into());
     let updates = tokio::spawn(async move {
         let mut results = Vec::new();
@@ -257,6 +259,7 @@ async fn unknown_write_stops_the_edit_task_before_validation() {
         driver.run("Edit a.rs".into(), &mut ctx, &cancel),
     )
     .await;
+    assert!(workspace.try_write().is_err());
     release.send(()).unwrap();
     drop(ctx);
     let error = outcome.unwrap().unwrap_err().to_string();
@@ -265,11 +268,9 @@ async fn unknown_write_stops_the_edit_task_before_validation() {
     assert_eq!(replies.remaining(), 1);
     assert!(driver.last_validation_result().is_none());
     assert!(!root.join("checks").exists());
-    tokio::time::timeout(Duration::from_secs(2), async {
-        while std::fs::read(root.join("a.rs")).unwrap() != b"approved" {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .unwrap();
+    // Keep the destination closed until the worker finishes replacing it.
+    let _turn = tokio::time::timeout(Duration::from_secs(2), workspace.write())
+        .await
+        .expect("the released write should return the workspace");
+    assert_eq!(std::fs::read(root.join("a.rs")).unwrap(), b"approved");
 }
