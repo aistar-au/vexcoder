@@ -24,6 +24,7 @@ pub mod task_document;
 pub mod task_state;
 pub mod text_util;
 pub mod timestamp;
+pub(crate) mod token_budget;
 pub mod token_count;
 pub mod tokio;
 pub mod update;
@@ -83,7 +84,9 @@ pub use task_state::{
 };
 pub use text_util::{truncate_head_bytes, truncate_tail_bytes};
 pub use update::UiUpdate;
-pub use validation::{ValidationCommand, ValidationOutput, ValidationResult, ValidationSuite};
+pub use validation::{
+    ValidationCommand, ValidationOutput, ValidationResult, ValidationStop, ValidationSuite,
+};
 pub use worktree_lease::{WorktreeLease, WorktreeLeaseManager};
 
 #[cfg(test)]

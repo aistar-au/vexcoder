@@ -121,16 +121,19 @@ async fn parallel_tool_round_drops_undo_snapshot_on_validation_failure() -> Resu
     );
     assert!(manager.is_undo_enabled(), "undo must be enabled by default");
 
-    let blocks = vec![ContentBlock::ToolUse {
-        id: "tool-1".to_string(),
-        name: "write_file".to_string(),
-        input: json!({"path": "target.txt", "content": "should not be written"}),
-        metadata: None,
-    }];
+    let call = CheckedCall::new(
+        "tool-1",
+        "write_file",
+        json!({"path":"target.txt","content":"should not be written"}),
+        crate::api::stream::text_normaliser::ArgumentSource::Json,
+        crate::runtime::ToolPolicy::Full,
+        &[],
+    )
+    .unwrap();
 
     let completed = manager
         .execute_parallel_tool_round(
-            &blocks,
+            &[&call],
             "read-only inspect target.txt",
             Duration::from_secs(5),
             true,

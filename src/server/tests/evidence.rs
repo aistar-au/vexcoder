@@ -54,7 +54,48 @@ async fn provider_evidence_round_trips_through_local_sse() {
 
     let (tx, rx) = mpsc::unbounded_channel();
     let mut task = LocalApiTaskShared::new(events[0].task_id.clone(), tx, Arc::default(), 1024);
-    LocalApiMode::emit_envelopes(&mut task, events.clone());
+    // A private result alone cannot open a public call. Use the task's
+    // validated sequence to carry the same evidence through SSE.
+    let mut public = vec![task.normalizer.start_pulse(1, None).unwrap()];
+    let RuntimeSignal::ToolCallCompleted {
+        output, evidence, ..
+    } = &results[0].signal
+    else {
+        unreachable!()
+    };
+    use crate::app::UiUpdate;
+    use crate::state::{StreamBlock, ToolStatus};
+    public.extend(
+        task.normalizer
+            .normalize_stream_block(&StreamBlock::ToolCall {
+                id: "search".into(),
+                name: "web_search".into(),
+                input: json!({"query":"fixture"}),
+                status: ToolStatus::Pending,
+            })
+            .unwrap(),
+    );
+    public.extend(
+        task.normalizer
+            .normalize_stream_block(&StreamBlock::ToolResult {
+                tool_call_id: "search".into(),
+                output: output.clone(),
+                evidence: evidence.clone(),
+                is_error: false,
+            })
+            .unwrap(),
+    );
+    public.extend(
+        task.normalizer
+            .normalize_ui_update(&UiUpdate::PulseComplete, None)
+            .unwrap(),
+    );
+    let events = public;
+    assert_eq!(
+        json!(&events[2].signal)["evidence"],
+        value["signal"]["evidence"]
+    );
+    LocalApiMode::emit_envelopes(&mut task, Ok(events.clone()));
     drop(task);
     let sse = super::super::sse::runtime_sse_response(rx, std::time::Duration::from_secs(15))
         .into_response();
@@ -83,6 +124,7 @@ async fn provider_evidence_round_trips_through_local_sse() {
     for chunk in wire.chunks(11) {
         received.extend(consumer.process(chunk).unwrap());
     }
+    received.extend(consumer.finish().unwrap());
     assert_eq!(
         received, events,
         "all task, pulse, frame and evidence fields"
@@ -92,8 +134,7 @@ async fn provider_evidence_round_trips_through_local_sse() {
     assert!(!schema.is_valid(&malformed));
     let rejected = StreamParser::new()
         .process_sse_frame("", &malformed.to_string())
-        .unwrap();
-    assert!(
-        matches!(rejected.as_slice(), [e] if matches!(&e.signal, RuntimeSignal::Error {code,..} if code=="invalid_runtime_envelope"))
-    );
+        .unwrap_err();
+    assert!(rejected.to_string().contains("invalid_runtime_envelope"));
+    assert!(rejected.to_string().contains("tool_call_id"));
 }

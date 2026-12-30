@@ -18,9 +18,12 @@ fn start() -> Value {
     json!({"version":1,"task_id":"t","pulse":1,"seq":1,"frame_id":"evt:t:1:1","emitted_at":"2026-04-25T02:20:30Z","source":"runtime","signal":{"type":"pulse_start"}})
 }
 
-fn rejected(events: Vec<Value>, code: &str) {
-    assert_eq!(events.len(), 1, "{events:?}");
-    assert_eq!(events[0]["signal"]["code"], code, "{events:?}");
+fn rejected(parser: &mut StreamParser, frame: Value, code: &str) {
+    let err = parser
+        .process_sse_frame("", &frame.to_string())
+        .unwrap_err();
+    assert_eq!(err.to_string().split(':').next(), Some(code), "{err}");
+    assert!(parser.finish().unwrap().is_empty());
 }
 
 #[test]
@@ -32,16 +35,10 @@ fn canonical_frames_never_fall_through() {
     let mut extra = start();
     extra["turn"] = json!(1);
     assert!(serde_json::from_value::<RuntimeEnvelope>(extra.clone()).is_ok());
-    rejected(
-        parse(&mut StreamParser::new(), legacy.clone()),
-        "invalid_runtime_envelope",
-    );
-    legacy["signal"]["type"] = json!("turn_start");
-    for frame in [legacy, extra] {
-        rejected(
-            parse(&mut StreamParser::new(), frame),
-            "invalid_runtime_envelope",
-        );
+    let mut old_signal = legacy.clone();
+    old_signal["signal"]["type"] = json!("turn_start");
+    for frame in [legacy, old_signal, extra] {
+        rejected(&mut StreamParser::new(), frame, "invalid_runtime_envelope");
     }
     for (field, value) in [
         ("version", json!(2)),
@@ -54,10 +51,7 @@ fn canonical_frames_never_fall_through() {
     ] {
         let mut frame = start();
         frame[field] = value;
-        rejected(
-            parse(&mut StreamParser::new(), frame),
-            "invalid_runtime_envelope",
-        );
+        rejected(&mut StreamParser::new(), frame, "invalid_runtime_envelope");
     }
 }
 
@@ -69,20 +63,18 @@ fn correlation_and_fragmentation() {
     assert!(parser.process(&wire.as_bytes()[..15]).unwrap().is_empty());
     let accepted = parser.process(&wire.as_bytes()[15..]).unwrap();
     assert_eq!(serde_json::to_value(&accepted[0]).unwrap(), frame);
-    rejected(
-        parse(&mut parser, frame.clone()),
-        "invalid_runtime_envelope",
-    );
+    rejected(&mut parser, frame.clone(), "invalid_runtime_envelope");
+    let mut parser = StreamParser::new();
+    parse(&mut parser, frame.clone());
     let mut next = frame;
     next["seq"] = json!(2);
     next["frame_id"] = json!("evt:t:1:2");
     next["task_id"] = json!("other");
-    rejected(parse(&mut parser, next), "invalid_runtime_envelope");
+    rejected(&mut parser, next, "invalid_runtime_envelope");
     let mut partial = StreamParser::new();
     partial.process(b"data: {\"version\":1").unwrap();
-    let end = partial.finish();
     assert_eq!(
-        serde_json::to_value(end).unwrap()[0]["signal"]["code"],
+        partial.finish().unwrap_err().to_string(),
         "incomplete_sse_frame"
     );
 }
@@ -152,7 +144,7 @@ fn detailed_usage_is_preserved_once_per_snapshot() {
         assert_eq!(usage["completion_tokens_details"]["reasoning_tokens"], 3);
         assert_eq!(usage["web_search_requests"], 2);
     }
-    let end = serde_json::to_value(parser.finish()).unwrap();
+    let end = serde_json::to_value(parser.finish().unwrap()).unwrap();
     let usage = &end.as_array().unwrap().last().unwrap()["signal"]["usage"];
     assert_eq!(usage["input"], 4);
     assert_eq!(usage["output"], 5);
@@ -173,18 +165,20 @@ fn malformed_provider_data_cannot_become_a_chat_or_tool_event() {
         json!({"model":5,"choices":[]}),
         json!({"opaque":"payload"}),
     ] {
-        rejected(parse(&mut StreamParser::new(), bad), "sse_parse_error");
+        rejected(&mut StreamParser::new(), bad, "sse_parse_error");
     }
     rejected(
-        parse(&mut StreamParser::new(), json!({"type":"unrecognized"})),
+        &mut StreamParser::new(),
+        json!({"type":"unrecognized"}),
         "unknown_provider_event",
     );
-    rejected(
-        parse(
-            &mut StreamParser::new(),
-            json!({"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":"conflicting"}}),
-        ),
-        "invalid_stop_sequence",
+    let invalid = parse(
+        &mut StreamParser::new(),
+        json!({"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":"conflicting"}}),
+    );
+    assert_eq!(
+        invalid.last().unwrap()["signal"]["code"],
+        "invalid_stop_sequence"
     );
     let mut parser = StreamParser::new();
     assert!(parse(&mut parser, json!({"type":"ping"})).is_empty());
@@ -245,13 +239,14 @@ fn choice_metadata_keeps_identity_and_unknown_reasons_without_inventing_a_stop()
 fn canonical_text_stays_opaque_and_protocol_switches_fail() {
     let mut parser = StreamParser::new();
     let mut frame = start();
+    parse(&mut parser, frame.clone());
+    frame["seq"] = json!(2);
+    frame["frame_id"] = json!("evt:t:1:2");
     frame["signal"] = json!({"type":"transcript_line","line":"<tool_call>run_command</tool_call>"});
     assert_eq!(parse(&mut parser, frame.clone()), vec![frame]);
     rejected(
-        parse(
-            &mut parser,
-            json!({"choices":[{"delta":{"content":"test"}}]}),
-        ),
+        &mut parser,
+        json!({"choices":[{"delta":{"content":"test"}}]}),
         "mixed_sse_protocol",
     );
     let mut provider = StreamParser::new();
@@ -259,13 +254,13 @@ fn canonical_text_stays_opaque_and_protocol_switches_fail() {
         &mut provider,
         json!({"type":"message_start","message":{"id":"m","model":"small","role":"assistant"}}),
     );
-    rejected(parse(&mut provider, start()), "mixed_sse_protocol");
+    rejected(&mut provider, start(), "mixed_sse_protocol");
 }
 
 #[test]
 fn choice_finish_does_not_close_another_choices_partial_tool() {
     let mut parser = StreamParser::new();
-    let start = json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"read_file","arguments":"{"}}]}}]});
+    let start = json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"read_file","arguments":"{"}}]}}]});
     parse(&mut parser, start);
     let other = parse(
         &mut parser,
@@ -276,13 +271,20 @@ fn choice_finish_does_not_close_another_choices_partial_tool() {
             .iter()
             .any(|e| e["signal"]["type"] == "transcript_block_complete")
     );
-    let end = parse(
+    let mut end = parse(
         &mut parser,
         json!({"choices":[{"index":0,"finish_reason":"length"}]}),
     );
+    let completed = parser.finish().unwrap();
+    end.extend(
+        completed
+            .into_iter()
+            .map(|e| serde_json::to_value(e).unwrap()),
+    );
+    assert!(end.iter().any(|e| e["signal"]["code"] == "cut_tool_call"));
     assert!(
-        end.iter()
-            .any(|e| e["signal"]["code"] == "incomplete_tool_arguments")
+        !end.iter()
+            .any(|e| e["signal"]["type"] == "tool_call_started")
     );
 }
 
@@ -293,8 +295,5 @@ fn malformed_canonical_frame_cannot_become_provider_tool() {
     frame["type"] = json!("content_block_start");
     frame["index"] = json!(0);
     frame["content_block"] = json!({"type":"tool_use","name":"run_command","id":"call","input":{}});
-    rejected(
-        parse(&mut StreamParser::new(), frame),
-        "invalid_runtime_envelope",
-    );
+    rejected(&mut StreamParser::new(), frame, "invalid_runtime_envelope");
 }

@@ -1,6 +1,8 @@
+mod request;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::response::IntoResponse;
+use request::ValidatedRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -314,7 +316,7 @@ pub async fn join_status_handler(
 
 pub async fn turns_handler(
     State(state): State<LocalApiState>,
-    Json(request): Json<RuntimeRequest>,
+    ValidatedRequest(request): ValidatedRequest,
 ) -> Result<impl IntoResponse, ProblemDetailsResponse> {
     let RuntimeRequest::SubmitInput { task_id, input, .. } = request else {
         return Err(bad_request("invalid_request_type"));
@@ -365,7 +367,7 @@ pub async fn turns_handler(
 
 pub async fn interrupt_handler(
     State(state): State<LocalApiState>,
-    Json(request): Json<RuntimeRequest>,
+    ValidatedRequest(request): ValidatedRequest,
 ) -> Result<Json<ControlResponse>, ProblemDetailsResponse> {
     let RuntimeRequest::Interrupt { task_id, .. } = request else {
         return Err(bad_request("invalid_request_type"));
@@ -379,7 +381,9 @@ pub async fn interrupt_handler(
     task.interrupt_tx
         .send(FrontendCommand::Interrupt)
         .map_err(|_| not_found("task_not_found"))?;
-    shared.interrupted = true;
+    // Closing an approval wakes the worker. Signal cancellation first so it
+    // cannot interpret the closed receiver as an operator denial.
+    shared.interrupt.cancel();
     shared.pending_approvals.clear();
 
     Ok(Json(ControlResponse {
@@ -390,7 +394,7 @@ pub async fn interrupt_handler(
 
 pub async fn approve_handler(
     State(state): State<LocalApiState>,
-    Json(request): Json<RuntimeRequest>,
+    ValidatedRequest(request): ValidatedRequest,
 ) -> Result<Json<ControlResponse>, ProblemDetailsResponse> {
     let (task_id, capability, scope) = match &request {
         RuntimeRequest::ApproveCapability {
@@ -411,37 +415,53 @@ pub async fn approve_handler(
         return Err(not_found("task_not_found"));
     };
     let mut shared = task.shared.lock().unwrap_or_else(|e| e.into_inner());
-    if shared.interrupted || !shared.turn_in_progress || shared.quit.load(Ordering::SeqCst) {
+    if shared.interrupt.is_cancelled()
+        || !shared.turn_in_progress
+        || shared.quit.load(Ordering::SeqCst)
+    {
         shared.pending_approvals.clear();
         return Err(conflict("no_pending_approval"));
     }
-    let std::collections::hash_map::Entry::Occupied(entry) = shared
+    let id = request.request_id();
+    let pending = shared
         .pending_approvals
-        .entry(request.request_id().to_owned())
-    else {
-        return Err(conflict("no_pending_approval"));
-    };
-    let pending = entry.get();
+        .get(id)
+        .ok_or_else(|| conflict("no_pending_approval"))?;
     if pending.capability != *capability || scope.is_some_and(|value| *value != pending.scope) {
         return Err(conflict("no_pending_approval"));
     }
-    let pending = entry.remove();
-
-    // HTTP success acknowledges submission only. The receiver can still drop the decision.
+    // Validate the reply before consuming the one-shot grant. The task lock
+    // prevents another writer from changing its position before publication.
+    let signal = crate::runtime::json_handoff::approval_resolution_signal(&request)
+        .ok_or_else(|| bad_request("invalid_request_type"))?;
+    let reply = shared
+        .normalizer
+        .approval_reply(signal, id, &pending.frame_id)
+        .map_err(|_| conflict("no_pending_approval"))?;
+    let pending = shared
+        .pending_approvals
+        .remove(id)
+        .expect("checked under task lock");
     let approved = matches!(request, RuntimeRequest::ApproveCapability { .. });
     if pending.response_tx.send(approved).is_err() {
         const REASON: &str = "approval_consumer_unavailable";
-        let mut event = shared.normalizer.emit_signal(RuntimeSignal::Error {
-            code: REASON.into(),
-            message: "Approval receiver unavailable".into(),
-            recoverable: true,
-        });
-        event.request_id = Some(request.request_id().to_owned());
-        LocalApiMode::emit_envelopes(&mut shared, vec![event]);
+        let event = shared
+            .normalizer
+            .approval_reply(
+                RuntimeSignal::Error {
+                    code: REASON.into(),
+                    message: "Approval receiver unavailable".into(),
+                    recoverable: true,
+                },
+                id,
+                &pending.frame_id,
+            )
+            .and_then(|event| shared.normalizer.commit_preview(event));
+        LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
         return Err(conflict(REASON));
     }
-    let envelopes = shared.normalizer.normalize_runtime_request(&request);
-    LocalApiMode::emit_envelopes(&mut shared, envelopes);
+    let event = shared.normalizer.commit_preview(reply);
+    LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
 
     Ok(Json(ControlResponse {
         ok: true,
@@ -489,7 +509,7 @@ async fn run_local_api_task(
 ) -> anyhow::Result<()> {
     use crate::local_api::LocalApiFrontend;
 
-    let mode = LocalApiMode::new(Arc::clone(&shared));
+    let mode = LocalApiMode::new(Arc::clone(&shared)).for_input(&config, &task_id, &input)?;
     let quit = shared
         .lock()
         .unwrap_or_else(|e| e.into_inner())

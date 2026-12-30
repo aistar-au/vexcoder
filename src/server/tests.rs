@@ -16,9 +16,14 @@ mod approval;
 mod core;
 mod evidence;
 mod graph;
+mod one_ingress;
 mod phase_e;
+mod repairs;
 mod schema;
 mod teams;
 mod watch;
 
 mod fixtures;
+
+#[cfg(unix)]
+mod verified;

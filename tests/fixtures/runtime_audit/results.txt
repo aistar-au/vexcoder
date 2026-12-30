@@ -1,0 +1,155 @@
+=== main / cargo test --locked --lib direction_audit_ -- --nocapture ===
+   Compiling vexcoder v0.1.0-rc.9 (<clone>/target/ref-02.K7aLtkqu/main)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.29s
+     Running unittests src/lib.rs (<clone>/target/debug/deps/vexcoder-d0e5ba97fac2b457)
+
+running 6 tests
+
+thread 'runtime::task_document::tests::direction_audit_resume' (29713882) panicked at src/runtime/task_document/tests.rs:155:5:
+assertion `left == right` failed
+  left: Completed
+ right: Cancelled
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::task_document::tests::direction_audit_resume ... FAILED
+
+thread 'state::conversation::tests::edit_location_probe::direction_audit_ledger' (29713884) panicked at src/state/conversation/tests/edit_location_probe.rs:191:5:
+assertion `left == right` failed: unrelated read affected edit
+  left: "fn first() {\n    let value = 1;\n}\nfn padding_top_0() {\n    let unrelated = 0;\n}\nfn padding_top_1() {\n    let unrelated = 1;\n}\nfn padding_top_2() {\n    let unrelated = 2;\n}\nfn padding_top_3() {\n    let unrelated = 3;\n}\nfn padding_top_4() {\n    let unrelated = 4;\n}\nfn second() {\n    let value = 99;\n}\nfn padding_bottom_0() {\n    let unrelated = 0;\n}\nfn padding_bottom_1() {\n    let unrelated = 1;\n}\nfn padding_bottom_2() {\n    let unrelated = 2;\n}\nfn padding_bottom_3() {\n    let unrelated = 3;\n}\nfn padding_bottom_4() {\n    let unrelated = 4;\n}\nfn third() {\n    let value = 1;\n}\n"
+ right: "fn first() {\n    let value = 1;\n}\nfn padding_top_0() {\n    let unrelated = 0;\n}\nfn padding_top_1() {\n    let unrelated = 1;\n}\nfn padding_top_2() {\n    let unrelated = 2;\n}\nfn padding_top_3() {\n    let unrelated = 3;\n}\nfn padding_top_4() {\n    let unrelated = 4;\n}\nfn second() {\n    let value = 1;\n}\nfn padding_bottom_0() {\n    let unrelated = 0;\n}\nfn padding_bottom_1() {\n    let unrelated = 1;\n}\nfn padding_bottom_2() {\n    let unrelated = 2;\n}\nfn padding_bottom_3() {\n    let unrelated = 3;\n}\nfn padding_bottom_4() {\n    let unrelated = 4;\n}\nfn third() {\n    let value = 1;\n}\n"
+test state::conversation::tests::edit_location_probe::direction_audit_ledger ... FAILED
+test runtime::task_document::tests::direction_audit_format ... ok
+
+thread 'runtime::task_document::tests::direction_audit_order' (29713881) panicked at src/runtime/task_document/tests.rs:171:9:
+assertion `left == right` failed: pulse 2 seq 3
+  left: Error { code: "invalid_runtime_envelope", message: "Invalid v1 envelope or stream correlation", recoverable: true }
+ right: PulseStart { input: None }
+test runtime::task_document::tests::direction_audit_order ... FAILED
+
+thread 'state::conversation::tests::tool_evidence::direction_audit_result' (29713885) panicked at src/state/conversation/tests/tool_evidence.rs:74:5:
+assertion `left == right` failed: one completion in the input
+  left: 2
+ right: 1
+test state::conversation::tests::tool_evidence::direction_audit_result ... FAILED
+test server::tests::schema::direction_audit_requests ... ok
+
+failures:
+
+failures:
+    runtime::task_document::tests::direction_audit_order
+    runtime::task_document::tests::direction_audit_resume
+    state::conversation::tests::edit_location_probe::direction_audit_ledger
+    state::conversation::tests::tool_evidence::direction_audit_result
+
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 839 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `--lib`
+
+=== combined / cargo test --locked --lib direction_audit_ -- --nocapture ===
+   Compiling vexcoder v0.1.0-rc.9 (<clone>/target/ref-02.K7aLtkqu/combined)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.79s
+     Running unittests src/lib.rs (<clone>/target/debug/deps/vexcoder-14ed6a9d20ec5b62)
+
+running 6 tests
+
+thread 'runtime::task_document::tests::direction_audit_resume' (29723055) panicked at src/runtime/task_document/tests.rs:155:5:
+assertion `left == right` failed
+  left: Completed
+ right: Cancelled
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::task_document::tests::direction_audit_resume ... FAILED
+
+thread 'state::conversation::tests::edit_location_probe::direction_audit_ledger' (29723057) panicked at src/state/conversation/tests/edit_location_probe.rs:191:5:
+assertion `left == right` failed: unrelated read affected edit
+  left: "fn first() {\n    let value = 1;\n}\nfn padding_top_0() {\n    let unrelated = 0;\n}\nfn padding_top_1() {\n    let unrelated = 1;\n}\nfn padding_top_2() {\n    let unrelated = 2;\n}\nfn padding_top_3() {\n    let unrelated = 3;\n}\nfn padding_top_4() {\n    let unrelated = 4;\n}\nfn second() {\n    let value = 99;\n}\nfn padding_bottom_0() {\n    let unrelated = 0;\n}\nfn padding_bottom_1() {\n    let unrelated = 1;\n}\nfn padding_bottom_2() {\n    let unrelated = 2;\n}\nfn padding_bottom_3() {\n    let unrelated = 3;\n}\nfn padding_bottom_4() {\n    let unrelated = 4;\n}\nfn third() {\n    let value = 1;\n}\n"
+ right: "fn first() {\n    let value = 1;\n}\nfn padding_top_0() {\n    let unrelated = 0;\n}\nfn padding_top_1() {\n    let unrelated = 1;\n}\nfn padding_top_2() {\n    let unrelated = 2;\n}\nfn padding_top_3() {\n    let unrelated = 3;\n}\nfn padding_top_4() {\n    let unrelated = 4;\n}\nfn second() {\n    let value = 1;\n}\nfn padding_bottom_0() {\n    let unrelated = 0;\n}\nfn padding_bottom_1() {\n    let unrelated = 1;\n}\nfn padding_bottom_2() {\n    let unrelated = 2;\n}\nfn padding_bottom_3() {\n    let unrelated = 3;\n}\nfn padding_bottom_4() {\n    let unrelated = 4;\n}\nfn third() {\n    let value = 1;\n}\n"
+test state::conversation::tests::edit_location_probe::direction_audit_ledger ... FAILED
+test runtime::task_document::tests::direction_audit_format ... ok
+
+thread 'runtime::task_document::tests::direction_audit_order' (29723054) panicked at src/runtime/task_document/tests.rs:171:9:
+assertion `left == right` failed: pulse 2 seq 3
+  left: Error { code: "invalid_runtime_envelope", message: "Invalid v1 envelope or stream correlation", recoverable: true }
+ right: PulseStart { input: None }
+test runtime::task_document::tests::direction_audit_order ... FAILED
+
+thread 'state::conversation::tests::tool_evidence::direction_audit_result' (29723058) panicked at src/state/conversation/tests/tool_evidence.rs:74:5:
+assertion `left == right` failed: one completion in the input
+  left: 2
+ right: 1
+test state::conversation::tests::tool_evidence::direction_audit_result ... FAILED
+
+thread 'server::tests::schema::direction_audit_requests' (29723056) panicked at src/server/tests/schema.rs:89:5:
+assertion `left == right` failed: model requests
+  left: 2
+ right: 1
+test server::tests::schema::direction_audit_requests ... FAILED
+
+failures:
+
+failures:
+    runtime::task_document::tests::direction_audit_order
+    runtime::task_document::tests::direction_audit_resume
+    server::tests::schema::direction_audit_requests
+    state::conversation::tests::edit_location_probe::direction_audit_ledger
+    state::conversation::tests::tool_evidence::direction_audit_result
+
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 876 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `--lib`
+
+=== Historical suite totals ===
+     Summary [   8.767s] 943 tests run: 943 passed, 0 skipped
+test result: ok. 877 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.96s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+=== Clean clone controls ===
+Combined tree 772d6481e821ce7b608024520f2a964f71d930e0
+Validated 7 live events, 4 requests, 20 SSE frames and rejected 17 invalid envelopes.
+     Summary [  13.866s] 943 tests run: 943 passed, 0 skipped
+Validated 7 live events, 4 requests, 20 SSE frames and rejected 17 invalid envelopes.
+text exit 0 model POSTs 1
+ok
+jsonl exit 0 model POSTs 1
+{"pulse":1,"input":"hello","response":"ok","instructions_path":null,"changed_files":[],"command_history":[],"tokens":{"input":2,"output":1,"estimated":true,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+{"summary":true,"status":"Completed","task_id":"batch-1798016250256","total_turns":1,"instructions_path":null,"changed_files":[]}
+main exit 101
+combined exit 101
+Historical probe results reproduced. Runtime acceptance remains open.
+
+=== Documentation branch ===
+gate-fast
+     Summary [   7.681s] 905 tests run: 905 passed, 0 skipped
+gate-fast: passed
+push
+     Summary [   9.314s] 905 tests run: 905 passed, 0 skipped
+gate-checklist
+        LEAK [   0.319s] (131/905) vexcoder api::stream_ingress::tests::local_retry::retry_stops_after_max_elapsed_time
+     Summary [   7.307s] 905 tests run: 905 passed (1 leaky), 0 skipped
+gate-fast: passed
+recheck-leak
+     Summary [   0.130s] 1 test run: 1 passed, 904 skipped
+push-checklist
+     Summary [   7.460s] 905 tests run: 905 passed, 0 skipped
+
+=== Hosted failure excerpts ===
+PR #493  windows-test  https://github.com/aistar-au/vexcoder/actions/runs/48962035860/job/150593234845
+2026-12-12T10:17:23.1869713Z     thread 'session_notes::tests::test_resolve_notes_path_for_read_rejects_repo_local_fallback' (6052) panicked at src\session_notes.rs:115:9:
+2026-12-12T10:17:23.1875527Z     Output { status: ExitStatus(ExitStatus(101)), stdout: "\nrunning 1 test\ntest session_notes::tests::test_resolve_notes_path_for_read_rejects_repo_local_fallback ... FAILED\n\nfailures:\n\n---- session_notes::tests::test_resolve_notes_path_for_read_rejects_repo_local_fallback stdout ----\n\nthread 'session_notes::tests::test_resolve_notes_path_for_read_rejects_repo_local_fallback' (5832) panicked at src\\session_notes.rs:94:13:\nassertion `left == right` failed\n  left: \"C:\\\\Users\\\\RUNNER\\\\AppData\\\\Local\\\\Temp\\\\.tmpMxc4nb\"\n right: \"\\\\\\\\?\\\\C:\\\\Users\\\\RUNNER\\\\AppData\\\\Local\\\\Temp\\\\.tmpMxc4nb\"\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    session_notes::tests::test_resolve_notes_path_for_read_rejects_repo_local_fallback\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 834 filtered out; finished in 0.00s\n\n", stderr: "" }
+2026-12-12T10:17:24.7609991Z      Summary [  40.967s] 608/901 tests run: 607 passed, 1 failed, 0 skipped
+
+PR #494  arch-check  https://github.com/aistar-au/vexcoder/actions/runs/48961319290/job/150590953847
+2026-12-12T10:09:45.7996043Z error: Current directory is invalid: No such file or directory (os error 2)
+2026-12-12T10:09:48.8717495Z thread 'git::admission::tests::stdio::dependent_server_cannot_load_an_unverified_sibling' (13643) panicked at src/git/admission/tests/stdio.rs:110:5:
+2026-12-12T10:09:48.8718440Z assertion failed: std::process::Command::new("rustc").arg(&source).arg("-o").arg(&server).status().unwrap().success()
+2026-12-12T10:09:48.8720395Z test result: FAILED. 864 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.75s

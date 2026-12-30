@@ -1,0 +1,11 @@
+jsonschema 4.25.1 None
+rfc3339-validator 0.1.4 MIT license
+six 1.17.0 MIT
+0b43a89fb604ffddbc7fa9fc10e69b5102245383 schema https://vexcoder.com/schemas/runtime_envelope_v1.json
+approval without scope extension True
+approval with scope extension False
+invalid start timestamp False
+57bb514eaa8082db57e4f6e7d466f9d84d2aa36a schema https://vexcoder.com/schemas/runtime_envelope_v1.json
+approval without scope extension True
+approval with scope extension True
+invalid start timestamp False

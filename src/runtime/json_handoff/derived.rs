@@ -51,12 +51,9 @@ fn capability_name_for_tool(tool_name: &str) -> Option<&'static str> {
     }
 }
 
-pub(super) fn empty_json_object() -> serde_json::Value {
-    serde_json::Value::Object(serde_json::Map::new())
-}
-
 #[derive(Default)]
 pub(super) struct DerivedTurnState {
+    pub(super) error_code: Option<String>,
     pub(super) pulse: usize,
     pub(super) input: String,
     pub(super) transcript_response: String,

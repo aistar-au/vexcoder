@@ -2,16 +2,16 @@
 use crate::api::ApiClient;
 use crate::app::FacadeSessionTaskRollup;
 use crate::config::Config;
-use crate::runtime::UiUpdate;
 use crate::runtime::context::RuntimeContext;
 use crate::runtime::delta_accumulator::{DeltaAccumulator, PeerDelta};
 use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
 use crate::runtime::json_handoff::{
-    PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
-    approval_request_signal,
+    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal,
+    VERIFICATION_NOT_RUN, approval_request_signal,
 };
 use crate::runtime::mode::RuntimeMode;
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, broadcast, mpsc, oneshot};
+use crate::runtime::{EditLoop, EditLoopOutcome, UiUpdate};
 #[cfg(test)]
 use crate::state::ConversationManager;
 use crate::state::PulseToolPolicy;
@@ -20,6 +20,10 @@ use crate::tools::ToolOperator;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tokio_util::sync::CancellationToken;
+
+#[cfg(all(test, unix))]
+pub(crate) use crate::runtime::edit_loop::tests::declared_rename;
 
 const SESSION_TASK_EVENT_BUFFER: usize = 64;
 const PEER_EVENT_BUFFER: usize = 128;
@@ -46,7 +50,7 @@ pub(crate) struct LocalApiTaskShared {
     pub pending_approvals: HashMap<String, PendingApproval>,
     pub quit: Arc<AtomicBool>,
     pub turn_in_progress: bool,
-    pub interrupted: bool,
+    pub interrupt: CancellationToken,
     pub active_command_sessions: BTreeSet<u64>,
     pub turn_completion_pending: bool,
 }
@@ -75,7 +79,7 @@ impl LocalApiTaskShared {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }
@@ -92,6 +96,7 @@ impl LocalApiTaskShared {
 }
 
 pub(crate) struct PendingApproval {
+    pub frame_id: String,
     pub capability: String,
     pub scope: String,
     pub response_tx: oneshot::Sender<bool>,
@@ -148,19 +153,44 @@ impl FrontendAdapter<LocalApiMode> for LocalApiFrontend {
 }
 
 pub(crate) struct LocalApiMode {
+    edit_loop: Option<EditLoop>,
     shared: Arc<Mutex<LocalApiTaskShared>>,
 }
 
 impl LocalApiMode {
     pub fn new(shared: Arc<Mutex<LocalApiTaskShared>>) -> Self {
-        Self { shared }
+        Self {
+            shared,
+            edit_loop: None,
+        }
+    }
+
+    pub(crate) fn for_input(
+        mut self,
+        config: &Config,
+        task_id: &str,
+        input: &str,
+    ) -> anyhow::Result<Self> {
+        if EditLoop::has_policy(input) {
+            let (sandbox, _) = crate::runtime::resolve_configured_sandbox(&config.sandbox)?;
+            self.edit_loop = Some(
+                EditLoop::new(task_id.into())
+                    .with_working_dir(config.working_dir.clone())
+                    .with_profile(config.model_profile.clone())
+                    .with_sandbox(sandbox),
+            );
+        }
+        Ok(self)
     }
 
     pub(crate) fn request_approval(
         shared: &mut LocalApiTaskShared,
         request: crate::state::ToolApprovalRequest,
     ) {
-        if shared.interrupted || !shared.turn_in_progress || shared.quit.load(Ordering::SeqCst) {
+        if shared.interrupt.is_cancelled()
+            || !shared.turn_in_progress
+            || shared.quit.load(Ordering::SeqCst)
+        {
             return;
         }
         let signal = approval_request_signal(&request);
@@ -171,20 +201,50 @@ impl LocalApiMode {
             _ => return,
         };
         let request_id = uuid::Uuid::new_v4().to_string();
+        let envelope =
+            match shared
+                .normalizer
+                .approval(signal, request_id.clone(), request.call_id.as_deref())
+            {
+                Ok(frame) => frame,
+                Err(error) => {
+                    Self::emit_envelopes(shared, Err(error));
+                    return;
+                }
+            };
         shared.pending_approvals.insert(
             request_id.clone(),
             PendingApproval {
+                frame_id: envelope.frame_id.clone(),
                 capability,
                 scope,
                 response_tx: request.response_tx,
             },
         );
-        let mut envelope = shared.normalizer.emit_signal(signal);
-        envelope.request_id = Some(request_id);
-        Self::emit_envelopes(shared, vec![envelope]);
+        Self::emit_envelopes(shared, Ok(vec![envelope]));
     }
 
-    pub fn emit_envelopes(shared: &mut LocalApiTaskShared, envelopes: Vec<RuntimeEnvelope>) {
+    pub fn emit_envelopes(
+        shared: &mut LocalApiTaskShared,
+        envelopes: Result<Vec<RuntimeEnvelope>, OrderError>,
+    ) {
+        let envelopes = match envelopes {
+            Ok(frames) => frames,
+            Err(error) => {
+                shared.pending_approvals.clear();
+                shared.turn_in_progress = false;
+                shared.quit.store(true, Ordering::SeqCst);
+                let Ok(frames) = shared.normalizer.emit_error(
+                    "invalid_runtime_envelope".into(),
+                    error.to_string(),
+                    false,
+                    PulseEndContext::default(),
+                ) else {
+                    return;
+                };
+                frames
+            }
+        };
         shared.drain_peer_updates();
         for envelope in envelopes {
             if let Ok(json) = serde_json::to_string(&envelope) {
@@ -199,13 +259,9 @@ impl LocalApiMode {
             return;
         }
 
-        let envelopes = if shared.interrupted {
-            shared.normalizer.emit_cancelled(PulseEndContext::default())
-        } else {
-            shared
-                .normalizer
-                .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()))
-        };
+        let envelopes = shared
+            .normalizer
+            .normalize_ui_update(&UiUpdate::PulseComplete, Some(PulseEndContext::default()));
         shared.turn_completion_pending = false;
         shared.pending_approvals.clear();
         shared.turn_in_progress = false;
@@ -219,76 +275,111 @@ impl RuntimeMode for LocalApiMode {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         shared.pending_approvals.clear();
         shared.turn_in_progress = true;
-        shared.interrupted = false;
         shared.active_command_sessions.clear();
         shared.turn_completion_pending = false;
         shared.quit.store(false, Ordering::SeqCst);
         let start = shared.normalizer.start_pulse(1, Some(input.clone()));
-        Self::emit_envelopes(&mut shared, vec![start]);
+        Self::emit_envelopes(&mut shared, start.map(|frame| vec![frame]));
+        if shared.quit.load(Ordering::SeqCst) {
+            return;
+        }
+        if shared.interrupt.is_cancelled() {
+            drop(shared);
+            self.on_model_update(UiUpdate::PulseCancelled, ctx);
+            return;
+        }
+        shared.interrupt = ctx.interrupt_token();
         drop(shared);
 
-        ctx.start_pulse_with_system_prompt_and_policy(input, None, PulseToolPolicy::Default, None);
+        if let Some(driver) = &self.edit_loop {
+            ctx.start_edit_loop(driver.clone(), input);
+        } else {
+            ctx.start_pulse_with_system_prompt_and_policy(
+                input,
+                None,
+                PulseToolPolicy::LocalApi,
+                None,
+            );
+        }
     }
 
     fn on_interrupt(&mut self, ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
-        if !shared.turn_in_progress {
+        if !shared.turn_in_progress || shared.turn_completion_pending {
             return;
         }
-        shared.interrupted = true;
-        shared.pending_approvals.clear();
-        drop(shared);
         ctx.cancel_pulse();
+        shared.pending_approvals.clear();
     }
 
     fn on_model_update(&mut self, update: UiUpdate, _ctx: &mut RuntimeContext) {
         let mut shared = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         match update {
-            UiUpdate::TranscriptLine(line) => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::TranscriptLine(line), None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamDelta(text) => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamDelta(text), None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockStart { index, block } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockStart { index, block }, None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockDelta { index, delta } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockDelta { index, delta }, None);
-                Self::emit_envelopes(&mut shared, envelopes);
-            }
-            UiUpdate::StreamBlockComplete { index } => {
-                let envelopes = shared
-                    .normalizer
-                    .normalize_ui_update(&UiUpdate::StreamBlockComplete { index }, None);
+            UiUpdate::TranscriptLine(_)
+            | UiUpdate::StreamDelta(_)
+            | UiUpdate::StreamBlockStart { .. }
+            | UiUpdate::StreamBlockDelta { .. }
+            | UiUpdate::StreamBlockComplete { .. } => {
+                let envelopes = shared.normalizer.publish_update(update);
                 Self::emit_envelopes(&mut shared, envelopes);
             }
             UiUpdate::ToolApprovalRequest(request) => {
                 Self::request_approval(&mut shared, request);
             }
             UiUpdate::ServerMetadata(_) => {}
+            UiUpdate::EditLoopComplete { outcome, .. } => {
+                let end = PulseEndContext::default();
+                let frames =
+                    match outcome {
+                        EditLoopOutcome::Success { .. } => {
+                            shared.turn_completion_pending = true;
+                            Self::complete_turn_if_idle(&mut shared);
+                            return;
+                        }
+                        EditLoopOutcome::FinishedUnverified => shared.normalizer.emit_error(
+                            VERIFICATION_NOT_RUN.into(),
+                            crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
+                            false,
+                            end,
+                        ),
+                        EditLoopOutcome::Cancelled => shared.normalizer.emit_cancelled(end),
+                        EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
+                            let notice = limit.notice(last_error.as_deref());
+                            let normalizer = &mut shared.normalizer;
+                            normalizer
+                                .publish_update(UiUpdate::TranscriptLine(notice))
+                                .and_then(|mut frames| {
+                                    frames.extend(
+                                        normalizer.emit_max_turns_reached(limit.count(), end)?,
+                                    );
+                                    Ok(frames)
+                                })
+                        }
+                        EditLoopOutcome::ApprovalDenied => shared.normalizer.emit_error(
+                            "approval_denied".into(),
+                            "Edit approval denied.".into(),
+                            false,
+                            end,
+                        ),
+                        EditLoopOutcome::RepeatedFailure { notice } => shared
+                            .normalizer
+                            .emit_error("verification_failed".into(), notice, false, end),
+                    };
+                shared.turn_in_progress = false;
+                shared.pending_approvals.clear();
+                shared.quit.store(true, Ordering::SeqCst);
+                Self::emit_envelopes(&mut shared, frames);
+            }
             UiUpdate::PulseComplete => {
+                // A completed join takes precedence over a late interrupt.
                 shared.turn_completion_pending = true;
                 Self::complete_turn_if_idle(&mut shared);
             }
-            UiUpdate::Error(message) => {
-                let envelopes = shared.normalizer.emit_error(
-                    "runtime_error".to_string(),
-                    message,
-                    false,
-                    PulseEndContext::default(),
-                );
+            UiUpdate::PulseCancelled
+            | UiUpdate::PulseLimitReached { .. }
+            | UiUpdate::Error(_)
+            | UiUpdate::StreamError { .. } => {
+                let envelopes = shared.normalizer.normalize_ui_update(&update, None);
                 shared.active_command_sessions.clear();
                 shared.turn_completion_pending = false;
                 shared.pending_approvals.clear();
@@ -301,7 +392,6 @@ impl RuntimeMode for LocalApiMode {
             }
             UiUpdate::CommandSessionAttached { .. }
             | UiUpdate::ToolCallArgumentsUpdated { .. }
-            | UiUpdate::EditLoopComplete { .. }
             | UiUpdate::ContextCompacted { .. } => {}
             UiUpdate::CommandSessionFinished { session_id } => {
                 shared.active_command_sessions.remove(&session_id);
@@ -344,7 +434,6 @@ mod tests {
     use crate::runtime::json_handoff::{RuntimeEnvelope, RuntimeRequest};
     use crate::state::StreamBlock;
     use serde_json::json;
-    use tokio_util::sync::CancellationToken;
 
     #[tokio::test]
     async fn test_local_api_mode_interrupt_emits_cancelled_turn_end() {
@@ -358,7 +447,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -372,7 +461,7 @@ mod tests {
         mode.on_user_input("review src/app.rs".to_string(), &mut ctx);
         let _ = envelope_rx.recv().await.unwrap();
         mode.on_interrupt(&mut ctx);
-        mode.on_model_update(UiUpdate::PulseComplete, &mut ctx);
+        mode.on_model_update(UiUpdate::PulseCancelled, &mut ctx);
 
         let final_envelope: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
@@ -394,7 +483,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -410,6 +499,7 @@ mod tests {
         let _ = envelope_rx.recv().await.unwrap();
         mode.on_model_update(
             UiUpdate::ToolApprovalRequest(crate::state::ToolApprovalRequest {
+                call_id: None,
                 tool_name: "run_command".to_string(),
                 input_preview: "{}".to_string(),
                 response_tx,
@@ -463,7 +553,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -566,16 +656,11 @@ mod tests {
 
         let transcript_line: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
-        let transcript_block_start: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
+
         let tool_call: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
-        let transcript_block_delta: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
         let tool_call_arguments_delta: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
-        let transcript_block_complete: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
         assert!(matches!(
@@ -583,18 +668,7 @@ mod tests {
             RuntimeSignal::TranscriptLine { ref line }
                 if line == "[edit loop: running validation]"
         ));
-        assert!(matches!(
-            transcript_block_start.signal,
-            RuntimeSignal::TranscriptBlockStart {
-                index: 0,
-                block: StreamBlock::ToolCall {
-                    ref name,
-                    ref input,
-                    status: crate::state::ToolStatus::Pending,
-                    ..
-                }
-            } if name == "read_file" && input == &json!({})
-        ));
+        assert!(envelope_rx.try_recv().is_err());
         assert!(matches!(
             tool_call.signal,
             RuntimeSignal::ToolCallStarted {
@@ -614,17 +688,7 @@ mod tests {
                 && delta == "{\"path\":\"src/local_api.rs\"}"
                 && arguments["path"] == "src/local_api.rs"
         ));
-        assert!(matches!(
-            transcript_block_delta.signal,
-            RuntimeSignal::TranscriptBlockDelta {
-                index: 0,
-                ref delta,
-            } if delta == "{\"path\":\"src/local_api.rs\"}"
-        ));
-        assert!(matches!(
-            transcript_block_complete.signal,
-            RuntimeSignal::TranscriptBlockComplete { index: 0 }
-        ));
+        assert!(envelope_rx.try_recv().is_err());
 
         {
             let shared = shared.lock().unwrap();
@@ -679,25 +743,10 @@ mod tests {
         );
         mode.on_model_update(UiUpdate::StreamBlockComplete { index: 0 }, &mut ctx);
 
-        let transcript_block_start: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
         let tool_call: RuntimeEnvelope =
             serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
-        let transcript_block_complete: RuntimeEnvelope =
-            serde_json::from_str(&envelope_rx.recv().await.unwrap()).unwrap();
 
-        assert!(matches!(
-            transcript_block_start.signal,
-            RuntimeSignal::TranscriptBlockStart {
-                index: 0,
-                block: StreamBlock::ToolCall {
-                    ref name,
-                    ref input,
-                    status: crate::state::ToolStatus::Pending,
-                    ..
-                }
-            } if name == "read_file" && input == &json!({"path":"src/local_api.rs"})
-        ));
+        assert!(envelope_rx.try_recv().is_err());
         assert!(matches!(
             tool_call.signal,
             RuntimeSignal::ToolCallStarted {
@@ -706,10 +755,7 @@ mod tests {
                 ..
             } if tool_name == "read_file" && arguments == &json!({"path":"src/local_api.rs"})
         ));
-        assert!(matches!(
-            transcript_block_complete.signal,
-            RuntimeSignal::TranscriptBlockComplete { index: 0 }
-        ));
+        assert!(envelope_rx.try_recv().is_err());
 
         {
             let shared = shared.lock().unwrap();
@@ -743,7 +789,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit: Arc::clone(&quit),
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));
@@ -767,6 +813,7 @@ mod tests {
             &mut ctx,
         );
         mode.on_model_update(UiUpdate::PulseComplete, &mut ctx);
+        mode.on_interrupt(&mut ctx);
 
         {
             let shared = shared.lock().unwrap();
@@ -810,7 +857,7 @@ mod tests {
             pending_approvals: HashMap::new(),
             quit,
             turn_in_progress: false,
-            interrupted: false,
+            interrupt: CancellationToken::new(),
             active_command_sessions: BTreeSet::new(),
             turn_completion_pending: false,
         }));

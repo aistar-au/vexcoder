@@ -30,58 +30,6 @@ pub(crate) fn tool_input_preview(tool_name: &str, input: &serde_json::Value) -> 
     )
 }
 
-pub(crate) fn render_tool_calls_for_text_protocol(blocks: &[ContentBlock]) -> String {
-    let mut out = String::new();
-    for block in blocks {
-        if let ContentBlock::ToolUse { name, input, .. } = block {
-            if !out.is_empty() {
-                out.push('\n');
-            }
-            out.push_str(&format!("<function={name}>\n"));
-
-            if let Some(obj) = input.as_object() {
-                let mut keys: Vec<_> = obj.keys().collect();
-                keys.sort_unstable();
-                for key in keys {
-                    let value = obj
-                        .get(key)
-                        .map(json_value_to_text_protocol_value)
-                        .unwrap_or_default();
-                    out.push_str(&format!("<parameter={key}>\n{value}\n</parameter>\n"));
-                }
-            }
-
-            out.push_str("</function>");
-        }
-    }
-    out
-}
-
-pub(crate) fn render_tool_calls_for_history(blocks: &[ContentBlock]) -> String {
-    let mut out = String::new();
-    for block in blocks {
-        if let ContentBlock::ToolUse { name, input, .. } = block {
-            if !out.is_empty() {
-                out.push('\n');
-            }
-            let preview = tool_input_preview(name, input);
-            if preview.trim().is_empty() {
-                out.push_str(&format!("[tool call] {name}"));
-            } else {
-                out.push_str(&format!("[tool call] {name}: {preview}"));
-            }
-        }
-    }
-    out
-}
-
-fn json_value_to_text_protocol_value(value: &serde_json::Value) -> String {
-    match value {
-        serde_json::Value::String(text) => text.clone(),
-        _ => value.to_string(),
-    }
-}
-
 pub(crate) fn render_loop_limit_guard_message(
     last_assistant_text: &str,
     max_rounds: usize,
@@ -132,25 +80,7 @@ pub(crate) fn render_loop_guard_message(last_assistant_text: &str, reason: Strin
     format!("{summary}\n\n[loop guard] {reason}")
 }
 
-pub(crate) fn is_read_only_tool_name(name: &str) -> bool {
-    matches!(
-        name,
-        "read_file"
-            | "search"
-            | "search_files"
-            | "search_content"
-            | "find_files"
-            | "codebase_search"
-            | "list_files"
-            | "list_directory"
-            | "list_dir"
-            | "glob_files"
-            | "git_status"
-            | "git_diff"
-            | "git_log"
-            | "git_show"
-    )
-}
+pub(crate) use crate::api::client::is_readonly_tool as is_read_only_tool_name;
 
 pub(crate) fn is_read_only_tool_round(blocks: &[ContentBlock]) -> bool {
     blocks.iter().all(|block| {

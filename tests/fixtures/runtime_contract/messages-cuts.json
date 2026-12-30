@@ -1,0 +1,127 @@
+{
+  "manifest": "2098528c8d4956c2abd07c791d4f4fe4b9bda40c:tests/fixtures/runtime_contract/ingress/replay-records.txt",
+  "stop_reason": "max_tokens",
+  "arguments": "{\"path\":\"data/states.jsonl\",\"content\":\"{\\\"name\\\": \\\"Alabama\\\", \\\"capital\\\": \\\"Montgomery\\\", \\\"code\\\": \\\"AL\\\"}\\n{\\\"name\\\": \\\"Alaska\\\", \\\"capital\\\": \\\"Juneau\\\", \\\"code\\\": \\\"AK\\\"}\\n{\\\"name\\\": \\\"Arizona\\\", \\\"capital\\\": \\\"Phoenix\\\", \\\"code\\\": \\\"AZ\\\"}\\n{\\\"name\\\": \\\"Arkansas\\\", \\\"capital\\\": \\\"Little Rock\\\", \\\"code\\\": \\\"AR\\\"}\\n{\\\"name\\\": \\\"California\\\", \\\"capital\\\": \\\"Sacramento\\\", \\\"code\\\": \\\"CA\\\"}\\n{\\\"name\\\": \\\"Colorado\\\", \\\"capital\\\": \\\"Denver\\\", \\\"code\\\": \\\"CO\\\"}\\n{\\\"name\\\": \\\"Connecticut\\\", \\\"capital\\\": \\\"Hartford\\\", \\\"code\\\": \\\"CT\\\"}\\n{\\\"name\\\": \\\"Delaware\\\", \\\"capital\\\": \\\"Dover\\\", \\\"code\\\": \\\"DE\\\"}\\n{\\\"name\\\": \\\"Florida\\\", \\\"capital\\\": \\\"Tallahassee\\\", \\\"code\\\": \\\"FL\\\"}\\n{\\\"name\\\": \\\"Georgia\\\", \\\"capital\\\": \\\"Atlanta\\\", \\\"code\\\": \\\"GA\\\"}\\n{\\\"name\\\": \\\"Hawaii\\\", \\\"capital\\\": \\\"Honolulu\\\", \\\"code\\\": \\\"HI\\\"}\\n{\\\"name\\\": \\\"Idaho\\\", \\\"capital\\\": \\\"Boise\\\", \\\"code\\\": \\\"ID\\\"}\\n{\\\"name\\\": \\\"Illinois\\\", \\\"capital\\\": \\\"Springfield\\\", \\\"code\\\": \\\"IL\\\"}\\n{\\\"name\\\": \\\"Indiana\\\", \\\"capital\\\": \\\"Indianapolis\\\", \\\"code\\\": \\\"IN\\\"}\\n{\\\"name\\\": \\\"Iowa\\\", \\\"capital\\\": \\\"Des Moines\\\", \\\"code\\\": \\\"IA\\\"}\\n{\\\"name\\\": \\\"Kansas\\\", \\\"capital\\\": \\\"Topeka\\\", \\\"code\\\": \\\"KS\\\"}\\n{\\\"name\\\": \\\"Kentucky\\\", \\\"capital\\\": \\\"Frankfort\\\", \\\"code\\\": \\\"KY\\\"}\\n{\\\"name\\\": \\\"Louisiana\\\", \\\"capital\\\": \\\"Baton Rouge\\\", \\\"code\\\": \\\"LA\\\"}\\n{\\\"name\\\": \\\"Maine\\\", \\\"capital\\\": \\\"Augusta\\\", \\\"code\\\": \\\"ME\\\"}\\n{\\\"name\\\": \\\"Maryland\\\", \\\"capital\\\": \\\"Annapolis\\\", \\\"code\\\": \\\"MD\\\"}\\n{\\\"name\\\": \\\"Massachusetts\\\", \\\"capital\\\": \\\"Boston\\\", \\\"code\\\": \\\"MA\\\"}\\n{\\\"name\\\": \\\"Michigan\\\", \\\"capital\\\": \\\"Lansing\\\", \\\"code\\\": \\\"MI\\\"}\\n{\\\"name\\\": \\\"Minnesota\\\", \\\"capital\\\": \\\"Saint Paul\\\", \\\"code\\\": \\\"MN\\\"}\\n{\\\"name\\\": \\\"Mississippi\\\", \\\"capital\\\": \\\"Jackson\\\", \\\"code\\\": \\\"MS\\\"}\\n{\\\"name\\\": \\\"Missouri\\\", \\\"capital\\\": \\\"Jefferson City\\\", \\\"code\\\": \\\"MO\\\"}\\n{\\\"name\\\": \\\"Montana\\\", \\\"capital\\\": \\\"Helena\\\", \\\"code\\\": \\\"MT\\\"}\\n{\\\"name\\\": \\\"Nebraska\\\", \\\"capital\\\": \\\"Lincoln\\\", \\\"code\\\": \\\"NE\\\"}\\n{\\\"name\\\": \\\"Nevada\\\", \\\"capital\\\": \\\"Carson City\\\", \\\"code\\\": \\\"NV\\\"}\\n{\\\"name\\\": \\\"New Hampshire\\\", \\\"capital\\\": \\\"Concord\\\", \\\"code\\\": \\\"NH\\\"}\\n{\\\"name\\\": \\\"New Jersey\\\", \\\"capital\\\": \\\"Trenton\\\", \\\"code\\\": \\\"NJ\\\"}\\n{\\\"name\\\": \\\"New Mexico\\\", \\\"capital\\\": \\\"Santa Fe\\\", \\\"code\\\": \\\"NM\\\"}\\n{\\\"name\\\": \\\"New York\\\", \\\"capital\\\": \\\"Albany\\\", \\\"code\\\": \\\"NY\\\"}\\n{\\\"name\\\": \\\"North Carolina\\\", \\\"capital\\\": \\\"Raleigh\\\", \\\"code\\\": \\\"NC\\\"}\\n{\\\"name\\\": \\\"North Dakota\\\", \\\"capital\\\": \\\"Bismarck\\\", \\\"code\\\": \\\"ND\\\"}\\n{\\\"name\\\": \\\"Ohio\\\", \\\"capital\\\": \\\"Columbus\\\", \\\"code\\\": \\\"OH\\\"}\\n{\\\"name\\\": \\\"Oklahoma\\\", \\\"capital\\\": \\\"Oklahoma City\\\", \\\"code\\\": \\\"OK\\\"}\\n{\\\"name\\\": \\\"Oregon\\\", \\\"capital\\\": \\\"Salem\\\", \\\"code\\\": \\\"OR\\\"}\\n{\\\"name\\\": \\\"Pennsylvania\\\", \\\"capital\\\": \\\"",
+  "cases": [
+    {
+      "blob": "0e9ed12aa667",
+      "request": 3,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "QhcegZOWOnykhSy8eTQI1CbrToERg5Al",
+        "name": "write_file"
+      },
+      "bytes": 2724,
+      "sha256": "72968909e8dc3f601746981b8b39556a8327c570d3b61993a08301174bca2439"
+    },
+    {
+      "blob": "e84cdb202338",
+      "request": 2,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "tIYBRDvlGS0FgZ1WixUZiTcFYBFAIT5B",
+        "name": "write_file"
+      },
+      "bytes": 2683,
+      "sha256": "9abf3f566e8c11fff0830edd8b54ed96a50244376984075338156f1b8c2f5caa"
+    },
+    {
+      "blob": "d9f1ff5c42d9",
+      "request": 2,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "LPVTZsrQpUT24V1RSAysbKOQ14rlvW45",
+        "name": "write_file"
+      },
+      "bytes": 2683,
+      "sha256": "9abf3f566e8c11fff0830edd8b54ed96a50244376984075338156f1b8c2f5caa"
+    },
+    {
+      "blob": "030ad5d91e53",
+      "request": 1,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "zGEXpF1ZSYDdFrTfOUEBZDvyRiB2mF2U",
+        "name": "write_file"
+      },
+      "bytes": 2708,
+      "sha256": "2e81f92c69791ec26e881a253b4d4f9a6060b772b5ebb45d270e2a0eccd28846"
+    },
+    {
+      "blob": "4cd6b55cda2c",
+      "request": 3,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "KeSqdiWKyw62WUZagKvX8X1kVReh7bg2",
+        "name": "write_file"
+      },
+      "bytes": 2683,
+      "sha256": "9abf3f566e8c11fff0830edd8b54ed96a50244376984075338156f1b8c2f5caa"
+    },
+    {
+      "blob": "b0030bfb3de9",
+      "request": 2,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "oFLsEDyKctb2wNkhJcHbsBOiwr7Ol055",
+        "name": "write_file"
+      },
+      "bytes": 2683,
+      "sha256": "9abf3f566e8c11fff0830edd8b54ed96a50244376984075338156f1b8c2f5caa"
+    },
+    {
+      "blob": "483d98b9716b",
+      "request": 2,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "NmjcS7RTDjBuAtydjZe0m5ClnnWaAodK",
+        "name": "write_file"
+      },
+      "bytes": 2683,
+      "sha256": "9abf3f566e8c11fff0830edd8b54ed96a50244376984075338156f1b8c2f5caa"
+    },
+    {
+      "blob": "81a4f053b849",
+      "request": 2,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "Ec3RPOs8GJyH5iQmH3cOUvVDWXnIKqcJ",
+        "name": "write_file"
+      },
+      "bytes": 2683,
+      "sha256": "9abf3f566e8c11fff0830edd8b54ed96a50244376984075338156f1b8c2f5caa"
+    },
+    {
+      "blob": "cc3062e66f81",
+      "request": 2,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "pLKHgeJYAktfxYLzFZZ2bhZdP8Hr4OGK",
+        "name": "write_file"
+      },
+      "bytes": 2683,
+      "sha256": "9abf3f566e8c11fff0830edd8b54ed96a50244376984075338156f1b8c2f5caa"
+    },
+    {
+      "blob": "ae5d7bd2bda0",
+      "request": 2,
+      "index": 1,
+      "block": {
+        "type": "tool_use",
+        "id": "5PAMugTceq2cslybxearwHVissez8Zm3",
+        "name": "write_file"
+      },
+      "bytes": 2724,
+      "sha256": "72968909e8dc3f601746981b8b39556a8327c570d3b61993a08301174bca2439"
+    }
+  ]
+}

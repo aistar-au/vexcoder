@@ -1,0 +1,36 @@
+   Compiling vexcoder v0.1.0-rc.9 (<sandbox>/probes)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.24s
+     Running unittests src/lib.rs (<sandbox>/review/target/debug/deps/vexcoder-d0e5ba97fac2b457)
+
+running 4 tests
+
+thread 'batch_mode::ref03_once_scope_is_consumed' (29874055) panicked at src/batch_mode.rs:774:5:
+second decision also approved
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test batch_mode::ref03_once_scope_is_consumed ... FAILED
+
+thread 'runtime::context_cache::ref03_same_metadata_new_content' (29874056) panicked at src/runtime/context_cache.rs:280:5:
+assertion `left == right` failed
+  left: "first"
+ right: "other"
+test runtime::context_cache::ref03_same_metadata_new_content ... FAILED
+
+thread 'state::conversation::tests::tool_evidence::ref03_required_decision_without_sender' (29874058) panicked at src/state/conversation/tests/tool_evidence.rs:45:5:
+missing sender approved the request
+test state::conversation::tests::tool_evidence::ref03_required_decision_without_sender ... FAILED
+
+thread 'runtime::task_document::tests::ref03_gap_in_one_pulse' (29874057) panicked at src/runtime/task_document/tests.rs:153:5:
+accepted a gap: TranscriptLine { line: "three" }
+test runtime::task_document::tests::ref03_gap_in_one_pulse ... FAILED
+
+failures:
+
+failures:
+    batch_mode::ref03_once_scope_is_consumed
+    runtime::context_cache::ref03_same_metadata_new_content
+    runtime::task_document::tests::ref03_gap_in_one_pulse
+    state::conversation::tests::tool_evidence::ref03_required_decision_without_sender
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 840 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `--lib`

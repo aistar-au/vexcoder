@@ -28,8 +28,12 @@ pub fn emit_sse_parse_error(
 ) {
     emit_log_value(&json!({
         "operation": "api.sse_parse_failed",
-        "frame_kind": frame_kind.unwrap_or("<none>"),
-        "error": parse_error.to_string(),
+        "frame_kind": match frame_kind {
+            Some(kind @ ("content_block_start"|"content_block_delta"|"content_block_stop"|"message_start"|"message_delta"|"message_stop"|"error"))=>kind,
+            None=>"<none>", _=>"other"
+        },
+        "error": format!("{:?}",parse_error.classify()),
+        "line":parse_error.line(),"column":parse_error.column(),
         "data_summary": summarize_sse_payload(json_data),
     }));
 }
@@ -139,14 +143,9 @@ fn extract_tool_name(tool: &Value) -> Option<String> {
 fn summarize_sse_payload(json_data: &str) -> Value {
     match serde_json::from_str::<Value>(json_data) {
         Ok(value) => {
-            let mut top_level_keys = value
-                .as_object()
-                .map(|object| object.keys().cloned().collect::<Vec<_>>())
-                .unwrap_or_default();
-            top_level_keys.sort();
             json!({
                 "kind": "json",
-                "top_level_keys": top_level_keys,
+                "key_count":value.as_object().map_or(0,|map|map.len()),
                 "redacted_chars": redacted_value_chars(&value),
                 "contains_tool_calls": json_data.contains("\"tool_calls\""),
             })

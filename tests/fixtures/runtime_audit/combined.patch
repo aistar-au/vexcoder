@@ -1,0 +1,167 @@
+--- a/src/server/tests/schema.rs
++++ b/src/server/tests/schema.rs
+@@ -6,7 +6,9 @@
+ use std::collections::BTreeSet;
+
+ #[tokio::test]
+-async fn served_envelope_matches_serialized_signals() {
++async fn direction_audit_requests() {
++    use std::sync::atomic::{AtomicUsize, Ordering};
++    static REQUESTS: AtomicUsize = AtomicUsize::new(0);
+     use crate::app::runtime_tokio::{net::TcpListener, spawn};
+     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+     let url = format!("http://{}", listener.local_addr().unwrap());
+@@ -16,6 +18,7 @@
+     config.model_url = format!("{url}/model");
+     config.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
+     let router = build_router(config.clone()).route("/model/v1/chat/completions", axum::routing::post(|| async {
++        REQUESTS.fetch_add(1, Ordering::SeqCst);
+         ([(CONTENT_TYPE, "text/event-stream")],
+          "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+     }));
+@@ -83,6 +86,7 @@
+     .await
+     .unwrap();
+     server.abort();
++    assert_eq!(REQUESTS.load(Ordering::SeqCst), 1, "model requests");
+     let envelopes: Vec<RuntimeEnvelope> = live
+         .iter()
+         .cloned()
+--- a/src/runtime/task_document/tests.rs
++++ b/src/runtime/task_document/tests.rs
+@@ -137,3 +137,55 @@
+         crate::runtime::WorkingSetRecord::load(dir.path(), &doc.info.id).expect("reload sidecar");
+     assert_eq!(loaded.objective, "original durable objective");
+ }
++
++#[test]
++fn direction_audit_resume() {
++    let c = TaskDocumentCondenser::new();
++    let mut doc = c.begin_task(test_meta());
++    c.begin_turn(&mut doc, "hello".into(), 1000, PulseToolPolicy::Default);
++    c.finish_turn(
++        &mut doc,
++        PulseOutcome::Cancelled,
++        PulseTokens::default(),
++        2000,
++    );
++    let snapshot = c.persistable_snapshot(&doc);
++    let restored = c.restore_from_snapshot(snapshot);
++    assert_eq!(restored.info.status, TaskStatus::Cancelled);
++    assert_eq!(restored.completed_turns[0].outcome, PulseOutcome::Cancelled);
++}
++
++#[test]
++fn direction_audit_order() {
++    use crate::runtime::{UiUpdate, json_handoff::RuntimeEnvelopeNormalizer};
++    let mut normalizer = RuntimeEnvelopeNormalizer::new("t");
++    let mut parser = crate::api::stream::StreamParser::new();
++    let mut frames = vec![normalizer.start_pulse(1, None)];
++    frames
++        .extend(normalizer.normalize_ui_update(&UiUpdate::PulseComplete, Some(Default::default())));
++    frames.push(normalizer.start_pulse(2, None));
++    for frame in frames {
++        let decoded = parser
++            .process_sse_frame("", &serde_json::to_string(&frame).unwrap())
++            .unwrap();
++        assert_eq!(
++            decoded[0].signal, frame.signal,
++            "pulse {} seq {}",
++            frame.pulse, frame.seq
++        );
++    }
++}
++
++#[test]
++fn direction_audit_format() {
++    use crate::runtime::{RuntimeSignal, json_handoff::RuntimeEnvelopeNormalizer};
++    let mut frame = RuntimeEnvelopeNormalizer::new("t").start_pulse(1, None);
++    frame.emitted_at = "bad-date".into();
++    let mut parser = crate::api::stream::StreamParser::new();
++    let decoded = parser
++        .process_sse_frame("", &serde_json::to_string(&frame).unwrap())
++        .unwrap();
++    assert!(
++        matches!(&decoded[0].signal,RuntimeSignal::Error{code,..} if code=="invalid_runtime_envelope")
++    );
++}
+--- a/src/state/conversation/tests/tool_evidence.rs
++++ b/src/state/conversation/tests/tool_evidence.rs
+@@ -32,3 +32,44 @@
+         other => panic!("expected ToolCallCompleted, got {other:?}"),
+     }
+ }
++
++#[tokio::test]
++async fn direction_audit_result() {
++    use crate::runtime::{
++        PulseEntry, RuntimeSignal, UiUpdate, json_handoff::RuntimeEnvelopeNormalizer,
++    };
++    let mut normalizer = RuntimeEnvelopeNormalizer::new("t");
++    let mut frames = vec![normalizer.start_pulse(1, None)];
++    frames.push(normalizer.emit_signal(RuntimeSignal::ToolCallCompleted {
++        tool_call_id: "tx_1_abcd".into(),
++        tool_name: Some("read_file".into()),
++        evidence: None,
++        status: crate::state::ToolStatus::Complete,
++        started_at: None,
++        duration_ms: None,
++        completed_at: "2026-12-12T00:00:00.000Z".into(),
++        output: "probe".into(),
++    }));
++    frames.extend(normalizer.normalize_ui_update(&UiUpdate::StreamDelta("ok".into()), None));
++    frames
++        .extend(normalizer.normalize_ui_update(&UiUpdate::PulseComplete, Some(Default::default())));
++    let input = frames
++        .into_iter()
++        .map(|f| format!("data: {}", serde_json::to_string(&f).unwrap()))
++        .collect();
++    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![input])));
++    let mut manager = ConversationManager::new_mock(client, HashMap::new());
++    manager
++        .send_message_with_policy("hello".into(), None, PulseToolPolicy::Default, None)
++        .await
++        .unwrap();
++    let doc = manager.task_doc.unwrap();
++    let count = doc.completed_turns[0]
++        .entries
++        .iter()
++        .filter(
++            |e| matches!(e, PulseEntry::ToolResult{tool_call_id,..} if tool_call_id=="tx_1_abcd"),
++        )
++        .count();
++    assert_eq!(count, 1, "one completion in the input");
++}
+--- a/src/state/conversation/tests/edit_location_probe.rs
++++ b/src/state/conversation/tests/edit_location_probe.rs
+@@ -168,3 +168,30 @@
+
+     clear_pulse_ledger();
+ }
++
++#[test]
++fn direction_audit_ledger() {
++    let _lock = lock_pulse_ledger_for_tests();
++    clear_pulse_ledger();
++    let fixture = anchor_fixture();
++    let (workspace, path) = seed_workspace(&fixture);
++    let a = ToolOperator::new(workspace.path().to_path_buf());
++    let b = ToolOperator::new(workspace.path().to_path_buf());
++    let edit = || b.edit_file("module.rs", "    let value = 1;", "    let value = 99;");
++    assert!(edit().is_err());
++    call_tool_routing_with_config(
++        &a,
++        "read_file",
++        &json!({"path":"module.rs","offset":second_block_offset(&fixture),"limit":3}),
++        &SearchConfig::default(),
++    )
++    .unwrap();
++    let result = edit();
++    clear_pulse_ledger();
++    assert_eq!(
++        fs::read_to_string(path).unwrap(),
++        fixture,
++        "unrelated read affected edit"
++    );
++    assert!(result.is_err());
++}

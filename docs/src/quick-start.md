@@ -70,7 +70,7 @@ One-shot plain text:
 Batch mode:
 
 ```bash
-./target/release/vex exec --task "review src/app.rs" --format jsonl
+./target/release/vex -p "review src/app.rs" -m jsonl exec
 ```
 
 ## GitHub prerequisites (#466/#468)

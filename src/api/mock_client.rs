@@ -13,6 +13,11 @@ pub struct MockApiClient {
 }
 
 impl MockApiClient {
+    #[cfg(test)]
+    pub(crate) fn remaining(&self) -> usize {
+        self.responses.lock().unwrap().len()
+    }
+
     pub fn new(responses: Vec<Vec<String>>) -> Self {
         Self {
             responses: Arc::new(Mutex::new(responses)),
@@ -43,14 +48,21 @@ impl MockStreamProducer for MockApiClient {
                     if let Some(envelope) = pending.pop_front() {
                         return Ok(Some((envelope, (chunks, parser, pending, finished))));
                     }
+                    if let Some(error) = parser.take_error() {
+                        return Err(error);
+                    }
+                    if finished {
+                        return Ok(None);
+                    }
+                    if parser.protocol_stream_terminated() {
+                        finished = true;
+                        pending.extend(parser.finish()?);
+                        continue;
+                    }
                     match chunks.next() {
                         None => {
-                            if finished {
-                                return Ok(None);
-                            }
                             finished = true;
-                            pending.extend(parser.finish());
-                            continue;
+                            pending.extend(parser.finish()?);
                         }
                         Some(chunk) => {
                             let framed = if chunk.ends_with("\n\n") {
@@ -58,8 +70,7 @@ impl MockStreamProducer for MockApiClient {
                             } else {
                                 format!("{chunk}\n\n")
                             };
-                            let frames = parser.process(framed.as_bytes())?;
-                            pending.extend(frames);
+                            parser.process_into(framed.as_bytes(), &mut pending);
                         }
                     }
                 }

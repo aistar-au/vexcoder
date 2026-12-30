@@ -29,7 +29,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-022 amend 03-03](ADR-022-amendment-2026-03-03.md) | Command-execution scope | Amended |
 | [ADR-022 amend 03-13](ADR-022-amendment-2026-03-13.md) | Capability-based approval | Amended |
 | [ADR-022 amend 04-20](ADR-022-amendment-2026-04-20.md) | Phase G–H gate | Amended |
-| [ADR-023](ADR-023-deterministic-edit-loop.md) | Deterministic edit loop | Locked |
+| [ADR-023](ADR-023-deterministic-edit-loop.md) | Deterministic edit loop | Amended |
 | [ADR-023 amend 05-01](ADR-023-amendment-2026-05-01.md) | Repeated read-only signature detection | Amended |
 | [ADR-023 amend 05-03](ADR-023-amendment-2026-05-03.md) | Final-answer fallback at tool-round limit | Amended |
 | [ADR-024](ADR-024-zero-licensing-cost-agent-parity-gaps.md) | Zero-licensing-cost parity gaps | Active (PG-03; [#463](https://github.com/aistar-au/vexcoder/issues/463)) |
@@ -59,6 +59,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-047 amend 04-20](ADR-047-amendment-2026-04-20.md) | RuntimeEnvelope consumer boundary | Amended |
 | [ADR-047 amend 05-01](ADR-047-amendment-2026-05-01.md) | Tagged tool calls normalized at ingress | Amended |
 | [ADR-047 amend 05-03](ADR-047-amendment-2026-05-03.md) | Runtime tool ID for single block-start event | Amended |
+| [ADR-047 amend 12-30](ADR-047-amendment-2026-12-30.md) | Written calls and model history | Amended |
 | [ADR-048](ADR-048-operator-permissions-overlay-and-mode-precedence.md) | Operator permissions overlay and mode precedence | Proposed |
 | [ADR-049](ADR-049-shared-prefix-prompt-caching-and-fork-controls.md) | Shared-prefix prompt caching and fork controls | Active (shared prefix exists; runtime verification pending) |
 | [ADR-050](ADR-050-doc-codepath-drift-detection.md) | Source-map and documentation path verification | Active (file inventory check implemented; other follow-ups pending) |
@@ -66,6 +67,8 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) | Canonical tool evidence and internal API conformance | Active (implementation pending; #450–#455) |
 | [ADR-053](ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md) | Ratatui inline viewport and scrollback integrity | Active (implementation pending; #449) |
 | [ADR-054](ADR-054-upstream-sandbox-admission-and-execution-boundary.md) | Upstream sandbox admission and native process isolation | Proposed ([#472](https://github.com/aistar-au/vexcoder/issues/472)) |
+| [ADR-055](ADR-055-runtime-result-ownership.md) | Runtime result ownership across surfaces | Proposed ([#495](https://github.com/aistar-au/vexcoder/issues/495), [implementation checklist](../TASKS/REF-02-runtime-implementation-checklist.md), [audit](../TASKS/REF-02-runtime-direction-audit.md)) |
+| [ADR-056](ADR-056-diagnose-failed-edits-before-spending-more-compute.md) | Diagnose failed edits before spending more compute | Active ([#510](https://github.com/aistar-au/vexcoder/issues/510)) |
 
 ## Top-Level ADRs Pending Archival
 

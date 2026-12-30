@@ -11,10 +11,23 @@ pub(super) use std::path::Path;
 pub(super) use std::sync::Arc;
 pub(super) use std::time::Duration;
 pub(super) use tempfile::TempDir;
-#[cfg(not(windows))]
 pub(super) use tokio::sync::mpsc;
 
+mod abandon;
+mod authority;
+mod comparisons;
+mod known_reads;
+mod old_reads;
+mod read_cursor;
+mod read_evidence;
+mod read_pages;
+mod read_pressure;
+mod reading;
+mod two_readers;
+mod two_workspaces;
+
 mod approval;
+mod call_bindings;
 mod edit_location_probe;
 mod history;
 mod hooks;
@@ -24,6 +37,24 @@ mod streaming;
 mod tool_evidence;
 mod tool_execution;
 mod undo;
+mod write_aliases;
 mod write_guards;
+mod write_moves;
+mod write_protection;
+mod write_recovery;
+mod write_result;
 
 use setup::*;
+
+/// The next admission has to cut, as after a refusal by the server.
+fn put_under_pressure(manager: &mut ConversationManager) {
+    for message in &mut manager.api_messages {
+        if let Content::Text(text) = &mut message.content
+            && !text.ends_with(" word")
+        {
+            text.push_str(&" word".repeat(60));
+        }
+    }
+    let now = manager.client.fixed_prompt_tokens() + manager.counted_history();
+    manager.refused_prompt = Some(now);
+}

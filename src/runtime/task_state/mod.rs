@@ -33,6 +33,7 @@ pub enum TaskStatus {
     AwaitingApproval,
     Cancelling,
     Completed,
+    FinishedUnverified,
     Failed,
     Cancelled,
 
@@ -47,6 +48,7 @@ impl fmt::Display for TaskStatus {
             Self::AwaitingApproval => f.write_str("awaiting_approval"),
             Self::Cancelling => f.write_str("cancelling"),
             Self::Completed => f.write_str("completed"),
+            Self::FinishedUnverified => f.write_str("finished_unverified"),
             Self::Failed => f.write_str("failed"),
             Self::Cancelled => f.write_str("cancelled"),
             Self::MaxTurnsReached => f.write_str("max_turns_reached"),

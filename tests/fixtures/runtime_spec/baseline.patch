@@ -1,0 +1,82 @@
+--- a/src/batch_mode.rs
++++ b/src/batch_mode.rs
+@@ -762,3 +762,14 @@
+
+ #[cfg(test)]
+ mod tests;
++
++#[test]
++fn ref03_once_scope_is_consumed() {
++    let opts = BatchRunOpts {
++        auto_approve: Some(AutoApproveScope::Once),
++        ..Default::default()
++    };
++    let mode = BatchMode::new("a".into(), opts, None, None);
++    assert!(mode.approval_decision());
++    assert!(!mode.approval_decision(), "second decision also approved");
++}
+--- a/src/state/conversation/tests/tool_evidence.rs
++++ b/src/state/conversation/tests/tool_evidence.rs
+@@ -32,3 +32,15 @@
+         other => panic!("expected ToolCallCompleted, got {other:?}"),
+     }
+ }
++
++#[tokio::test]
++async fn ref03_required_decision_without_sender() {
++    let manager = ConversationManager::new_mock(
++        ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(vec![]))),
++        HashMap::new(),
++    );
++    let allowed = manager
++        .request_tool_approval("edit_file", &serde_json::json!({}), None)
++        .await;
++    assert!(!allowed, "missing sender approved the request");
++}
+--- a/src/runtime/task_document/tests.rs
++++ b/src/runtime/task_document/tests.rs
+@@ -137,3 +137,21 @@
+         crate::runtime::WorkingSetRecord::load(dir.path(), &doc.info.id).expect("reload sidecar");
+     assert_eq!(loaded.objective, "original durable objective");
+ }
++
++#[test]
++fn ref03_gap_in_one_pulse() {
++    use crate::runtime::{RuntimeSignal, json_handoff::RuntimeEnvelopeNormalizer};
++    let mut n = RuntimeEnvelopeNormalizer::new("t");
++    let mut parser = crate::api::stream::StreamParser::new();
++    let start = n.start_pulse(1, None);
++    let _omitted = n.emit_signal(RuntimeSignal::TranscriptLine { line: "two".into() });
++    let third = n.emit_signal(RuntimeSignal::TranscriptLine { line: "three".into() });
++    assert_eq!(third.seq, 3);
++    let first = parser.process_sse_frame("", &serde_json::to_string(&start).unwrap()).unwrap();
++    assert!(matches!(first[0].signal, RuntimeSignal::PulseStart { .. }));
++    let seen = parser.process_sse_frame("", &serde_json::to_string(&third).unwrap()).unwrap();
++    assert!(
++        matches!(&seen[0].signal, RuntimeSignal::Error { code, .. } if code=="invalid_runtime_envelope"),
++        "accepted a gap: {:?}", seen[0].signal
++    );
++}
+--- a/src/runtime/context_cache.rs
++++ b/src/runtime/context_cache.rs
+@@ -262,3 +262,20 @@
+         );
+     }
+ }
++
++#[test]
++fn ref03_same_metadata_new_content() {
++    let dir = tempfile::tempdir().unwrap();
++    let operator = ToolOperator::new(dir.path().into());
++    let path = dir.path().join("sample");
++    std::fs::write(&path, b"first").unwrap();
++    let before = file_fingerprint(&path).unwrap();
++    let first = read_cached_file(&operator, "sample").unwrap();
++    assert_eq!(first.content, "first");
++    std::fs::write(&path, b"other").unwrap();
++    let file = std::fs::File::options().write(true).open(&path).unwrap();
++    file.set_modified(before.modified).unwrap();
++    assert_eq!(file_fingerprint(&path).unwrap(), before);
++    let after = read_cached_file(&operator, "sample").unwrap();
++    assert_eq!(after.content, "other");
++}

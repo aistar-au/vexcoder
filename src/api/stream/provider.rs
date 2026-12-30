@@ -60,7 +60,7 @@ pub(crate) struct ProviderMessageDelta {
     #[serde(default)]
     pub(crate) _role: Option<String>,
     #[serde(default)]
-    pub(crate) _refusal: Option<String>,
+    pub(crate) refusal: Option<String>,
     #[serde(default)]
     pub(crate) metadata: Option<StreamChunkMetadata>,
 }
@@ -76,7 +76,7 @@ pub(crate) struct ProviderApiStreamError {
 pub(crate) struct ProviderDelta {
     #[serde(rename = "type")]
     #[serde(default)]
-    pub(crate) _delta_type: Option<String>,
+    pub(crate) delta_type: Option<String>,
     #[serde(default)]
     pub(crate) text: Option<String>,
     #[serde(default)]

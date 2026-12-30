@@ -92,6 +92,8 @@ pub use self::task_facade::{
     facade_watch_rollup, facade_working_set, task_graph_rollup_path, todos_rollup_path,
     write_projection_rollup,
 };
+#[cfg(test)]
+pub(crate) use crate::runtime::ModelProtocol;
 pub use crate::runtime::UiUpdate;
 pub use crate::runtime::task_state::peer_channel::PeerMessage;
 pub use crate::runtime::tokio as runtime_tokio;

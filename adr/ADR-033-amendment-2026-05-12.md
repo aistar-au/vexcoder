@@ -37,6 +37,29 @@ The ledger is cleared at the start of every pulse (`send_message_with_policy` bo
 
 The win is in the drift-retry case: an `edit_file` whose `old_str` previously hit "appears N times; must be unique" now resolves on the first attempt when the recorded read range singularises the occurrence, saving one full retry turn per such edit. This PR intentionally does not couple the ledger to the in-process file cache to keep `state` and `tools` clear of `runtime::context*` per ADR-007; a follow-up may add cache-aware reads behind a tools-layer facade. Wall-clock and token shape mirrors the bounded-message-count reduction probe published with the ADR-023-amendment-2026-05-03 follow-up.
 
+### Revision (2026-12-25): only lines that are shown
+
+This replaces the ±3-line window, the process-global ledger and the claimed range above.
+
+- **The margin only refuses.** A place within three lines of a read still counts against the others. A repeated `old_str` is resolved only when every one of its lines is still shown to the model. Before, the window let an edit change a line that was no longer in the prompt, or one in the hidden middle of a long line, and it looked only at the first line of the snippet.
+- **Seen is not shown.** An entry keeps the range that the read returned and the last line that is still whole in the prompt. Every line of the returned range counts when places are counted, so a shorter view never makes a text look unique.
+- **One ledger for each conversation.** A new pulse of one conversation no longer clears the reads of another. When an entry had to be dropped, the reads of that file no longer resolve a repeated text.
+
+### Scope of the read ledger (#502)
+
+Only a paged read can supply evidence for a repeated match. In a default session,
+`read_file` returns plain text. Even a read of one occurrence leaves repeated
+`old_str` ambiguous. The refusal lists matching lines so the next edit can
+include enough context to select one. A unique match still works directly.
+
+For a paged read, the ledger checks the file version and the complete lines
+still present in the request. The three-line margin can rule out a match.
+It grants no authority to edit nearby text.
+
+The existing file may contain at most 4 MiB (4,194,304 bytes) for a change
+with `edit_file` or a unified patch. Larger files remain available for
+paged reads and searches.
+
 ## References
 
 - ADR-023 — deterministic edit loop (uniqueness rule).
