@@ -9,7 +9,8 @@ use crate::runtime::frontend::{FrontendAdapter, InputOccurrence};
 #[cfg(test)]
 pub(crate) use crate::runtime::inbox;
 use crate::runtime::json_handoff::{
-    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeSignal, approval_request_signal,
+    OrderError, PulseEndContext, RuntimeEnvelope, RuntimeRequest, RuntimeSignal,
+    approval_request_signal, approval_resolution_signal,
 };
 use crate::runtime::mode::RuntimeMode;
 use crate::runtime::task_run::TaskRun;
@@ -106,6 +107,68 @@ pub(crate) struct PendingApproval {
     pub capability: String,
     pub scope: String,
     pub response_tx: oneshot::Sender<bool>,
+}
+
+impl LocalApiTaskShared {
+    /// The task writer accepts the resolution before the waiting tool can
+    /// publish its next status or redeem a grant.
+    pub(crate) fn decide(&mut self, request: &RuntimeRequest) -> Result<(), &'static str> {
+        const ABSENT: &str = "no_pending_approval";
+        const UNAVAILABLE: &str = "approval_consumer_unavailable";
+        if self.interrupt.is_cancelled()
+            || !self.turn_in_progress
+            || self.quit.load(Ordering::SeqCst)
+        {
+            self.pending_approvals.clear();
+            return Err(ABSENT);
+        }
+        let id = request.request_id();
+        if LocalApiMode::expire_approval(self, id) {
+            return Err(ABSENT);
+        }
+        let pending = self.pending_approvals.get(id).ok_or(ABSENT)?;
+        let signal = approval_resolution_signal(request).ok_or(ABSENT)?;
+        let RuntimeSignal::ApprovalResolved {
+            ref capability,
+            ref scope,
+            approved,
+        } = signal
+        else {
+            return Err(ABSENT);
+        };
+        if pending.capability != *capability || (approved && pending.scope != *scope) {
+            return Err(ABSENT);
+        }
+        let reply = self
+            .run
+            .normalizer
+            .approval_reply(signal, id, &pending.frame_id)
+            .map_err(|_| ABSENT)?;
+        let pending = self.pending_approvals.remove(id).ok_or(ABSENT)?;
+        if !pending.response_tx.is_closed() {
+            let event = self.run.normalizer.commit_preview(reply);
+            let accepted = event.is_ok();
+            LocalApiMode::finish_publication(self, event.map(|frame| vec![frame]));
+            if !accepted {
+                return Err(ABSENT);
+            }
+            if pending.response_tx.send(approved).is_ok() {
+                return Ok(());
+            }
+        }
+        let error = RuntimeSignal::Error {
+            code: UNAVAILABLE.into(),
+            message: "Approval receiver unavailable".into(),
+            recoverable: true,
+        };
+        let event = self
+            .run
+            .normalizer
+            .approval_reply(error, id, &pending.frame_id)
+            .and_then(|event| self.run.normalizer.commit_preview(event));
+        LocalApiMode::finish_publication(self, event.map(|frame| vec![frame]));
+        Err(UNAVAILABLE)
+    }
 }
 
 pub(crate) enum FrontendCommand {

@@ -22,7 +22,7 @@ use crate::local_api::{
     ActiveTask, FrontendCommand, LocalApiMode, LocalApiState, LocalApiTaskShared,
 };
 use crate::privacy::{PrivacyStatement, privacy_statement};
-use crate::runtime::json_handoff::{PulseEndContext, RuntimeRequest, RuntimeSignal};
+use crate::runtime::json_handoff::{PulseEndContext, RuntimeRequest};
 use crate::server::{
     SSE_CACHE_CONTROL_HEADER, SSE_PROXY_BUFFERING_DISABLED, SSE_PROXY_BUFFERING_HEADER,
 };
@@ -400,77 +400,17 @@ pub async fn approve_handler(
     State(state): State<LocalApiState>,
     ValidatedRequest(request): ValidatedRequest,
 ) -> Result<Json<ControlResponse>, ProblemDetailsResponse> {
-    let (task_id, capability, scope) = match &request {
-        RuntimeRequest::ApproveCapability {
-            task_id,
-            capability,
-            scope,
-            ..
-        } => (task_id, capability, Some(scope)),
-        RuntimeRequest::DenyCapability {
-            task_id,
-            capability,
-            ..
-        } => (task_id, capability, None),
+    let task_id = match &request {
+        RuntimeRequest::ApproveCapability { task_id, .. }
+        | RuntimeRequest::DenyCapability { task_id, .. } => task_id,
         _ => return Err(bad_request("invalid_request_type")),
     };
     let tasks = state.tasks.lock().await;
-    let Some(task) = tasks.get(task_id) else {
-        return Err(not_found("task_not_found"));
-    };
+    let task = tasks
+        .get(task_id)
+        .ok_or_else(|| not_found("task_not_found"))?;
     let mut shared = task.shared.lock().unwrap_or_else(|e| e.into_inner());
-    if shared.interrupt.is_cancelled()
-        || !shared.turn_in_progress
-        || shared.quit.load(Ordering::SeqCst)
-    {
-        shared.pending_approvals.clear();
-        return Err(conflict("no_pending_approval"));
-    }
-    let id = request.request_id();
-    if LocalApiMode::expire_approval(&mut shared, id) {
-        return Err(conflict("no_pending_approval"));
-    }
-    let pending = shared
-        .pending_approvals
-        .get(id)
-        .ok_or_else(|| conflict("no_pending_approval"))?;
-    if pending.capability != *capability || scope.is_some_and(|value| *value != pending.scope) {
-        return Err(conflict("no_pending_approval"));
-    }
-    // Validate the reply before consuming the one-shot grant. The task lock
-    // prevents another writer from changing its position before publication.
-    let signal = crate::runtime::json_handoff::approval_resolution_signal(&request)
-        .ok_or_else(|| bad_request("invalid_request_type"))?;
-    let reply = shared
-        .run
-        .normalizer
-        .approval_reply(signal, id, &pending.frame_id)
-        .map_err(|_| conflict("no_pending_approval"))?;
-    let pending = shared
-        .pending_approvals
-        .remove(id)
-        .expect("checked under task lock");
-    let approved = matches!(request, RuntimeRequest::ApproveCapability { .. });
-    if pending.response_tx.send(approved).is_err() {
-        const REASON: &str = "approval_consumer_unavailable";
-        let event = shared
-            .run
-            .normalizer
-            .approval_reply(
-                RuntimeSignal::Error {
-                    code: REASON.into(),
-                    message: "Approval receiver unavailable".into(),
-                    recoverable: true,
-                },
-                id,
-                &pending.frame_id,
-            )
-            .and_then(|event| shared.run.normalizer.commit_preview(event));
-        LocalApiMode::finish_publication(&mut shared, event.map(|frame| vec![frame]));
-        return Err(conflict(REASON));
-    }
-    let event = shared.run.normalizer.commit_preview(reply);
-    LocalApiMode::finish_publication(&mut shared, event.map(|frame| vec![frame]));
+    shared.decide(&request).map_err(conflict)?;
 
     Ok(Json(ControlResponse {
         ok: true,
