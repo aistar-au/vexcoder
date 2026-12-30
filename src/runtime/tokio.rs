@@ -19,7 +19,7 @@ pub mod task {
 }
 
 pub mod time {
-    pub use tokio::time::timeout;
+    pub use tokio::time::{Instant, sleep_until, timeout};
 }
 
 pub use tokio::{select, signal, spawn};
