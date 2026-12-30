@@ -63,6 +63,32 @@ mod tool_tests {
     }
 
     #[test]
+    fn repair_instruction_allows_edits_while_inspection_stays_read_only() {
+        use super::super::validation::mutating_tool_read_only_conflict_prompt as conflict;
+        let _lock = crate::test_support::ENV_LOCK.blocking_lock();
+        // 4ccc8401, src/tools/pages.rs, last_line-given.
+        // 5e1a7c4191df4919e4f2351065e2a031c9f9d33566f373adf2c4d4039e04e903
+        // task-edit/1/tx_2_0001 and task-edit/1/tx_5_0001
+        for tool in ["edit_file", "apply_patch"] {
+            for inspection in [
+                "show the git diff",
+                "read-only inspect src/app.rs",
+                "Read the function. Do not repair it.",
+                "show the repair plan",
+                "read-only inspect the function and repair notes",
+            ] {
+                assert!(conflict(inspection, tool).is_some());
+            }
+            for request in [
+                "Read that function, then find the fault and repair it. Do not change the tests.",
+                "Read that function, then make exactly this change: replace `first + ends` by `first + ends - 1`. Do not change the tests.",
+            ] {
+                assert_eq!(conflict(request, tool), None, "{request}");
+            }
+        }
+    }
+
+    #[test]
     fn test_vex_force_mutating_turn_overrides_heuristic() {
         let _lock = crate::test_support::ENV_LOCK.blocking_lock();
 
