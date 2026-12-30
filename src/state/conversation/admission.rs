@@ -1,5 +1,6 @@
-//! Admits a request only when it fits the window. History is cut here and nowhere else, and
-//! only when the prompt would not fit: an unchanged start of the prompt is read once.
+//! Record history cuts here, before sending the request. A cut can remove
+//! a refused rename or make room in the context window.
+mod refused;
 use super::ConversationManager;
 use super::history::message_contains_tool_result;
 use super::old_reads::{clear_old_reads, remove_old_reads};
@@ -17,6 +18,7 @@ const NOTE_ENTRIES: usize = 40;
 /// The newest of them. The note is part of every later request.
 const NOTE_READS: usize = 12;
 const ENTRY_CHARS: usize = 160;
+const CHANGE_CHARS: usize = 120;
 const READ_REMOVED: &str = "-> result removed";
 /// Tokens that a chat template adds around one message.
 const MESSAGE_FRAME: usize = 6;
@@ -48,6 +50,7 @@ impl ConversationManager {
             limit = limit.min(refused.saturating_sub(1));
         }
         let before = self.api_messages.len();
+        let rename_cut = self.cut_refused_renames(question);
         let (mut question, mut cleared) = (question, false);
         let mut history = self.counted_history();
         let more = wanted.min(budget.window / 2).saturating_sub(budget.output);
@@ -106,7 +109,7 @@ impl ConversationManager {
             }
         }
         let after = self.api_messages.len();
-        let cut = (cleared || after != before).then_some((before, after));
+        let cut = (rename_cut || cleared || after != before).then_some((before, after));
         self.prompt_log.window_cuts += usize::from(cut.is_some());
         #[cfg(test)]
         super::observations::admitted(self, observed, cut);
@@ -128,7 +131,13 @@ impl ConversationManager {
     }
 
     pub(super) fn counted_history(&self) -> usize {
-        self.api_messages.iter().map(counted_message).sum()
+        self.api_messages.iter().map(counted_message).sum::<usize>()
+            + self
+                .prompt_log
+                .result_lists
+                .values()
+                .map(|list| token_count(list))
+                .sum::<usize>()
     }
 
     /// Old reads go first, and whole exchanges, the oldest first, when that gives too little. Half
@@ -141,7 +150,11 @@ impl ConversationManager {
             .rfind(is_reply)
             .unwrap_or(messages.len());
         let count = |part: &[ApiMessage]| part.iter().map(counted_message).sum::<usize>();
-        let kept = counted_message(&messages[question]) + count(&messages[newest..]);
+        // A retry has its own question. Reserve the original instruction as
+        // well, even if all the exchanges before this notice have to go.
+        let active = self.edit_instruction.filter(|&at| at < question);
+        let reserved = active.map_or(0, |at| counted_message(&messages[at]));
+        let kept = reserved + counted_message(&messages[question]) + count(&messages[newest..]);
         let target = kept + room.saturating_sub(kept) / 2;
         let total = count(messages);
         tracing::debug!(room, kept, target, total, "history cut");
@@ -153,12 +166,17 @@ impl ConversationManager {
                 && !message_contains_tool_result(message)
                 && !matches!(&message.content, Content::Text(text) if is_runtime_instruction(text))
         };
+        let remaining = |end: usize| {
+            let extra = active.filter(|&at| at < end).map_or(0, |_| reserved);
+            total - count(&messages[..end]) + extra
+        };
         let earlier = (0..question)
             .filter(asks)
             .chain([question])
-            .find(|end| total - count(&messages[..*end]) <= target)
+            .find(|&end| remaining(end) <= target)
             .unwrap_or(question);
-        let total = total - count(&messages[..earlier]);
+        let retain = active.filter(|&at| at < earlier);
+        let total = remaining(earlier);
         // This pulse without its newest exchange.
         let first = question + 1;
         let newest = newest.max(first);
@@ -207,8 +225,18 @@ impl ConversationManager {
             part.extend_from_slice(intact);
         }
 
-        let mut entries = removed_entries(&messages[..earlier]);
-        entries.extend(removed_entries(&removed));
+        let mut entries = removed_entries_except(
+            &messages[..earlier],
+            retain,
+            &self.ledger.partial_edits,
+            false,
+        );
+        entries.extend(removed_entries_except(
+            &removed,
+            None,
+            &self.ledger.partial_edits,
+            true,
+        ));
         entries.extend(removed_reads(&removed));
         let changed = earlier > 0 || !removed.is_empty() || start.is_some();
         // The start of the prompt stays when only results are cleared.
@@ -219,10 +247,22 @@ impl ConversationManager {
         let question = self.rewrite_history(BudgetPrune, from..newest, |this| {
             if changed {
                 this.api_messages.splice(first..newest, part);
-                this.api_messages.drain(..earlier);
+                if let Some(at) = retain {
+                    // Move any earlier notes to the current question so that
+                    // admission can still shorten them independently.
+                    this.api_messages.swap(0, at);
+                    if let Content::Text(text) = &mut this.api_messages[0].content
+                        && let Some(end) = text.find(NOTE)
+                    {
+                        text.truncate(end);
+                    }
+                }
+                this.api_messages
+                    .drain(usize::from(retain.is_some())..earlier);
+                this.edit_instruction = this.edit_instruction.map(|at| at.saturating_sub(earlier));
                 this.results_left_the_prompt();
             }
-            let question = question - earlier;
+            let question = question - earlier + usize::from(retain.is_some());
             add_note(&mut this.api_messages[question], entries);
             question
         });
@@ -278,24 +318,37 @@ pub(super) fn is_result_text(text: &str) -> bool {
 }
 
 /// What the model must still know: earlier requests, and calls that may have changed something.
+#[cfg(test)]
 fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
+    removed_entries_except(messages, None, &Default::default(), true)
+}
+
+fn removed_entries_except(
+    messages: &[ApiMessage],
+    retained: Option<usize>,
+    partial: &std::collections::BTreeSet<String>,
+    current_task: bool,
+) -> Vec<String> {
     let mut entries = Vec::new();
-    let mut calls: Vec<(String, String)> = Vec::new();
-    for message in messages {
+    let mut calls: Vec<(&str, &str, Option<&serde_json::Value>)> = Vec::new();
+    for (index, message) in messages.iter().enumerate() {
+        let active = current_task || retained.is_some_and(|at| index >= at);
         match &message.content {
             Content::Text(text) if message.role == "assistant" => {
                 calls = text
                     .lines()
                     .filter_map(|line| line.strip_prefix("[tool call] "))
-                    .map(|call| (String::new(), call.to_string()))
+                    .map(|call| ("", tool_name(call), None))
                     .collect();
             }
             Content::Text(text) if is_result_text(text) => {
                 let results = text.lines().filter(|line| is_result_text(line));
-                for ((_, call), result) in calls.drain(..).zip(results) {
+                for ((_, name, input), result) in calls.drain(..).zip(results) {
                     entries.extend(call_entry(
-                        tool_name(&call),
+                        name,
+                        input,
                         result.starts_with("tool_error "),
+                        false,
                     ));
                 }
             }
@@ -304,8 +357,19 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                 let (asked, note) = text.split_once(NOTE).unwrap_or((text, ""));
                 // What an earlier pulse has read does not matter any more.
                 let kept = note.lines().filter(|line| !line.ends_with(READ_REMOVED));
-                entries.extend(kept.map(str::to_string));
-                entries.push(format!("- asked: {}", first_line(request_in(asked))));
+                // A previous cut may already have saved the source excerpt.
+                entries.extend(kept.map(|line| {
+                    if !active
+                        && line.starts_with("- edit_file: ")
+                        && let Some((outcome, _)) = line.split_once(": `")
+                    {
+                        return outcome.to_owned();
+                    }
+                    line.to_owned()
+                }));
+                if retained != Some(index) {
+                    entries.push(format!("- asked: {}", first_line(request_in(asked))));
+                }
             }
             Content::Blocks(blocks) => {
                 for block in blocks {
@@ -313,13 +377,7 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                         ContentBlock::ToolUse {
                             id, name, input, ..
                         } => {
-                            let path = input["path"].as_str().unwrap_or_default();
-                            let label = if path.is_empty() {
-                                name.clone()
-                            } else {
-                                format!("{name}: {path}")
-                            };
-                            calls.push((id.clone(), label));
+                            calls.push((id, name, Some(input)));
                         }
                         ContentBlock::ToolResult {
                             tool_use_id,
@@ -327,15 +385,28 @@ fn removed_entries(messages: &[ApiMessage]) -> Vec<String> {
                             is_error,
                             ..
                         } => {
-                            if let Some(at) = calls.iter().position(|(id, _)| id == tool_use_id) {
-                                let (_, call) = calls.remove(at);
+                            if let Some(at) = calls.iter().position(|(id, ..)| *id == tool_use_id) {
+                                let (_, name, input) = calls.remove(at);
+                                // Only the active task can include a source excerpt in a note.
+                                let path_only;
+                                let input = if !active && name == "edit_file" {
+                                    path_only = serde_json::json!({"path": input.and_then(|v| v.get("path"))});
+                                    Some(&path_only)
+                                } else {
+                                    input
+                                };
                                 let failed = *is_error
-                                    || (tool_name(&call) == "run_command"
+                                    || (name == "run_command"
                                         && content
                                             .lines()
                                             .find_map(|l| l.strip_prefix("exit_code: "))
                                             .is_some_and(|code| code != "0"));
-                                entries.extend(call_entry(&call, failed));
+                                entries.extend(call_entry(
+                                    name,
+                                    input,
+                                    failed,
+                                    partial.contains(tool_use_id),
+                                ));
                             }
                         }
                         _ => {}
@@ -390,16 +461,79 @@ fn tool_name(call: &str) -> &str {
     call.split([':', ' ']).next().unwrap_or(call)
 }
 
-fn call_entry(call: &str, failed: bool) -> Option<String> {
-    if is_readonly_tool(tool_name(call)) {
+fn call_entry(
+    name: &str,
+    input: Option<&serde_json::Value>,
+    failed: bool,
+    partial: bool,
+) -> Option<String> {
+    if is_readonly_tool(name) {
         return None;
     }
     let outcome = if failed {
         "failed or outcome unknown"
+    } else if partial {
+        "partly done"
     } else {
         "done"
     };
-    Some(format!("- {} -> {outcome}", first_line(call)))
+    let path = input
+        .and_then(|args| args["path"].as_str())
+        .unwrap_or_default();
+    let Some((old, new)) = input.filter(|_| name == "edit_file").and_then(first_change) else {
+        let label = if path.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name}: {path}")
+        };
+        return Some(format!("- {} -> {outcome}", first_line(&label)));
+    };
+
+    // Keep the filename and leave both sides of the change some room.
+    let path = path.lines().next().unwrap_or_default();
+    let path = excerpt_around(path, path.chars().count(), ENTRY_CHARS / 2 - name.len());
+    let mut entry = format!("- {name}: {path} -> {outcome}");
+    let room = (ENTRY_CHARS - entry.chars().count()).min(CHANGE_CHARS);
+    let room = room - ": `` to ``".len();
+    let old_room = (room / 2).max(room.saturating_sub(new.chars().count()));
+    let common = old
+        .chars()
+        .zip(new.chars())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let old = excerpt_around(old, common, old_room);
+    let new = excerpt_around(new, common, room - old.chars().count());
+    entry.push_str(&format!(": `{old}` to `{new}`"));
+    Some(entry)
+}
+
+// Use only the paired call's arguments. A failed result may quote unrelated file contents.
+fn first_change(input: &serde_json::Value) -> Option<(&str, &str)> {
+    let old = input["old_str"].as_str()?.lines();
+    let new = input["new_str"].as_str()?.lines();
+    if old.clone().count() != new.clone().count() {
+        return None;
+    }
+    old.zip(new).find(|(a, b)| a != b)
+}
+
+// Keep the point of difference visible even after a long common prefix.
+fn excerpt_around(line: &str, at: usize, limit: usize) -> String {
+    let length = line.chars().count();
+    let start = at
+        .saturating_sub(limit / 2)
+        .min(length.saturating_sub(limit));
+    let mut text = String::new();
+    if start > 0 {
+        text.push('…');
+    }
+    let end = length > start + limit;
+    let take = limit - usize::from(start > 0) - usize::from(end);
+    text.extend(line.chars().skip(start + usize::from(start > 0)).take(take));
+    if end {
+        text.push('…');
+    }
+    text
 }
 
 fn first_line(text: &str) -> String {

@@ -12,6 +12,8 @@ pub(super) enum RewriteCause {
     Compaction,
     /// The request had to fit.
     BudgetPrune,
+    /// Remove a refused rename from the model's history.
+    RefusedRename,
     /// Nobody declared it.
     Unexpected,
 }
@@ -29,6 +31,8 @@ pub(super) struct Rewrite {
 #[derive(Debug, Default)]
 pub(super) struct PromptLog {
     pub(super) window_cuts: usize,
+    pub(super) result_lists: std::collections::HashMap<String, String>,
+    pub(super) question_list: Option<String>,
     pub(super) compactions: usize,
     /// The messages as the last rewrite or request left them. Since then more may have come.
     known: Vec<u128>,

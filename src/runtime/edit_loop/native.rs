@@ -4,7 +4,7 @@ use crate::tools::pulse_ledger::PulseLedger;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-const HIT_LIMIT: usize = 3;
+pub(super) const HIT_LIMIT: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Reason {
@@ -21,7 +21,8 @@ pub(super) struct Failure {
 
 impl Failure {
     pub fn notice(&self, task: &Admission) -> String {
-        let path = &task.bindings[self.binding].file;
+        let binding = &task.bindings[self.binding];
+        let path = &binding.file;
         let locations = self
             .lines
             .iter()
@@ -33,7 +34,10 @@ impl Failure {
                 format!("Unresolved scope in {path}. Read the current file before editing.")
             }
             Reason::Remaining => {
-                format!("Remaining match at {locations}. Read the current function before editing.")
+                format!(
+                    "Rename `{}` to `{}` at {locations}. Read the current function before editing.",
+                    binding.identifier, binding.replacement
+                )
             }
             Reason::Unexpected => format!(
                 "Change outside the requested rename at {locations}. Read the current lines before editing."
@@ -44,12 +48,23 @@ impl Failure {
 
 impl Admission {
     pub(super) fn native_failure(&self, ledger: &PulseLedger) -> Option<Failure> {
+        self.native_failure_for(ledger, None)
+    }
+
+    pub(super) fn native_failure_for(
+        &self,
+        ledger: &PulseLedger,
+        only: Option<&str>,
+    ) -> Option<Failure> {
         let checks = &self.skill.as_ref()?.checks;
         let has = |kind| checks.iter().any(|c| c.kind == kind);
         if checks.is_empty() {
             return None;
         }
         for (file, original) in &self.original {
+            if only.is_some_and(|path| file != path) {
+                continue;
+            }
             let current = ledger.current(file, original);
             let bindings = self
                 .bindings
@@ -79,26 +94,20 @@ impl Admission {
                         hits.entry(token.1).or_insert(index);
                     }
                 }
-                if has(CheckKind::RenameOnly) {
-                    let Ok(then) = b.scope.resolve(original, true, old) else {
-                        return Some(unresolved());
-                    };
-                    for (range, _) in identifiers(original, b, then, old) {
-                        let edit = (range.end, b.replacement.as_str());
-                        if edits
-                            .insert(range.start, edit)
-                            .is_some_and(|prior| prior != edit)
-                        {
-                            return Some(unresolved());
-                        }
-                    }
+                if has(CheckKind::RenameOnly) && add_rename(&mut edits, original, b, old).is_none()
+                {
+                    return Some(unresolved());
                 }
             }
             if let Some((_, &binding)) = hits.first_key_value() {
                 return Some(Failure {
                     reason: Reason::Remaining,
                     binding,
-                    lines: hits.into_keys().take(HIT_LIMIT).collect(),
+                    lines: hits
+                        .into_iter()
+                        .filter_map(|(line, index)| (index == binding).then_some(line))
+                        .take(HIT_LIMIT)
+                        .collect(),
                 });
             }
             if has(CheckKind::RenameOnly) {
@@ -137,6 +146,27 @@ impl Admission {
         }
         None
     }
+}
+
+pub(super) type Substitutions<'a> = BTreeMap<usize, (usize, &'a str)>;
+
+pub(super) fn add_rename<'a>(
+    edits: &mut Substitutions<'a>,
+    original: &str,
+    binding: &'a Binding,
+    tree: &tree_sitter::Tree,
+) -> Option<Range<usize>> {
+    let scope = binding.scope.resolve(original, true, tree).ok()?;
+    for (range, _) in identifiers(original, binding, scope.clone(), tree) {
+        let edit = (range.end, binding.replacement.as_str());
+        if edits
+            .insert(range.start, edit)
+            .is_some_and(|prior| prior != edit)
+        {
+            return None;
+        }
+    }
+    Some(scope)
 }
 
 pub(super) fn identifiers(

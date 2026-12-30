@@ -7,6 +7,8 @@ use futures::StreamExt;
 use serde_json::json;
 mod compact;
 mod failures;
+mod recorded_919;
+mod retry_task;
 
 const APIS: [ModelProtocol; 2] = [ModelProtocol::ChatCompat, ModelProtocol::MessagesV1];
 const EXACT: &str = "fn f(){let b=0;use_it(b);}\n";
@@ -83,6 +85,16 @@ async fn scripted_with_count(
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();
+    scripted_config(config, protocol, input, replies, expected, listener).await
+}
+async fn scripted_config(
+    mut config: Config,
+    protocol: ModelProtocol,
+    input: String,
+    replies: Vec<String>,
+    expected: usize,
+    listener: TcpListener,
+) -> (Vec<Value>, Vec<Value>) {
     config.model_url = format!("http://{}/model", listener.local_addr().unwrap());
     config.model_protocol = protocol;
     let prompts = Arc::new(std::sync::Mutex::new(Vec::new()));

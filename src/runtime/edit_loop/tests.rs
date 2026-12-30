@@ -257,4 +257,5 @@ pub(crate) fn limited_edits() -> Arc<readback::Script> {
     })
 }
 
+mod combined;
 mod handoff;

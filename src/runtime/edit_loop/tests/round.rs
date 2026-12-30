@@ -87,7 +87,11 @@ async fn approved_command_refreshes_edited_file() {
         );
         let (mut ctx, _) = scripted(
             root,
-            vec![patch("edit", "fn f(){let b = 0;}\n"), format, vec![]],
+            vec![
+                super::readback::approved_copy(root, "edit", "fn f(){let b = 0;}\n"),
+                format,
+                vec![],
+            ],
             external.then_some("fn unexpected() {}\n"),
             true,
         );

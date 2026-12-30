@@ -1,12 +1,19 @@
 use super::*;
 
 impl super::super::CallRecovery {
+    pub(crate) fn interrupted_edit(&self) -> Option<Option<&(String, String)>> {
+        match self {
+            Self::Cut { edit: true, rename } => Some(rename.as_ref()),
+            _ => None,
+        }
+    }
+
     pub(crate) fn prompt(self) -> &'static str {
         match self {
             Self::BrokenWritten => {
                 "That tool call was incomplete or not valid, so it did not run. Send it again."
             }
-            Self::Cut => {
+            Self::Cut { .. } => {
                 "The output limit cut the tool call before it ran. Send a complete, smaller call."
             }
         }
@@ -15,7 +22,7 @@ impl super::super::CallRecovery {
     pub(crate) fn explain(self, failure: &mut crate::state::StreamFailure) {
         failure.message = match self {
             Self::BrokenWritten => "The written tool call was invalid again. Check the server's chat template for this model.",
-            Self::Cut => {
+            Self::Cut { .. } => {
                 failure.code = "incomplete_tool_call".into();
                 "The output limit interrupted another call. No call ran."
             }

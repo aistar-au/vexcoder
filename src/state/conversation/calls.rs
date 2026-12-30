@@ -245,6 +245,15 @@ impl ConversationManager {
                 continue;
             };
             for block in blocks {
+                if let ContentBlock::ToolResult {
+                    tool_use_id,
+                    content,
+                    ..
+                } = block
+                    && let Some(list) = self.prompt_log.result_lists.get(tool_use_id)
+                {
+                    content.push_str(list);
+                }
                 let id = match block {
                     ContentBlock::ToolUse { id, .. }
                     | ContentBlock::ToolResult {

@@ -62,12 +62,13 @@ impl ConversationManager {
         &self,
         call: &CheckedCall,
         writes: &[crate::tools::operator::ApprovalFile],
+        preview: Option<String>,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
         self.request_approval(
             Some(call.id()),
             call.name(),
-            call.input(),
+            preview.unwrap_or_else(|| tool_input_preview(call.name(), call.input())),
             writes,
             stream_delta_tx,
         )
@@ -78,7 +79,7 @@ impl ConversationManager {
         &self,
         call_id: Option<&str>,
         name: &str,
-        input: &serde_json::Value,
+        mut input_preview: String,
         writes: &[crate::tools::operator::ApprovalFile],
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
@@ -87,7 +88,6 @@ impl ConversationManager {
         };
 
         let (response_tx, response_rx) = oneshot::channel();
-        let mut input_preview = tool_input_preview(name, input);
         for file in writes {
             input_preview.push_str(&format!("\nReviewed file: {}", file.describe()));
         }
@@ -508,8 +508,14 @@ impl ConversationManager {
                 "tool": tool_name,
             });
             let approved = if stream_delta_tx.is_some() {
-                self.request_approval(None, "run_command", &approval_input, &[], stream_delta_tx)
-                    .await
+                self.request_approval(
+                    None,
+                    "run_command",
+                    tool_input_preview("run_command", &approval_input),
+                    &[],
+                    stream_delta_tx,
+                )
+                .await
             } else {
                 false
             };

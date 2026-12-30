@@ -1,4 +1,5 @@
 use super::*;
+mod rename;
 use crate::runtime::task_document::{PulseEntry, PulseOutcome};
 use crate::state::ToolStatus;
 
