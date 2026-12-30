@@ -8,7 +8,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 1 | Colab | 49/49 | 3 | 0 | 1 | 1 | 11 |
 | 1 | Debian | 0/49 | 1 | 0 | 0 | 0 | 7 |
 | 1 | ASRock | 0/49 | 1 | 0 | 0 | 0 | 7 |
-| 2 | Windows-PowerShell | 16/49 | 3 | 2 | 1 | 0 | 2 |
+| 2 | Windows-PowerShell | 16/49 | 3 | 3 | 1 | 0 | 1 |
 | 2 | Debian-CUDA | 14/49 | 3 | 2 | 0 | 0 | 3 |
 | 2 | ASRock | 0/49 | 4 | 0 | 0 | 0 | 4 |
 | 2 | Colab-T4 | 49/49 | 3 | 0 | 1 | 1 | 11 |
@@ -32,6 +32,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Windows-PowerShell R2 | boundary-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `6aee82cbbf09aca7b61276ceb50dad04f1d62ae1181be9e78e76a9773711d2ff` |
 | Windows-PowerShell R2 | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `fb059b6eef54fa03c05817c6671e53fcc6c6890ba8d172031d941d0e30e2250b` |
 | Windows-PowerShell R2 | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `11f60293e4549bc8a01d5a258f49775763446d1877e8caa6cab385b996dd2157` |
+| Windows-PowerShell R2 | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `bfa977419627e0c696664c0d62a20bebe27c7f626da2d48feddac63ff7f604f6` |
 
 ## Historical reduced profiles
 
