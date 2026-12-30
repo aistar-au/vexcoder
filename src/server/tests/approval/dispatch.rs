@@ -120,3 +120,49 @@ async fn plan_11_approval_reuses_the_request_id_in_the_stream() {
     assert_eq!(fixture.event()["request_id"], request_id);
     assert_eq!(fixture.post(&decision).await.0, super::StatusCode::CONFLICT);
 }
+
+#[tokio::test]
+async fn plan_11_approval_records_resolution_before_waking_the_tool() {
+    use std::sync::{Arc, Mutex};
+    use std::task::Context;
+
+    struct Observe {
+        events: Mutex<tokio::sync::mpsc::Receiver<crate::local_api::delivery::Pending>>,
+        first: Mutex<Option<serde_json::Value>>,
+    }
+    impl futures::task::ArcWake for Observe {
+        fn wake_by_ref(observer: &Arc<Self>) {
+            let frame = observer.events.lock().unwrap().try_recv().ok();
+            *observer.first.lock().unwrap() =
+                frame.map(|value| serde_json::from_str(&value).unwrap());
+        }
+    }
+
+    for approve in [true, false] {
+        let mut fixture = super::Fixture::new().await;
+        let (request, mut response) = fixture.pending(approve);
+        let observer = Arc::new(Observe {
+            events: Mutex::new(std::mem::replace(
+                &mut fixture.events,
+                crate::local_api::delivery::channel().1,
+            )),
+            first: Mutex::new(None),
+        });
+        let waker = futures::task::waker(observer.clone());
+        assert!(
+            std::pin::Pin::new(&mut response)
+                .poll(&mut Context::from_waker(&waker))
+                .is_pending()
+        );
+        assert_eq!(fixture.post(&request).await.0, super::StatusCode::OK);
+        assert_eq!(response.await.unwrap(), approve);
+        let first = observer.first.lock().unwrap();
+        let event = first
+            .as_ref()
+            .expect("resolution precedes the tool decision");
+        assert_eq!(event["signal"]["type"], "approval_resolved");
+        assert_eq!(event["request_id"], request["request_id"]);
+        assert_eq!(event["signal"]["approved"], approve);
+        assert!(observer.events.lock().unwrap().try_recv().is_err());
+    }
+}
