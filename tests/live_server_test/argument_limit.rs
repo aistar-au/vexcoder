@@ -1,11 +1,10 @@
 //! Limit the decoded argument JSON across HTTP fragments before parsing it.
 
 use super::*;
-use axum::{extract::State, http::header};
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+#[path = "argument_server.rs"]
+mod server;
+use server::serve;
+use std::sync::atomic::Ordering;
 use tokio::process::Command;
 
 const LIMIT: usize = 1_048_576;
@@ -117,39 +116,6 @@ struct Outcome {
     records: Vec<Value>,
     /// Everything in the workspace that was not there before, with its text.
     files: Vec<(String, String)>,
-}
-
-type Script = (ModelProtocol, Vec<String>, Arc<AtomicUsize>);
-
-async fn answer(
-    State((protocol, call, requests)): State<Script>,
-    Json(body): Json<Value>,
-) -> impl IntoResponse {
-    assert!(body["messages"].is_array());
-    let first = requests.fetch_add(1, Ordering::SeqCst) == 0;
-    let frames = if first { call } else { finished(protocol) };
-    (
-        [(header::CONTENT_TYPE, "text/event-stream")],
-        frames.concat(),
-    )
-}
-
-async fn serve(protocol: ModelProtocol, text: &str) -> (String, Arc<AtomicUsize>, JoinHandle<()>) {
-    let frames = call(protocol, text);
-    assert!(frames.len() > 16 && frames.iter().all(|frame| frame.len() < LIMIT / 4));
-    assert!(frames.concat().len() > LIMIT * 5 / 4);
-    let requests = Arc::new(AtomicUsize::new(0));
-    // A window that has room for the arguments, so the token budget refuses nothing here.
-    let props = json!({ "default_generation_settings": { "n_ctx": 4 * LIMIT }, "total_slots": 1 });
-    let router = Router::new()
-        .route("/props", get(move || async move { Json(props) }))
-        .route("/v1/chat/completions", post(answer))
-        .route("/v1/messages", post(answer))
-        .with_state((protocol, frames, Arc::clone(&requests)));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = format!("http://{}", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-    (address, requests, server)
 }
 
 /// What the runtime reads from the answer: the codes of its errors, the parsed arguments, and the

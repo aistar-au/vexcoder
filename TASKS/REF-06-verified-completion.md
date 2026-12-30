@@ -194,7 +194,7 @@ Keep a task-local counter per signature. Key it by gate, declared target, reason
 
 Within a pulse keep tool rounds open until the decision. On retry, keep `Running` and publish no final end. Allow six attempts by default, including the initial one. Clamp configured limits to 1-12 as in `EditLoop`. Cap the notice at 300 Unicode characters including an ellipsis when shortened. Prefer the first diagnostic in command declaration order, then file order and line number for native matches. Append the notice once as new input under ADR-049. Compare the previous serialized messages byte for byte before any independently recorded #502 cut. Do not resubmit the original instruction with the notice. Use concise status lines.
 
-- `No workspace changes recorded. Task remains incomplete.`
+- `Apply the requested workspace change before finishing.`
 - `Remaining match at src/tools/operator/patch.rs:39. Read the current function before editing.`
 - `Changed line outside the requested function at src/tools/operator/patch.rs:61. Read the current lines before editing.`
 - `Exit 1. One check failed. Evidence e17. src/lib.rs:42 missing field.`

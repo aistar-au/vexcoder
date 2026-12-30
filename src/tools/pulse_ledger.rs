@@ -300,8 +300,8 @@ pub(crate) fn read_before_editing(path: &str) -> String {
     format!("Read {path} with read_file before editing.")
 }
 
-// Write receipts are scoped to the driving task. They never populate the
-// process read cache or authorize a subsequent edit.
+// Write receipts belong to the active task. Only a delivered read can
+// grant read authority for a later edit.
 #[derive(Debug, Clone)]
 pub(crate) struct ApprovedWrite {
     path: String,
