@@ -824,3 +824,10 @@ pub async fn capture_batch_text(task: &str, max_turns: usize) -> Result<String> 
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+impl BatchMode {
+    pub(crate) fn finish_projection(&mut self) {
+        self.finish_turn(PulseTokens::default());
+    }
+}
