@@ -7,6 +7,7 @@ async fn tool_approval_accept_deny_and_session_grant_auto_approve() {
     let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
     mode.on_model_update(
         UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            request_id: uuid::Uuid::new_v4().to_string(),
             call_id: None,
             tool_name: "read_file".to_string(),
             input_preview: "{}".to_string(),
@@ -25,6 +26,7 @@ async fn tool_approval_accept_deny_and_session_grant_auto_approve() {
     let (tx2, rx2) = tokio::sync::oneshot::channel::<bool>();
     mode2.on_model_update(
         UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            request_id: uuid::Uuid::new_v4().to_string(),
             call_id: None,
             tool_name: "read_file".to_string(),
             input_preview: "{}".to_string(),
@@ -48,6 +50,7 @@ async fn tool_approval_accept_deny_and_session_grant_auto_approve() {
     let (tx3, rx3) = tokio::sync::oneshot::channel::<bool>();
     mode3.on_model_update(
         UiUpdate::ToolApprovalRequest(ToolApprovalRequest {
+            request_id: uuid::Uuid::new_v4().to_string(),
             call_id: None,
             tool_name: "run_command".to_string(),
             input_preview: "{}".to_string(),

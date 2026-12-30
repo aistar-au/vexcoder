@@ -73,6 +73,7 @@ pub enum ConversationStreamUpdate {
 
 #[derive(serde::Serialize)]
 pub struct ToolApprovalRequest {
+    pub(crate) request_id: String,
     /// Private runtime call binding. Hook confirmations have no model call.
     pub(crate) call_id: Option<String>,
     pub tool_name: String,

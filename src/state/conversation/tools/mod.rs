@@ -92,6 +92,7 @@ impl ConversationManager {
             input_preview.push_str(&format!("\nReviewed file: {}", file.describe()));
         }
         let request = ToolApprovalRequest {
+            request_id: uuid::Uuid::new_v4().to_string(),
             call_id: call_id.map(str::to_owned),
             tool_name: name.to_string(),
             input_preview,

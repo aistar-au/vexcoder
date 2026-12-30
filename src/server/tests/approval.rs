@@ -56,6 +56,7 @@ impl Fixture {
         LocalApiMode::request_approval(
             &mut self.shared.lock().unwrap(),
             ToolApprovalRequest {
+                request_id: uuid::Uuid::new_v4().to_string(),
                 call_id: None,
                 tool_name: "run_command".into(),
                 input_preview: "{}".into(),
@@ -296,5 +297,4 @@ async fn approval_id_is_scoped_to_its_task() {
 }
 
 mod dispatch;
-
 mod expiry;

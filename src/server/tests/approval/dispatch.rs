@@ -68,3 +68,55 @@ async fn plan_11_approval_requires_a_controller() {
         }
     }
 }
+
+#[tokio::test]
+async fn plan_11_approval_identity_starts_at_admission() {
+    let root = tempfile::tempdir().unwrap();
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut task = writer(root.path());
+    let turn = task.send_message("Write a".into(), Some(&tx));
+    tokio::pin!(turn);
+    let mut ids = std::collections::HashSet::new();
+    loop {
+        tokio::select! {
+            result = &mut turn => { let _ = result; break; }
+            Some(event) = rx.recv() => {
+                if let crate::state::ConversationStreamUpdate::ToolApprovalRequest(req) = event {
+                    let value = serde_json::to_value(&req).unwrap();
+                    let id = value["request_id"].as_str().expect("the caller assigns the approval ID");
+                    assert!(uuid::Uuid::parse_str(id).is_ok());
+                    assert!(ids.insert(id.to_owned()));
+                    req.response_tx.send(true).unwrap();
+                }
+            }
+        }
+    }
+    assert_eq!(ids.len(), 1);
+    assert_eq!(std::fs::read(root.path().join("a")).unwrap(), b"approved");
+}
+
+#[tokio::test]
+async fn plan_11_approval_reuses_the_request_id_in_the_stream() {
+    let mut fixture = super::Fixture::new().await;
+    let (response_tx, mut answer) = tokio::sync::oneshot::channel();
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let request = crate::state::ToolApprovalRequest {
+        request_id: request_id.clone(),
+        call_id: None,
+        tool_name: "run_command".into(),
+        input_preview: "private argument".into(),
+        response_tx,
+    };
+    super::LocalApiMode::request_approval(&mut fixture.shared.lock().unwrap(), request);
+    let event = fixture.event();
+    assert_eq!(event["request_id"], request_id);
+    assert!(!event.to_string().contains("private argument"));
+    let decision = json!({
+        "type":"approve_capability","task_id":fixture.task_id,
+        "request_id":request_id,"scope":"once","capability":"run-command"
+    });
+    assert_eq!(fixture.post(&decision).await.0, super::StatusCode::OK);
+    assert!(answer.try_recv().unwrap());
+    assert_eq!(fixture.event()["request_id"], request_id);
+    assert_eq!(fixture.post(&decision).await.0, super::StatusCode::CONFLICT);
+}

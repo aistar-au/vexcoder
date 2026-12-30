@@ -226,7 +226,7 @@ impl LocalApiMode {
             } => (capability.clone(), scope.clone()),
             _ => return None,
         };
-        let request_id = uuid::Uuid::new_v4().to_string();
+        let request_id = request.request_id;
         let envelope = match shared.run.normalizer.approval(
             signal,
             request_id.clone(),
@@ -557,6 +557,7 @@ mod tests {
         let _ = envelope_rx.recv().await.unwrap();
         mode.on_model_update(
             UiUpdate::ToolApprovalRequest(crate::state::ToolApprovalRequest {
+                request_id: uuid::Uuid::new_v4().to_string(),
                 call_id: None,
                 tool_name: "run_command".to_string(),
                 input_preview: "{}".to_string(),

@@ -31,6 +31,7 @@ async fn plan_11_approval_expires_even_without_a_reply() {
     mode.schedule_approval(
         &mut fixture.shared.lock().unwrap(),
         ToolApprovalRequest {
+            request_id: uuid::Uuid::new_v4().to_string(),
             call_id: None,
             tool_name: "run_command".into(),
             input_preview: "{}".into(),
