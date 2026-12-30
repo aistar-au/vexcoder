@@ -166,3 +166,26 @@ async fn plan_11_approval_records_resolution_before_waking_the_tool() {
         assert!(observer.events.lock().unwrap().try_recv().is_err());
     }
 }
+
+#[tokio::test]
+async fn plan_11_approval_requires_visible_repository_scope() {
+    let mut fixture = super::Fixture::new().await;
+    let (response_tx, answer) = tokio::sync::oneshot::channel();
+    let request = crate::state::ToolApprovalRequest {
+        request_id: uuid::Uuid::new_v4().to_string(),
+        call_id: None,
+        tool_name: "repository_preflight".into(),
+        input_preview: "review repository access".into(),
+        response_tx,
+    };
+    let offered =
+        super::LocalApiMode::request_approval(&mut fixture.shared.lock().unwrap(), request);
+    assert!(offered.is_none(), "v1 cannot show the repository scope");
+    assert!(fixture.shared.lock().unwrap().pending_approvals.is_empty());
+    let event = fixture.event();
+    assert_eq!(event["signal"]["type"], "error");
+    assert_eq!(event["signal"]["code"], "unsupported_scope");
+    assert!(!event.to_string().contains("review repository access"));
+    assert!(fixture.events.try_recv().is_err());
+    assert!(!answer.await.unwrap_or(false));
+}

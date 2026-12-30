@@ -229,3 +229,5 @@ async fn doctor_reports_identity_of_effective_credential_without_disclosing_it()
         "secondaccount via GITHUB_TOKEN"
     );
 }
+
+mod binding;
