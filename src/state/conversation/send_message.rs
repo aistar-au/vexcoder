@@ -924,6 +924,7 @@ impl ConversationManager {
                                 stream_delta_tx,
                             );
                         }
+                        let mut grant = None;
                         let approved = if self.ledger.denied_call.is_some() {
                             false
                         } else if tool_requires_approval {
@@ -932,7 +933,8 @@ impl ConversationManager {
                             if let Some(diff) = &preview {
                                 emit_stream_update(stream_delta_tx, ConversationStreamUpdate::TranscriptLine(diff.clone()));
                             }
-                            self.request_tool_approval(call, &files, preview, stream_delta_tx).await
+                            grant = self.request_tool_approval(call, &files, preview, stream_delta_tx).await;
+                            grant.is_some()
                         } else {
                             true
                         };
@@ -999,7 +1001,7 @@ impl ConversationManager {
                         } else {
                             self.execute_proposal(
                                 &mut produced,
-                                call,
+                                (call, grant),
                                 tool_timeout,
                                 stream_delta_tx,
                                 proposal.clone(),

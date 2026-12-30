@@ -58,13 +58,14 @@ pub(super) struct PostHookFailure {
 }
 
 impl ConversationManager {
-    pub(super) async fn request_tool_approval(
+    pub(super) async fn request_tool_approval<'a>(
         &self,
-        call: &CheckedCall,
+        call: &'a CheckedCall,
         writes: &[crate::tools::operator::ApprovalFile],
         preview: Option<String>,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
-    ) -> bool {
+    ) -> Option<Grant<'a>> {
+        let grant = Grant::new(self, call);
         self.request_approval(
             Some(call.id()),
             call.name(),
@@ -73,6 +74,7 @@ impl ConversationManager {
             stream_delta_tx,
         )
         .await
+        .then_some(grant)
     }
 
     async fn request_approval(
@@ -162,14 +164,21 @@ impl ConversationManager {
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
         writes: Arc<[crate::tools::operator::ApprovalFile]>,
     ) -> Result<String> {
-        self.execute_proposal(produced, call, tool_timeout, stream_delta_tx, None, writes)
-            .await
+        self.execute_proposal(
+            produced,
+            (call, None),
+            tool_timeout,
+            stream_delta_tx,
+            None,
+            writes,
+        )
+        .await
     }
 
     pub(super) async fn execute_proposal(
         &self,
         produced: &mut Produced,
-        call: &CheckedCall,
+        (call, grant): (&CheckedCall, Option<Grant<'_>>),
         tool_timeout: Duration,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
         proposal: Option<Arc<Vec<crate::tools::pulse_ledger::ApprovedWrite>>>,
@@ -212,6 +221,9 @@ impl ConversationManager {
         // Wait for an earlier writer before starting hooks or non-file tools.
         if self.file_tools.try_read().is_err() {
             drop(self.alone_or_with_readers(name, tool_timeout).await?);
+        }
+        if grant.is_some_and(|grant| !grant.redeem(self, call)) {
+            bail!("The call or its policy changed after approval. Request a new decision.");
         }
         let tool_name = name.to_string();
         self.run_hooks(HookTrigger::PreTool, &tool_name, input, stream_delta_tx)
@@ -886,7 +898,9 @@ fn render_command_session_command(program: &str, args: &[String]) -> String {
 }
 
 mod arguments;
+mod grant;
 pub(super) use arguments::CheckedCall;
+use grant::Grant;
 
 pub(crate) mod config;
 pub(crate) mod formatting;
@@ -903,3 +917,6 @@ pub(crate) use self::validation::*;
 
 #[cfg(test)]
 mod visibility_tests;
+
+#[cfg(test)]
+mod grant_tests;
