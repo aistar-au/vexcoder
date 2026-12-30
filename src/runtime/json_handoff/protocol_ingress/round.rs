@@ -1,6 +1,29 @@
 use super::*;
 
-impl ProtocolIngressState {
+impl super::super::CallRecovery {
+    pub(crate) fn prompt(self) -> &'static str {
+        match self {
+            Self::BrokenWritten => {
+                "That tool call was incomplete or not valid, so it did not run. Send it again."
+            }
+            Self::Cut => {
+                "The output limit cut the tool call before it ran. Send a complete, smaller call."
+            }
+        }
+    }
+
+    pub(crate) fn explain(self, failure: &mut crate::state::StreamFailure) {
+        failure.message = match self {
+            Self::BrokenWritten => "The written tool call was invalid again. Check the server's chat template for this model.",
+            Self::Cut => {
+                failure.code = "incomplete_tool_call".into();
+                "The output limit interrupted another call. No call ran."
+            }
+        }.into();
+    }
+}
+
+impl RoundFacts {
     fn candidates(&mut self, protocol: ModelProtocol) -> Result<Vec<Candidate>, Fault> {
         if let Some(fault) = self.failure {
             return Err(fault);
@@ -81,7 +104,7 @@ impl RuntimeEnvelopeNormalizer {
             }
             Err(fault) => {
                 envelopes.push(self.provider_fault(fault)?);
-                self.protocol_ingress = ProtocolIngressState::default();
+                self.protocol_ingress = RoundFacts::default();
                 return Ok(envelopes);
             }
         }
@@ -110,7 +133,7 @@ impl RuntimeEnvelopeNormalizer {
                 changed_files: Vec::new(),
             }),
         )?);
-        self.protocol_ingress = ProtocolIngressState::default();
+        self.protocol_ingress = RoundFacts::default();
         Ok(envelopes)
     }
 

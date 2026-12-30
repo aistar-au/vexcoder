@@ -142,3 +142,12 @@ fn plan_05_single_egress() {
         "Route model requests through the shared sender"
     );
 }
+
+#[test]
+fn plan_05_round_facts_own_recovery() {
+    let worker = include_str!("../src/state/conversation/send_message.rs");
+    assert!(
+        !worker.contains("CallRecovery::"),
+        "The ingress decides which correction belongs to the round"
+    );
+}

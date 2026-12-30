@@ -21,7 +21,7 @@ mod tests;
 type Frames = Result<Vec<RuntimeEnvelope>, OrderError>;
 
 #[derive(Default)]
-pub(super) struct ProtocolIngressState {
+pub(super) struct RoundFacts {
     pub(super) server_names: BTreeMap<String, String>,
     protocol: Option<ModelProtocol>,
     blocks: BTreeMap<usize, Block>,

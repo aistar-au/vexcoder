@@ -18,7 +18,7 @@ mod tool_calls;
 
 use self::derived::{DerivedTurnState, turn_tokens_from_usage};
 pub use self::derived::{approval_request_signal, token_usage_from_turn_tokens};
-use self::protocol_ingress::ProtocolIngressState;
+use self::protocol_ingress::RoundFacts;
 use self::tool_calls::{PendingToolCall, PendingToolCallContext};
 
 mod publication;
@@ -65,7 +65,7 @@ pub struct RuntimeEnvelope {
     pub(crate) recovery: Option<CallRecovery>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum CallRecovery {
     BrokenWritten,
     Cut,
@@ -362,7 +362,7 @@ pub struct RuntimeEnvelopeNormalizer {
     public_tool_blocks: HashMap<usize, ToolCallId>,
     publication: Option<crate::api::stream::EnvelopeCursor>,
     delta_accumulator: Option<Arc<DeltaAccumulator>>,
-    protocol_ingress: ProtocolIngressState,
+    protocol_ingress: RoundFacts,
 }
 
 impl RuntimeEnvelopeNormalizer {
@@ -398,7 +398,7 @@ impl RuntimeEnvelopeNormalizer {
             public_tool_blocks: HashMap::new(),
             publication: delta_accumulator.as_ref().map(|_| Default::default()),
             delta_accumulator,
-            protocol_ingress: ProtocolIngressState::default(),
+            protocol_ingress: RoundFacts::default(),
         }
     }
 
@@ -427,7 +427,7 @@ impl RuntimeEnvelopeNormalizer {
         self.open_final_text_block = None;
         self.next_synthetic_block_index = 0;
         self.published_blocks.clear();
-        self.protocol_ingress = ProtocolIngressState::default();
+        self.protocol_ingress = RoundFacts::default();
 
         Ok(start)
     }

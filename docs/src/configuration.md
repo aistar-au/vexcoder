@@ -71,47 +71,21 @@ working directory.
 
 ## Tool-call formats
 
-`tool_call_mode` controls the accepted downstream tool-call contract. The
-current runtime accepts only `structured`, and supported upstream tool-call
-shapes are normalized at API ingress before the event reaches downstream
-consumers.
+The `structured` mode checks calls once at model ingress. Chat carries
+`tool_calls` with JSON strings in `function.arguments`. Messages carries
+`tool_use` blocks with object input. The parser joins fragments by index
+and keeps the original provider ID for the matching result.
 
-| Mode | Meaning | Current parser boundary |
-| :--- | :--- | :--- |
-| `structured` | Native structured tool calls are the accepted runtime mode | JSON `tool_calls` arrays and content-block `tool_use` payloads are parsed and normalized at API ingress |
+Assistant text may also contain a `<tool_call>` object with `name` and
+either `arguments` or `parameters`, or a `<function=name>` block with an
+object or unique `<parameter=key>` entries. Native calls take precedence
+in either order. Written calls use the same schema, policy and approval
+checks. Quoted examples and tool output stay text. The first malformed
+written call gets one correction per pulse. A repeat ends the pulse.
 
-The runtime currently recognizes two upstream tool-call shapes at API
-normalization:
-
-1. JSON `tool_calls` arrays from chat-completion style APIs.
-2. Content-block `tool_use` records from block-oriented APIs.
-
-These shapes form the accepted `tool_call_mode = "structured"` contract.
-
-For chat-completion style tool calls, ingress tolerates the two local-server
-argument encodings seen in practice: incremental JSON text fragments inside
-`function.arguments` and fully materialized JSON values. Both are normalized to
-the same typed runtime tool-call updates before the event reaches the CLI or
-ratatui surface, so downstream consumers never parse server SSE frames or
-provider-specific tool-call JSON directly.
-
-That normalization rule follows RFC 8259's interoperability guidance: array
-order is semantically significant, while object member order is not. The
-runtime therefore coalesces streamed tool calls by array index at ingress and
-projects parsed JSON values downstream instead of exposing raw object-member
-ordering or transport-fragment details.
-
-For local and private-network endpoints, the client also protects the accepted
-boundary against stalled `stream = true` requests. If the local or
-private-network server accepts the request but does not emit an initial SSE
-event promptly, the client retries once with `stream = false` and feeds the
-JSON response through the same ingress normalizer. The CLI and ratatui
-consumers therefore continue to observe the same typed runtime events even
-when the endpoint varies between SSE and full-response delivery.
-
-These paths are distinct from `regex-lite` processing. `regex-lite` is used
-for git output parsing, secret rewriting, and rate-limit extraction; it is not
-used for live tool-call parsing.
+For a local or private endpoint the client can request one JSON fallback
+before receiving content. Both transports use the same typed events.
+See the [round and history rules](../../adr/ADR-047-amendment-2026-12-30.md).
 
 ## Tool policy
 
