@@ -2,6 +2,90 @@
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-30 22:25 AEDT
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 8 | 14 | 2 | 216 | 0 |
+| Debian #510 | 0 | 3 | 2 | 75 | 0 |
+| ASRock (current queue) | 50 | 24 | 6 | 160 | 0 |
+| Colab (current queue) | 0 | 0 | 0 | 32 | 0 |
+| 4096 cold candidate R1 | 4 | 14 | 2 | 0 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm candidate R1 | 4 | 3 | 2 | 11 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-30T11:20:28Z — balance unavailable.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| Windows | f7a950b5 | Six renames | Chat | 902 | 4096 | warm | passed | — | 8.28 | 32 | no <!-- run 1aca3c2b2bdf75326eb66380 --> |
+| Windows | f7a950b5 | carriage | Messages | 901 | 4096 | warm | failed | edit refused · task-edit/1/tx_16_0001 | 5.78 | 16 | no <!-- run 34600746e6ce986a6f28d347 --> |
+| Windows | f7a950b5 | carriage | Messages | 902 | 4096 | warm | not graded | Incomplete recording | — | — | — <!-- run 9cfc9adcfea0b671b915728f --> |
+| Windows | f7a950b5 | carriage | Chat | 901 | 4096 | warm | failed | edit refused · task-edit/1/tx_16_0001 | 5.83 | 16 | no <!-- run d324ccc81c92ccc23381816d --> |
+| Windows | f7a950b5 | carriage | Chat | 902 | 4096 | warm | failed | edit refused · task-edit/1/tx_7_0001 | 3.06 | 7 | no <!-- run 2f612d53db91886b5c803293 --> |
+| Windows | f7a950b5 | boundary | Messages | 901 | 4096 | warm | not graded | Incomplete recording | — | — | no <!-- run 86968681de5b369d1d7a5dbe --> |
+| Debian | f7a950b5 | range | Chat | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_9_0001 | 6.68 | 9 | no <!-- run 7fc04760fc5ddc96935b01b3 --> |
+| Debian | f7a950b5 | last_line | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_23_0001 | 16.34 | 26 | no <!-- run 581e1f589b93e06f63403296 --> |
+| Debian | f7a950b5 | last_line | Messages | 902 | 4096 | cold | not graded | Incomplete recording | — | — | no <!-- run c39d8532bce5f4da14c5e5fb --> |
+| ASRock | 5a1d30a9 | control R1 readers 2 1800s | Chat | 711 | 4096 | warm | passed | — | 5.47 | 6 | no <!-- run 25f4be9743f9c897c333b7d5 --> |
+| ASRock | 5a1d30a9 | rust R1 readers 1 1800s | Chat | 712 | 4096 | cold | passed | — | 8.05 | 11 | no <!-- run eca24658c6cc5c4242aa8a15 --> |
+| ASRock | 5a1d30a9 | rust R1 readers 1 1800s | Chat | 712 | 4096 | warm | passed | — | 3.14 | 6 | no <!-- run 035ed4ef48a9997871079995 --> |
+| ASRock | 5a1d30a9 | rust R1 readers 2 1800s | Chat | 712 | 4096 | cold | passed | — | 8.01 | 11 | no <!-- run 0897bf9194013b1833551230 --> |
+| ASRock | 5a1d30a9 | rust R1 readers 2 1800s | Chat | 712 | 4096 | warm | passed | — | 3.12 | 6 | no <!-- run cf97ba1c7284c948ff1cb670 --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 1 1800s | Chat | 713 | 4096 | cold | passed | — | 4.69 | 8 | no <!-- run 4435ae83d936087a2b3a2953 --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 1 1800s | Chat | 713 | 4096 | warm | passed | — | 6.65 | 12 | no <!-- run 7b907722d0defda7a5ab2fe2 --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 2 1800s | Chat | 713 | 4096 | cold | passed | — | 4.65 | 8 | no <!-- run faa2167bb5a14ba25483827d --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 2 1800s | Chat | 713 | 4096 | warm | passed | — | 6.57 | 12 | no <!-- run 3e215a75afc5bea34538d401 --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 1 1800s | Chat | 714 | 4096 | cold | passed | — | 3.54 | 7 | no <!-- run 6d1b6587bcf98d3bb95ee0dd --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 1 1800s | Chat | 714 | 4096 | warm | passed | — | 2.07 | 6 | no <!-- run df72f256cb0e986d6c58be50 --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 2 1800s | Chat | 714 | 4096 | cold | passed | — | 3.54 | 7 | no <!-- run 8dd8b7d3891046ad32b828b2 --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 2 1800s | Chat | 714 | 4096 | warm | passed | — | 2.07 | 6 | no <!-- run aa4b1dc9669c81fc0f61c5a2 --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 1 1800s | Chat | 715 | 4096 | cold | passed | — | 3.88 | 7 | no <!-- run a27c61ed2bee4020056470ea --> |
+| ASRock | 5a1d30a9 | control R1 readers 2 1800s | Messages | 711 | 4096 | cold | passed | — | 6.87 | 6 | no <!-- run d3afb8ce640bc6492a58d007 --> |
+| ASRock | 5a1d30a9 | control R1 readers 2 1800s | Messages | 711 | 4096 | warm | passed | — | 5.49 | 6 | no <!-- run a2d190a870ecf8920cba4297 --> |
+| ASRock | 5a1d30a9 | rust R1 readers 1 1800s | Messages | 712 | 4096 | cold | passed | — | 8.01 | 11 | no <!-- run 9b73304292f199ac2520866e --> |
+| ASRock | 5a1d30a9 | rust R1 readers 1 1800s | Messages | 712 | 4096 | warm | passed | — | 3.14 | 6 | no <!-- run e6a02aea5bc63a55c12df0e5 --> |
+| ASRock | 5a1d30a9 | rust R1 readers 2 1800s | Messages | 712 | 4096 | cold | passed | — | 8.08 | 11 | no <!-- run 8b2e15b4dbb63ec8dd47d474 --> |
+| ASRock | 5a1d30a9 | rust R1 readers 2 1800s | Messages | 712 | 4096 | warm | passed | — | 3.14 | 6 | no <!-- run 25aa6ae4519fc251571175f0 --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 1 1800s | Messages | 713 | 4096 | cold | passed | — | 4.70 | 8 | no <!-- run 3a9500e52abb9be23cb02a0b --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 1 1800s | Messages | 713 | 4096 | warm | passed | — | 6.67 | 12 | no <!-- run 9ae3de33a9c7a1615374e452 --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 2 1800s | Messages | 713 | 4096 | cold | passed | — | 4.71 | 8 | no <!-- run b0a5ff88403b9def390c9938 --> |
+| ASRock | 5a1d30a9 | repeated R1 readers 2 1800s | Messages | 713 | 4096 | warm | passed | — | 6.67 | 12 | no <!-- run 28af7e019d311e02573070d0 --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 1 1800s | Messages | 714 | 4096 | cold | passed | — | 3.55 | 7 | no <!-- run e68f470c2769f7a976879dda --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 1 1800s | Messages | 714 | 4096 | warm | passed | — | 2.08 | 6 | no <!-- run 1b731813e7f9bda3c79c46dc --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 2 1800s | Messages | 714 | 4096 | cold | passed | — | 3.58 | 7 | no <!-- run 16129ccbe7462395fbdba282 --> |
+| ASRock | 5a1d30a9 | tabs R1 readers 2 1800s | Messages | 714 | 4096 | warm | passed | — | 2.10 | 6 | no <!-- run 3e1409337bc88b0c2080af7a --> |
+| ASRock | 5a1d30a9 | crlf R1 readers 1 1800s | Messages | 715 | 4096 | cold | passed | — | 3.92 | 7 | no <!-- run 86a667acb8075eb96dfe54b5 --> |
+
 ## 2026-12-30 21:25 AEDT
 
 ## Queue totals
