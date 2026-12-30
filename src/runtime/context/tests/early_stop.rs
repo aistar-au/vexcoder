@@ -296,3 +296,4 @@ async fn plan_00_crashed_pulse_lets_the_next_one_start() {
     );
     assert_eq!(outcomes[1], PulseOutcome::Completed);
 }
+mod profiles;

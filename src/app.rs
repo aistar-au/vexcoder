@@ -74,6 +74,7 @@ mod pulse;
 mod pulse_start;
 pub(crate) mod util;
 pub use self::errors::{AppError, AppResult};
+pub(crate) use self::facade::{ExecutionProfile, build_task_context};
 pub use self::facade::{
     FacadeBootstrap, build_facade_client, build_facade_runtime, execute_facade_runtime,
     run_tui_session,

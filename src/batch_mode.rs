@@ -1,9 +1,9 @@
 use anyhow::Result;
 use std::collections::{BTreeSet, HashMap, VecDeque};
+#[cfg(test)]
 use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
-use crate::mcp::McpRegistry;
 use crate::pulse_evidence::{
     SummaryRecord, TurnEvidenceRecord, command_evidence_from_tool_result,
     note_changed_files_from_tool_call,
@@ -14,12 +14,13 @@ use crate::runtime::{
     frontend::{FrontendAdapter, InputOccurrence},
     r#loop::Runtime,
     mode::RuntimeMode,
-    project_instructions::load_instructions_for_workspace,
-    resolve_configured_sandbox,
     task_state::{CommandEvidence, TaskId, TaskStatus},
 };
-use crate::session_notes::{build_api_client_with_notes, clear_notes_file};
-use crate::state::{ConversationManager, StreamBlock, ToolApprovalRequest};
+use crate::session_notes::clear_notes_file;
+#[cfg(test)]
+use crate::state::ConversationManager;
+use crate::state::{StreamBlock, ToolApprovalRequest};
+#[cfg(test)]
 use crate::tools::ToolOperator;
 use crate::usage::PulseTokens;
 use opentelemetry::KeyValue;
@@ -300,15 +301,6 @@ impl BatchMode {
     }
 }
 
-fn resolve_batch_project_instructions(config: &Config) -> (Option<String>, Option<String>) {
-    let set = load_instructions_for_workspace(
-        &config.working_dir,
-        config.max_project_instructions_tokens,
-    );
-    set.emit_skip_warnings(config.max_project_instructions_tokens);
-    (set.included_content(), set.display_path())
-}
-
 impl RuntimeMode for BatchMode {
     fn on_user_input(&mut self, input: String, ctx: &mut RuntimeContext) {
         if self.done {
@@ -526,34 +518,21 @@ pub fn build_batch_runtime(
         .as_ref()
         .map(|state| state.id.clone())
         .unwrap_or_else(uuid_task_id);
-    let (sandbox, sandbox_warning) = resolve_configured_sandbox(&config.sandbox)?;
-    let (instructions_text, instructions_path) = resolve_batch_project_instructions(config);
-    let (client, notes_warning) = build_api_client_with_notes(config)?;
-    let mcp_registry = McpRegistry::connect_all_blocking(&config.mcp_servers)?;
-    crate::state::warm_codebase_index_with_config(&config.working_dir, &config.search);
-    let client = client
-        .with_project_instructions(instructions_text)
-        .with_extra_tool_definitions(
-            mcp_registry
-                .as_ref()
-                .map(|registry| registry.tool_definitions())
-                .unwrap_or_default(),
-        );
-    if let Some(warning) = notes_warning {
+    let (ctx, update_rx, bootstrap) =
+        crate::app::build_task_context(config, crate::app::ExecutionProfile::Batch)?;
+    for warning in [bootstrap.notes_warning, bootstrap.sandbox_warning]
+        .into_iter()
+        .flatten()
+    {
         eprintln!("{warning}");
     }
-    if let Some(warning) = sandbox_warning {
-        eprintln!("{warning}");
-    }
-    let operator = ToolOperator::new(config.working_dir.clone());
-    let conversation = ConversationManager::new_with_hooks(client, operator, config.hooks.clone())
-        .with_search_config(config.search.clone())
-        .with_sandbox(sandbox.clone())
-        .with_mcp_registry(mcp_registry)
-        .with_compaction_config(config.compaction.clone());
-
-    let (update_tx, update_rx) = crate::runtime::inbox::channel();
-    let ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
+    let record = opts
+        .resume_state
+        .as_ref()
+        .map(|saved| crate::runtime::TaskDocumentCondenser.restore_from_snapshot(saved.clone()));
+    ctx.bind_task(&task_id, record);
+    let instructions_path = bootstrap.instructions_path;
+    let sandbox = bootstrap.sandbox;
     let mode = BatchMode::new(
         task_id.clone(),
         opts,
@@ -572,18 +551,14 @@ fn uuid_task_id() -> TaskId {
 }
 
 pub async fn run_batch(task: String, opts: BatchRunOpts, config: &Config) -> Result<BatchResult> {
-    let task_id = opts
-        .resume_state
-        .as_ref()
-        .map(|state| state.id.clone())
-        .unwrap_or_else(uuid_task_id);
+    let (mut runtime, mut ctx, task_id) = build_batch_runtime(config, String::new(), opts)?;
     let batch_span = tracing::info_span!(
         "batch_run",
         task_id = %task_id,
         trace_id = tracing::field::Empty,
         otel_span_id = tracing::field::Empty,
-        max_turns = opts.max_turns.unwrap_or_default(),
-        output_format = ?opts.format,
+        max_turns = runtime.mode.max_turns.unwrap_or_default(),
+        output_format = ?runtime.mode.format,
     );
     crate::observability::attach_standard_baggage(
         &batch_span,
@@ -596,62 +571,16 @@ pub async fn run_batch(task: String, opts: BatchRunOpts, config: &Config) -> Res
         &batch_span,
         [
             KeyValue::new("task.id", task_id.clone()),
-            KeyValue::new("vex.batch.output_format", format!("{:?}", opts.format)),
+            KeyValue::new(
+                "vex.batch.output_format",
+                format!("{:?}", runtime.mode.format),
+            ),
         ],
     );
 
     async move {
-        let (sandbox, sandbox_warning) = resolve_configured_sandbox(&config.sandbox)?;
-        let (instructions_text, instructions_path) = resolve_batch_project_instructions(config);
-        let (client, notes_warning) = build_api_client_with_notes(config)?;
-        let mcp_registry = McpRegistry::connect_all_blocking(&config.mcp_servers)?;
-        crate::state::warm_codebase_index_with_config(&config.working_dir, &config.search);
-        let client = client
-            .with_project_instructions(instructions_text)
-            .with_extra_tool_definitions(
-                mcp_registry
-                    .as_ref()
-                    .map(|registry| registry.tool_definitions())
-                    .unwrap_or_default(),
-            );
-        if let Some(warning) = notes_warning {
-            eprintln!("{warning}");
-        }
-        if let Some(warning) = sandbox_warning {
-            eprintln!("{warning}");
-        }
-        let operator = ToolOperator::new(config.working_dir.clone());
-        let conversation =
-            ConversationManager::new_with_hooks(client, operator, config.hooks.clone())
-                .with_search_config(config.search.clone())
-                .with_sandbox(sandbox.clone())
-                .with_mcp_registry(mcp_registry)
-                .with_compaction_config(config.compaction.clone());
-
-        let (update_tx, mut update_rx) = crate::runtime::inbox::channel();
-        let mut ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
-        let mut mode = BatchMode::new(
-            task_id.clone(),
-            opts,
-            config.notes_path.clone(),
-            instructions_path,
-        )
-        .configured(config, sandbox);
-
         ctx.populate_local_server_info().await;
-
-        mode.on_user_input(task, &mut ctx);
-
-        if mode.is_done() {
-            ctx.shutdown_resources().await;
-            return Ok(BatchResult {
-                status: mode.status,
-                output_lines: mode.output_lines,
-                turn_count: mode.current_turn,
-                task_id,
-            });
-        }
-
+        let mut frontend = BatchFrontendQuit::new(task);
         let spinner = if console::Term::stderr().is_term() {
             let pb = indicatif::ProgressBar::new_spinner();
             pb.set_style(
@@ -666,16 +595,8 @@ pub async fn run_batch(task: String, opts: BatchRunOpts, config: &Config) -> Res
             None
         };
 
-        while let Some(update) = update_rx.recv().await {
-            mode.on_model_update(update, &mut ctx);
-            if let Some(ref pb) = spinner {
-                pb.set_message(format!("pulse {} · working…", mode.current_turn));
-            }
-            if mode.is_done() {
-                break;
-            }
-        }
-
+        runtime.run(&mut frontend, &mut ctx).await;
+        let mode = runtime.mode;
         if let Some(pb) = spinner {
             pb.finish_and_clear();
         }

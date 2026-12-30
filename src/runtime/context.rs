@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex as StdMutex};
 use tokio::sync::{Mutex, mpsc};
 use tokio_util::sync::CancellationToken;
 
+#[derive(Clone)]
 pub struct RuntimeContext {
+    worker: Arc<StdMutex<Option<tokio::task::JoinHandle<()>>>>,
     conversation: Arc<Mutex<ConversationManager>>,
     update_tx: crate::runtime::inbox::Sender,
     cancel: CancellationToken,
@@ -19,17 +21,6 @@ pub(crate) struct EditTurnResult {
     pub answered: bool,
 }
 
-impl Clone for RuntimeContext {
-    fn clone(&self) -> Self {
-        Self {
-            conversation: Arc::clone(&self.conversation),
-            update_tx: self.update_tx.clone(),
-            cancel: self.cancel.clone(),
-            session_tokens: Arc::clone(&self.session_tokens),
-        }
-    }
-}
-
 impl RuntimeContext {
     pub fn new(
         conversation: ConversationManager,
@@ -37,11 +28,45 @@ impl RuntimeContext {
         cancel: CancellationToken,
     ) -> Self {
         Self {
+            worker: Arc::default(),
             conversation: Arc::new(Mutex::new(conversation)),
             update_tx,
             cancel,
             session_tokens: Arc::new(StdMutex::new(SessionTokens::default())),
         }
+    }
+
+    pub(crate) fn bind_task(&self, id: &str, record: Option<super::TaskDocument>) {
+        self.conversation
+            .try_lock()
+            .expect("task setup precedes input")
+            .bind_task(id, record);
+    }
+
+    fn submit(
+        &self,
+        prompt: Option<String>,
+        work: impl std::future::Future<Output = UiUpdate> + Send + 'static,
+    ) {
+        use futures::FutureExt;
+        let mut slot = self.worker.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.as_ref().is_some_and(|task| !task.is_finished()) {
+            return;
+        }
+        let conversation = self.conversation.clone();
+        let tx = self.update_tx.clone();
+        if prompt.is_some() {
+            set_runtime_prompt_now(&conversation, prompt.clone());
+        }
+        *slot = Some(tokio::spawn(async move {
+            set_runtime_prompt(&conversation, prompt).await;
+            let end = std::panic::AssertUnwindSafe(work)
+                .catch_unwind()
+                .await
+                .unwrap_or_else(|_| UiUpdate::Error("Pulse worker stopped unexpectedly.".into()));
+            set_runtime_prompt(&conversation, None).await;
+            tx.publish(end).await;
+        }));
     }
 
     pub fn start_pulse(&mut self, input: String) {
@@ -76,7 +101,6 @@ impl RuntimeContext {
         }
 
         let turn_cancel = self.cancel.child_token();
-        let tx = self.update_tx.clone();
         let conversation = Arc::clone(&self.conversation);
         let session_tokens = Arc::clone(&self.session_tokens);
         let input_for_estimate = input.clone();
@@ -85,8 +109,7 @@ impl RuntimeContext {
             .filter(|value| !value.is_empty());
 
         let supervisor = self.clone();
-        tokio::spawn(async move {
-            set_runtime_prompt(&conversation, supplementary_system_prompt).await;
+        self.submit(supplementary_system_prompt, async move {
             let (delta_tx, delta_rx) = mpsc::unbounded_channel::<ConversationStreamUpdate>();
             let mut mgr = Arc::clone(&conversation).lock_owned().await;
             let results = mgr.start_file_turn(turn_cancel.clone());
@@ -107,7 +130,6 @@ impl RuntimeContext {
             let send_result = supervisor
                 .supervise_turn(worker, &turn_cancel, results, delta_tx, delta_rx)
                 .await;
-            set_runtime_prompt(&conversation, None).await;
 
             match send_result {
                 Ok((Ok(response_text), turn_tokens, limit)) => {
@@ -116,27 +138,23 @@ impl RuntimeContext {
                     if let Ok(mut tokens) = session_tokens.lock() {
                         tokens.record_pulse(recorded);
                     }
-                    let update = match limit {
+                    match limit {
                         Some(max_turns) => UiUpdate::PulseLimitReached { max_turns },
                         None => UiUpdate::PulseComplete,
-                    };
-                    tx.publish(update).await;
+                    }
                 }
-                Ok((Err(error), ..)) => {
-                    let update = match error.downcast::<crate::state::StreamFailure>() {
-                        Ok(failure) => UiUpdate::StreamError {
-                            code: failure.code,
-                            message: failure.message,
-                        },
-                        Err(other) => UiUpdate::Error(other.to_string()),
-                    };
-                    tx.publish(update).await;
-                }
+                Ok((Err(error), ..)) => match error.downcast::<crate::state::StreamFailure>() {
+                    Ok(failure) => UiUpdate::StreamError {
+                        code: failure.code,
+                        message: failure.message,
+                    },
+                    Err(other) => UiUpdate::Error(other.to_string()),
+                },
                 Err(e) => {
                     if e.is_cancelled() {
-                        tx.publish(UiUpdate::PulseCancelled).await;
+                        UiUpdate::PulseCancelled
                     } else {
-                        tx.publish(UiUpdate::Error(e.to_string())).await;
+                        UiUpdate::Error(e.to_string())
                     }
                 }
             }
@@ -223,7 +241,6 @@ impl RuntimeContext {
         }
 
         let loop_cancel = self.cancel.child_token();
-        let tx = self.update_tx.clone();
         let mut loop_ctx = self.clone();
         let system_prompt = match edit_loop.profile.system_prompt_text() {
             Ok(text) => text.to_string(),
@@ -234,26 +251,16 @@ impl RuntimeContext {
             }
         };
 
-        set_runtime_prompt_now(&self.conversation, Some(system_prompt.clone()));
-
-        tokio::spawn(async move {
-            let result = edit_loop
+        self.submit(Some(system_prompt), async move {
+            match edit_loop
                 .run(instruction, &mut loop_ctx, &loop_cancel)
-                .await;
-
-            set_runtime_prompt(&loop_ctx.conversation, None).await;
-
-            match result {
-                Ok(outcome) => {
-                    tx.publish(UiUpdate::EditLoopComplete {
-                        outcome,
-                        last_validation_result: edit_loop.last_validation_result().cloned(),
-                    })
-                    .await;
-                }
-                Err(err) => {
-                    tx.publish(UiUpdate::Error(err.to_string())).await;
-                }
+                .await
+            {
+                Ok(outcome) => UiUpdate::EditLoopComplete {
+                    outcome,
+                    last_validation_result: edit_loop.last_validation_result().cloned(),
+                },
+                Err(error) => UiUpdate::Error(error.to_string()),
             }
         });
     }
@@ -385,6 +392,12 @@ impl RuntimeContext {
 
     pub async fn shutdown_resources(&mut self) {
         self.cancel.cancel();
+        let worker = self.worker.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(worker) = worker
+            && let Err(error) = worker.await
+        {
+            tracing::warn!(%error,"Pulse worker stopped during shutdown");
+        }
         let mut conversation = self.conversation.lock().await;
         conversation.shutdown_resources().await;
         self.cancel = CancellationToken::new();

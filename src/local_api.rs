@@ -283,6 +283,9 @@ impl RuntimeMode for LocalApiMode {
         shared.turn_completion_pending = false;
         shared.quit.store(false, Ordering::SeqCst);
         let start = shared.run.normalizer.start_pulse(1, Some(input.clone()));
+        if let Ok(first) = &start {
+            ctx.bind_task(&first.task_id, None);
+        }
         Self::finish_publication(&mut shared, start.map(|frame| vec![frame]));
         if shared.quit.load(Ordering::SeqCst) {
             return;

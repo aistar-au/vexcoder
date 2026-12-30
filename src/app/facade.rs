@@ -41,10 +41,33 @@ pub fn build_facade_client(config: &Config) -> AppResult<(ApiClient, FacadeBoots
     ))
 }
 
-pub fn build_facade_runtime<M: RuntimeMode>(
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExecutionProfile {
+    Interactive,
+    Api,
+    Batch,
+}
+
+pub(crate) fn build_task_context(
     config: &Config,
-    mode: M,
-) -> AppResult<(Runtime<M>, RuntimeContext, FacadeBootstrap)> {
+    profile: ExecutionProfile,
+) -> AppResult<(
+    RuntimeContext,
+    crate::runtime::inbox::Receiver,
+    FacadeBootstrap,
+)> {
+    let batch = profile == ExecutionProfile::Batch;
+    if batch
+        && config
+            .http_hooks
+            .iter()
+            .any(|h| h.on_fail == crate::config::HookOnFail::Abort)
+    {
+        return Err(anyhow::anyhow!(
+            "A mandatory HTTP hook requires an interactive or served session."
+        )
+        .into());
+    }
     let (sandbox, sandbox_warning) = resolve_configured_sandbox(&config.sandbox)?;
     crate::state::warm_codebase_index_with_config(&config.working_dir, &config.search);
     let mcp_registry = McpRegistry::connect_all_blocking(&config.mcp_servers)?;
@@ -64,18 +87,29 @@ pub fn build_facade_runtime<M: RuntimeMode>(
         client,
         operator,
         config.hooks.clone(),
-        config.http_hooks.clone(),
+        if batch {
+            Vec::new()
+        } else {
+            config.http_hooks.clone()
+        },
     )
     .with_search_config(config.search.clone())
     .with_sandbox(sandbox)
     .with_mcp_registry(mcp_registry)
     .with_compaction_config(config.compaction.clone())
-    .with_undo_enabled(config.undo.enabled)
+    .with_undo_enabled(!batch && config.undo.enabled)
     .with_max_undo_checkpoints(config.undo.max_checkpoints);
     let (update_tx, update_rx) = crate::runtime::inbox::channel();
     let ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
-    let runtime = Runtime::new(mode, update_rx);
-    Ok((runtime, ctx, bootstrap))
+    Ok((ctx, update_rx, bootstrap))
+}
+
+pub fn build_facade_runtime<M: RuntimeMode>(
+    config: &Config,
+    mode: M,
+) -> AppResult<(Runtime<M>, RuntimeContext, FacadeBootstrap)> {
+    let (ctx, rx, bootstrap) = build_task_context(config, ExecutionProfile::Interactive)?;
+    Ok((Runtime::new(mode, rx), ctx, bootstrap))
 }
 
 pub async fn execute_facade_runtime<M, F>(
@@ -87,7 +121,8 @@ where
     M: RuntimeMode,
     F: FrontendAdapter<M>,
 {
-    let (mut runtime, mut ctx, bootstrap) = build_facade_runtime(config, mode)?;
+    let (mut ctx, rx, bootstrap) = build_task_context(config, ExecutionProfile::Api)?;
+    let mut runtime = Runtime::new(mode, rx);
     runtime.run(frontend, &mut ctx).await;
     ctx.shutdown_resources().await;
     Ok(bootstrap)

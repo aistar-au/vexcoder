@@ -37,6 +37,11 @@ pub fn channel() -> (Sender, Receiver) {
     )
 }
 impl Receiver {
+    pub(super) fn close(&mut self) {
+        self.0.close();
+        while self.try_recv().is_ok() {}
+    }
+
     fn consume(&mut self, item: Item<Payload>) -> Option<UiUpdate> {
         match item.value {
             Payload::Update(u) => Some(u),
