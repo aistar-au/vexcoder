@@ -73,3 +73,19 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Round 2, Colab-T4, `WATTLE-aebd.last_line-given.edit.messages.901`, `cc0735c1c95af41e8d2402b3c36f8e8da5519bcda90b1433f03fb7dca8247f42` · reduced tools, not evidence.
 - Round 2, Windows-GPU, `WATTLE-0022.carriage-given.edit.messages.901`, `cf541be876883c3e978e32789d7bf3aa7f184a0d6ebe566183c614e5d49ff94a` · reduced tools, not evidence.
 - Round 2, Windows-GPU, `WATTLE-73fd.boundary-given.edit.messages.901`, `a61ac60c431db48416e9762c5ac1196bef061c8ca79ac0d17ecc7ae701b54233` · reduced tools, not evidence.
+
+## Repeated Messages headers
+
+Five of the six recordings ended by the client, invalid_tool_index. The sixth completed a read-only request. The original grades stand. Neither interrupted tool reached dispatch, so the recordings have provider IDs only. Neither client ran an edit after the repeated header. Both streams continued with a newline escape and ended at the output limit.
+
+| Host | Test | Value | Client | Header | Original result | Exact file at end |
+|---|---|---|---|---|---|---|
+| Windows | carriage, 4096 cold | 902 | f7a950b5 | tool | failed | no |
+| Windows | six renames | 918 | 44a693b2 | tool | failed | no |
+| Debian | last_line, 8192 cold | 901 | f7a950b5 | text | failed | no |
+| Windows | boundary, 8192 warm | 902 | f7a950b5 | text | failed | no |
+| T4 | last_line, 4096 cold | 902 | 413f7f0a | text | ungraded | no |
+| T4 | git show | 135 | 5d56344b | text | failed answer, completed pulse | read only |
+
+- Windows carriage, task-edit/1, stream 15, provider `l1ha5leB4GjEXWH87KNhlIMfbqaEmrrL`, manifest `cbd4b479c5273168d26c4a405af69e4e8f2f426fb8f4b386d679436361e50c5e`.
+- Windows six renames, task-edit/1, stream 24, provider `m5K5rIIVuSJCUsFXTdItS8Qd2d4EuPOL`, manifest `4664a1b6f119dd42b78af1a040f2e4331e80a166f8bd1d69b8864d7dedd14d92`.
