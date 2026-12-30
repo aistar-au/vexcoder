@@ -8,7 +8,6 @@ use super::{
     tools::*,
 };
 use crate::runtime::backend::ModelBackend;
-use crate::runtime::json_handoff::CallRecovery;
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
@@ -99,8 +98,7 @@ impl ConversationManager {
 
         let core_policy = default_runtime_policy();
         let mut correction_budget = CorrectionBudget::default();
-        let mut broken_written = false;
-        let mut cut_call = false;
+        let mut corrections = HashSet::new();
         let requires_tool_evidence = !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
             && core_policy.request_requires_tool_evidence(&original_user_input);
         let limits = resolve_history_limits(self.client.is_local_endpoint());
@@ -447,37 +445,17 @@ impl ConversationManager {
                         stream_usage = usage.or(stream_usage);
                     }
                     RuntimeSignal::Error { code, message, .. } => {
-                        let correction = match envelope.recovery {
-                            Some(CallRecovery::BrokenWritten) if !broken_written => {
-                                broken_written = true;
-                                Some(
-                                    "That tool call was incomplete or not valid, so it did not run. Send it again.",
-                                )
+                        let mut failure = super::StreamFailure { code, message };
+                        if let Some(kind) = envelope.recovery {
+                            if tool_use_blocks.is_empty()
+                                && !final_answer_attempted
+                                && corrections.insert(kind)
+                            {
+                                recovery = Some(kind.prompt());
+                                break;
                             }
-                            Some(CallRecovery::Cut) if !cut_call => {
-                                cut_call = true;
-                                Some(
-                                    "The output limit cut the tool call before it ran. Send a complete, smaller call.",
-                                )
-                            }
-                            _ => None,
-                        };
-                        if let Some(prompt) = correction
-                            && tool_use_blocks.is_empty()
-                            && !final_answer_attempted
-                        {
-                            recovery = Some(prompt);
-                            break;
+                            kind.explain(&mut failure);
                         }
-                        let failure = match envelope.recovery {
-                            Some(CallRecovery::BrokenWritten) => super::StreamFailure {
-                               code, message:"The written tool call was invalid again. Check the server's chat template for this model.".into(),
-                            },
-                            Some(CallRecovery::Cut) => super::StreamFailure {
-                               code:"incomplete_tool_call".into(), message:"The output limit interrupted another call. No call ran.".into(),
-                            },
-                            _ => super::StreamFailure {code,message},
-                        };
                         self.finish_turn_doc(
                             PulseOutcome::Failed {
                                 message: failure.to_string(),

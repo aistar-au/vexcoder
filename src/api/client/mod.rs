@@ -1,6 +1,6 @@
 use self::protocol_discovery::discover_protocol;
 use super::logging::{debug_payload_enabled, emit_debug_payload};
-use super::stream_ingress::open_signal_stream;
+use super::stream_ingress::{PreparedRequest, open_signal_stream};
 use crate::config::Config;
 use crate::observability::REQUEST_ID_HEADER;
 use crate::runtime::backend::{
@@ -316,11 +316,8 @@ pub struct ApiClient {
     mock_stream_producer: Option<Arc<dyn MockStreamProducer>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ApiProtocol {
-    MessagesV1,
-    ChatCompat,
-}
+#[cfg(test)]
+type ApiProtocol = ModelProtocol;
 
 fn keep_lines(content: &mut Option<String>, mut limit: usize) -> (usize, usize) {
     use crate::runtime::token_count::token_count;
@@ -545,8 +542,8 @@ impl ApiClient {
         let tools = if self.supports_structured_tool_protocol() {
             let tools = self.selected_tools();
             let wire = match self.api_protocol() {
-                ApiProtocol::ChatCompat => tools::wrap_as_chat_compat_functions(&tools),
-                ApiProtocol::MessagesV1 => tools,
+                ModelProtocol::ChatCompat => tools::wrap_as_chat_compat_functions(&tools),
+                ModelProtocol::MessagesV1 => tools,
             };
             token_count(&wire.to_string())
         } else {
@@ -664,9 +661,9 @@ impl ApiClient {
             .collect()
     }
 
-    fn api_protocol(&self) -> ApiProtocol {
+    fn api_protocol(&self) -> ModelProtocol {
         if let Some(explicit_protocol) = self.api_client_explicit_protocol {
-            return model_protocol_to_api_protocol(explicit_protocol);
+            return explicit_protocol;
         }
 
         let discovered_protocol = self.server_info().and_then(|si| si.native_protocol);
@@ -676,9 +673,9 @@ impl ApiClient {
         }
 
         if let Some(native) = discovered_protocol {
-            return model_protocol_to_api_protocol(native);
+            return native;
         }
-        model_protocol_to_api_protocol(self.model_protocol)
+        self.model_protocol
     }
 
     fn effective_system_prompt(&self) -> String {
@@ -757,7 +754,8 @@ impl ApiClient {
             }
         }
 
-        let request_url = self.request_url();
+        let api_protocol = self.api_protocol();
+        let request_url = self.url_for(api_protocol);
         let server_n_ctx = self.server_info().map(|si| si.n_ctx).unwrap_or(0);
         let max_tokens = if self.targeted_reads() {
             let budget = self.budget();
@@ -767,11 +765,10 @@ impl ApiClient {
         } else {
             resolve_max_tokens(self.max_tokens, server_n_ctx)
         };
-        let api_protocol = self.api_protocol();
         let model = self.model_name();
         let system_prompt = self.system_prompt();
         let payload = match api_protocol {
-            ApiProtocol::MessagesV1 => {
+            ModelProtocol::MessagesV1 => {
                 let mut payload = json!({
                     "model": model,
                     "max_tokens": max_tokens,
@@ -804,7 +801,7 @@ impl ApiClient {
                 }
                 payload
             }
-            ApiProtocol::ChatCompat => {
+            ModelProtocol::ChatCompat => {
                 let mut payload = json!({
                     "model": model,
                     "max_tokens": max_tokens,
@@ -888,7 +885,7 @@ impl ApiClient {
         }
 
         match api_protocol {
-            ApiProtocol::MessagesV1 => {
+            ModelProtocol::MessagesV1 => {
                 if let Some(api_key) = &self.api_key {
                     headers.insert(
                         reqwest::header::HeaderName::from_static("x-api-key"),
@@ -897,7 +894,7 @@ impl ApiClient {
                     );
                 }
             }
-            ApiProtocol::ChatCompat => {
+            ModelProtocol::ChatCompat => {
                 if let Some(api_key) = &self.api_key {
                     let bearer = format!("Bearer {api_key}");
                     headers.insert(
@@ -914,8 +911,8 @@ impl ApiClient {
         {
             crate::state::observations::sending(self, &request_id, &payload);
             let protocol = match api_protocol {
-                ApiProtocol::ChatCompat => "chat",
-                ApiProtocol::MessagesV1 => "messages",
+                ModelProtocol::ChatCompat => "chat",
+                ModelProtocol::MessagesV1 => "messages",
             };
             *self.projection.lock().unwrap() = Some(tests::projection::receipt(protocol, &payload));
         }
@@ -924,9 +921,8 @@ impl ApiClient {
             reqwest::header::HeaderValue::from_str(&request_id)
                 .map_err(|error| anyhow!("invalid x-request-id header: {error}"))?,
         );
-        let serialized_payload = serde_json::to_string(&payload)
-            .map_err(|error| anyhow!("failed to serialize API request payload: {error}"))?;
-        let payload_bytes = serialized_payload.len();
+        let mut request = PreparedRequest::encode(request_url.clone(), headers, payload)?;
+        let payload_bytes = request.len();
         let request_span = tracing::info_span!(
             "model_api_request",
             request_id = %request_id,
@@ -963,7 +959,7 @@ impl ApiClient {
             request_attributes.push(KeyValue::new(semconv::SERVER_ADDRESS, server_address));
         }
         crate::observability::set_span_attributes(&request_span, request_attributes);
-        crate::observability::inject_span_context_headers(&request_span, &mut headers);
+        request.inject_trace(&request_span);
 
         tracing::info!(
             target: "vex::http",
@@ -979,41 +975,35 @@ impl ApiClient {
             "routing model request"
         );
 
-        open_signal_stream(
-            self.http.clone(),
-            &request_url,
-            &payload,
-            serialized_payload,
-            &headers,
-            match api_protocol {
-                ApiProtocol::MessagesV1 => ModelProtocol::MessagesV1,
-                ApiProtocol::ChatCompat => ModelProtocol::ChatCompat,
-            },
-            &request_id,
-        )
-        .instrument(request_span)
-        .await
+        open_signal_stream(self.http.clone(), request, api_protocol, &request_id)
+            .instrument(request_span)
+            .await
     }
 
+    #[cfg(test)]
     fn request_url(&self) -> String {
-        match self.api_protocol() {
-            ApiProtocol::MessagesV1 => adapt_to_messages_v1_url(&self.api_url),
-            ApiProtocol::ChatCompat => adapt_to_chat_compat_url(&self.api_url),
+        self.url_for(self.api_protocol())
+    }
+
+    fn url_for(&self, protocol: ModelProtocol) -> String {
+        match protocol {
+            ModelProtocol::MessagesV1 => adapt_to_messages_v1_url(&self.api_url),
+            ModelProtocol::ChatCompat => adapt_to_chat_compat_url(&self.api_url),
         }
     }
 }
 
-fn gen_ai_operation_name(api_protocol: ApiProtocol) -> &'static str {
+fn gen_ai_operation_name(api_protocol: ModelProtocol) -> &'static str {
     match api_protocol {
-        ApiProtocol::MessagesV1 => "respond",
-        ApiProtocol::ChatCompat => "chat",
+        ModelProtocol::MessagesV1 => "respond",
+        ModelProtocol::ChatCompat => "chat",
     }
 }
 
-fn gen_ai_system_name(api_protocol: ApiProtocol) -> &'static str {
+fn gen_ai_system_name(api_protocol: ModelProtocol) -> &'static str {
     match api_protocol {
-        ApiProtocol::ChatCompat => "_OTHER",
-        ApiProtocol::MessagesV1 => "_OTHER",
+        ModelProtocol::ChatCompat => "_OTHER",
+        ModelProtocol::MessagesV1 => "_OTHER",
     }
 }
 
@@ -1252,30 +1242,23 @@ fn resolve_max_tokens(default_max_tokens: u32, server_n_ctx: u32) -> u32 {
     }
 }
 
-fn model_protocol_to_api_protocol(protocol: ModelProtocol) -> ApiProtocol {
-    match protocol {
-        ModelProtocol::MessagesV1 => ApiProtocol::MessagesV1,
-        ModelProtocol::ChatCompat => ApiProtocol::ChatCompat,
-    }
-}
-
-fn configured_endpoint_protocol(api_url: &str) -> Option<ApiProtocol> {
+fn configured_endpoint_protocol(api_url: &str) -> Option<ModelProtocol> {
     let normalized = api_url.trim().to_ascii_lowercase();
     if normalized.contains("/chat/completions") {
-        Some(ApiProtocol::ChatCompat)
+        Some(ModelProtocol::ChatCompat)
     } else if normalized.contains("/messages") {
-        Some(ApiProtocol::MessagesV1)
+        Some(ModelProtocol::MessagesV1)
     } else {
         None
     }
 }
 
-fn infer_api_protocol(api_url: &str) -> ApiProtocol {
+fn infer_api_protocol(api_url: &str) -> ModelProtocol {
     let normalized = api_url.trim().to_ascii_lowercase();
     if normalized.contains("/chat/completions") {
-        ApiProtocol::ChatCompat
+        ModelProtocol::ChatCompat
     } else {
-        ApiProtocol::MessagesV1
+        ModelProtocol::MessagesV1
     }
 }
 

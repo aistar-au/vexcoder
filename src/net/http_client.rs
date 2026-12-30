@@ -35,5 +35,8 @@ pub fn model_client(endpoint_url: &str, skip_tls_verification: bool) -> Result<C
         default_client_builder(skip_tls_verification)
     };
 
-    builder.build().context("failed to build reqwest client")
+    builder
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .context("failed to build reqwest client")
 }

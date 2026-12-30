@@ -21,7 +21,7 @@ mod tests;
 type Frames = Result<Vec<RuntimeEnvelope>, OrderError>;
 
 #[derive(Default)]
-pub(super) struct ProtocolIngressState {
+pub(super) struct RoundFacts {
     pub(super) server_names: BTreeMap<String, String>,
     protocol: Option<ModelProtocol>,
     blocks: BTreeMap<usize, Block>,
@@ -31,6 +31,7 @@ pub(super) struct ProtocolIngressState {
     usage: Option<TokenUsageEnvelope>,
     message_started: bool,
     answer_ended: bool,
+    unsupported_choice: bool,
     terminated: bool,
     failure: Option<Fault>,
     reasoning: bool,
@@ -137,8 +138,6 @@ impl RuntimeEnvelopeNormalizer {
             frames.extend(self.usage(usage)?);
         }
 
-        // Some endpoints send choice-specific metadata. Only choice zero
-        // in a single-choice stream can contribute assistant text or calls.
         let multi = chunk.choices.len() > 1;
         for choice in std::mem::take(&mut chunk.choices) {
             let delta = choice.delta;
@@ -147,7 +146,9 @@ impl RuntimeEnvelopeNormalizer {
                     .tool_calls
                     .as_ref()
                     .is_some_and(|calls| !calls.is_empty());
+            // Preserve metadata and refusal text. Only one choice may authorize a call.
             let supported = !multi && choice.index.unwrap_or_default() == 0;
+            self.protocol_ingress.unsupported_choice |= !supported;
             if active && (!supported || self.protocol_ingress.answer_ended) {
                 frames.push(self.provider_fault(Fault::Index)?);
                 break;

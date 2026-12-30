@@ -299,8 +299,6 @@ impl BatchMode {
             self.current_turn_command_history.push(evidence);
         }
     }
-
-    fn sanitize_buffered_response_for_tool_call(&mut self) {}
 }
 
 fn resolve_batch_project_instructions(config: &Config) -> (Option<String>, Option<String>) {
@@ -394,7 +392,10 @@ impl RuntimeMode for BatchMode {
                 self.finish_model_error(crate::state::StreamFailure { code, message }.to_string());
             }
             UiUpdate::StreamBlockStart { index, block } => match block {
-                StreamBlock::Thinking { content, .. } | StreamBlock::FinalText { content } => {
+                StreamBlock::Thinking { .. } => {
+                    self.current_turn_text_block_indices.remove(&index);
+                }
+                StreamBlock::FinalText { content } => {
                     self.current_turn_text_block_indices.insert(index);
                     if !content.is_empty() {
                         self.current_response.push_str(&content);
@@ -403,7 +404,9 @@ impl RuntimeMode for BatchMode {
                 StreamBlock::ToolCall {
                     id, name, input, ..
                 } => {
-                    self.sanitize_buffered_response_for_tool_call();
+                    // A tool round supersedes the provisional answer.
+                    self.current_response.clear();
+                    self.current_turn_text_block_indices.clear();
                     self.pending_tool_calls
                         .insert(id, PendingToolCall { name, input });
                 }
@@ -824,3 +827,10 @@ pub async fn capture_batch_text(task: &str, max_turns: usize) -> Result<String> 
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+impl BatchMode {
+    pub(crate) fn finish_projection(&mut self) {
+        self.finish_turn(PulseTokens::default());
+    }
+}
