@@ -14,6 +14,19 @@ pub enum Capability {
     Browser,
 }
 
+pub(crate) fn capability_for_tool_name(tool_name: &str) -> Option<Capability> {
+    match tool_name {
+        "read_file" | "list_files" | "list_directory" | "list_dir" | "glob_files" | "search"
+        | "search_files" | "search_content" | "find_files" | "git_status" | "git_diff"
+        | "git_log" | "git_show" => Some(Capability::ReadFile),
+        "write_file" | "edit_file" | "rename_file" => Some(Capability::WriteFile),
+        "apply_patch" | "git_add" | "git_commit" => Some(Capability::ApplyPatch),
+        "run_command" => Some(Capability::RunCommand),
+        _ if tool_name.starts_with("mcp.") => Some(Capability::McpTool),
+        _ => None,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ApprovalScope {
     Once,
