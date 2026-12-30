@@ -26,15 +26,45 @@ fn validate_working_dir(working_dir: &Path) -> Result<()> {
 
 #[cfg(unix)]
 pub(crate) fn kill_process_group(pid: Option<u32>) {
-    if let Some(raw_pid) = pid {
-        let pgid = format!("-{raw_pid}");
-        let _ = std::process::Command::new("kill")
-            .args(["-9", "--", &pgid])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+    signal_group(pid, "-9");
+}
+
+#[cfg(unix)]
+fn signal_group(pid: Option<u32>, signal: &str) -> bool {
+    let Some(pid) = pid else { return false };
+    std::process::Command::new("/bin/kill")
+        .args([signal, "--", &format!("-{pid}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[cfg(unix)]
+async fn stop_group(
+    process: &mut tokio::process::Child,
+    pid: Option<u32>,
+) -> std::io::Result<std::process::ExitStatus> {
+    use tokio::time::{Duration, sleep, timeout};
+    if signal_group(pid, "-TERM") {
+        let finish = async {
+            let status = process.wait().await?;
+            // A command can exit while another member still owns a pipe.
+            let mut pause = Duration::from_millis(20);
+            while signal_group(pid, "-0") {
+                sleep(pause).await;
+                pause = (pause * 2).min(Duration::from_millis(500));
+            }
+            Ok(status)
+        };
+        if let Ok(status) = timeout(Duration::from_secs(5), finish).await {
+            return status;
+        }
     }
+    kill_process_group(pid);
+    let _ = process.start_kill();
+    process.wait().await
 }
 
 #[cfg(windows)]
@@ -294,9 +324,14 @@ fn supervise(
         let wait = async {
             tokio::select! {
                 _ = cancel_rx => {
-                    kill_process_group(pid);
-                    let _ = process.start_kill();
-                    process.wait().await
+                    #[cfg(unix)]
+                    { stop_group(&mut process, pid).await }
+                    #[cfg(not(unix))]
+                    {
+                        kill_process_group(pid);
+                        let _ = process.start_kill();
+                        process.wait().await
+                    }
                 }
                 result = process.wait() => result,
             }

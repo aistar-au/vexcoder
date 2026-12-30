@@ -83,3 +83,81 @@ async fn plan_12_cleanup_reports_incomplete_output_after_exit() {
     );
     assert!(rx.recv().await.is_none());
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_command_can_finish_on_stop() {
+    let request = CommandRequest {
+        program: "sh".into(),
+        args: vec![
+            "-c".into(),
+            "trap 'echo saved; exit 23' TERM; echo ready; while :; do :; done".into(),
+        ],
+        working_dir: None,
+    };
+    let (tx, mut rx) = mpsc::channel(2);
+    let mut handle = DefaultCommandRunner::new()
+        .run_streaming(request, tx)
+        .await
+        .unwrap();
+    assert_eq!(rx.recv().await.unwrap().text.trim(), "ready");
+    handle.cancel().unwrap();
+    let result = timeout(Duration::from_secs(7), handle.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(result.exit_code, 23);
+    assert!(result.stdout.ends_with("saved\n"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_group_stop_has_a_five_second_limit() {
+    let request = CommandRequest {
+        program: "sh".into(),
+        args: vec!["-c".into(), "trap '' TERM; echo ready; sleep 30".into()],
+        working_dir: None,
+    };
+    let (tx, mut rx) = mpsc::channel(2);
+    let mut handle = DefaultCommandRunner::new()
+        .run_streaming(request, tx)
+        .await
+        .unwrap();
+    assert_eq!(rx.recv().await.unwrap().text.trim(), "ready");
+    let start = tokio::time::Instant::now();
+    handle.cancel().unwrap();
+    let result = timeout(Duration::from_secs(8), handle.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(start.elapsed() >= Duration::from_secs(5));
+    assert_ne!(result.exit_code, 0);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_group_survives_its_leader_until_force() {
+    let request = CommandRequest {
+        program: "sh".into(),
+        args: vec![
+            "-c".into(),
+            "trap 'exit 0' TERM; (trap '' TERM; echo ready; exec sleep 30) & wait".into(),
+        ],
+        working_dir: None,
+    };
+    let (tx, mut rx) = mpsc::channel(2);
+    let mut handle = DefaultCommandRunner::new()
+        .run_streaming(request, tx)
+        .await
+        .unwrap();
+    let pid = handle.pid();
+    assert_eq!(rx.recv().await.unwrap().text.trim(), "ready");
+    handle.cancel().unwrap();
+    let outcome = timeout(Duration::from_secs(9), handle.wait()).await;
+    if !matches!(outcome, Ok(Ok(_))) {
+        kill_process_group(pid);
+    }
+    outcome
+        .expect("group shutdown exceeded the deadline")
+        .expect("group member retained its pipe");
+}
