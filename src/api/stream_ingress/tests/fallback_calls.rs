@@ -73,3 +73,46 @@ fn messages_fallback_rejects_missing_or_null_input_before_written_alternative() 
         );
     }
 }
+
+#[test]
+fn plan_05_visibility_logs_counts_without_provider_strings() {
+    use crate::test_support::{ENV_LOCK, EnvRestore};
+    let lock = ENV_LOCK.blocking_lock();
+    let _enable = EnvRestore::capture(&lock, "VEX_DEBUG_PAYLOAD");
+    let _path = EnvRestore::capture(&lock, "VEX_API_LOG_PATH");
+    let log = tempfile::NamedTempFile::new().unwrap();
+    lock.set_var("VEX_DEBUG_PAYLOAD", "1");
+    lock.set_var("VEX_API_LOG_PATH", log.path());
+    let marker = "PRIVATE_DIAGNOSTIC";
+    let chat = json!({"choices":[{"message":{"reasoning_content":marker,"content":null,"tool_calls":[{"function":{"arguments":{}}}]},"finish_reason":marker}]});
+    let messages = json!({"content":[{"type":"text","text":marker},{"type":"tool_use","input":{}}],"stop_reason":marker});
+    for (protocol, body) in [
+        (ModelProtocol::MessagesV1, messages),
+        (ModelProtocol::ChatCompat, chat),
+    ] {
+        log_non_stream_response_shape(protocol, &body, "private-test", "local");
+    }
+    let error = serde_json::from_str::<usize>(&json!(marker).to_string()).unwrap_err();
+    crate::api::logging::emit_sse_parse_error(
+        Some(marker),
+        &json!({(marker):true}).to_string(),
+        &error,
+    );
+    let records = std::fs::read_to_string(log.path()).unwrap();
+    assert!(!records.contains(marker));
+    let rows = records
+        .lines()
+        .map(|s| serde_json::from_str::<Value>(s).unwrap())
+        .collect::<Vec<_>>();
+    let find = |key: &str| rows.iter().find(|r| r[key] == 1).unwrap();
+    assert_eq!(find("text_block_count")["tool_use_input_object_count"], 1);
+    assert_eq!(
+        find("reasoning_choice_count")["tool_argument_object_count"],
+        1
+    );
+    assert_eq!(
+        find("null_content_choice_count")["tool_only_choice_count"],
+        0
+    );
+    assert!(records.contains("api.sse_parse_failed"));
+}

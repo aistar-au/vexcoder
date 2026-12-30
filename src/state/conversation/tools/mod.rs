@@ -576,59 +576,40 @@ impl ConversationManager {
             .and_then(|v| v.as_str())
             .unwrap_or("");
 
-        let timestamp_ms = crate::runtime::session_task::now_millis();
-        let hook_timeout = tool_timeout.min(Duration::from_secs(5));
-        let client = reqwest::Client::builder().timeout(hook_timeout).build()?;
-
-        for hook in &self.http_hooks {
+        let client = reqwest::Client::builder()
+            .timeout(tool_timeout.min(Duration::from_secs(5)))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?;
+        for (index, hook) in self.http_hooks.iter().enumerate() {
             if hook.trigger != trigger || hook.tool != tool_name {
                 continue;
             }
-
+            let path = if primary_path.is_empty() {
+                String::new()
+            } else {
+                self.tool_operator
+                    .workspace_key(primary_path)
+                    .map_err(|_| {
+                        anyhow::anyhow!("HTTP hook {} requires a workspace path", index + 1)
+                    })?
+            };
             let payload = serde_json::json!({
-                "trigger": hook.trigger,
-                "tool": tool_name,
-                "path": primary_path,
-                "timestamp_ms": timestamp_ms,
+                "trigger":trigger,"tool":tool_name,"path":path,
+                "timestamp_ms":crate::runtime::session_task::now_millis()
             });
-
-            match client.post(&hook.url).json(&payload).send().await {
-                Ok(resp) if resp.status().is_success() => {}
-                Ok(resp) => {
-                    let msg = format!(
-                        "http_hook '{}' responded with status {}",
-                        hook.url,
-                        resp.status()
-                    );
-                    match hook.on_fail {
-                        HookOnFail::Abort => bail!(msg),
-                        HookOnFail::Warn => {
-                            emit_hook_warning(format!("[http_hooks] warning: {msg}"))
-                        }
-                        HookOnFail::Ignore => {}
-                    }
-                }
-                Err(e) => {
-                    let msg = if e.is_timeout() {
-                        format!(
-                            "http_hook '{}' timed out after {}ms",
-                            hook.url,
-                            hook_timeout.as_millis()
-                        )
-                    } else {
-                        format!("http_hook '{}' failed to send: {e}", hook.url)
-                    };
-                    match hook.on_fail {
-                        HookOnFail::Abort => bail!(msg),
-                        HookOnFail::Warn => {
-                            emit_hook_warning(format!("[http_hooks] warning: {msg}"))
-                        }
-                        HookOnFail::Ignore => {}
-                    }
-                }
+            let reason = match client.post(&hook.url).json(&payload).send().await {
+                Ok(resp) if resp.status().is_success() => continue,
+                Ok(resp) => format!("returned status {}", resp.status().as_u16()),
+                Err(error) if error.is_timeout() => "reached its time limit".into(),
+                Err(_) => "could not send the request".into(),
+            };
+            let message = format!("HTTP hook {} {reason}", index + 1);
+            match hook.on_fail {
+                HookOnFail::Abort => bail!(message),
+                HookOnFail::Warn => emit_hook_warning(message),
+                HookOnFail::Ignore => {}
             }
         }
-
         Ok(())
     }
 }
@@ -912,3 +893,6 @@ pub(crate) use self::formatting::*;
 pub(crate) use self::index::*;
 pub(crate) use self::routing::*;
 pub(crate) use self::validation::*;
+
+#[cfg(test)]
+mod visibility_tests;
