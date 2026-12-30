@@ -291,3 +291,6 @@ fn retry_uses_the_first_diagnostic_before_output_is_shortened() {
 }
 
 mod diagnostics;
+
+#[cfg(unix)]
+mod cleanup;
