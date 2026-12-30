@@ -7,3 +7,6 @@ threads-required = "num-test-threads"
 [[profile.leak-hunt.overrides]]
 filter = 'test(~coder_tool_call_with_outer_wrapper)'
 threads-required = 1
+
+[profile.ingress.junit]
+path = "junit.xml"

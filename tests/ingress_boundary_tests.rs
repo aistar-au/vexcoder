@@ -40,15 +40,122 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+// Each entry counts a constructor or request site. Discovery uses GET.
+// The provider adapter and API mode still normalize separately until #490.
+type Sites = &'static [(&'static str, usize)];
+const SITES: &[(&str, Sites)] = &[
+    (
+        ".post(",
+        &[
+            ("src/api/stream_ingress.rs", 1),
+            ("src/tools/embed.rs", 2),
+            ("src/state/conversation/tools/mod.rs", 1),
+        ],
+    ),
+    ("Method::POST", &[]),
+    (
+        "StreamParser::",
+        &[
+            ("src/api/stream_ingress.rs", 1),
+            ("src/api/stream_ingress/non_stream.rs", 1),
+        ],
+    ),
+    (
+        "RuntimeEnvelopeNormalizer::",
+        &[
+            ("src/local_api.rs", 1),
+            ("src/api/stream/ingress_adapter.rs", 1),
+        ],
+    ),
+    (
+        "Event::default(",
+        &[
+            ("src/server/sse.rs", 1),
+            ("src/server/handlers/session.rs", 1),
+        ],
+    ),
+    (
+        "Sse::new(",
+        &[
+            ("src/server/sse.rs", 1),
+            ("src/server/handlers/session.rs", 1),
+        ],
+    ),
+    (
+        ".get(url)",
+        &[
+            ("src/api/client/protocol_discovery.rs", 1),
+            ("src/doctor.rs", 1),
+        ],
+    ),
+    (".get(&props_url)", &[("src/api/client/mod.rs", 1)]),
+    (".get(&models_url)", &[("src/api/client/mod.rs", 1)]),
+];
+
+fn production(source: &str) -> String {
+    let mut body = String::new();
+    let mut lines = source.lines();
+    while let Some(line) = lines.next() {
+        if line == "#[cfg(test)]" {
+            // Skip just this item so a later function stays in the scan.
+            for row in lines.by_ref() {
+                if row.starts_with('#') {
+                    continue;
+                }
+                if row.ends_with(';') || row.ends_with('}') {
+                    break;
+                }
+                if row.ends_with('{') {
+                    for inner in lines.by_ref() {
+                        if inner == "}" {
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        } else if !line.trim_start().starts_with("//") {
+            body.push_str(line);
+            body.push('\n');
+        }
+    }
+    body
+}
+
+fn ownership(path: &str, body: &str) -> Vec<String> {
+    let mut compact = body.split_whitespace().collect::<String>();
+    // The session task index also has a method named post.
+    if path == "src/app/subtask_orchestrator/mod.rs" {
+        compact = compact.replace("merge.post(", "");
+    }
+    let mut errors = Vec::new();
+    for &(site, owners) in SITES {
+        let expected = owners
+            .iter()
+            .find(|(file, _)| *file == path)
+            .map_or(0, |o| o.1);
+        let count = compact.matches(site).count();
+        if count != expected {
+            errors.push(format!(
+                "{path} uses {site} {count} times, expected {expected}"
+            ));
+        }
+    }
+    errors
+}
+
 /// Lines outside the ingress that hold a provider word. Tests may hold them.
 fn violations(path: &str, source: &str) -> Vec<String> {
     let is_test = path.contains("/tests/") || path.ends_with("tests.rs");
-    if is_test || INGRESS.iter().any(|allowed| path.starts_with(allowed)) {
+    if is_test || path == "src/api/mock_client.rs" {
         return Vec::new();
     }
-    let production = source.split("#[cfg(test)]\nmod ").next().unwrap_or(source);
+    let production = production(source);
+    let mut found = ownership(path, &production);
+    if INGRESS.iter().any(|allowed| path.starts_with(allowed)) {
+        return found;
+    }
     let setting = PROTOCOL_SETTING.iter().any(|file| path.starts_with(file));
-    let mut found = Vec::new();
     for (index, line) in production.lines().enumerate() {
         // ValidationStop describes a local command. A provider field on the
         // same line still belongs to the protocol parser.
@@ -118,28 +225,35 @@ fn plan_00_scan_finds_a_planted_parser() {
 #[test]
 fn plan_05_single_egress() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for &(_, owners) in SITES {
+        for &(owner, _) in owners {
+            assert!(root.join(owner).is_file(), "missing {owner}");
+        }
+    }
     let mut paths = Vec::new();
-    rust_files(&root.join("src/api"), &mut paths);
-    let mut senders = Vec::new();
+    rust_files(&root.join("src"), &mut paths);
+    let mut failures = Vec::new();
     for path in paths {
         let file = path
             .strip_prefix(root)
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
-        if file.contains("/tests/") || file.ends_with("tests.rs") {
+        if file.contains("/tests/")
+            || file.ends_with("tests.rs")
+            || file == "src/api/mock_client.rs"
+        {
             continue;
         }
-        let source = fs::read_to_string(&path).unwrap();
-        for _ in source.match_indices(".post(") {
-            senders.push(file.clone());
-        }
+        failures.extend(ownership(
+            &file,
+            &production(&fs::read_to_string(path).unwrap()),
+        ));
     }
-    senders.sort();
-    assert_eq!(
-        senders,
-        ["src/api/stream_ingress.rs"],
-        "Route model requests through the shared sender"
+    failures.sort();
+    assert!(
+        failures.is_empty(),
+        "Route model requests through the shared sender and preserve each boundary. {failures:?}"
     );
 }
 
@@ -150,4 +264,22 @@ fn plan_05_round_facts_own_recovery() {
         !worker.contains("CallRecovery::"),
         "The ingress decides which correction belongs to the round"
     );
+}
+
+#[test]
+fn plan_05_injected_bypasses_fail_at_each_boundary() {
+    for snippet in [
+        "agent . post (url)",
+        "agent.request(reqwest::Method::POST, url)",
+        "StreamParser::for_provider()",
+        "RuntimeEnvelopeNormalizer::new(task)",
+        "Event::default().data(bytes)",
+        "Sse::new(stream)",
+    ] {
+        let with_tests = format!("#[cfg(test)]\nmod tests {{}}\nfn extra() {{ {snippet}; }}");
+        assert!(
+            !violations("src/batch_mode.rs", &with_tests).is_empty(),
+            "{snippet}"
+        );
+    }
 }
