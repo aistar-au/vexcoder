@@ -14,6 +14,7 @@ use crate::runtime::json_handoff::{
 use crate::runtime::mode::RuntimeMode;
 use crate::runtime::task_run::TaskRun;
 use crate::runtime::tokio::sync::{Mutex as AsyncMutex, broadcast, mpsc, oneshot};
+use crate::runtime::tokio::time::{Instant, sleep_until};
 use crate::runtime::{EditLoop, UiUpdate};
 #[cfg(test)]
 use crate::state::ConversationManager;
@@ -24,6 +25,7 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
+const REMOTE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
 
 #[cfg(all(test, unix))]
 pub(crate) use crate::runtime::edit_loop::tests::declared_rename;
@@ -98,6 +100,8 @@ impl LocalApiTaskShared {
 }
 
 pub(crate) struct PendingApproval {
+    deadline: Instant,
+    _timer: tokio_util::sync::DropGuard,
     pub frame_id: String,
     pub capability: String,
     pub scope: String,
@@ -185,22 +189,42 @@ impl LocalApiMode {
         Ok(self)
     }
 
-    pub(crate) fn request_approval(
+    pub(crate) fn schedule_approval(
+        &self,
         shared: &mut LocalApiTaskShared,
         request: crate::state::ToolApprovalRequest,
     ) {
+        if let Some((id, deadline, timer)) = Self::request_approval(shared, request) {
+            let owner = Arc::downgrade(&self.shared);
+            crate::runtime::tokio::spawn(async move {
+                crate::runtime::tokio::select! {
+                    _ = timer.cancelled() => return,
+                    _ = sleep_until(deadline) => {}
+                }
+                if let Some(owner) = owner.upgrade() {
+                    let mut state = owner.lock().unwrap_or_else(|e| e.into_inner());
+                    Self::expire_approval(&mut state, &id);
+                }
+            });
+        }
+    }
+
+    pub(crate) fn request_approval(
+        shared: &mut LocalApiTaskShared,
+        request: crate::state::ToolApprovalRequest,
+    ) -> Option<(String, Instant, CancellationToken)> {
         if shared.interrupt.is_cancelled()
             || !shared.turn_in_progress
             || shared.quit.load(Ordering::SeqCst)
         {
-            return;
+            return None;
         }
         let signal = approval_request_signal(&request);
         let (capability, scope) = match &signal {
             RuntimeSignal::ApprovalRequest {
                 capability, scope, ..
             } => (capability.clone(), scope.clone()),
-            _ => return,
+            _ => return None,
         };
         let request_id = uuid::Uuid::new_v4().to_string();
         let envelope = match shared.run.normalizer.approval(
@@ -211,12 +235,16 @@ impl LocalApiMode {
             Ok(frame) => frame,
             Err(error) => {
                 Self::finish_publication(shared, Err(error));
-                return;
+                return None;
             }
         };
+        let deadline = Instant::now() + REMOTE_TTL;
+        let timer = CancellationToken::new();
         shared.pending_approvals.insert(
             request_id.clone(),
             PendingApproval {
+                deadline,
+                _timer: timer.clone().drop_guard(),
                 frame_id: envelope.frame_id.clone(),
                 capability,
                 scope,
@@ -224,6 +252,35 @@ impl LocalApiMode {
             },
         );
         Self::finish_publication(shared, Ok(vec![envelope]));
+        Some((request_id, deadline, timer))
+    }
+
+    // The reply and the timer check the same deadline under the task lock.
+    pub(crate) fn expire_approval(shared: &mut LocalApiTaskShared, id: &str) -> bool {
+        if shared
+            .pending_approvals
+            .get(id)
+            .is_none_or(|entry| Instant::now() < entry.deadline)
+        {
+            return false;
+        }
+        if shared.turn_in_progress
+            && !shared.interrupt.is_cancelled()
+            && !shared.quit.load(Ordering::SeqCst)
+        {
+            let frames = shared.run.normalizer.emit_error(
+                "approval_expired".into(),
+                "The approval window ended after 600 seconds.".into(),
+                false,
+                PulseEndContext::default(),
+            );
+            Self::finish_publication(shared, frames);
+            shared.turn_in_progress = false;
+            shared.quit.store(true, Ordering::SeqCst);
+            shared.interrupt.cancel();
+        }
+        shared.pending_approvals.clear();
+        true
     }
 
     pub fn finish_publication(
@@ -357,7 +414,9 @@ impl RuntimeMode for LocalApiMode {
                 self.on_accepted(&frame, ctx);
             }
             UiUpdate::ValidationReady(_) => {}
-            UiUpdate::ToolApprovalRequest(request) => Self::request_approval(&mut shared, request),
+            UiUpdate::ToolApprovalRequest(request) => {
+                self.schedule_approval(&mut shared, request);
+            }
             UiUpdate::PulseComplete if !shared.active_command_sessions.is_empty() => {
                 shared.turn_completion_pending = true;
             }

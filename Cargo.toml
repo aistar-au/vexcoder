@@ -401,6 +401,7 @@ tree-sitter-typescript.workspace = true
 tree-sitter-javascript.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 filetime.workspace = true
 insta.workspace = true
 rstest.workspace = true

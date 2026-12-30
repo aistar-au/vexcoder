@@ -427,6 +427,9 @@ pub async fn approve_handler(
         return Err(conflict("no_pending_approval"));
     }
     let id = request.request_id();
+    if LocalApiMode::expire_approval(&mut shared, id) {
+        return Err(conflict("no_pending_approval"));
+    }
     let pending = shared
         .pending_approvals
         .get(id)
