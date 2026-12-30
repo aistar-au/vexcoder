@@ -2,6 +2,8 @@
 
 [ADR-055](../adr/ADR-055-runtime-result-ownership.md) · [Audit and sources](REF-02-runtime-direction-audit.md) · [Review receipts](../tests/fixtures/runtime_audit/README.md) · [Patch specification](REF-03-runtime-implementation.md)
 
+[Proposed #507 stdio transport](REF-05-stdio-transport.md) and [correctness audit](REF-05-correctness-audit.md) extend this checklist. Earlier REF-05 references to local inference retain their original meaning.
+
 ## Required order
 
 The cross-PR merge checklist lives in [PR #496](https://github.com/aistar-au/vexcoder/pull/496). This file defines the tests to run at each boundary. Review the specification independently of implementation. Verify the [commit and tree locks](REF-03-runtime-implementation.md#review-inputs) and the [read control](REF-03-upstream.md#independent-read-check). Review #505 against main after #496, including ADR-023, ADR-033, the index and the file inventory.
