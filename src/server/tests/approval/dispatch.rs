@@ -189,3 +189,92 @@ async fn plan_11_approval_requires_visible_repository_scope() {
     assert!(fixture.events.try_recv().is_err());
     assert!(!answer.await.unwrap_or(false));
 }
+
+#[tokio::test]
+async fn plan_11_approval_scoped_reply_matches_every_field() {
+    use super::{Body, CONTENT_TYPE, Request, ServiceExt, StatusCode};
+    let mut f = super::Fixture::new().await;
+    let scope = json!({"task":f.task_id,"host":"github.com","account":"operator","repository":"team/project","operation":"repository_read"});
+    let decision = json!({"type":"approve_capability","task_id":f.task_id,"request_id":"op","scope":"once","capability":"network","repository_scope":scope});
+    let router = f.router.clone();
+    let send = |body: serde_json::Value| {
+        router.clone().oneshot(
+            Request::post("/v2/approve")
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+    };
+    let mut bad = decision.clone();
+    bad.as_object_mut().unwrap().remove("repository_scope");
+    assert_eq!(send(bad).await.unwrap().status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        send(decision.clone()).await.unwrap().status(),
+        StatusCode::CONFLICT
+    );
+
+    f.shared
+        .lock()
+        .unwrap()
+        .run
+        .normalizer
+        .output
+        .as_mut()
+        .unwrap()
+        .version = crate::wire::scoped::Version::V2;
+    for approved in [true, false] {
+        let (response_tx, mut answer) = tokio::sync::oneshot::channel();
+        let id = if approved { "op" } else { "denial" };
+        let request = crate::state::ToolApprovalRequest {
+            request_id: id.into(),
+            call_id: None,
+            tool_name: "repository_preflight".into(),
+            input_preview: scope.to_string(),
+            response_tx,
+        };
+        assert!(
+            super::LocalApiMode::request_approval(&mut f.shared.lock().unwrap(), request).is_some()
+        );
+        let event = f.event();
+        assert_eq!(event["version"], 2);
+        assert_eq!(event["signal"]["repository_scope"], scope);
+        let mut reply = decision.clone();
+        reply["request_id"] = json!(id);
+        if !approved {
+            reply["type"] = json!("deny_capability");
+            reply.as_object_mut().unwrap().remove("scope");
+        }
+        let mut legacy = reply.clone();
+        legacy.as_object_mut().unwrap().remove("repository_scope");
+        assert_eq!(f.post(&legacy).await.0, StatusCode::CONFLICT);
+        for (field, value, status) in [
+            ("account", json!("operator2"), StatusCode::CONFLICT),
+            ("repository", json!("team/elsewhere"), StatusCode::CONFLICT),
+            ("task", json!("task-b"), StatusCode::CONFLICT),
+            ("host", json!("elsewhere"), StatusCode::BAD_REQUEST),
+            (
+                "operation",
+                json!({"mcp_handshake":{"server_id":"approved","transport":"stdio"}}),
+                StatusCode::CONFLICT,
+            ),
+        ] {
+            let mut wrong = reply.clone();
+            wrong["repository_scope"][field] = value;
+            assert_eq!(send(wrong).await.unwrap().status(), status, "{field}");
+        }
+        assert!(matches!(
+            answer.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        ));
+        assert_eq!(send(reply.clone()).await.unwrap().status(), StatusCode::OK);
+        assert_eq!(answer.await.unwrap(), approved);
+        let resolved = f.event();
+        assert_eq!(resolved["version"], 2);
+        assert_eq!(resolved["signal"]["repository_scope"], scope);
+        assert_eq!(resolved["signal"]["approved"], approved);
+        assert_eq!(resolved["request_id"], event["request_id"]);
+        assert_eq!(resolved["seq"], event["seq"].as_u64().unwrap() + 1);
+        assert_eq!(send(reply).await.unwrap().status(), StatusCode::CONFLICT);
+        assert!(f.events.try_recv().is_err());
+    }
+}

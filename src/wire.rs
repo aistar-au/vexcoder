@@ -1,4 +1,5 @@
 //! Shared checks for the published v1 wire values, before any Serde defaults.
+pub(crate) mod scoped;
 use jsonschema::{ValidationError, error::ValidationErrorKind};
 use serde_json::Value;
 use std::sync::LazyLock;

@@ -22,6 +22,7 @@ use crate::state::ConversationManager;
 use crate::state::PulseToolPolicy;
 #[cfg(test)]
 use crate::tools::ToolOperator;
+use crate::wire::scoped::{Repository, Version};
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -90,6 +91,14 @@ impl LocalApiTaskShared {
         }
     }
 
+    fn version(&self) -> Version {
+        self.run
+            .normalizer
+            .output
+            .as_ref()
+            .map(|o| o.version)
+            .unwrap_or_default()
+    }
     fn drain_peer_updates(&mut self) {
         while let Ok(update) = self.peer_update_rx.try_recv() {
             if self.recent_peer_updates.len() == RECENT_PEER_EVENT_LIMIT {
@@ -101,6 +110,7 @@ impl LocalApiTaskShared {
 }
 
 pub(crate) struct PendingApproval {
+    repository: Option<Repository>,
     deadline: Instant,
     _timer: tokio_util::sync::DropGuard,
     pub frame_id: String,
@@ -112,7 +122,12 @@ pub(crate) struct PendingApproval {
 impl LocalApiTaskShared {
     /// The task writer accepts the resolution before the waiting tool can
     /// publish its next status or redeem a grant.
-    pub(crate) fn decide(&mut self, request: &RuntimeRequest) -> Result<(), &'static str> {
+    pub(crate) fn decide(
+        &mut self,
+        request: &RuntimeRequest,
+        version: Version,
+        repository: Option<Repository>,
+    ) -> Result<(), &'static str> {
         const ABSENT: &str = "no_pending_approval";
         const UNAVAILABLE: &str = "approval_consumer_unavailable";
         if self.interrupt.is_cancelled()
@@ -127,6 +142,9 @@ impl LocalApiTaskShared {
             return Err(ABSENT);
         }
         let pending = self.pending_approvals.get(id).ok_or(ABSENT)?;
+        if self.version() != version || pending.repository != repository {
+            return Err(ABSENT);
+        }
         let signal = approval_resolution_signal(request).ok_or(ABSENT)?;
         let RuntimeSignal::ApprovalResolved {
             ref capability,
@@ -146,6 +164,9 @@ impl LocalApiTaskShared {
             .map_err(|_| ABSENT)?;
         let pending = self.pending_approvals.remove(id).ok_or(ABSENT)?;
         if !pending.response_tx.is_closed() {
+            if let Some(output) = self.run.normalizer.output.as_mut() {
+                output.repository = repository;
+            }
             let event = self.run.normalizer.commit_preview(reply);
             let accepted = event.is_ok();
             LocalApiMode::finish_publication(self, event.map(|frame| vec![frame]));
@@ -284,7 +305,14 @@ impl LocalApiMode {
         }
         // A v1 decision carries a capability and duration. Repository access
         // requires the operator to see the account, repository and operation.
-        if request.tool_name == crate::state::ToolApprovalRequest::REPOSITORY {
+        let protected = request.tool_name == crate::state::ToolApprovalRequest::REPOSITORY;
+        let repository = if protected && shared.version() == Version::V2 {
+            Repository::preview(&request.input_preview)
+                .filter(|s| shared.run.normalizer.owns_task(&s.task))
+        } else {
+            None
+        };
+        if protected && repository.is_none() {
             let error = shared.run.normalizer.emit_error(
                 "unsupported_scope".into(),
                 "Repository access requires a scoped approval.".into(),
@@ -295,6 +323,9 @@ impl LocalApiMode {
             return None;
         }
         let signal = approval_request_signal(&request);
+        if let Some(output) = shared.run.normalizer.output.as_mut() {
+            output.repository = repository.clone();
+        }
         let (capability, scope) = match &signal {
             RuntimeSignal::ApprovalRequest {
                 capability, scope, ..
@@ -318,6 +349,7 @@ impl LocalApiMode {
         shared.pending_approvals.insert(
             request_id.clone(),
             PendingApproval {
+                repository,
                 deadline,
                 _timer: timer.clone().drop_guard(),
                 frame_id: envelope.frame_id.clone(),

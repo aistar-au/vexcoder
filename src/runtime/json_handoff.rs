@@ -376,6 +376,10 @@ pub struct FrameBuilder<Source> {
 }
 
 impl RuntimeEnvelopeNormalizer {
+    pub(crate) fn owns_task(&self, id: &str) -> bool {
+        self.task_id == id
+    }
+
     pub fn new(task_id: impl Into<String>) -> Self {
         Self::new_inner(task_id.into(), None)
     }
