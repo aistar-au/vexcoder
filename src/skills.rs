@@ -12,12 +12,28 @@ enum InstallSourceKind {
     Tarball,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckKind {
+    AbsentIdentifier,
+    RenameOnly,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SkillCheck {
+    pub kind: CheckKind,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct SkillEntry {
     pub name: String,
     pub version: String,
     pub source: String,
     pub path: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<SkillCheck>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -36,7 +52,7 @@ impl SkillsRegistry {
         let path = workspace_root.join(REGISTRY_REL_PATH);
         let mut registry: Self = if path.exists() {
             let text = std::fs::read_to_string(&path)?;
-            toml::from_str(&text)?
+            toml::from_str(&text).with_context(|| format!("Invalid registry {}", path.display()))?
         } else {
             Self::default()
         };
@@ -115,6 +131,7 @@ impl SkillsRegistry {
             version: UNKNOWN_SKILL_VERSION.to_string(),
             source: source.to_string(),
             path: format!(".agents/skills/{name}"),
+            checks: Vec::new(),
         };
         upsert_entry(&mut self.skills, entry);
         self.save()?;
@@ -329,6 +346,52 @@ fn copy_dir_contents(src: &Path, dest: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skill_check_round_trip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join(REGISTRY_REL_PATH);
+        let legacy = "[[skills]]\nname='rename'\nversion='1'\nsource='workspace'\npath='rename'\n";
+        let checks =
+            "[[skills.checks]]\nkind='absent_identifier'\n[[skills.checks]]\nkind='rename_only'\n";
+        let registry = make_registry(tmp.path(), &format!("{legacy}{checks}"));
+        registry.save().unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            saved.contains("absent_identifier") && saved.contains("rename_only"),
+            "{saved}"
+        );
+        assert_eq!(
+            SkillsRegistry::load(tmp.path()).unwrap().skills,
+            registry.skills
+        );
+        for invalid in [
+            "kind='other'",
+            "kind=3",
+            "kind='rename_only'\nfile='outside'",
+            "identifier='name'",
+        ] {
+            std::fs::write(&path, format!("{legacy}[[skills.checks]]\n{invalid}")).unwrap();
+            assert!(SkillsRegistry::load(tmp.path()).is_err());
+        }
+        // Older writers serialize just the four fields they understand.
+        #[derive(Deserialize, Serialize)]
+        struct Earlier {
+            name: String,
+            version: String,
+            source: String,
+            path: String,
+        }
+        #[derive(Deserialize, Serialize)]
+        struct EarlierRegistry {
+            skills: Vec<Earlier>,
+        }
+        let downgraded: EarlierRegistry = toml::from_str(&saved).unwrap();
+        std::fs::write(&path, toml::to_string(&downgraded).unwrap()).unwrap();
+        let loaded = SkillsRegistry::load(tmp.path()).unwrap();
+        assert_eq!(loaded.skills, make_registry(tmp.path(), legacy).skills);
+        assert!(!toml::to_string(&loaded).unwrap().contains("checks"));
+    }
 
     fn make_registry(root: &Path, toml_str: &str) -> SkillsRegistry {
         let path = root.join(".agents/skills/registry.toml");

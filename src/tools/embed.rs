@@ -76,83 +76,68 @@ pub async fn embed_texts(config: &EmbeddingConfig, texts: &[String]) -> Result<V
         return Ok(Vec::new());
     }
 
-    let client = reqwest::Client::new();
+    if config.batch_size == 0 {
+        bail!("Embedding batches require at least one input");
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
+    let mut vectors = Vec::with_capacity(texts.len());
     match config.provider {
-        EmbeddingProvider::Compat => embed_compat_batches(&client, config, texts).await,
-        EmbeddingProvider::Native => embed_native_batches(&client, config, texts).await,
+        EmbeddingProvider::Compat => {
+            let endpoint = format!("{}/embeddings", config.url);
+            for chunk in texts.chunks(config.batch_size) {
+                let mut request = client.post(&endpoint).json(&serde_json::json!({
+                    "model": config.model,"input":chunk
+                }));
+                if let Some(api_key) = &config.api_key {
+                    request = request.bearer_auth(api_key);
+                }
+                let mut payload: CompatEmbeddingResponse = embedding_response(request).await?;
+                payload.data.sort_by_key(|row| row.index);
+                if payload.data.len() != chunk.len()
+                    || payload
+                        .data
+                        .iter()
+                        .enumerate()
+                        .any(|(i, row)| row.index != i)
+                {
+                    bail!("Embedding positions must match the input batch");
+                }
+                vectors.extend(payload.data.into_iter().map(|row| row.embedding));
+            }
+        }
+        EmbeddingProvider::Native => {
+            let endpoint = format!("{}/api/embeddings", config.url);
+            for text in texts {
+                let request = client.post(&endpoint).json(&serde_json::json!({
+                    "model": config.model, "prompt":text
+                }));
+                let payload: NativeEmbeddingResponse = embedding_response(request).await?;
+                vectors.push(payload.embedding);
+            }
+        }
     }
+    Ok(vectors)
 }
 
-async fn embed_compat_batches(
-    client: &reqwest::Client,
-    config: &EmbeddingConfig,
-    texts: &[String],
-) -> Result<Vec<Vec<f32>>> {
-    let endpoint = format!("{}/embeddings", config.url);
-    let mut embeddings = Vec::with_capacity(texts.len());
-
-    for chunk in texts.chunks(config.batch_size) {
-        let mut request = client.post(&endpoint).json(&serde_json::json!({
-            "model": config.model,
-            "input": chunk,
-        }));
-        if let Some(api_key) = &config.api_key {
-            request = request.bearer_auth(api_key);
-        }
-
-        let response = request
-            .send()
-            .await
-            .with_context(|| format!("failed to call embedding endpoint {endpoint}"))?;
-        let status = response.status();
-        if !status.is_success() {
-            let body = response.text().await.unwrap_or_default();
-            bail!("embedding request failed with {status}: {body}");
-        }
-
-        let mut payload: CompatEmbeddingResponse = response
-            .json()
-            .await
-            .context("failed to decode embedding response")?;
-        payload.data.sort_by_key(|item| item.index);
-        embeddings.extend(payload.data.into_iter().map(|item| item.embedding));
+async fn embedding_response<T: serde::de::DeserializeOwned>(
+    request: reqwest::RequestBuilder,
+) -> Result<T> {
+    let response = request
+        .send()
+        .await
+        .map_err(|_| anyhow!("Embedding request failed"))?;
+    if !response.status().is_success() {
+        bail!(
+            "Embedding endpoint returned status {}",
+            response.status().as_u16()
+        );
     }
-
-    Ok(embeddings)
-}
-
-async fn embed_native_batches(
-    client: &reqwest::Client,
-    config: &EmbeddingConfig,
-    texts: &[String],
-) -> Result<Vec<Vec<f32>>> {
-    let endpoint = format!("{}/api/embeddings", config.url);
-    let mut embeddings = Vec::with_capacity(texts.len());
-
-    for text in texts {
-        let response = client
-            .post(&endpoint)
-            .json(&serde_json::json!({
-                "model": config.model,
-                "prompt": text,
-            }))
-            .send()
-            .await
-            .with_context(|| format!("failed to call embedding endpoint {endpoint}"))?;
-        let status = response.status();
-        if !status.is_success() {
-            let body = response.text().await.unwrap_or_default();
-            bail!("embedding request failed with {status}: {body}");
-        }
-
-        let payload: NativeEmbeddingResponse = response
-            .json()
-            .await
-            .context("failed to decode native embedding response")?;
-        embeddings.push(payload.embedding);
-    }
-
-    Ok(embeddings)
+    response
+        .json()
+        .await
+        .map_err(|_| anyhow!("Invalid embedding response"))
 }
 
 fn required_env(name: &str) -> Result<String> {

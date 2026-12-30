@@ -1,3 +1,7 @@
+mod admission;
+mod native;
+use admission::Admission;
+use admission::Intent;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use tokio_util::sync::CancellationToken;
@@ -11,6 +15,24 @@ use super::context::RuntimeContext;
 use super::task_state::TaskId;
 use super::validation::{ValidationResult, ValidationSuite};
 
+#[derive(Hash, PartialEq, Eq)]
+enum FailureKey {
+    // The task, declared bindings and original bytes stay fixed for this run.
+    Missing,
+    Native {
+        binding: usize,
+        reason: native::Reason,
+        revision: u128,
+    },
+    Validation {
+        label: String,
+        exit: i32,
+        revision: u128,
+    },
+}
+
+pub(crate) const UNVERIFIED_NOTICE: &str =
+    "Finished without verification. No validation commands ran.";
 const DEFAULT_MAX_TURNS: u8 = 6;
 const HARD_MAX_TURNS: u8 = 12;
 
@@ -23,6 +45,37 @@ pub struct EditLoop {
     working_dir: PathBuf,
     sandbox: ConfiguredSandbox,
     last_validation_result: Option<ValidationResult>,
+    #[cfg(test)]
+    native_runs: usize,
+    #[cfg(test)]
+    processes: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditLimit {
+    ToolRounds(u32),
+    Attempts(u32),
+}
+
+impl EditLimit {
+    pub(crate) fn count(self) -> u32 {
+        match self {
+            Self::ToolRounds(n) | Self::Attempts(n) => n,
+        }
+    }
+
+    pub(crate) fn notice(self, failure: Option<&str>) -> String {
+        let kind = match self {
+            Self::ToolRounds(_) => "Tool round",
+            Self::Attempts(_) => "Edit attempt",
+        };
+        let mut text = format!("{kind} limit reached ({}).", self.count());
+        if let Some(reason) = failure {
+            text.push(' ');
+            text.push_str(reason);
+        }
+        super::validation::bounded_notice(&text)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,13 +85,66 @@ pub enum EditLoopOutcome {
         validate_passed: bool,
     },
     MaxTurnsReached {
+        limit: EditLimit,
         last_error: Option<String>,
     },
+    RepeatedFailure {
+        notice: String,
+    },
+    FinishedUnverified,
     ApprovalDenied,
     Cancelled,
 }
 
+pub(crate) struct FileChecks {
+    task: std::sync::Arc<Admission>,
+    failure: Option<native::Failure>,
+    ready: bool,
+    #[cfg(test)]
+    runs: usize,
+}
+
+impl FileChecks {
+    pub(crate) fn instruction(&self) -> &str {
+        &self.task.instruction
+    }
+
+    pub(crate) fn baseline(&self) -> &std::collections::BTreeMap<String, String> {
+        &self.task.original
+    }
+    pub(crate) fn ready(&self) -> bool {
+        self.ready
+    }
+}
+
 impl EditLoop {
+    pub(crate) fn has_policy(input: &str) -> bool {
+        input.trim_start().starts_with("[task]")
+    }
+
+    pub(crate) fn check_after_write(
+        checks: &mut FileChecks,
+        ledger: &crate::tools::pulse_ledger::PulseLedger,
+        root: &Path,
+    ) -> Result<()> {
+        let task = &checks.task;
+        if task
+            .skill
+            .as_ref()
+            .is_none_or(|skill| skill.checks.is_empty())
+        {
+            return Ok(());
+        }
+        let changed = ledger.readback(root, &task.original)?;
+        #[cfg(test)]
+        {
+            checks.runs += 1;
+        }
+        checks.failure = task.native_failure(ledger);
+        checks.ready = changed && checks.failure.is_none();
+        Ok(())
+    }
+
     pub fn new(task_id: TaskId) -> Self {
         Self {
             task_id,
@@ -48,6 +154,10 @@ impl EditLoop {
             working_dir: std::env::current_dir().unwrap_or_else(|_| std::env::temp_dir()),
             sandbox: ConfiguredSandbox::default(),
             last_validation_result: None,
+            #[cfg(test)]
+            native_runs: 0,
+            #[cfg(test)]
+            processes: 0,
         }
     }
 
@@ -89,26 +199,49 @@ impl EditLoop {
         ctx: &mut RuntimeContext,
         cancel: &CancellationToken,
     ) -> Result<EditLoopOutcome> {
-        match Self::check_workspace_dirty(&self.working_dir, &[]) {
-            Ok(true) => {
-                ctx.emit_transcript_line(
-                    "[edit loop warning: workspace has uncommitted changes; proceeding without mutating git state]"
-                        .to_string(),
-                );
+        if cancel.is_cancelled() {
+            return Ok(EditLoopOutcome::Cancelled);
+        }
+        let task = std::sync::Arc::new(Admission::load(&self.working_dir, &instruction)?);
+        ctx.emit_transcript_line(task.description());
+        let read_only = task.intent == Intent::ReadOnly;
+        if crate::workspace::find_repo_root(&self.working_dir).is_some() {
+            #[cfg(test)]
+            {
+                self.processes += 1;
             }
-            Ok(false) => {}
-            Err(error) => {
-                ctx.emit_transcript_line(format!(
-                    "[edit loop warning: skipped workspace-dirty check: {error}]"
-                ));
+            match Self::check_workspace_dirty(&self.working_dir, &[]) {
+                Ok(true) => {
+                    ctx.emit_transcript_line("Workspace has uncommitted changes.".to_string());
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    ctx.emit_transcript_line(format!("Workspace status unavailable. {error}"));
+                }
             }
         }
-
         let root = self.working_dir.clone();
-        let validation_suite = ValidationSuite::load_or_infer(&root);
+        let validation_suite = if read_only {
+            ValidationSuite::default()
+        } else {
+            ValidationSuite::for_task(&root)?
+        };
         let runner = DefaultCommandRunner::new();
 
-        let mut retry_context = String::new();
+        let mut ledger = crate::tools::pulse_ledger::PulseLedger::default();
+        self.last_validation_result = None;
+        let mut validated = None;
+        let mut checks = FileChecks {
+            task: task.clone(),
+            failure: None,
+            ready: false,
+            #[cfg(test)]
+            runs: 0,
+        };
+        let mut attempts = std::collections::HashMap::new();
+        let mut message = task.instruction.clone();
+        let mut last_error = None;
+        self.max_turns = clamp_turns(self.max_turns);
         for pulse in 0..self.max_turns {
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
@@ -116,61 +249,138 @@ impl EditLoop {
 
             tokio::task::yield_now().await;
 
-            let message = if retry_context.is_empty() {
-                instruction.clone()
-            } else {
-                format!("{instruction}\n\n{retry_context}")
-            };
+            if pulse > 0 {
+                ledger.begin_retry();
+            }
+            ctx.emit_transcript_line(format!("Edit attempt {} of {}.", pulse + 1, self.max_turns));
 
-            ctx.emit_transcript_line(format!(
-                "[edit loop pulse {}/{}]",
-                pulse + 1,
-                self.max_turns
-            ));
-
-            let patch_applied = match ctx.drive_edit_turn(message).await {
-                Ok(turn_result) => turn_result.patch_applied,
-                Err(err) => {
-                    ctx.emit_transcript_line(format!("[edit loop pulse error: {err}]"));
-                    retry_context = format!("[previous pulse failed: {err}]");
-                    continue;
-                }
-            };
+            let turn = ctx
+                .drive_edit_turn(message, read_only, ledger, checks, cancel)
+                .await;
 
             if cancel.is_cancelled() {
                 return Ok(EditLoopOutcome::Cancelled);
             }
 
-            if !patch_applied {
-                ctx.emit_transcript_line("[edit loop: no patch applied, retrying]".to_string());
-                retry_context =
-                    "[previous pulse produced no patch; propose and apply a concrete edit]"
-                        .to_string();
-                continue;
+            let turn = turn?;
+            ledger = turn.ledger;
+            checks = turn.checks;
+            checks.ready = false;
+            if ledger.denied_call.is_some() {
+                return Ok(EditLoopOutcome::ApprovalDenied);
             }
-
-            ctx.emit_transcript_line("[edit loop: running validation]".to_string());
-            let validation_result = validation_suite
-                .run_in_dir_with_sandbox(&runner, &self.sandbox, Some(&root))
-                .await?;
-            self.set_last_validation_result(validation_result.clone());
-
-            if validation_result.passed {
-                ctx.emit_transcript_line("[edit loop: validation passed]".to_string());
-                if self.stop_on_clean_validate {
-                    return Ok(EditLoopOutcome::Success {
-                        patch_applied,
-                        validate_passed: true,
-                    });
-                }
+            if let Some(limit) = ledger.round_limit {
+                return Ok(EditLoopOutcome::MaxTurnsReached {
+                    limit: EditLimit::ToolRounds(limit),
+                    last_error: checks
+                        .failure
+                        .as_ref()
+                        .map(|failure| super::validation::bounded_notice(&failure.notice(&task)))
+                        .or(last_error),
+                });
+            }
+            let patch_applied = ledger.readback(&root, &task.original)?;
+            if read_only {
+                anyhow::ensure!(!patch_applied, "Unexpected write during read-only task");
+                anyhow::ensure!(turn.answered, "Missing diagnostic answer");
+                return Ok(EditLoopOutcome::FinishedUnverified);
+            }
+            #[cfg(test)]
+            {
+                self.native_runs = checks.runs;
+            }
+            let (key, notice) = if !patch_applied {
+                (
+                    FailureKey::Missing,
+                    "The workspace is unchanged. The task is incomplete.".into(),
+                )
+            } else if let Some(failure) = &checks.failure {
+                let path = &task.bindings[failure.binding].file;
+                let revision = xxhash_rust::xxh3::xxh3_128(
+                    ledger.current(path, &task.original[path]).as_bytes(),
+                );
+                (
+                    FailureKey::Native {
+                        binding: failure.binding,
+                        reason: failure.reason,
+                        revision,
+                    },
+                    failure.notice(&task),
+                )
             } else {
-                retry_context = validation_suite.format_for_retry(&validation_result);
-                ctx.emit_transcript_line("[edit loop: validation failed, retrying]".to_string());
+                if validation_suite.commands.is_empty() {
+                    return Ok(EditLoopOutcome::FinishedUnverified);
+                }
+                let revision = ledger.revision();
+                if validated != Some(revision) {
+                    #[cfg(test)]
+                    {
+                        self.processes += validation_suite.commands.len();
+                    }
+                    ctx.emit_transcript_line("Running validation.".to_string());
+                    let result = tokio::select! {
+                        biased;
+                        _=cancel.cancelled()=>return Ok(EditLoopOutcome::Cancelled),
+                        result=validation_suite.run_in_dir_with_sandbox(&runner,&self.sandbox,Some(&root))=> result?,
+                    };
+                    ledger.readback(&root, &task.original)?;
+                    if cancel.is_cancelled() {
+                        return Ok(EditLoopOutcome::Cancelled);
+                    }
+                    self.last_validation_result = Some(result);
+                    validated = Some(revision);
+                }
+                let result = self
+                    .last_validation_result
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("Missing validation result"))?;
+                if result.passed {
+                    ctx.emit_transcript_line("Validation passed. Exit 0.".into());
+                    if self.stop_on_clean_validate {
+                        return Ok(EditLoopOutcome::Success {
+                            patch_applied,
+                            validate_passed: true,
+                        });
+                    }
+                    message = "Validation passed. Exit 0.".into();
+                    last_error = None;
+                    continue;
+                }
+                let notice = validation_suite.format_for_retry(result);
+                anyhow::ensure!(
+                    result.outputs.iter().all(|o| o.stop_reason.is_none()),
+                    "{notice}"
+                );
+                let output = result
+                    .retry_failure()
+                    .ok_or_else(|| anyhow::anyhow!("Missing failed command"))?;
+                (
+                    FailureKey::Validation {
+                        label: output.label.clone(),
+                        exit: output.exit_code,
+                        revision,
+                    },
+                    notice,
+                )
+            };
+            if cancel.is_cancelled() {
+                return Ok(EditLoopOutcome::Cancelled);
             }
+            let count = attempts.entry(key).or_insert(0);
+            *count += 1;
+            if *count >= 3 {
+                return Ok(EditLoopOutcome::RepeatedFailure {
+                    notice: super::validation::bounded_notice(&format!(
+                        "Check failed 3 times. {notice}"
+                    )),
+                });
+            }
+            message = super::validation::bounded_notice(&notice);
+            last_error = Some(message.clone());
         }
-
         Ok(EditLoopOutcome::MaxTurnsReached {
-            last_error: self.last_validation_error(),
+            limit: EditLimit::Attempts(self.max_turns.into()),
+            last_error,
         })
     }
 
@@ -192,21 +402,6 @@ impl EditLoop {
         }
         Ok(!crate::git::checked(output)?.is_empty())
     }
-
-    fn last_validation_error(&self) -> Option<String> {
-        self.last_validation_result.as_ref().and_then(|result| {
-            if result.passed {
-                return None;
-            }
-
-            result
-                .outputs
-                .iter()
-                .find(|output| output.exit_code != 0)
-                .map(|output| format!("{} exited with {}", output.label, output.exit_code))
-                .or_else(|| Some("validation failed".to_string()))
-        })
-    }
 }
 
 fn clamp_turns(pulses: u8) -> u8 {
@@ -214,4 +409,4 @@ fn clamp_turns(pulses: u8) -> u8 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

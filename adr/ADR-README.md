@@ -59,6 +59,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-047 amend 04-20](ADR-047-amendment-2026-04-20.md) | RuntimeEnvelope consumer boundary | Amended |
 | [ADR-047 amend 05-01](ADR-047-amendment-2026-05-01.md) | Tagged tool calls normalized at ingress | Amended |
 | [ADR-047 amend 05-03](ADR-047-amendment-2026-05-03.md) | Runtime tool ID for single block-start event | Amended |
+| [ADR-047 amend 12-30](ADR-047-amendment-2026-12-30.md) | Written calls and model history | Amended |
 | [ADR-048](ADR-048-operator-permissions-overlay-and-mode-precedence.md) | Operator permissions overlay and mode precedence | Proposed |
 | [ADR-049](ADR-049-shared-prefix-prompt-caching-and-fork-controls.md) | Shared-prefix prompt caching and fork controls | Active (shared prefix exists; runtime verification pending) |
 | [ADR-050](ADR-050-doc-codepath-drift-detection.md) | Source-map and documentation path verification | Active (file inventory check implemented; other follow-ups pending) |

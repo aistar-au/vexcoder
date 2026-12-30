@@ -74,7 +74,6 @@ fn memory_accept_promotes_pending_candidate() {
 #[test]
 fn build_runtime_auto_index_warms_codebase_search_index() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    crate::state::clear_codebase_index_for_tests();
     let temp = tempfile::tempdir().unwrap();
     let src_dir = temp.path().join("src");
     std::fs::create_dir_all(&src_dir).unwrap();
@@ -84,8 +83,7 @@ fn build_runtime_auto_index_warms_codebase_search_index() {
         auto_index: true,
         ..Default::default()
     };
-    let count = crate::state::warm_codebase_index_with_config(temp.path(), &search_config);
-    assert!(count.is_some() && count.unwrap() > 0);
-    let names = crate::state::codebase_index_names_for_tests();
-    assert!(names.iter().any(|n| n == "tui_warm_symbol"));
+    let chunks =
+        crate::state::warm_codebase_index_with_config(temp.path(), &search_config).unwrap();
+    assert!(chunks.iter().any(|chunk| chunk.name == "tui_warm_symbol"));
 }

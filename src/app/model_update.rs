@@ -536,31 +536,30 @@ impl TuiMode {
                     active.cancel_pending = false;
                 }
                 match &outcome {
-                    EditLoopOutcome::Success {
-                        patch_applied,
-                        validate_passed,
-                    } => {
+                    EditLoopOutcome::Success { .. } => self
+                        .push_document_notice("State synchronized.".into(), NoticeSeverity::Info),
+                    EditLoopOutcome::FinishedUnverified => self.push_document_notice(
+                        crate::runtime::edit_loop::UNVERIFIED_NOTICE.into(),
+                        NoticeSeverity::Warning,
+                    ),
+                    EditLoopOutcome::MaxTurnsReached { limit, last_error } => {
                         self.push_document_notice(
-                            format!("[edit loop complete: patch_applied={patch_applied} validate_passed={validate_passed}]"),
-                            NoticeSeverity::Info,
+                            limit.notice(last_error.as_deref()),
+                            NoticeSeverity::Warning,
                         );
                     }
-                    EditLoopOutcome::MaxTurnsReached { last_error } => {
-                        let msg = last_error
-                            .as_ref()
-                            .map(|e| format!("[edit loop reached max pulses — last error: {e}]"))
-                            .unwrap_or_else(|| "[edit loop reached max pulses]".to_string());
-                        self.push_document_notice(msg, NoticeSeverity::Warning);
+                    EditLoopOutcome::RepeatedFailure { notice } => {
+                        self.push_document_notice(notice.clone(), NoticeSeverity::Warning)
                     }
                     EditLoopOutcome::ApprovalDenied => {
                         self.push_document_notice(
-                            "[edit loop aborted: approval denied]".to_string(),
+                            "Edit approval denied.".to_string(),
                             NoticeSeverity::Warning,
                         );
                     }
                     EditLoopOutcome::Cancelled => {
                         self.push_document_notice(
-                            "[edit loop cancelled]".to_string(),
+                            "Edit cancelled.".to_string(),
                             NoticeSeverity::Info,
                         );
                     }
@@ -571,9 +570,16 @@ impl TuiMode {
 
                 if self.task_doc.active_pulse.is_some() {
                     let turn_outcome = match &outcome {
-                        EditLoopOutcome::Success { .. } => PulseOutcome::Completed,
+                        EditLoopOutcome::Success { .. } | EditLoopOutcome::FinishedUnverified => {
+                            PulseOutcome::Completed
+                        }
                         EditLoopOutcome::MaxTurnsReached { .. } => PulseOutcome::MaxTurnsReached,
-                        EditLoopOutcome::ApprovalDenied => PulseOutcome::Cancelled,
+                        EditLoopOutcome::RepeatedFailure { notice } => PulseOutcome::Failed {
+                            message: notice.clone(),
+                        },
+                        EditLoopOutcome::ApprovalDenied => PulseOutcome::Failed {
+                            message: "Edit approval denied".into(),
+                        },
                         EditLoopOutcome::Cancelled => PulseOutcome::Cancelled,
                     };
                     let turn_tokens = ctx.session_tokens_rollup().last_pulse();
@@ -585,6 +591,8 @@ impl TuiMode {
                     );
                     if matches!(outcome, EditLoopOutcome::Success { .. }) {
                         self.task_doc.info.status = TaskStatus::Completed;
+                    } else if outcome == EditLoopOutcome::FinishedUnverified {
+                        self.task_doc.info.status = TaskStatus::FinishedUnverified;
                     }
                     self.persist_task_document();
                     self.reset_turn_capture();
@@ -626,6 +634,27 @@ impl TuiMode {
                 self.complete_turn_if_idle(ctx);
             }
 
+            UiUpdate::PulseCancelled | UiUpdate::PulseLimitReached { .. } => {
+                self.resolve_pending_approval(false, ctx);
+                self.resolve_pending_patch_approval(false);
+                let (outcome, tokens) = match update {
+                    UiUpdate::PulseCancelled => (PulseOutcome::Cancelled, Default::default()),
+                    _ => (
+                        PulseOutcome::MaxTurnsReached,
+                        ctx.session_tokens_rollup().last_pulse(),
+                    ),
+                };
+                self.task_doc_condenser.finish_turn(
+                    &mut self.task_doc,
+                    outcome,
+                    tokens,
+                    crate::runtime::session_task::now_millis(),
+                );
+                self.persist_task_document();
+                self.turn_completion_pending = false;
+                self.read_only_turn_active = false;
+                self.reset_turn_capture();
+            }
             UiUpdate::ContextCompacted {
                 messages_before,
                 messages_after,

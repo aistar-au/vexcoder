@@ -28,6 +28,12 @@ pub(super) struct PendingToolCallContext {
     pub(super) start_frame_id: String,
 }
 
+pub(super) enum ResultReference<'a> {
+    Server,
+    Provider(&'a str),
+    Runtime(&'a str),
+}
+
 impl RuntimeEnvelopeNormalizer {
     pub(super) fn normalize_grammar_tool_call(
         &mut self,
@@ -106,7 +112,7 @@ impl RuntimeEnvelopeNormalizer {
 
     pub(super) fn record_tool_result(
         &mut self,
-        source_id: &str,
+        reference: ResultReference<'_>,
         output: String,
         is_error: bool,
         evidence: Option<Box<crate::tool_evidence::Evidence>>,
@@ -121,36 +127,60 @@ impl RuntimeEnvelopeNormalizer {
         });
         let completed_at = UtcTimestamp::now();
         let completed_at_value = completed_at.wire_millis();
-        let pending = self
-            .pending_tool_calls
-            .get(source_id)
-            .ok_or(OrderError::Correlation)?;
-        let duration_ms = completed_at.elapsed_millis_since(pending.started_at);
+        // Only the private adapter may receive a provider result without
+        // a matching start. Publication always requires the task's own start.
+        let matched = match reference {
+            ResultReference::Server => None,
+            ResultReference::Provider(id) => self.pending_tool_calls.get(id).map(|call| (id, call)),
+            ResultReference::Runtime(id) => Some((
+                id,
+                self.pending_tool_calls
+                    .get(id)
+                    .ok_or(OrderError::Correlation)?,
+            )),
+        };
+        let (tool_call_id, tool_name, started_at, duration_ms, linked) = match matched {
+            Some((_, call)) => (
+                call.runtime_id.clone(),
+                Some(call.name.clone()),
+                Some(call.started_at.wire_millis()),
+                Some(completed_at.elapsed_millis_since(call.started_at)),
+                Some(call.start_frame_id.clone()),
+            ),
+            None if self.publication.is_none() => {
+                self.reserve(1)?;
+                (self.generate_tool_call_id()?, None, None, None, None)
+            }
+            None => return Err(OrderError::Correlation),
+        };
+        let key = matched.map(|(id, _)| id);
         let signal = if is_error {
             RuntimeSignal::ToolCallFailed {
                 evidence,
-                tool_call_id: pending.runtime_id.clone(),
-                tool_name: Some(pending.name.clone()),
+                tool_call_id,
+                tool_name,
                 status: ToolStatus::Error,
-                started_at: Some(pending.started_at.wire_millis()),
+                started_at,
                 completed_at: completed_at_value,
-                duration_ms: Some(duration_ms),
+                duration_ms,
                 output,
             }
         } else {
             RuntimeSignal::ToolCallCompleted {
                 evidence,
-                tool_call_id: pending.runtime_id.clone(),
-                tool_name: Some(pending.name.clone()),
+                tool_call_id,
+                tool_name,
                 status: ToolStatus::Complete,
-                started_at: Some(pending.started_at.wire_millis()),
+                started_at,
                 completed_at: completed_at_value,
-                duration_ms: Some(duration_ms),
+                duration_ms,
                 output,
             }
         };
-        let frame =
-            self.next_envelope_with_context(signal, None, Some(pending.start_frame_id.clone()))?;
+        let frame = self.next_envelope_with_context(signal, None, linked)?;
+        let Some(source_id) = key else {
+            return Ok(frame);
+        };
         let pending = self
             .pending_tool_calls
             .shift_remove(source_id)

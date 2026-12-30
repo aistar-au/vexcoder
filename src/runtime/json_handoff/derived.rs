@@ -53,6 +53,7 @@ fn capability_name_for_tool(tool_name: &str) -> Option<&'static str> {
 
 #[derive(Default)]
 pub(super) struct DerivedTurnState {
+    pub(super) error_code: Option<String>,
     pub(super) pulse: usize,
     pub(super) input: String,
     pub(super) transcript_response: String,

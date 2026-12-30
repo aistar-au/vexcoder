@@ -134,23 +134,43 @@ fn invalid_pulse_and_result_leave_the_last_committed_call_intact() {
     let seq = w.next_seq;
     assert_eq!(w.start_pulse(2, None), Err(OrderError::Correlation));
     assert_eq!(
-        w.record_tool_result("id", "x".repeat(1 << 18), false, None),
+        w.record_tool_result(
+            super::ResultReference::Runtime("id"),
+            "x".repeat(1 << 18),
+            false,
+            None
+        ),
         Err(OrderError::InvalidFrame)
     );
     assert_eq!(
-        w.record_tool_result("other", "ok".into(), false, None),
+        w.record_tool_result(
+            super::ResultReference::Runtime("other"),
+            "ok".into(),
+            false,
+            None
+        ),
         Err(OrderError::Correlation)
     );
     assert_eq!((w.pulse, w.next_seq), (1, seq));
     assert!(w.turn_changed_files.is_empty());
     assert_eq!(w.pending_tool_calls.len(), 1);
     let result = w
-        .record_tool_result("id", "ok".into(), false, None)
+        .record_tool_result(
+            super::ResultReference::Runtime("id"),
+            "ok".into(),
+            false,
+            None,
+        )
         .unwrap();
     assert_eq!(result.seq, seq);
     assert_eq!(result.parent_frame_id, Some(start.frame_id));
     assert_eq!(
-        w.record_tool_result("id", "again".into(), false, None),
+        w.record_tool_result(
+            super::ResultReference::Runtime("id"),
+            "again".into(),
+            false,
+            None
+        ),
         Err(OrderError::Correlation)
     );
     w.emit_cancelled(Default::default()).unwrap();
