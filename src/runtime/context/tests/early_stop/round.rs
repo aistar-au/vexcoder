@@ -190,7 +190,7 @@ async fn plan_00_completion_and_cancel_record_once() {
     let cancel = CancellationToken::new();
     let mock = MockApiClient::new(vec![vec![answer(ModelProtocol::ChatCompat)]; 2]);
     let client = ApiClient::new_mock(Arc::new(CancelAtEof(cancel.clone(), mock)));
-    let (tx, mut updates) = mpsc::unbounded_channel();
+    let (tx, mut updates) = crate::runtime::inbox::channel();
     let manager = ConversationManager::new_mock(client, HashMap::new());
     let mut ctx = RuntimeContext::new(manager, tx, cancel.clone());
     ctx.start_pulse("first question".into());

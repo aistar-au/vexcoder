@@ -72,6 +72,7 @@ impl TaskDocumentCondenser {
             .iter()
             .enumerate()
             .map(|(turn_index, evidence)| TurnDocument {
+                facts: Default::default(),
                 turn_index,
                 input: evidence.input.clone(),
                 entries: entries_from_evidence(turn_index as u64, evidence),

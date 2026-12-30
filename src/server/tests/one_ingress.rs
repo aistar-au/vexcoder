@@ -1,7 +1,7 @@
 //! Run each scripted exchange once, then observe three projections.
 use super::*;
 use crate::api::{ApiClient, mock_client::MockApiClient};
-use crate::app::{ModelProtocol as Protocol, TuiMode, UiUpdate, runtime_tokio::sync::mpsc};
+use crate::app::{ModelProtocol as Protocol, TuiMode, UiUpdate};
 use crate::batch_mode::BatchMode;
 use crate::local_api::{LocalApiMode, LocalApiTaskShared};
 use crate::state::ConversationManager;
@@ -130,22 +130,23 @@ async fn capture(protocol: Protocol, script: [String; 2]) -> (Value, String, Vec
     let client = ApiClient::new_mock(producer.clone());
     let manager =
         ConversationManager::new(client, crate::tools::ToolOperator::new(root.path().into()));
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::local_api::inbox::channel();
     let mut ctx = Context::new(manager, tx, tokio_util::sync::CancellationToken::new());
     let mut config = Config::default_for_tui();
     config.working_dir = root.path().into();
     config.model_protocol = protocol;
     let mut screen = TuiMode::new_with_config(None, config);
     let mut batch = BatchMode::new("check".into(), Default::default(), None, None);
-    let (send, mut frames) = mpsc::unbounded_channel();
+    let (send, mut frames) = crate::local_api::delivery::channel();
     let mut shared =
         LocalApiTaskShared::new("check".into(), send, Arc::new(AtomicBool::new(false)), 0);
     shared.turn_in_progress = true;
     let first = shared
+        .run
         .normalizer
         .start_pulse(1, Some("hello".into()))
         .unwrap();
-    LocalApiMode::emit_envelopes(&mut shared, Ok(vec![first]));
+    LocalApiMode::finish_publication(&mut shared, Ok(vec![first]));
     let mut api = LocalApiMode::new(Arc::new(Mutex::new(shared)));
     screen.on_user_input("hello".into(), &mut ctx);
     loop {

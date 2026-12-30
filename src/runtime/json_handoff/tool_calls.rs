@@ -1,5 +1,5 @@
 use super::OrderError;
-use super::{RuntimeEnvelope, RuntimeEnvelopeNormalizer, RuntimeSignal, ToolCallId};
+use super::{FrameBuilder, RuntimeEnvelope, RuntimeSignal, ToolCallId};
 use crate::pulse_evidence::note_changed_files_from_tool_call;
 use crate::runtime::delta_accumulator::AccumulationError;
 use crate::runtime::timestamp::UtcTimestamp;
@@ -34,7 +34,7 @@ pub(super) enum ResultReference<'a> {
     Runtime(&'a str),
 }
 
-impl RuntimeEnvelopeNormalizer {
+impl<Source> FrameBuilder<Source> {
     pub(super) fn normalize_grammar_tool_call(
         &mut self,
         tool_call_value: &serde_json::Value,

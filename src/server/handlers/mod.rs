@@ -315,15 +315,19 @@ pub async fn join_status_handler(
 }
 
 pub async fn turns_handler(
+    headers: axum::http::HeaderMap,
     State(state): State<LocalApiState>,
     ValidatedRequest(request): ValidatedRequest,
 ) -> Result<impl IntoResponse, ProblemDetailsResponse> {
+    if headers.contains_key("last-event-id") {
+        return Err(conflict("resume_unavailable"));
+    }
     let RuntimeRequest::SubmitInput { task_id, input, .. } = request else {
         return Err(bad_request("invalid_request_type"));
     };
 
     let task_id = task_id.unwrap_or_else(new_server_task_id);
-    let (envelope_tx, envelope_rx) = mpsc::unbounded_channel::<String>();
+    let (envelope_tx, envelope_rx) = crate::local_api::delivery::channel();
     let (interrupt_tx, interrupt_rx) = mpsc::unbounded_channel::<FrontendCommand>();
     let quit = Arc::new(AtomicBool::new(false));
     let shared = Arc::new(Mutex::new(LocalApiTaskShared::new(
@@ -435,6 +439,7 @@ pub async fn approve_handler(
     let signal = crate::runtime::json_handoff::approval_resolution_signal(&request)
         .ok_or_else(|| bad_request("invalid_request_type"))?;
     let reply = shared
+        .run
         .normalizer
         .approval_reply(signal, id, &pending.frame_id)
         .map_err(|_| conflict("no_pending_approval"))?;
@@ -446,6 +451,7 @@ pub async fn approve_handler(
     if pending.response_tx.send(approved).is_err() {
         const REASON: &str = "approval_consumer_unavailable";
         let event = shared
+            .run
             .normalizer
             .approval_reply(
                 RuntimeSignal::Error {
@@ -456,12 +462,12 @@ pub async fn approve_handler(
                 id,
                 &pending.frame_id,
             )
-            .and_then(|event| shared.normalizer.commit_preview(event));
-        LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
+            .and_then(|event| shared.run.normalizer.commit_preview(event));
+        LocalApiMode::finish_publication(&mut shared, event.map(|frame| vec![frame]));
         return Err(conflict(REASON));
     }
-    let event = shared.normalizer.commit_preview(reply);
-    LocalApiMode::emit_envelopes(&mut shared, event.map(|frame| vec![frame]));
+    let event = shared.run.normalizer.commit_preview(reply);
+    LocalApiMode::finish_publication(&mut shared, event.map(|frame| vec![frame]));
 
     Ok(Json(ControlResponse {
         ok: true,
@@ -487,14 +493,14 @@ fn spawn_local_api_task(
         .await;
         if let Err(error) = result {
             let mut shared = shared.lock().unwrap_or_else(|e| e.into_inner());
-            let envelopes = shared.normalizer.emit_error(
+            let envelopes = shared.run.normalizer.emit_error(
                 "local_api_server".to_string(),
                 error.to_string(),
                 false,
                 PulseEndContext::default(),
             );
             shared.quit.store(true, Ordering::SeqCst);
-            LocalApiMode::emit_envelopes(&mut shared, envelopes);
+            LocalApiMode::finish_publication(&mut shared, envelopes);
         }
         state.tasks.lock().await.remove(&task_id);
     });

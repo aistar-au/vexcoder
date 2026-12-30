@@ -3,6 +3,7 @@ use super::validation::ValidationResult;
 use crate::state::{StreamBlock, ToolApprovalRequest};
 use crate::types::StreamChunkMetadata;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum UiUpdate {
     TranscriptLine(String),
     StreamDelta(String),
@@ -22,6 +23,7 @@ pub enum UiUpdate {
     StreamBlockComplete {
         index: usize,
     },
+    #[serde(skip_deserializing)]
     ToolApprovalRequest(ToolApprovalRequest),
     ServerMetadata(Box<StreamChunkMetadata>),
     CommandSessionStarted {

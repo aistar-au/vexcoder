@@ -123,13 +123,15 @@ pub struct ValidationCommand {
     pub timeout_secs: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ValidationResult {
     pub passed: bool,
     pub outputs: Vec<ValidationOutput>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, serde::Serialize, serde::Deserialize,
+)]
 pub enum ValidationStop {
     #[error("timed out after {seconds}s")]
     Timeout { seconds: u64 },
@@ -143,7 +145,7 @@ pub enum ValidationStop {
     MissingExit,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ValidationOutput {
     pub label: String,
     pub exit_code: i32,

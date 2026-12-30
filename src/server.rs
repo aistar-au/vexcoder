@@ -116,28 +116,23 @@ pub async fn serve_local_api(
     let mut first_error: Option<anyhow::Error> = None;
     while let Some(result) = servers.join_next().await {
         match result {
-            Ok(Ok(())) => {}
+            Ok(Ok(())) => continue,
             Ok(Err(error)) => {
-                first_error = Some(error);
-                shutdown.cancel();
-                break;
+                first_error.get_or_insert(error);
             }
             Err(error) => {
-                first_error = Some(anyhow!("LocalApiServer task join error: {error}"));
-                shutdown.cancel();
-                break;
+                first_error.get_or_insert_with(|| anyhow!("Server task join error: {error}"));
             }
         }
+        shutdown.cancel();
     }
-
     shutdown.cancel();
-    while let Some(result) = servers.join_next().await {
-        if let Ok(Err(error)) = result {
-            first_error.get_or_insert(error);
-        }
-    }
     signal_task.abort();
-
+    if let Err(error) = signal_task.await
+        && !error.is_cancelled()
+    {
+        first_error.get_or_insert_with(|| anyhow!("Signal task join error: {error}"));
+    }
     if let Some(error) = first_error {
         return Err(error);
     }

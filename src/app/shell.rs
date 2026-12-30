@@ -68,9 +68,10 @@ impl TuiMode {
             let request = match sandbox.wrap(shell_command_request(command.clone(), working_dir)) {
                 Ok(request) => request,
                 Err(error) => {
-                    ctx.emit_transcript_line(format!("[command session] error: {error}"));
-                    ctx.emit_command_session_finished(session_id);
-                    ctx.emit_turn_complete();
+                    ctx.emit_transcript_line(format!("[command session] error: {error}"))
+                        .await;
+                    ctx.emit_command_session_finished(session_id).await;
+                    ctx.emit_turn_complete().await;
                     return;
                 }
             };
@@ -78,14 +79,17 @@ impl TuiMode {
             let mut handle = match runner.run_streaming(request, output_tx).await {
                 Ok(handle) => handle,
                 Err(error) => {
-                    ctx.emit_transcript_line(format!("[command session] error: {error}"));
-                    ctx.emit_command_session_finished(session_id);
-                    ctx.emit_turn_complete();
+                    ctx.emit_transcript_line(format!("[command session] error: {error}"))
+                        .await;
+                    ctx.emit_command_session_finished(session_id).await;
+                    ctx.emit_turn_complete().await;
                     return;
                 }
             };
-            ctx.emit_command_session_attached(session_id, handle.pid());
-            ctx.emit_transcript_line(format_command_session_started(&command, handle.pid()));
+            ctx.emit_command_session_attached(session_id, handle.pid())
+                .await;
+            ctx.emit_transcript_line(format_command_session_started(&command, handle.pid()))
+                .await;
 
             let mut cancel_requested = false;
             loop {
@@ -93,13 +97,13 @@ impl TuiMode {
                     _ = cancel.cancelled(), if !cancel_requested => {
                         cancel_requested = true;
                         let _ = handle.cancel();
-                        ctx.emit_transcript_line("[command session cancellation requested]".to_string());
+                        ctx.emit_transcript_line("[command session cancellation requested]".to_string()).await;
                     }
                     chunk = output_rx.recv() => {
                         match chunk {
                             Some(chunk) => {
                                 for line in format_command_session_output(chunk) {
-                                    ctx.emit_transcript_line(line);
+                                    ctx.emit_transcript_line(line).await;
                                 }
                             }
                             None => break,
@@ -111,17 +115,20 @@ impl TuiMode {
             match handle.wait().await {
                 Ok(result) => {
                     if cancel_requested {
-                        ctx.emit_transcript_line(format_command_session_cancelled());
+                        ctx.emit_transcript_line(format_command_session_cancelled())
+                            .await;
                     } else {
-                        ctx.emit_transcript_line(format_command_session_exit(result.exit_code));
+                        ctx.emit_transcript_line(format_command_session_exit(result.exit_code))
+                            .await;
                     }
                 }
                 Err(error) => {
-                    ctx.emit_transcript_line(format!("[command session] error: {error}"));
+                    ctx.emit_transcript_line(format!("[command session] error: {error}"))
+                        .await;
                 }
             }
-            ctx.emit_command_session_finished(session_id);
-            ctx.emit_turn_complete();
+            ctx.emit_command_session_finished(session_id).await;
+            ctx.emit_turn_complete().await;
         });
     }
 }

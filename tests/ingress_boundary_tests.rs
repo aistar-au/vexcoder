@@ -41,7 +41,7 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 // Each entry counts a constructor or request site. Discovery uses GET.
-// The provider adapter and API mode still normalize separately until #490.
+// Provider positions are local to a round. Only the writer assigns task positions.
 type Sites = &'static [(&'static str, usize)];
 const SITES: &[(&str, Sites)] = &[
     (
@@ -62,10 +62,11 @@ const SITES: &[(&str, Sites)] = &[
     ),
     (
         "RuntimeEnvelopeNormalizer::",
-        &[
-            ("src/local_api.rs", 1),
-            ("src/api/stream/ingress_adapter.rs", 1),
-        ],
+        &[("src/runtime/task_run.rs", 1)],
+    ),
+    (
+        "ProviderRound::",
+        &[("src/api/stream/ingress_adapter.rs", 1)],
     ),
     (
         "Event::default(",

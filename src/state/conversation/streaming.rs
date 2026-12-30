@@ -163,7 +163,14 @@ impl ConversationManager {
             );
             self.apply_doc_delta(signal);
         }
+        self.publish_result_block(block, stream_delta_tx);
+    }
 
+    pub(super) fn publish_result_block(
+        &self,
+        block: StreamBlock,
+        stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
+    ) {
         let index = self
             .task_doc
             .as_ref()

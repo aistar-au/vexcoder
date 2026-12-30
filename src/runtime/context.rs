@@ -8,7 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 pub struct RuntimeContext {
     conversation: Arc<Mutex<ConversationManager>>,
-    update_tx: mpsc::UnboundedSender<UiUpdate>,
+    update_tx: crate::runtime::inbox::Sender,
     cancel: CancellationToken,
     session_tokens: Arc<StdMutex<SessionTokens>>,
 }
@@ -33,7 +33,7 @@ impl Clone for RuntimeContext {
 impl RuntimeContext {
     pub fn new(
         conversation: ConversationManager,
-        update_tx: mpsc::UnboundedSender<UiUpdate>,
+        update_tx: crate::runtime::inbox::Sender,
         cancel: CancellationToken,
     ) -> Self {
         Self {
@@ -69,7 +69,7 @@ impl RuntimeContext {
         shared_prefix_context: Option<String>,
     ) {
         if tokio::runtime::Handle::try_current().is_err() {
-            let _ = self.update_tx.send(UiUpdate::Error(
+            self.update_tx.startup_error(UiUpdate::Error(
                 "runtime error: start_pulse requires active Tokio runtime".to_string(),
             ));
             return;
@@ -120,7 +120,7 @@ impl RuntimeContext {
                         Some(max_turns) => UiUpdate::PulseLimitReached { max_turns },
                         None => UiUpdate::PulseComplete,
                     };
-                    let _ = tx.send(update);
+                    tx.publish(update).await;
                 }
                 Ok((Err(error), ..)) => {
                     let update = match error.downcast::<crate::state::StreamFailure>() {
@@ -130,13 +130,13 @@ impl RuntimeContext {
                         },
                         Err(other) => UiUpdate::Error(other.to_string()),
                     };
-                    let _ = tx.send(update);
+                    tx.publish(update).await;
                 }
                 Err(e) => {
                     if e.is_cancelled() {
-                        let _ = tx.send(UiUpdate::PulseCancelled);
+                        tx.publish(UiUpdate::PulseCancelled).await;
                     } else {
-                        let _ = tx.send(UiUpdate::Error(e.to_string()));
+                        tx.publish(UiUpdate::Error(e.to_string())).await;
                     }
                 }
             }
@@ -172,7 +172,7 @@ impl RuntimeContext {
                 }
                 _ => {}
             }
-            forward_conversation_update(update, &self.update_tx);
+            self.update_tx.publish(screen_update(update))
         };
         let send_result = loop {
             tokio::select! {
@@ -181,7 +181,7 @@ impl RuntimeContext {
                     worker.abort();
                     break worker.await;
                 }
-                Some(update) = delta_rx.recv() => forward(update),
+                Some(update) = delta_rx.recv() => forward(update).await,
             }
         };
 
@@ -203,10 +203,12 @@ impl RuntimeContext {
         }
         drop(delta_tx);
         while let Ok(update) = delta_rx.try_recv() {
-            forward(update);
+            forward(update).await;
         }
         for index in open {
-            let _ = self.update_tx.send(UiUpdate::StreamBlockComplete { index });
+            self.update_tx
+                .publish(UiUpdate::StreamBlockComplete { index })
+                .await;
         }
 
         send_result
@@ -214,7 +216,7 @@ impl RuntimeContext {
 
     pub fn start_edit_loop(&mut self, mut edit_loop: EditLoop, instruction: String) {
         if tokio::runtime::Handle::try_current().is_err() {
-            let _ = self.update_tx.send(UiUpdate::Error(
+            self.update_tx.startup_error(UiUpdate::Error(
                 "runtime error: start_edit_loop requires active Tokio runtime".to_string(),
             ));
             return;
@@ -226,9 +228,8 @@ impl RuntimeContext {
         let system_prompt = match edit_loop.profile.system_prompt_text() {
             Ok(text) => text.to_string(),
             Err(e) => {
-                let _ = self
-                    .update_tx
-                    .send(UiUpdate::Error(format!("edit loop profile error: {e}")));
+                self.update_tx
+                    .startup_error(UiUpdate::Error(format!("edit loop profile error: {e}")));
                 return;
             }
         };
@@ -244,13 +245,14 @@ impl RuntimeContext {
 
             match result {
                 Ok(outcome) => {
-                    let _ = tx.send(UiUpdate::EditLoopComplete {
+                    tx.publish(UiUpdate::EditLoopComplete {
                         outcome,
                         last_validation_result: edit_loop.last_validation_result().cloned(),
-                    });
+                    })
+                    .await;
                 }
                 Err(err) => {
-                    let _ = tx.send(UiUpdate::Error(err.to_string()));
+                    tx.publish(UiUpdate::Error(err.to_string())).await;
                 }
             }
         });
@@ -398,20 +400,20 @@ impl RuntimeContext {
         self.cancel.child_token()
     }
 
-    pub fn emit_turn_complete(&self) {
-        let _ = self.update_tx.send(UiUpdate::PulseComplete);
+    pub async fn emit_turn_complete(&self) {
+        self.update_tx.publish(UiUpdate::PulseComplete).await;
     }
 
-    pub fn emit_command_session_attached(&self, session_id: u64, pid: Option<u32>) {
-        let _ = self
-            .update_tx
-            .send(UiUpdate::CommandSessionAttached { session_id, pid });
+    pub async fn emit_command_session_attached(&self, session_id: u64, pid: Option<u32>) {
+        self.update_tx
+            .publish(UiUpdate::CommandSessionAttached { session_id, pid })
+            .await;
     }
 
-    pub fn emit_command_session_finished(&self, session_id: u64) {
-        let _ = self
-            .update_tx
-            .send(UiUpdate::CommandSessionFinished { session_id });
+    pub async fn emit_command_session_finished(&self, session_id: u64) {
+        self.update_tx
+            .publish(UiUpdate::CommandSessionFinished { session_id })
+            .await;
     }
 
     pub fn clear_conversation(&self) {
@@ -471,8 +473,8 @@ impl RuntimeContext {
         self.conversation.blocking_lock().is_undo_enabled()
     }
 
-    pub fn emit_transcript_line(&self, line: String) {
-        let _ = self.update_tx.send(UiUpdate::TranscriptLine(line));
+    pub async fn emit_transcript_line(&self, line: String) {
+        self.update_tx.publish(UiUpdate::TranscriptLine(line)).await;
     }
 
     pub fn session_tokens_rollup(&self) -> SessionTokens {
@@ -612,73 +614,56 @@ fn estimate_char_count(messages: &[crate::types::ApiMessage]) -> usize {
         .sum()
 }
 
-pub(crate) fn forward_conversation_update(
-    update: ConversationStreamUpdate,
-    tx: &mpsc::UnboundedSender<UiUpdate>,
-) {
+pub(crate) fn screen_update(update: ConversationStreamUpdate) -> UiUpdate {
     match update {
-        ConversationStreamUpdate::Delta(text) => {
-            let _ = tx.send(UiUpdate::StreamDelta(text));
-        }
+        ConversationStreamUpdate::Delta(text) => UiUpdate::StreamDelta(text),
         ConversationStreamUpdate::BlockStart { index, block } => {
-            let _ = tx.send(UiUpdate::StreamBlockStart { index, block });
+            UiUpdate::StreamBlockStart { index, block }
         }
         ConversationStreamUpdate::BlockDelta { index, delta } => {
-            let _ = tx.send(UiUpdate::StreamBlockDelta { index, delta });
+            UiUpdate::StreamBlockDelta { index, delta }
         }
         ConversationStreamUpdate::ToolCallArgumentsUpdated {
             tool_call_id,
             tool_name,
             arguments,
-        } => {
-            let _ = tx.send(UiUpdate::ToolCallArgumentsUpdated {
-                tool_call_id,
-                tool_name,
-                arguments,
-            });
-        }
+        } => UiUpdate::ToolCallArgumentsUpdated {
+            tool_call_id,
+            tool_name,
+            arguments,
+        },
         ConversationStreamUpdate::BlockComplete { index } => {
-            let _ = tx.send(UiUpdate::StreamBlockComplete { index });
+            UiUpdate::StreamBlockComplete { index }
         }
         ConversationStreamUpdate::ToolApprovalRequest(request) => {
-            let _ = tx.send(UiUpdate::ToolApprovalRequest(request));
+            UiUpdate::ToolApprovalRequest(request)
         }
-        ConversationStreamUpdate::TranscriptLine(line) => {
-            let _ = tx.send(UiUpdate::TranscriptLine(line));
-        }
-        ConversationStreamUpdate::ServerMetadata(metadata) => {
-            let _ = tx.send(UiUpdate::ServerMetadata(metadata));
-        }
+        ConversationStreamUpdate::TranscriptLine(line) => UiUpdate::TranscriptLine(line),
+        ConversationStreamUpdate::ServerMetadata(metadata) => UiUpdate::ServerMetadata(metadata),
         ConversationStreamUpdate::CommandSessionStarted {
             session_id,
             command,
-        } => {
-            let _ = tx.send(UiUpdate::CommandSessionStarted {
-                session_id,
-                command,
-            });
-        }
+        } => UiUpdate::CommandSessionStarted {
+            session_id,
+            command,
+        },
         ConversationStreamUpdate::CommandSessionAttached { session_id, pid } => {
-            let _ = tx.send(UiUpdate::CommandSessionAttached { session_id, pid });
+            UiUpdate::CommandSessionAttached { session_id, pid }
         }
         ConversationStreamUpdate::CommandSessionFinished { session_id } => {
-            let _ = tx.send(UiUpdate::CommandSessionFinished { session_id });
+            UiUpdate::CommandSessionFinished { session_id }
         }
         ConversationStreamUpdate::ContextCompacted {
             messages_before,
             messages_after,
             summary,
-        } => {
-            let _ = tx.send(UiUpdate::ContextCompacted {
-                messages_before,
-                messages_after,
-                summary,
-            });
-        }
+        } => UiUpdate::ContextCompacted {
+            messages_before,
+            messages_after,
+            summary,
+        },
 
-        ConversationStreamUpdate::StreamError(msg) => {
-            let _ = tx.send(UiUpdate::Error(msg));
-        }
+        ConversationStreamUpdate::StreamError(msg) => UiUpdate::Error(msg),
     }
 }
 

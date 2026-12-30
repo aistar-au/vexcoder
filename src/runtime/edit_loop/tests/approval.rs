@@ -17,7 +17,7 @@ async fn approval_mismatch_closes_the_call() {
         ApiClient::new_mock(Arc::new(replies.clone())),
         crate::tools::ToolOperator::new(root.into()),
     );
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
     let listener = tokio::spawn(async move {
         let mut results = Vec::new();
@@ -109,7 +109,7 @@ async fn file_replaced_after_approval_stops_the_write() {
                 on_fail: HookOnFail::Abort,
             }],
         );
-        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (tx, mut rx) = crate::runtime::inbox::channel();
         let listener = tokio::spawn(async move {
             let mut failures = Vec::new();
             while let Some(update) = rx.recv().await {
@@ -221,7 +221,7 @@ async fn impossible_declared_edit_skips_approval_for_both_workspace_spellings() 
             ApiClient::new_mock(Arc::new(replies)),
             crate::tools::ToolOperator::new(root.into()),
         );
-        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (tx, mut rx) = crate::runtime::inbox::channel();
         let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
         let listener = tokio::spawn(async move {
             let mut calls = Vec::new();

@@ -72,7 +72,7 @@ pub fn build_facade_runtime<M: RuntimeMode>(
     .with_compaction_config(config.compaction.clone())
     .with_undo_enabled(config.undo.enabled)
     .with_max_undo_checkpoints(config.undo.max_checkpoints);
-    let (update_tx, update_rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (update_tx, update_rx) = crate::runtime::inbox::channel();
     let ctx = RuntimeContext::new(conversation, update_tx, CancellationToken::new());
     let runtime = Runtime::new(mode, update_rx);
     Ok((runtime, ctx, bootstrap))

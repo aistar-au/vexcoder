@@ -142,7 +142,8 @@ impl TuiMode {
         let ctx = ctx.clone();
 
         tokio::spawn(async move {
-            ctx.emit_transcript_line(format_command_session_started("/reindex", None));
+            ctx.emit_transcript_line(format_command_session_started("/reindex", None))
+                .await;
             match tokio::task::spawn_blocking(move || {
                 crate::state::force_full_reindex_with_config(&working_dir, &exclude, max_file_size)
             })
@@ -152,14 +153,16 @@ impl TuiMode {
                     ctx.emit_transcript_line(format!(
                         "[search] index rebuilt: {} chunks indexed",
                         chunk_count
-                    ));
+                    ))
+                    .await;
                 }
                 Err(error) => {
-                    ctx.emit_transcript_line(format!("[search] reindex failed: {error}"));
+                    ctx.emit_transcript_line(format!("[search] reindex failed: {error}"))
+                        .await;
                 }
             }
-            ctx.emit_command_session_finished(session_id);
-            ctx.emit_turn_complete();
+            ctx.emit_command_session_finished(session_id).await;
+            ctx.emit_turn_complete().await;
         });
     }
 

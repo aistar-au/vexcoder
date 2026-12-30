@@ -53,7 +53,7 @@ const OPEN_REPLY: usize = 40;
 /// A pulse whose model writes one file, and a client that follows it.
 pub(super) struct Followed {
     pub(super) ctx: RuntimeContext,
-    updates: mpsc::UnboundedReceiver<UiUpdate>,
+    updates: crate::runtime::inbox::Receiver,
     requests: Requests,
     workspace: tempfile::TempDir,
     normalizer: RuntimeEnvelopeNormalizer,
@@ -81,7 +81,7 @@ impl Followed {
         let workspace = tempfile::tempdir().unwrap();
         let operator = ToolOperator::new(workspace.path().to_path_buf());
         let manager = ConversationManager::new(client, operator);
-        let (tx, updates) = mpsc::unbounded_channel();
+        let (tx, updates) = crate::runtime::inbox::channel();
         let mut ctx = RuntimeContext::new(manager, tx, cancel.clone());
         ctx.start_pulse("first question".into());
         Self {

@@ -24,7 +24,7 @@ fn compact_and_resume_keep_the_record_after_a_read_was_cleared() {
     let before = saved();
 
     let (conversation, _files) = ConversationManager::test_with_cleared_read();
-    let (tx, _rx) = mpsc::unbounded_channel::<UiUpdate>();
+    let (tx, _rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(conversation, tx, CancellationToken::new());
     let messages = ctx.test_message_count_try_lock();
     assert!(messages > Some(0));

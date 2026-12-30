@@ -1,5 +1,5 @@
 use super::{IngressPayload, StreamError, StreamOutputMode, StreamParser};
-use crate::runtime::json_handoff::RuntimeEnvelopeNormalizer;
+use crate::runtime::json_handoff::ProviderRound;
 use crate::runtime::{RuntimeEnvelope, RuntimeSignal};
 use anyhow::Result;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static NEXT_STREAM_TASK_ID: AtomicU64 = AtomicU64::new(1);
 
 pub(super) struct IngressProtocolAdapter {
-    normalizer: RuntimeEnvelopeNormalizer,
+    round: ProviderRound,
 }
 
 impl IngressProtocolAdapter {
@@ -18,17 +18,15 @@ impl IngressProtocolAdapter {
             .try_with(|input| input.0)
             .unwrap_or(id);
         Self {
-            normalizer: RuntimeEnvelopeNormalizer::new(format!("api_stream_{id}")),
+            round: ProviderRound::from_connection(format!("api_stream_{id}")),
         }
     }
 
     fn adapt_payload(&mut self, payload: IngressPayload) -> Result<Vec<RuntimeEnvelope>> {
         Ok(match payload {
-            IngressPayload::Provider(item) => {
-                self.normalizer.normalize_provider_stream_item(*item)?
-            }
+            IngressPayload::Provider(item) => self.round.normalize_provider_stream_item(*item)?,
             IngressPayload::ChatCompat(payload) => {
-                self.normalizer.normalize_chat_compat_payload(payload)?
+                self.round.normalize_chat_compat_payload(payload)?
             }
         })
     }
@@ -68,7 +66,7 @@ impl StreamParser {
                     .protocol_adapter
                     .as_mut()
                     .expect("active protocol adapter");
-                Ok(adapter.normalizer.finish_protocol_ingress_turn()?)
+                Ok(adapter.round.finish_protocol_ingress_turn()?)
             }
             StreamOutputMode::Undecided => Ok(Vec::new()),
         }
@@ -112,6 +110,6 @@ impl StreamParser {
             || self
                 .protocol_adapter
                 .as_ref()
-                .is_some_and(|a| a.normalizer.protocol_stream_terminated())
+                .is_some_and(|a| a.round.protocol_stream_terminated())
     }
 }

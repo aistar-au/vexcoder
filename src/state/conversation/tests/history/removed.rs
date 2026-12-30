@@ -56,7 +56,8 @@ async fn private_removal_counts_leave_v1_unchanged() -> Result<()> {
         writer.start_pulse(1, None)?;
         let (tx, mut ui) = tokio::sync::mpsc::unbounded_channel();
         while let Some(update) = seen.recv().await {
-            crate::runtime::context::forward_conversation_update(update, &tx);
+            tx.send(crate::runtime::context::screen_update(update))
+                .unwrap();
         }
         drop(tx);
         let mut seq = 1;

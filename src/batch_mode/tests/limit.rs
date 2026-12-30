@@ -19,12 +19,12 @@ async fn round_limit_preserves_the_last_failure() {
             crate::api::ApiClient::new_mock(replies.clone()),
             ToolOperator::new(root.into()),
         );
-        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (tx, mut rx) = crate::runtime::inbox::channel();
         let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
         let mut config = Config::default_for_tui();
         config.working_dir = root.into();
         if served {
-            let (frames, mut stream) = mpsc::unbounded_channel();
+            let (frames, mut stream) = crate::runtime::delivery::channel();
             let shared =
                 LocalApiTaskShared::new("limit".into(), frames, Default::default(), 1_000_000);
             let mut mode = LocalApiMode::new(Arc::new(Mutex::new(shared)))
@@ -111,7 +111,7 @@ async fn round_limit_refuses_a_final_write_before_dispatch() {
         crate::api::ApiClient::new_mock(replies.clone()),
         ToolOperator::new(root.into()),
     );
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = crate::runtime::inbox::channel();
     let mut ctx = RuntimeContext::new(manager, tx, CancellationToken::new());
     let mut config = Config::default_for_tui();
     config.working_dir = root.into();

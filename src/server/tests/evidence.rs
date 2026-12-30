@@ -1,6 +1,5 @@
 use super::*;
 use crate::api::stream::StreamParser;
-use crate::app::runtime_tokio::sync::mpsc;
 use crate::local_api::{LocalApiMode, LocalApiTaskShared};
 use crate::runtime::json_handoff::RuntimeSignal;
 use axum::response::IntoResponse;
@@ -52,11 +51,11 @@ async fn provider_evidence_round_trips_through_local_sse() {
         "provider IDs are not runtime IDs"
     );
 
-    let (tx, rx) = mpsc::unbounded_channel();
+    let (tx, rx) = crate::local_api::delivery::channel();
     let mut task = LocalApiTaskShared::new(events[0].task_id.clone(), tx, Arc::default(), 1024);
     // A private result alone cannot open a public call. Use the task's
     // validated sequence to carry the same evidence through SSE.
-    let mut public = vec![task.normalizer.start_pulse(1, None).unwrap()];
+    let mut public = vec![task.run.normalizer.start_pulse(1, None).unwrap()];
     let RuntimeSignal::ToolCallCompleted {
         output, evidence, ..
     } = &results[0].signal
@@ -66,7 +65,8 @@ async fn provider_evidence_round_trips_through_local_sse() {
     use crate::app::UiUpdate;
     use crate::state::{StreamBlock, ToolStatus};
     public.extend(
-        task.normalizer
+        task.run
+            .normalizer
             .normalize_stream_block(&StreamBlock::ToolCall {
                 id: "search".into(),
                 name: "web_search".into(),
@@ -76,7 +76,8 @@ async fn provider_evidence_round_trips_through_local_sse() {
             .unwrap(),
     );
     public.extend(
-        task.normalizer
+        task.run
+            .normalizer
             .normalize_stream_block(&StreamBlock::ToolResult {
                 tool_call_id: "search".into(),
                 output: output.clone(),
@@ -86,7 +87,8 @@ async fn provider_evidence_round_trips_through_local_sse() {
             .unwrap(),
     );
     public.extend(
-        task.normalizer
+        task.run
+            .normalizer
             .normalize_ui_update(&UiUpdate::PulseComplete, None)
             .unwrap(),
     );
@@ -95,7 +97,7 @@ async fn provider_evidence_round_trips_through_local_sse() {
         json!(&events[2].signal)["evidence"],
         value["signal"]["evidence"]
     );
-    LocalApiMode::emit_envelopes(&mut task, Ok(events.clone()));
+    LocalApiMode::finish_publication(&mut task, Ok(events.clone()));
     drop(task);
     let sse = super::super::sse::runtime_sse_response(rx, std::time::Duration::from_secs(15))
         .into_response();
