@@ -1,4 +1,3 @@
-#[cfg(not(windows))]
 use super::*;
 
 #[cfg(not(windows))]
@@ -31,8 +30,7 @@ fn hook_manager(temp: &TempDir, hooks: Vec<HookConfig>) -> ConversationManager {
 #[cfg(not(windows))]
 static HOOK_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-#[cfg(not(windows))]
-fn approval_responder(
+pub(super) fn approval_responder(
     mut rx: mpsc::UnboundedReceiver<ConversationStreamUpdate>,
     approved: bool,
 ) -> tokio::task::JoinHandle<Result<Vec<String>>> {

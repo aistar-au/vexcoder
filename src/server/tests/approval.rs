@@ -294,3 +294,5 @@ async fn approval_id_is_scoped_to_its_task() {
     assert_eq!(b.try_recv(), Ok(true));
     assert_eq!(a.try_recv(), Err(oneshot::error::TryRecvError::Empty));
 }
+
+mod dispatch;

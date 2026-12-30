@@ -83,7 +83,7 @@ impl ConversationManager {
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
         let Some(tx) = stream_delta_tx else {
-            return true;
+            return false;
         };
 
         let (response_tx, response_rx) = oneshot::channel();

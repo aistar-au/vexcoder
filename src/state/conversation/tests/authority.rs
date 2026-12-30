@@ -237,10 +237,17 @@ async fn default_read_lists_both_matches_until_context_selects_one() {
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(replies)));
     assert!(!client.targeted_reads());
     let mut manager = ConversationManager::new(client, ToolOperator::new(dir.path().into()));
+    let (tx, rx) = mpsc::unbounded_channel();
+    let decisions = super::hooks::approval_responder(rx, true);
     manager
-        .send_message("Rename the second function".into(), None)
+        .send_message("Rename the second function".into(), Some(&tx))
         .await
         .unwrap();
+    drop(tx);
+    assert_eq!(
+        decisions.await.unwrap().unwrap(),
+        ["edit_file", "edit_file"]
+    );
     let history = manager.request_messages();
     for (index, id, failed) in [
         (2, "read", false),
