@@ -125,7 +125,7 @@ fn edit_mismatch_names_the_line_that_differs() {
     };
     assert_eq!(
         told("    let had_end = true;\n    let end = \"\\n\";"),
-        "old_str was not found in a.rs. Its first line is at line 3. Line 4 is empty, but old_str has `let end = \"\\n\";` there. Copy one contiguous snippet, including intervening lines."
+        "old_str was not found in a.rs. Its first line is at line 3. Line 4 is empty, but old_str has `let end = \"\\n\";` there. Send a shorter edit with only the lines that change, copied exactly. Edit separate places one at a time."
     );
     for (old, part) in [
         (
@@ -256,10 +256,16 @@ async fn edit_mismatch_survives_the_next_request() {
             reader.manager.shorten_new_results(0, cap);
             let text = sent(&reader, "call").await;
             assert!(text.chars().count() <= cap);
-            if old == "gone" {
-                assert!(text.contains("new_str already appears"), "{text}");
-            } else {
-                assert!(text.contains("contiguous"), "{name} at {cap}: {text}");
+            if name == "edit_file" {
+                assert!(!text.contains("contiguous"), "{text}");
+                let advice = match cue {
+                    "Line 2" => {
+                        "Send a shorter edit with only the lines that change, copied exactly. Edit separate places one at a time."
+                    }
+                    "offset=3, limit=2" => "If it is there, go to the next change.",
+                    _ => "read_file",
+                };
+                assert!(text.contains(advice), "{text}");
             }
             for part in [path, cue, "read_file"] {
                 assert!(text.contains(part), "{name} at {cap} lost {part}: {text}");

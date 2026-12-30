@@ -93,6 +93,8 @@ pub enum PulseToolPolicy {
 }
 
 pub struct ConversationManager {
+    /// Position of the instruction shared by the attempts of this edit task.
+    pub(super) edit_instruction: Option<usize>,
     pub(super) current_round_entry_start: usize,
     pub(super) progress_start: usize,
     pub(super) cancel: tokio_util::sync::CancellationToken,
@@ -155,6 +157,7 @@ impl ConversationManager {
             client: Arc::new(client),
             ledger: Default::default(),
             dispatch_counter: Default::default(),
+            edit_instruction: None,
             current_round_entry_start: 0,
             progress_start: 0,
             cancel: Default::default(),
@@ -280,6 +283,7 @@ impl ConversationManager {
 
     pub fn clear_messages(&mut self) {
         self.api_messages.clear();
+        self.edit_instruction = None;
         self.provider_ids.clear();
         self.refused_prompt = None;
         self.token_ratio = Default::default();

@@ -44,21 +44,21 @@ struct Trial {
 }
 
 #[derive(Deserialize)]
-struct Fixtures {
+pub(super) struct Fixtures {
     carriage: Trial,
     last_line: Trial,
     boundary: Trial,
     range: Trial,
     long: Trial,
     shutdown: String,
-    scan_source: String,
-    pages_source: String,
-    patch_source: String,
+    pub(super) scan_source: String,
+    pub(super) pages_source: String,
+    pub(super) patch_source: String,
     support: [String; 4],
     long_after: [String; 3],
 }
 
-async fn fixtures() -> Fixtures {
+pub(super) async fn fixtures() -> Fixtures {
     decode(include_bytes!(
         "../../../tests/fixtures/runtime_contract/ingress/repairs.json.gz"
     ))

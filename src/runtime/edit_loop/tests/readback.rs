@@ -38,11 +38,32 @@ pub(crate) fn patch(id: &str, text: &str) -> Vec<String> {
     call(id, "apply_patch", json!({"path":"a.rs","content":text}))
 }
 
+// Exercise readback independently of the direct write proposal check.
+pub(crate) fn approved_copy(root: &Path, id: &str, text: &str) -> Vec<String> {
+    let file = format!("{id}.txt");
+    std::fs::write(root.join(&file), text).unwrap();
+    #[cfg(windows)]
+    let input = json!({"command":"cmd","args":["/C","copy","/Y","/B",file,"a.rs"]});
+    #[cfg(not(windows))]
+    let input = json!({"command":"cp","args":[file,"a.rs"]});
+    call(id, "run_command", input)
+}
+
 pub(super) fn scripted(
     root: &Path,
     responses: Vec<Vec<String>>,
     overwrite: Option<&str>,
     approve: bool,
+) -> (RuntimeContext, Arc<Script>) {
+    scripted_with_profile(root, responses, overwrite, approve, Default::default())
+}
+
+pub(super) fn scripted_with_profile(
+    root: &Path,
+    responses: Vec<Vec<String>>,
+    overwrite: Option<&str>,
+    approve: bool,
+    profile: crate::config::ReadProfile,
 ) -> (RuntimeContext, Arc<Script>) {
     let script = Arc::new(Script {
         inner: MockApiClient::new(responses),
@@ -50,7 +71,7 @@ pub(super) fn scripted(
         overwrite: overwrite.map(|s| (root.join("a.rs"), s.to_string())),
     });
     let manager = ConversationManager::new(
-        ApiClient::new_mock(script.clone()),
+        ApiClient::new_mock(script.clone()).with_read_profile(profile),
         crate::tools::ToolOperator::new(root.into()),
     );
     let (tx, mut rx) = crate::runtime::inbox::channel();

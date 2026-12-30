@@ -75,6 +75,8 @@ impl ConversationManager {
         if !matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. }) {
             self.ledger = Default::default();
         }
+        self.prompt_log.question_list = None;
+        self.ledger.refused_renames.clear();
         self.tool_operator.begin_pulse();
         // The targeted study opts in by registry or explicit window. Preserve
         // full-profile handoff and the P03 transport bounds on other sessions.
@@ -121,6 +123,11 @@ impl ConversationManager {
         let mut overflow_retry_count = 0usize;
         let mut preserve_current_user_on_overflow = false;
         let retrying = self.ledger.retrying();
+        let track_read = !admitted_history
+            && (retrying || checks.as_ref().is_some_and(|c| !c.baseline().is_empty()));
+        if !retrying {
+            self.edit_instruction = None;
+        }
         if !retrying && !admitted_history {
             self.condense_old_tool_results(history_keep_turns);
         }
@@ -196,6 +203,9 @@ impl ConversationManager {
             let mut counted = 0;
             let mut prompt = None;
             if admitted_history {
+                if !retrying && checks.is_some() {
+                    self.edit_instruction = Some(turn_user_anchor_index);
+                }
                 let admitted = self
                     .admit_request(turn_user_anchor_index, 0)
                     .map_err(|error| self.fail(error, turn_tokens))?;
@@ -436,9 +446,23 @@ impl ConversationManager {
                     RuntimeSignal::Error { code, message, .. } => {
                         let mut failure = super::StreamFailure { code, message };
                         if let Some(kind) = envelope.recovery {
+                            if let Some(rename) = kind.interrupted_edit()
+                                && matches!(
+                                    turn_tool_policy,
+                                    PulseToolPolicy::EditLoop { read_only: false }
+                                )
+                                && let Some(state) = checks.as_deref_mut()
+                                && !final_answer_attempted
+                            {
+                                state.cut_rename(rename);
+                                accumulate_usage_envelope(&mut turn_tokens, stream_usage.as_ref());
+                                return Err(
+                                    self.fail(crate::runtime::edit_loop::CutOffEdit, turn_tokens)
+                                );
+                            }
                             if tool_use_blocks.is_empty()
                                 && !final_answer_attempted
-                                && corrections.insert(kind)
+                                && corrections.insert(std::mem::discriminant(&kind))
                             {
                                 recovery = Some(kind.prompt());
                                 break;
@@ -730,7 +754,7 @@ impl ConversationManager {
                     .await;
 
                 for completed in completed_calls {
-                    if retrying && !admitted_history && completed.name == "read_file" && let Ok(output) = &completed.result {
+                    if track_read && completed.name == "read_file" && let Ok(output) = &completed.result {
                         self.ledger.delivered_read(&self.tool_operator, rounds, &completed.input, output);
                     }
                     if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
@@ -753,6 +777,10 @@ impl ConversationManager {
                         let call = match checked {
                             Ok(call) => call,
                             Err(reason) => {
+                                let notice = checks.as_deref_mut()
+                                    .filter(|_| name == "edit_file" && write_failure.is_none())
+                                    .and_then(|state| state.edit_feedback(&self.tool_operator, &mut self.ledger, &id, &input, Err(reason.to_owned())));
+                                let reason = notice.as_deref().unwrap_or(reason);
                                 self.set_tool_call_status(
                                     &id,
                                     ToolStatus::Cancelled,
@@ -791,6 +819,10 @@ impl ConversationManager {
                             None
                         };
                         if let Some(read_only_guard) = guard {
+                            let read_only_guard = checks.as_deref_mut()
+                                .filter(|_| name == "edit_file")
+                                .and_then(|state| state.edit_feedback(&self.tool_operator, &mut self.ledger, &id, &input, Err(read_only_guard.clone())))
+                                .unwrap_or(read_only_guard);
                             self.set_tool_call_status(&id, ToolStatus::Cancelled, stream_delta_tx);
                             self.push_tool_result_block(
                                 StreamBlock::ToolResult {
@@ -839,12 +871,38 @@ impl ConversationManager {
                         };
                         let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
                             .then(|| {
-                                crate::tools::pulse_ledger::PulseLedger::proposal(
+                                crate::tools::pulse_ledger::PulseLedger::proposal_with_rename(
                                     &self.tool_operator,
                                     call.name(),
                                     call.input(),
+                                    |source| checks.as_deref()?.separated_rename(
+                                        &self.tool_operator, &self.ledger, call.input(), source,
+                                    ),
                                 )
                             });
+                        if self.ledger.denied_call.is_none()
+                            && let (Some(state), Some(Ok(writes))) = (checks.as_deref_mut(), proposal.as_ref())
+                        {
+                            let refusal = match state.rename_refusal(&self.tool_operator, &self.ledger, writes) {
+                                Ok(reason) => reason,
+                                Err(error) => {
+                                    write_failure = Some(error.to_string());
+                                    Some(error.to_string())
+                                }
+                            };
+                            if let Some(reason) = refusal {
+                                let mut completed = CompletedToolCall::new(
+                                    &id, &name, &input, Err(anyhow::anyhow!("{reason}")), Produced::default(),
+                                );
+                                if name == "edit_file" && write_failure.is_none() {
+                                    completed.rename_notice = state.rename_feedback(
+                                        &self.tool_operator, &mut self.ledger, &id, &input, &reason, true,
+                                    );
+                                }
+                                self.complete_call(completed, &mut round, stream_delta_tx);
+                                continue;
+                            }
+                        }
                         let failed_preview = proposal.as_ref().is_some_and(Result::is_err)
                             && checks.as_ref().is_some_and(|state| {
                                 ["path", "old_path", "new_path"].iter().any(|key| {
@@ -869,7 +927,12 @@ impl ConversationManager {
                         let approved = if self.ledger.denied_call.is_some() {
                             false
                         } else if tool_requires_approval {
-                            self.request_tool_approval(call, &files, stream_delta_tx).await
+                            let preview = proposal.as_ref().and_then(|result| result.as_ref().ok())
+                                .and_then(|writes| writes.first()?.separated_preview());
+                            if let Some(diff) = &preview {
+                                emit_stream_update(stream_delta_tx, ConversationStreamUpdate::TranscriptLine(diff.clone()));
+                            }
+                            self.request_tool_approval(call, &files, preview, stream_delta_tx).await
                         } else {
                             true
                         };
@@ -927,6 +990,7 @@ impl ConversationManager {
                         let undo_snapshot = self.capture_undo_snapshot(&name, &input);
 
                         let mut produced = Produced::default();
+                        let refused_edit = proposal_error.is_some();
                         let mut result = if let Some(error) = conflict {
                             write_failure = Some(error.to_string());
                             Err(error)
@@ -977,7 +1041,7 @@ impl ConversationManager {
                             );
                             anyhow::bail!(message);
                         }
-                        if retrying && !admitted_history && name == "read_file"
+                        if track_read && name == "read_file"
                             && let Ok(output) = &result
                         {
                             self.ledger.delivered_read(
@@ -1006,7 +1070,14 @@ impl ConversationManager {
                             self.push_undo_checkpoint(cp);
                         }
 
-                        let completed = CompletedToolCall::new(&id,&name,&input,result,produced);
+                        let mut completed = CompletedToolCall::new(&id,&name,&input,result,produced);
+                        if name == "edit_file" && (refused_edit || completed.result.is_ok())
+                            && let Some(checks) = checks.as_deref_mut()
+                        {
+                            completed.rename_notice = checks.edit_feedback(
+                                &self.tool_operator, &mut self.ledger, &id, &input, completed.result.as_deref().map_err(ToString::to_string),
+                            );
+                        }
                         if let Some(file) = self.complete_call(completed, &mut round, stream_delta_tx) {
                             self.ledger.delivered_page(rounds, file);
                         }

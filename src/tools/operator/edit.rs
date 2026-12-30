@@ -2,7 +2,7 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
 
-use super::super::pulse_ledger::LocatedRead;
+use super::super::pulse_ledger::{LocatedRead, SeparatedRename, read_before_editing};
 use super::super::source::Version;
 use super::ToolOperator;
 
@@ -35,7 +35,12 @@ impl ToolOperator {
             edited,
             line,
             _room,
-        } = self.prepare_edit(path, old_str, new_str)?;
+        } = self.prepare_edit(path, old_str, new_str, |source| {
+            self.approved_writes
+                .as_deref()?
+                .first()?
+                .separated_edit(&self.workspace_key(path).ok()?, source)
+        })?;
         if Version::of(&resolved, &self.memory, &|| Ok(()))? != version {
             bail!("{path} changed while it was edited. Nothing was written. Read it again.");
         }
@@ -47,11 +52,23 @@ impl ToolOperator {
         Ok(line)
     }
 
-    pub(crate) fn preview_edit(&self, path: &str, old: &str, new: &str) -> Result<String> {
-        Ok(self.prepare_edit(path, old, new)?.edited)
+    pub(crate) fn preview_edit(
+        &self,
+        path: &str,
+        old: &str,
+        new: &str,
+        missing: impl FnOnce(&str) -> Option<SeparatedRename>,
+    ) -> Result<String> {
+        Ok(self.prepare_edit(path, old, new, missing)?.edited)
     }
 
-    fn prepare_edit(&self, path: &str, old_str: &str, new_str: &str) -> Result<PreparedEdit> {
+    fn prepare_edit(
+        &self,
+        path: &str,
+        old_str: &str,
+        new_str: &str,
+        missing: impl FnOnce(&str) -> Option<SeparatedRename>,
+    ) -> Result<PreparedEdit> {
         self.require_known_write_result(path)?;
         let resolved = self.resolve_path(path)?;
         if resolved.is_dir() {
@@ -94,27 +111,40 @@ impl ToolOperator {
         room.grow(places(&content, &old).count() * size_of::<usize>())?;
         let places: Vec<usize> = places(&content, &old).collect();
         let at = match places[..] {
-            [] => match differing_line(&content, old_str) {
-                Some(line) => bail!(
-                    "old_str was not found in {path}. {} Copy one contiguous snippet, including intervening lines.",
-                    line.told("old_str")
-                ),
-                None => {
-                    if !new.trim().is_empty() {
-                        let mut found = self::places(&content, &new);
-                        if let (Some(at), None) = (found.next(), found.next()) {
-                            let line = line_of(&content, at);
-                            let limit = new.lines().count();
-                            bail!(
-                                "old_str was not found in {path}. new_str already appears once. Nothing changed. Verify with read_file offset={line}, limit={limit}."
-                            );
-                        }
-                    }
-                    bail!(
-                        "old_str was not found in {path}. Find the place with search_files and read it before the edit."
-                    )
+            [] => {
+                if let Some(rename) = missing(&content) {
+                    let SeparatedRename::Ready { edited, line } = rename else {
+                        bail!(read_before_editing(path));
+                    };
+                    return Ok(PreparedEdit {
+                        resolved,
+                        version,
+                        edited,
+                        line,
+                        _room: room,
+                    });
                 }
-            },
+                // Shared context can match even when the replacement is already present.
+                if !new.trim().is_empty() {
+                    let mut found = self::places(&content, &new);
+                    if let (Some(at), None) = (found.next(), found.next()) {
+                        let line = line_of(&content, at);
+                        let limit = new.lines().count();
+                        bail!(
+                            "This change may already be in {path} at line {line}. Nothing changed. Check it with read_file offset={line}, limit={limit}. If it is there, go to the next change."
+                        );
+                    }
+                }
+                if let Some(line) = differing_line(&content, old_str) {
+                    bail!(
+                        "old_str was not found in {path}. {} Send a shorter edit with only the lines that change, copied exactly. Edit separate places one at a time.",
+                        line.told("old_str")
+                    );
+                }
+                bail!(
+                    "old_str was not found in {path}. Find the place with search_files and read it before the edit."
+                )
+            }
             [at] => at,
             _ => match shown_once(
                 &self.reads().reads(&resolved, &version),

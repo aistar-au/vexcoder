@@ -22,7 +22,16 @@ const EXACT: &str = "fn f(){let b=0;use_it(b);}\n";
 fn reply(patch: Option<&str>) -> String {
     let (delta, finish) = if let Some(content) = patch {
         let args = json!({"path":"a.rs","content":content});
-        let call = json!({"index":0,"id":"change","type":"function","function":{"name":"apply_patch","arguments":args.to_string()}});
+        let (tool, args) = if content == WRONG {
+            #[cfg(windows)]
+            let args = json!({"command":"cmd","args":["/C","copy","/Y","/B","wrong.rs","a.rs"]});
+            #[cfg(not(windows))]
+            let args = json!({"command":"cp","args":["wrong.rs","a.rs"]});
+            ("run_command", args)
+        } else {
+            ("apply_patch", args)
+        };
+        let call = json!({"index":0,"id":"change","type":"function","function":{"name":tool,"arguments":args.to_string()}});
         (json!({"tool_calls":[call]}), "tool_calls")
     } else {
         (json!({"content":"DONE"}), "stop")
@@ -74,6 +83,9 @@ async fn run_case(
     std::fs::write(root.join(".agents/skills/registry.toml"),
         "[[skills]]\nname='rename'\nversion='1'\nsource='workspace'\npath='rename'\nchecks=[{kind='absent_identifier'},{kind='rename_only'}]").unwrap();
     std::fs::write(root.join("a.rs"), source).unwrap();
+    if content == WRONG {
+        std::fs::write(root.join("wrong.rs"), content).unwrap();
+    }
     std::fs::create_dir(root.join(".vex")).unwrap();
     std::fs::write(
         root.join(".vex/config.toml"),
@@ -127,6 +139,14 @@ async fn run_case(
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
+    // An approved command emits its own record before the response.
+    let records = if content == WRONG && count > 0 {
+        assert_eq!(records.len(), 3, "{records:?}");
+        assert_eq!(records[0]["response"], "");
+        &records[1..]
+    } else {
+        &records[..]
+    };
     assert_eq!(records.len(), 2, "{records:?}");
     assert_eq!(records[1]["summary"], true);
     assert_eq!(

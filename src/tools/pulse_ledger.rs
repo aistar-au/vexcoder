@@ -110,6 +110,11 @@ pub(crate) struct PulseLedger {
     retrying: bool,
     pub(crate) denied_call: Option<String>,
     pub(crate) round_limit: Option<u32>,
+    // When the next refusal supplies a newer list, keep the successful edit receipt.
+    pub(crate) next_file_receipt: Option<(String, String)>,
+    pub(crate) partial_edits: std::collections::BTreeSet<String>,
+    pub(crate) refused_renames: BTreeMap<String, String>,
+    pub(crate) seen_refusals: std::collections::BTreeSet<usize>,
     entries: Vec<Entry>,
     /// Files of which an entry had to go. What is left of them no longer tells every line seen.
     incomplete: Vec<PathBuf>,
@@ -296,6 +301,12 @@ pub(crate) struct FileFingerprint {
     pub(crate) modified: SystemTime,
 }
 
+/// A valid separated rename still needs a current read of each proposed line.
+pub(crate) enum SeparatedRename {
+    NeedsRead,
+    Ready { edited: String, line: usize },
+}
+
 pub(crate) fn read_before_editing(path: &str) -> String {
     format!("Read {path} with read_file before editing.")
 }
@@ -308,6 +319,7 @@ pub(crate) struct ApprovedWrite {
     before: Option<String>,
     before_identity: Option<Identity>,
     intended: Option<String>,
+    separated_line: Option<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -333,6 +345,50 @@ struct Identity {
 pub(crate) struct WriteConflict(String);
 
 impl ApprovedWrite {
+    pub(crate) fn proposed_change(&self) -> (&str, Option<&str>, Option<&str>) {
+        (&self.path, self.before.as_deref(), self.intended.as_deref())
+    }
+
+    pub(crate) fn aliases(&self, op: &ToolOperator, path: &str) -> Result<bool> {
+        let Some(before) = &self.before_identity else {
+            return Ok(false);
+        };
+        let Some(other) = identity(op, path)? else {
+            return Ok(false);
+        };
+        #[cfg(unix)]
+        if before.device_and_inode == other.device_and_inode {
+            return Ok(true);
+        }
+        #[cfg(windows)]
+        if before.file_id == other.file_id {
+            return Ok(true);
+        }
+        Ok(before.canonical == other.canonical)
+    }
+
+    pub(crate) fn separated_edit(&self, path: &str, source: &str) -> Option<SeparatedRename> {
+        let line = self.separated_line?;
+        if self.path != path || self.before.as_deref() != Some(source) {
+            return None;
+        }
+        Some(SeparatedRename::Ready {
+            edited: self.intended.clone()?,
+            line,
+        })
+    }
+
+    pub(crate) fn separated_preview(&self) -> Option<String> {
+        self.separated_line?;
+        let hunks = crate::edit_diff::format_edit_hunks(
+            self.before.as_deref()?,
+            self.intended.as_deref()?,
+            "",
+            2,
+        );
+        Some(format!("path: {}\n{hunks}", self.path))
+    }
+
     pub(crate) fn recheck(&self, op: &ToolOperator) -> Result<()> {
         let conflict = || WriteConflict(self.path.clone());
         anyhow::ensure!(
@@ -502,10 +558,21 @@ impl PulseLedger {
         }
         None
     }
+
+    #[cfg(test)]
     pub(crate) fn proposal(
         op: &ToolOperator,
         name: &str,
         input: &serde_json::Value,
+    ) -> Result<Vec<ApprovedWrite>> {
+        Self::proposal_with_rename(op, name, input, |_| None)
+    }
+
+    pub(crate) fn proposal_with_rename(
+        op: &ToolOperator,
+        name: &str,
+        input: &serde_json::Value,
+        missing: impl FnOnce(&str) -> Option<SeparatedRename>,
     ) -> Result<Vec<ApprovedWrite>> {
         let field = |key: &str| input[key].as_str().context("Missing approved field");
         let load = |path: &str| -> Result<ApprovedWrite> {
@@ -514,6 +581,7 @@ impl PulseLedger {
                 path: op.workspace_key(path)?,
                 before: op.read_file_if_exists(path)?,
                 intended: None,
+                separated_line: None,
             })
         };
         if name == "rename_file" {
@@ -527,7 +595,21 @@ impl PulseLedger {
         }
         let mut write = load(field("path")?)?;
         write.intended = Some(if name == "edit_file" {
-            op.preview_edit(&write.path, field("old_str")?, field("new_str")?)?
+            op.preview_edit(
+                &write.path,
+                field("old_str")?,
+                field("new_str")?,
+                |source| {
+                    if write.before.as_deref() != Some(source) {
+                        return None;
+                    }
+                    let rename = missing(source)?;
+                    if let SeparatedRename::Ready { line, .. } = &rename {
+                        write.separated_line = Some(*line);
+                    }
+                    Some(rename)
+                },
+            )?
         } else if name == "apply_patch"
             && let Some(patch) = input["patch"].as_str()
         {
@@ -581,6 +663,7 @@ impl PulseLedger {
                 before,
                 before_identity,
                 intended: None,
+                separated_line: None,
             });
         }
         Ok(files)

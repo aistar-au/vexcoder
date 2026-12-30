@@ -195,13 +195,17 @@ impl RoundResults {
 
     /// A call that did not run.
     pub(super) fn refuse(&mut self, id: String, name: &str, reason: &str) {
-        let prefix = self.prefix(name, true);
+        self.notice(id, name, reason, true);
+    }
+
+    fn notice(&mut self, id: String, name: &str, reason: &str, is_error: bool) {
+        let prefix = self.prefix(name, is_error);
         let excerpt = Excerpt::of(reason, self.limit);
         let text = excerpt.shown(self.limit.saturating_sub(prefix.chars().count()));
         self.items.push(RoundResult {
             id,
             name: name.into(),
-            is_error: true,
+            is_error,
             body: Body::Text(excerpt),
             text: prefix + &text,
         });
@@ -217,6 +221,17 @@ impl RoundResults {
             item.text.capacity() + body
         };
         self.items.iter().map(of).sum()
+    }
+
+    pub(super) fn only_refused(
+        &self,
+        refused: &std::collections::BTreeMap<String, String>,
+    ) -> bool {
+        self.items.len() == refused.len()
+            && self
+                .items
+                .iter()
+                .all(|i| i.is_error && refused.contains_key(&i.id))
     }
 
     fn joined(&self) -> String {
@@ -297,6 +312,7 @@ impl ConversationManager {
             name,
             input,
             mut result,
+            rename_notice,
             evidence,
             page,
             compared,
@@ -325,21 +341,27 @@ impl ConversationManager {
             }
             result = Ok(text);
         }
+        if let Some(text) = &rename_notice {
+            round.notice(id.clone(), &name, text, result.is_err());
+        }
+        let has_notice = rename_notice.is_some();
         let block = StreamBlock::ToolResult {
-            output: evidence.as_ref().map_or_else(
-                || {
-                    result
-                        .as_ref()
-                        .map_or_else(ToString::to_string, Clone::clone)
-                },
-                |record| record.projection(),
-            ),
+            output: rename_notice.unwrap_or_else(|| {
+                evidence.as_ref().map_or_else(
+                    || {
+                        result
+                            .as_ref()
+                            .map_or_else(ToString::to_string, Clone::clone)
+                    },
+                    |record| record.projection(),
+                )
+            }),
             evidence,
             tool_call_id: id.clone(),
             is_error: result.is_err(),
         };
         self.push_tool_result_block(block, updates);
-        if !is_part {
+        if !is_part && !has_notice {
             self.add_result(id, &name, &input, &result, None, round);
         }
         read
@@ -613,6 +635,14 @@ impl ConversationManager {
     /// reason for an edit any more, and its text is let go.
     pub(super) fn follow_history(&mut self) {
         let messages = &self.api_messages;
+        self.prompt_log.result_lists.retain(|id, _| {
+            messages.iter().any(|message| {
+                let Content::Blocks(blocks) = &message.content else { return false };
+                blocks.iter().any(|block| {
+                    matches!(block, ContentBlock::ToolResult { tool_use_id, .. } if tool_use_id == id)
+                })
+            })
+        });
         self.comparisons.follow(messages);
         self.read_pages.known.retain(|read| {
             messages
