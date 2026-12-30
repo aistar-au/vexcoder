@@ -17,7 +17,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 3 · 3 corrected profile | Windows-PowerShell | 16/49 | 2 | 1 | 0 | 0 | 5 |
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 |
-| 4ccc8401 · 2 corrected profile | Debian-CUDA | 14/49 | 1 | 1 | 0 | 0 | 3 |
+| 4ccc8401 · 3 corrected profile | Debian-CUDA | 14/49 | 1 | 1 | 0 | 1 | 2 |
 | 4ccc8401 · 1 corrected profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 4 |
 
 

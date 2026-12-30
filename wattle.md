@@ -17,7 +17,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 3 · 3 corrected profile | Windows-PowerShell | 16/49 | 2 | 1 | 0 | 0 | 5 |
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 |
-| 4ccc8401 · 2 corrected profile | Debian-CUDA | 14/49 | 1 | 1 | 0 | 0 | 3 |
+| 4ccc8401 · 3 corrected profile | Debian-CUDA | 14/49 | 1 | 1 | 0 | 1 | 2 |
 | 4ccc8401 · 1 corrected profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 4 |
 
 ## Exceptions
@@ -34,6 +34,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Debian-CUDA R2 · old profile | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
 | Debian-CUDA R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `a2216e3a0384b174d9bd4ad6c1d3abb8cc25f0644570081730764c9d6fb983d3` |
 | Debian-CUDA R2 · old profile | last_line-given | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `afc7a00c8ce4718a7857d0d9d3271dd0fa2b20ae5db0e2bc016e5f707f795b62` |
+| Debian-CUDA R4ccc8401 · corrected profile | boundary-find | messages | 901 | not graded | apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. | task-edit/1/tx_17_0001, task-edit/1/tx_26_0001, task-edit/1/tx_32_0001, task-edit/1/tx_35_0001, task-edit/1/tx_38_0001, task-edit/1/tx_39_0001 | `05a3baca788a6f14b4f605bceb74e68e70ac1c6494bed752c218b46cfee6f028` |
 | Debian-CUDA R4ccc8401 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `c762208c6225f599e1df68134de0632d3d98bde5519f83cfa380b2ffd16957c8` |
 | Windows R1 · old profile | boundary-given | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_2_0001, task-edit/1/tx_3_0001 | `a8bd3d2444603e2eb380c6e841dd55d82802f31ba75d5c36131a82888656b967` |
 | Windows R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `2cb51a3648b222e55360791b8915a487339b3a6f53c4c38ed23103507efba92c` |
