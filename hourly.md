@@ -1,0 +1,146 @@
+# Hourly run results
+
+Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
+
+## 2026-12-30 20:25 AEDT
+
+The current builds include changes beyond the gate relative to 461f4742. Each API has its own row. The eight round 2 cloud rows cover four sampling values. Cloud 3 reported identical calls across the two APIs per value. GPU rows support accuracy only. Failed repairs list the last recorded write.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| Windows | 584d5220 | Six renames | Chat | 911 | 4096 | — | passed | — | 6.13 | 19 | no <!-- run 4e5920e6085e9741ead7ec8a --> |
+| Windows | 584d5220 | Six renames | Chat | 912 | 4096 | — | passed | — | 4.89 | 21 | no <!-- run ca6f0e3bd6e5a76daae86429 --> |
+| Windows | 584d5220 | Six renames | Chat | 913 | 4096 | — | passed | — | 6.03 | 19 | no <!-- run 5beac7d58b1057804ae3f2f4 --> |
+| Windows | 584d5220 | Six renames | Chat | 914 | 4096 | — | passed | — | 6.18 | 19 | no <!-- run 26930bd64f66e523aa648734 --> |
+| Windows | 584d5220 | Six renames | Chat | 915 | 4096 | — | passed | — | 5.87 | 19 | no <!-- run d93e70350c8f9653786bfa15 --> |
+| Windows | 584d5220 | Six renames | Chat | 916 | 4096 | — | passed | — | 5.80 | 19 | no <!-- run 9ec0ab41ba00bb981e8bfc0a --> |
+| Windows | 584d5220 | Six renames | Chat | 917 | 4096 | — | failed | 5/6 exact | 6.78 | 30 | no <!-- run a2b67168b26f1a6fe091ad56 --> |
+| Windows | 584d5220 | Six renames | Chat | 918 | 4096 | — | passed | — | 5.89 | 19 | no <!-- run acbf0018c90fe7ebcde55a49 --> |
+| Windows | 584d5220 | Six renames | Chat | 919 | 4096 | — | failed | 5/6 exact | 7.64 | 25 | no <!-- run 0e61a134ff4bc0df09978707 --> |
+| Windows | 584d5220 | Six renames | Chat | 920 | 4096 | — | passed | — | 6.18 | 19 | no <!-- run 30780498d8edbdad6811d07d --> |
+| Windows | 584d5220 | Six renames | Messages | 911 | 4096 | — | passed | — | 6.04 | 19 | no <!-- run cdd192ae1d883c2043c9a375 --> |
+| Windows | 584d5220 | Six renames | Messages | 913 | 4096 | — | passed | — | 6.03 | 19 | no <!-- run c43d081c60524860f1de9139 --> |
+| Windows | 584d5220 | Six renames | Messages | 914 | 4096 | — | passed | — | 5.92 | 19 | no <!-- run c301b8a17abbeeedcf551630 --> |
+| Windows | 584d5220 | Six renames | Messages | 915 | 4096 | — | passed | — | 5.95 | 19 | no <!-- run 8ef2d3834f79fd1e290ce01a --> |
+| Windows | 584d5220 | Six renames | Messages | 916 | 4096 | — | passed | — | 5.81 | 19 | no <!-- run 0d4124c632189b33c7d0786b --> |
+| Windows | 584d5220 | Six renames | Messages | 917 | 4096 | — | failed | 5/6 exact | 6.67 | 30 | no <!-- run 54920206f9746ac1218a5750 --> |
+| Windows | 584d5220 | Six renames | Messages | 918 | 4096 | — | passed | — | 5.97 | 19 | no <!-- run 3a4efa7298303253d63c1533 --> |
+| Windows | 584d5220 | Six renames | Messages | 919 | 4096 | — | failed | 5/6 exact | 7.26 | 25 | no <!-- run 91ea13c1a138e6645bff07f2 --> |
+| Windows | 584d5220 | Six renames | Messages | 920 | 4096 | — | passed | — | 13.67 | 19 | no <!-- run ba06d7672152a1dd4bc09e2b --> |
+| Windows | 584d5220 | Six renames | Messages | 912 | 4096 | — | not graded | Interrupted | — | 1 | — <!-- run c8eb5b9625cfccb12ac5cfa2 --> |
+| Windows | f7a950b5 | Six renames | Messages | 901 | 4096 | cold | passed | — | 5.68 | 18 | no <!-- run 5ea7a8c0bf09f33ce357aac8 --> |
+| Windows | f7a950b5 | Six renames | Messages | 902 | 4096 | cold | passed | — | 5.20 | 20 | no <!-- run a3878ee509c059d074b2e6fb --> |
+| Windows | f7a950b5 | Six renames | Chat | 901 | 4096 | cold | passed | — | 5.79 | 18 | no <!-- run 052dcf27d6617dc7549e64d0 --> |
+| Windows | f7a950b5 | Six renames | Chat | 902 | 4096 | cold | passed | — | 5.25 | 20 | no <!-- run 4c880c42307cd47c064a2897 --> |
+| Windows | f7a950b5 | carriage | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_12_0001 | 5.03 | 12 | no <!-- run 944429712a0f44e5024cc991 --> |
+| Windows | f7a950b5 | carriage | Messages | 902 | 4096 | cold | failed | edit refused (stream error) · task-edit/1/tx_13_0001 | 9.46 | 16 | no <!-- run 3d2fa971e9b987aa256364cb --> |
+| Windows | f7a950b5 | carriage | Chat | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_12_0001 | 5.02 | 12 | no <!-- run 1cac93f3bfa48ea33639a60a --> |
+| Windows | f7a950b5 | carriage | Chat | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_15_0001 | 7.29 | 16 | no <!-- run bd1ab9d7507a45c5edd536d9 --> |
+| Windows | f7a950b5 | boundary | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.29 | 4 | no <!-- run 61d9c458a60bfa62f5e9fc0f --> |
+| Windows | f7a950b5 | boundary | Messages | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.53 | 4 | no <!-- run 147cff7fb47a76b75af89368 --> |
+| Windows | f7a950b5 | boundary | Chat | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.30 | 4 | no <!-- run a6a0ef655b3d074c019f71fe --> |
+| Windows | f7a950b5 | boundary | Chat | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.45 | 4 | no <!-- run ae3c7ad3764ef951c05e9c6a --> |
+| Windows | f7a950b5 | range | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_22_0001 | 5.01 | 22 | no <!-- run 09185a016b5d41f6dff6d555 --> |
+| Windows | f7a950b5 | range | Messages | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_9_0001 | 2.58 | 9 | no <!-- run db194b8586f6acfd2756dbfb --> |
+| Windows | f7a950b5 | range | Chat | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_22_0001 | 5.04 | 22 | no <!-- run 0aeb4083cf9d7991bb22bfca --> |
+| Debian | 584d5220 | Six renames | Chat | 931 | 4096 | — | passed | — | 14.42 | 19 | no <!-- run ec869dbd1a7b9c7d3e0b8ae7 --> |
+| Debian | 584d5220 | Six renames | Chat | 932 | 4096 | — | passed | — | 15.25 | 19 | no <!-- run 9acaba254bc08f4871de8c71 --> |
+| Debian | 584d5220 | Six renames | Chat | 933 | 4096 | — | passed | — | 15.29 | 20 | no <!-- run b26db839431776cc98bf5663 --> |
+| Debian | 584d5220 | Six renames | Chat | 934 | 4096 | — | passed | — | 25.26 | 19 | no <!-- run 900acb18d0aadfcb3e8d04de --> |
+| Debian | 584d5220 | Six renames | Chat | 935 | 4096 | — | passed | — | 16.94 | 18 | no <!-- run c50f3da3c09d593230ec4e03 --> |
+| Debian | 584d5220 | Six renames | Messages | 932 | 4096 | — | passed | — | 15.22 | 19 | no <!-- run fb68894e475776ebee10cd8f --> |
+| Debian | 584d5220 | Six renames | Messages | 933 | 4096 | — | passed | — | 15.19 | 20 | no <!-- run b502a2f1350a7437d2a8d855 --> |
+| Debian | 584d5220 | Six renames | Messages | 934 | 4096 | — | passed | — | 15.64 | 19 | no <!-- run f7addfccd49a558bf0589593 --> |
+| Debian | 584d5220 | Six renames | Messages | 935 | 4096 | — | passed | — | 16.65 | 18 | no <!-- run 21794592e8c477cfb37dde12 --> |
+| Debian | 584d5220 | Six renames | Messages | 931 | 4096 | — | not graded | Interrupted | — | 8 | — <!-- run 796035938e423b4c37fafc72 --> |
+| ASRock | 5a1d30a9 | locate R1 readers 1 900s | Chat | 701 | 4096 | cold | passed | — | 10.31 | 7 | no <!-- run 45c58f7c4d94ea45970588b7 --> |
+| ASRock | 5a1d30a9 | locate R1 readers 1 900s | Chat | 701 | 4096 | warm | passed | — | 8.93 | 7 | no <!-- run e906064c5a48c515caaf8807 --> |
+| ASRock | 5a1d30a9 | locate R1 readers 2 900s | Chat | 701 | 4096 | cold | passed | — | 10.06 | 7 | no <!-- run 9cda2d53fe65faa0203d32be --> |
+| ASRock | 5a1d30a9 | locate R1 readers 2 900s | Chat | 701 | 4096 | warm | passed | — | 8.68 | 7 | no <!-- run 1b7d6867329bd1bfec9f5456 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 1 900s | Chat | 702 | 4096 | cold | passed | — | 5.17 | 5 | no <!-- run f481de0cef5c30e5d69406f4 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 1 900s | Chat | 702 | 4096 | warm | passed | — | 3.79 | 5 | no <!-- run b75521d7eb8b158a1becae95 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 2 900s | Chat | 702 | 4096 | cold | passed | — | 5.12 | 5 | no <!-- run ee6ecfd5226fdbb154658083 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 2 900s | Chat | 702 | 4096 | warm | passed | — | 3.73 | 5 | no <!-- run e388ae4bdde224a440d3e949 --> |
+| ASRock | 5a1d30a9 | patch R1 readers 1 900s | Chat | 703 | 4096 | cold | failed | Empty patch | 13.47 | 7 | no <!-- run e4bccc94cc5480b95d51c043 --> |
+| ASRock | 5a1d30a9 | patch R1 readers 1 900s | Chat | 703 | 4096 | warm | failed | Empty patch | 5.27 | 4 | no <!-- run 58040c44318143c5c3fbc5a9 --> |
+| ASRock | 5a1d30a9 | patch R1 readers 2 900s | Chat | 703 | 4096 | cold | failed | Empty patch | 13.55 | 7 | no <!-- run 565ef294a6b821a19daca1d1 --> |
+| ASRock | 5a1d30a9 | patch R1 readers 2 900s | Chat | 703 | 4096 | warm | failed | Empty patch | 5.28 | 4 | no <!-- run 306e6d05cc55fce96c10ba75 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 900s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 15.02 | 14 | — <!-- run 5ee0d75940b2b8d5451fdd85 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 900s | Chat | 704 | 4096 | warm | not graded | Pulse time limit | 15.02 | 13 | — <!-- run 3d0d8384eaba53ed6a37cb48 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 900s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 15.02 | 14 | — <!-- run 74c6065e619ab5b121bcd4fd --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 1 1800s | Chat | 705 | 4096 | cold | failed | Task requirements | 18.14 | 21 | no <!-- run ce57e19d93dfb1c84d4a35db --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 1 1800s | Chat | 705 | 4096 | warm | failed | Task requirements | 17.72 | 21 | no <!-- run a0c6f916cdacec82c738b105 --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 2 1800s | Chat | 705 | 4096 | cold | failed | Task requirements | 18.16 | 21 | no <!-- run a7bc208cbe9ce6ee55945912 --> |
+| ASRock | 5a1d30a9 | locate R1 readers 1 900s | Messages | 701 | 4096 | cold | passed | — | 10.09 | 7 | no <!-- run e9c909cbf7165c9c483c5fbc --> |
+| ASRock | 5a1d30a9 | locate R1 readers 1 900s | Messages | 701 | 4096 | warm | passed | — | 8.71 | 7 | no <!-- run e64fe1a42cd04f64e1a1c49e --> |
+| ASRock | 5a1d30a9 | locate R1 readers 2 900s | Messages | 701 | 4096 | cold | passed | — | 10.17 | 7 | no <!-- run 64138dcccad388bcfa28baf9 --> |
+| ASRock | 5a1d30a9 | locate R1 readers 2 900s | Messages | 701 | 4096 | warm | passed | — | 8.80 | 7 | no <!-- run 3a12ea7358a6c929c8fbbeb3 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 1 900s | Messages | 702 | 4096 | cold | passed | — | 5.17 | 5 | no <!-- run 5f2785002c0e76a204ee1c45 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 1 900s | Messages | 702 | 4096 | warm | passed | — | 3.80 | 5 | no <!-- run b8d805e182925443bc7852b3 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 2 900s | Messages | 702 | 4096 | cold | passed | — | 5.14 | 5 | no <!-- run 16f24a88463887d28f3e4834 --> |
+| ASRock | 5a1d30a9 | hint R1 readers 2 900s | Messages | 702 | 4096 | warm | passed | — | 3.76 | 5 | no <!-- run a6a6b061521de8b4da220273 --> |
+| ASRock | 5a1d30a9 | patch R1 readers 1 900s | Messages | 703 | 4096 | cold | failed | Empty patch | 13.57 | 7 | no <!-- run 5c4453929c9431fc3b88efe1 --> |
+| ASRock | 5a1d30a9 | patch R1 readers 1 900s | Messages | 703 | 4096 | warm | failed | Empty patch | 5.30 | 4 | no <!-- run 7329f671e1900bf919887c2b --> |
+| ASRock | 5a1d30a9 | patch R1 readers 2 900s | Messages | 703 | 4096 | cold | failed | Empty patch | 13.59 | 7 | no <!-- run 065a5eac0a66111af6ddd0ac --> |
+| ASRock | 5a1d30a9 | patch R1 readers 2 900s | Messages | 703 | 4096 | warm | failed | Empty patch | 5.32 | 4 | no <!-- run 184448301e2a167f9d499ac8 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 900s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 15.18 | 14 | — <!-- run d5e1707118c30d5eced524f9 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 900s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 15.20 | 14 | — <!-- run 53188a2a679041c7b91d9de2 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 900s | Messages | 704 | 4096 | warm | not graded | Pulse time limit | 15.10 | 13 | — <!-- run 63b4740ca2fa1b0c65108454 --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 1 1800s | Messages | 705 | 4096 | cold | failed | Task requirements | 18.46 | 21 | no <!-- run d137fcec0a88aaa816187aa4 --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 1 1800s | Messages | 705 | 4096 | warm | failed | Task requirements | 17.94 | 21 | no <!-- run f6acb41a0ea465feabc409d9 --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 2 1800s | Messages | 705 | 4096 | cold | failed | Task requirements | 18.17 | 21 | no <!-- run 88009d48b99238e97e9e9d5e --> |
+| Colab | 413f7f0a | Six renames | Chat | 911 | 4096 | — | passed | — | 2.45 | 19 | no <!-- run b9aca0f8fe786d3673c78318 --> |
+| Colab | 413f7f0a | Six renames | Chat | 912 | 4096 | — | passed | — | 2.26 | 19 | no <!-- run cfabea889cd50b080e722f75 --> |
+| Colab | 413f7f0a | Six renames | Chat | 913 | 4096 | — | passed | — | 2.24 | 19 | no <!-- run 053a843fc13a1395d424ad4c --> |
+| Colab | 413f7f0a | Six renames | Chat | 914 | 4096 | — | passed | — | 2.21 | 19 | no <!-- run 1d7234a2f64f0a1a97665fe6 --> |
+| Colab | 413f7f0a | Six renames | Chat | 915 | 4096 | — | passed | — | 2.23 | 19 | no <!-- run 1e87951ef5d3b3b333d6a30f --> |
+| Colab | 413f7f0a | Six renames | Chat | 916 | 4096 | — | passed | — | 2.21 | 19 | no <!-- run f9c5d44a11a1ecdb72958a39 --> |
+| Colab | 413f7f0a | Six renames | Chat | 917 | 4096 | — | passed | — | 2.39 | 19 | no <!-- run 892068217d2ef21a947e6a93 --> |
+| Colab | 413f7f0a | Six renames | Chat | 918 | 4096 | — | passed | — | 2.20 | 20 | no <!-- run 3f7e84903175cb1af0ab6750 --> |
+| Colab | 413f7f0a | Six renames | Chat | 919 | 4096 | — | passed | — | 2.52 | 23 | no <!-- run ccab7c6780d2c1fe53f5b578 --> |
+| Colab | 413f7f0a | Six renames | Chat | 920 | 4096 | — | passed | — | 2.32 | 19 | no <!-- run b2788f048d414e7390a665a1 --> |
+| Colab | 413f7f0a | Six renames | Chat | 921 | 4096 | — | passed | — | 2.26 | 19 | no <!-- run 56afa160875fbdc79c421e7e --> |
+| Colab | 413f7f0a | Six renames | Chat | 922 | 4096 | — | failed | 5/6 exact | 0.84 | 23 | no <!-- run 7e4a81f26c914f378da52520 --> |
+| Colab | 413f7f0a | Six renames | Chat | 923 | 4096 | — | passed | — | 2.28 | 19 | no <!-- run d646a6f298afd14d8320f526 --> |
+| Colab | 413f7f0a | Six renames | Chat | 924 | 4096 | — | passed | — | 2.26 | 20 | no <!-- run 5894938ff2ed55c19e695307 --> |
+| Colab | 413f7f0a | Six renames | Chat | 925 | 4096 | — | passed | — | 2.24 | 19 | no <!-- run b1f0fd3fca7a327b3e88f3d2 --> |
+| Colab | 413f7f0a | Six renames | Chat | 926 | 4096 | — | passed | — | 2.21 | 20 | no <!-- run 93435459f3d1022b419a91fd --> |
+| Colab | 413f7f0a | Six renames | Chat | 927 | 4096 | — | passed | — | 2.20 | 19 | no <!-- run 6e902e0ddac39abe8454af66 --> |
+| Colab | 413f7f0a | Six renames | Messages | 911 | 4096 | — | passed | — | 3.06 | 19 | no <!-- run 995a0f844244ed6d7baaa220 --> |
+| Colab | 413f7f0a | Six renames | Messages | 912 | 4096 | — | passed | — | 2.35 | 19 | no <!-- run 3c095dd30ed87146e4fb5fc7 --> |
+| Colab | 413f7f0a | Six renames | Messages | 913 | 4096 | — | passed | — | 2.27 | 19 | no <!-- run 7b583c0826d77c47452d178e --> |
+| Colab | 413f7f0a | Six renames | Messages | 914 | 4096 | — | passed | — | 2.20 | 19 | no <!-- run b3ff7b3d711d9c8a57566ec1 --> |
+| Colab | 413f7f0a | Six renames | Messages | 915 | 4096 | — | passed | — | 2.21 | 19 | no <!-- run 8047e121a57527fb6d6d9fc8 --> |
+| Colab | 413f7f0a | Six renames | Messages | 916 | 4096 | — | passed | — | 2.20 | 19 | no <!-- run 6e45bae5748392c68c2b4c06 --> |
+| Colab | 413f7f0a | Six renames | Messages | 917 | 4096 | — | passed | — | 2.31 | 19 | no <!-- run ba839e3fe2b123823488c02d --> |
+| Colab | 413f7f0a | Six renames | Messages | 918 | 4096 | — | passed | — | 2.24 | 20 | no <!-- run 1bbd4d2d6fd8ed333645f3bb --> |
+| Colab | 413f7f0a | Six renames | Messages | 919 | 4096 | — | passed | — | 2.43 | 23 | no <!-- run d5c2a79c6fcead2b0397c230 --> |
+| Colab | 413f7f0a | Six renames | Messages | 920 | 4096 | — | passed | — | 2.30 | 19 | no <!-- run a572b550340162ba38699ada --> |
+| Colab | 413f7f0a | Six renames | Messages | 921 | 4096 | — | passed | — | 2.21 | 19 | no <!-- run 895a24e5cc3e10419d3bdd30 --> |
+| Colab | 413f7f0a | Six renames | Messages | 922 | 4096 | — | failed | 5/6 exact | 0.87 | 23 | no <!-- run 12358d0e550c4a8bd86b3de8 --> |
+| Colab | 413f7f0a | Six renames | Messages | 923 | 4096 | — | passed | — | 2.27 | 19 | no <!-- run 35307d7f1f882ed815d0467a --> |
+| Colab | 413f7f0a | Six renames | Messages | 924 | 4096 | — | passed | — | 2.20 | 20 | no <!-- run b8869b1efe639752f2f63c52 --> |
+| Colab | 413f7f0a | Six renames | Messages | 925 | 4096 | — | passed | — | 2.21 | 19 | no <!-- run 18863ccf840fd10847f68cf1 --> |
+| Colab | 413f7f0a | Six renames | Messages | 926 | 4096 | — | passed | — | 2.28 | 20 | no <!-- run b2d8a20de5f437c501acc3b2 --> |
+| Colab | 413f7f0a | Six renames | Messages | 927 | 4096 | — | passed | — | 2.24 | 19 | no <!-- run 798a7a3121bb0b6dfc1301a3 --> |
+| Colab | 413f7f0a | Six renames | Messages | 928 | 4096 | — | passed | — | 2.26 | 19 | no <!-- run a8658458859b95e5706456a5 --> |
+| Cloud 1 | 565ae66f | Six renames | Messages | 941 | — | — | passed | — | 11.10 | — | no <!-- run fc8549189106b875cba0feee --> |
+| Cloud 1 | 565ae66f | Six renames | Chat | 941 | — | — | passed | — | 9.60 | — | no <!-- run 655dcc69f0c0ba10b54f66cf --> |
+| Cloud 2 | 565ae66f | Six renames | Messages | 942 | — | — | failed | Three identical failed edits | — | — | no <!-- run 1cd3ed3338525f85a4bafada --> |
+| Cloud 2 | 565ae66f | Six renames | Chat | 942 | — | — | passed | — | — | — | no <!-- run ae45542f2b77b2f1f6de2d11 --> |
+| Cloud 3 | 565ae66f | Six renames | Messages | 943 | — | — | failed | 5/6 exact, had_end | — | — | no <!-- run a6fbd44f392f008ec42aee55 --> |
+| Cloud 3 | 565ae66f | Six renames | Chat | 943 | — | — | passed | — | — | — | no <!-- run 0958d6b6c4fece673e6d4db7 --> |
+| Colab | 413f7f0a | carriage | Messages | 901 | 4096 | — | failed | edit refused · task-edit/1/tx_5_0001 | 0.38 | 5 | no <!-- run 997baf67f1a22c9a5f49cd8f --> |
+| Colab | 413f7f0a | carriage | Messages | 902 | 4096 | — | failed | edit refused · task-edit/1/tx_12_0001 | 0.60 | 12 | no <!-- run b4d97daa9ffd45b6386a7138 --> |
+| Colab | 413f7f0a | carriage | Chat | 901 | 4096 | — | failed | edit refused · task-edit/1/tx_5_0001 | 0.28 | 5 | no <!-- run cd88fa57ec691f3036bb0bb0 --> |
+| Colab | 413f7f0a | carriage | Chat | 902 | 4096 | — | failed | edit refused · task-edit/1/tx_16_0001 | 1.32 | 17 | no <!-- run 072c414bddcc65e6986cf9fb --> |
+| Colab | 413f7f0a | boundary | Messages | 901 | 4096 | — | not graded | edit refused · task-edit/1/tx_29_0001 | — | 31 | no <!-- run e9b11a4ea69d38331c19e75d --> |
+| Cloud 1 | 987eda03 | Six renames | Messages | 944 | — | — | passed | — | — | — | no <!-- run 3d05083eb6fad0ad2b66433b --> |
+| Cloud 1 | 987eda03 | Six renames | Chat | 944 | — | — | passed | — | — | — | no <!-- run 8bc9ec20021c2281f58e3000 --> |
+| Cloud 1 | 987eda03 | Six renames | Messages | 947 | — | — | passed | — | — | — | no <!-- run 96a9d3df7dfd324484d936da --> |
+| Cloud 1 | 987eda03 | Six renames | Chat | 947 | — | — | passed | — | — | — | no <!-- run 3c036cc8cb076c66c66d5e0f --> |
+| Cloud 3 | 987eda03 | Six renames | Messages | 946 | — | — | passed | — | — | — | no <!-- run bed7cad4e36840ac96ce60d1 --> |
+| Cloud 3 | 987eda03 | Six renames | Chat | 946 | — | — | passed | — | — | — | no <!-- run a21f4f4f9c2ea1cb26e5b5a2 --> |
+| Cloud 3 | 987eda03 | Six renames | Messages | 949 | — | — | passed | — | — | — | no <!-- run de6028bd84ee39bab1d6ff93 --> |
+| Cloud 3 | 987eda03 | Six renames | Chat | 949 | — | — | passed | — | — | — | no <!-- run 8c159b7c9233a2013b66d6b9 --> |
+
