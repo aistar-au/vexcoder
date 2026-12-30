@@ -17,7 +17,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 3 · 3 corrected profile | Windows-PowerShell | 16/49 | 2 | 1 | 0 | 0 | 5 |
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 |
-| 4ccc8401 · 4 corrected profile | Debian-CUDA | 14/49 | 1 | 2 | 0 | 1 | 1 |
+| 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 3 | 0 | 1 | 0 |
 | 4ccc8401 · 2 corrected profile | ASRock | 0/49 | 1 | 1 | 0 | 0 | 3 |
 | 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 1 | 0 | 2 | 5 |
 
@@ -38,6 +38,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Debian-CUDA R2 · old profile | last_line-given | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `afc7a00c8ce4718a7857d0d9d3271dd0fa2b20ae5db0e2bc016e5f707f795b62` |
 | Debian-CUDA R4ccc8401 · corrected profile | boundary-find | messages | 901 | not graded | apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. | task-edit/1/tx_17_0001, task-edit/1/tx_26_0001, task-edit/1/tx_32_0001, task-edit/1/tx_35_0001, task-edit/1/tx_38_0001, task-edit/1/tx_39_0001 | `05a3baca788a6f14b4f605bceb74e68e70ac1c6494bed752c218b46cfee6f028` |
 | Debian-CUDA R4ccc8401 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `c762208c6225f599e1df68134de0632d3d98bde5519f83cfa380b2ffd16957c8` |
+| Debian-CUDA R4ccc8401 · corrected profile | last_line-find | messages | 901 | failed · file unchanged · failed | — | task-edit/1/tx_28_0001, task-edit/1/tx_35_0001 | `6489ec6cef89bbd038c0355ee89474ee1c340ff18a0f9920fe9ab68a7d8a45b3` |
 | Debian-CUDA R4ccc8401 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `20ba15df77eaa9356b8b7c7d5a457cd50c0da46a0b250c776854f0fb9e75fcff` |
 | Windows R1 · old profile | boundary-given | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_2_0001, task-edit/1/tx_3_0001 | `a8bd3d2444603e2eb380c6e841dd55d82802f31ba75d5c36131a82888656b967` |
 | Windows R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `2cb51a3648b222e55360791b8915a487339b3a6f53c4c38ed23103507efba92c` |
@@ -49,7 +50,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Windows-PowerShell R2 · old profile | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `bfa977419627e0c696664c0d62a20bebe27c7f626da2d48feddac63ff7f604f6` |
 | Windows-PowerShell R3 · corrected profile | boundary-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 115. Line 118 is `let left = self.room - self.chars;`, but the hunk has `let fits = line` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 106. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 105. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". Tool round limit reached (64). No call ran. | task-edit/1/tx_14_0001, task-edit/1/tx_31_0001, task-edit/1/tx_33_0001, task-edit/1/tx_47_0001, task-edit/1/tx_67_0001, task-edit/1/tx_69_0001, task-edit/1/tx_88_0001, task-edit/1/tx_103_0001, task-edit/1/tx_106_0001, task-edit/1/tx_108_0001, task-edit/1/tx_111_0001, task-edit/1/tx_128_0001, task-edit/1/tx_134_0001, task-edit/1/tx_136_0001, task-edit/1/tx_138_0001, task-edit/1/tx_153_0001 | `a78db98f2cb9fbab315d9cbd1ef4bcf74038623209d912d342ff260044a27b68` |
 | Windows-PowerShell R31424a41 · corrected profile | boundary-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 115. Line 118 is `let left = self.room - self.chars;`, but the hunk has `let fits = line` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 106. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 105. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". Tool round limit reached (64). No call ran. | task-edit/1/tx_14_0001, task-edit/1/tx_31_0001, task-edit/1/tx_33_0001, task-edit/1/tx_47_0001, task-edit/1/tx_67_0001, task-edit/1/tx_69_0001, task-edit/1/tx_88_0001, task-edit/1/tx_103_0001, task-edit/1/tx_106_0001, task-edit/1/tx_108_0001, task-edit/1/tx_111_0001, task-edit/1/tx_128_0001, task-edit/1/tx_134_0001, task-edit/1/tx_136_0001, task-edit/1/tx_138_0001, task-edit/1/tx_153_0001 | `1c4a1bf14f726e9bff90eb376a76a0ff06bf8883030d4f3910dc24c3cdb5d7e2` |
-| Windows-PowerShell R31424a41 · corrected profile | range-find | chat | 902 | not graded | — | No recorded write | `bbf31fe7fcc97ddfff9b5637b3ec17fe5367f01558d5aa9d76686ddd433c6c5b` |
+| Windows-PowerShell R31424a41 · corrected profile | range-find | chat | 902 | stopped, old reminder | — | No recorded write | `bbf31fe7fcc97ddfff9b5637b3ec17fe5367f01558d5aa9d76686ddd433c6c5b` |
 | Windows-PowerShell R31424a41 · corrected profile | range-find | messages | 901 | stopped, old reminder | — | No recorded write | `d1e361062fde81fb24bf053fdaad0cacab7b026da41d10b9053de2aa4ab89643` |
 
 ## Launch details and excluded profiles
@@ -84,12 +85,22 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Round 2, Colab-T4, `WATTLE-aebd.last_line-given.edit.messages.901`, `cc0735c1c95af41e8d2402b3c36f8e8da5519bcda90b1433f03fb7dca8247f42` · reduced tools, not evidence.
 - Round 2, Windows-GPU, `WATTLE-0022.carriage-given.edit.messages.901`, `cf541be876883c3e978e32789d7bf3aa7f184a0d6ebe566183c614e5d49ff94a` · reduced tools, not evidence.
 - Round 2, Windows-GPU, `WATTLE-73fd.boundary-given.edit.messages.901`, `a61ac60c431db48416e9762c5ac1196bef061c8ca79ac0d17ecc7ae701b54233` · reduced tools, not evidence.
+- Debian-CUDA, `WATTLE-6b8e.last_line-find.both.messages.901`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `6f1e8ff8ed3a58f67f16c479858a5d8b13e167c588d6f5c77f56208a745049c6`.
 - Windows-PowerShell, `WATTLE-b321.boundary-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
+
+## Repeated reads before the first proposed edit
+
+Count earlier requests from the recorded server stream. Repeats use the same read or search tool and arguments before the first proposed edit. The file column compares the final target bytes with the fixture. An interrupted attempt without final bytes stays unverified. Each pair checks the first forwarded request byte for byte, validation file digest, server arguments, client profile and layer count.
+
+| Host | Task | API | Value | Revision | Earlier requests | Repeats | File | Pair inputs |
+|---|---|---|---|---|---|---|---|---|
+| Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | pending |
+| Windows-PowerShell | range-find | messages | 901 | 31424a41 | none in 27 | 4 | unverified | pending |
 
 ## Repeated Messages headers
 
