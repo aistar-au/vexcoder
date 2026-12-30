@@ -301,12 +301,22 @@ fn supervise(
                 result = process.wait() => result,
             }
         };
-        let (status, stdout, stderr) = tokio::join!(
-            wait,
-            drain(stdout, tx.clone(), StreamKind::Stdout, cap),
-            drain(stderr, tx, StreamKind::Stderr, cap)
-        );
+        tokio::pin!(wait);
+        let pipes = async move {
+            tokio::join!(
+                drain(stdout, tx.clone(), StreamKind::Stdout, cap),
+                drain(stderr, tx, StreamKind::Stderr, cap)
+            )
+        };
+        tokio::pin!(pipes);
+        // Another process may still have a copy of either pipe after exit.
+        let (status, captured) = tokio::select! {
+            status = &mut wait => (status, tokio::time::timeout(std::time::Duration::from_secs(5), pipes).await),
+            output = &mut pipes => (wait.await, Ok(output)),
+        };
         let result = (|| -> Result<Capture> {
+            let (stdout, stderr) = captured
+                .context("Command output is incomplete. A pipe stayed open for 5s after exit.")?;
             let exit_code = status
                 .with_context(|| format!("Failed to wait on command: {}", req.program))?
                 .code()

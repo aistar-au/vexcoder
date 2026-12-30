@@ -55,3 +55,31 @@ async fn plan_12_cleanup_decodes_after_a_split_and_drains_both_pipes() {
     assert_eq!(result.stdout, "€");
     assert_eq!(result.stderr, "err�ortail");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_reports_incomplete_output_after_exit() {
+    let request = CommandRequest {
+        program: "sh".into(),
+        args: vec!["-c".into(), "sleep 12 & echo ready; exit 0".into()],
+        working_dir: None,
+    };
+    let (tx, mut rx) = mpsc::channel(4);
+    let handle = DefaultCommandRunner::new()
+        .run_streaming(request, tx)
+        .await
+        .unwrap();
+    let pid = handle.pid();
+    assert_eq!(rx.recv().await.unwrap().text.trim(), "ready");
+    let outcome = timeout(Duration::from_secs(8), handle.wait()).await;
+    kill_process_group(pid);
+    let error = outcome
+        .expect("a held pipe must close after five seconds")
+        .err()
+        .expect("incomplete output");
+    assert!(
+        error.to_string().contains("output is incomplete"),
+        "{error}"
+    );
+    assert!(rx.recv().await.is_none());
+}
