@@ -71,6 +71,10 @@ pub enum ConversationStreamUpdate {
     StreamError(String),
 }
 
+impl ToolApprovalRequest {
+    pub(crate) const REPOSITORY: &'static str = "repository_preflight";
+}
+
 #[derive(serde::Serialize)]
 pub struct ToolApprovalRequest {
     pub(crate) request_id: String,

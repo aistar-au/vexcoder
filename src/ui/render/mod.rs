@@ -529,6 +529,8 @@ fn modal_content(
                 format!("Tool: {tool_name}"),
                 Style::new().add_modifier(Modifier::BOLD),
             ));
+            let once = tool_name == crate::state::ToolApprovalRequest::REPOSITORY;
+            let auto_approve_enabled = auto_approve_enabled && !once;
             if auto_approve_enabled {
                 body.push(Line::styled(
                     "session auto-approve is ON",
@@ -559,7 +561,11 @@ fn modal_content(
                 "Tool Permission",
                 Color::Yellow,
                 body,
-                "1 yes   2 allow this session   3/esc cancel",
+                if once {
+                    "1 allow once   3/esc cancel"
+                } else {
+                    "1 yes   2 allow this session   3/esc cancel"
+                },
             )
         }
         OverlayModal::MemoryClear => (

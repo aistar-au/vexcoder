@@ -33,7 +33,7 @@ impl Failure {
         RuntimeSignal::ToolCallFailed {
             evidence: None,
             tool_call_id,
-            tool_name: Some("repository_preflight".into()),
+            tool_name: Some(crate::state::ToolApprovalRequest::REPOSITORY.into()),
             status: ToolStatus::Error,
             started_at: None,
             completed_at: UtcTimestamp::now().wire_millis(),

@@ -82,3 +82,23 @@ fn buffer_text(buffer: &Buffer) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+#[test]
+fn repository_preflight_shows_only_one_use() {
+    let mut screen = Terminal::new(TestBackend::new(100, 30)).unwrap();
+    screen
+        .draw(|frame| {
+            render_overlay_modal(
+                frame,
+                OverlayModal::ToolPermission {
+                    tool_name: "repository_preflight",
+                    input_preview: "review repository access",
+                    auto_approve_enabled: true,
+                },
+            )
+        })
+        .unwrap();
+    let text = buffer_text(screen.backend().buffer());
+    assert!(text.contains("1 allow once"));
+    assert!(!text.contains("session"));
+}
