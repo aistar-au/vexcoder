@@ -2,6 +2,88 @@
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-30 21:25 AEDT
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 7 | 11 | 0 | 222 | 0 |
+| Debian #510 | 0 | 1 | 1 | 78 | 0 |
+| ASRock (current queue) | 21 | 24 | 6 | 189 | 0 |
+| Colab (current queue) | 0 | 13 | 6 | 13 | 0 |
+| 4096 cold candidate R1 | 4 | 12 | 1 | 3 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm candidate R1 | 3 | 0 | 0 | 17 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-30T10:20:00Z — balance unavailable.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| Windows | f7a950b5 | Six renames | Messages | 901 | 4096 | warm | passed | — | 8.19 | 32 | no <!-- run b92ec3ea9bac6649950c767f --> |
+| Windows | f7a950b5 | Six renames | Messages | 902 | 4096 | warm | passed | — | 8.43 | 32 | no <!-- run 076f44a9305bf3d1ab19ee13 --> |
+| Windows | f7a950b5 | Six renames | Chat | 901 | 4096 | warm | passed | — | 8.15 | 32 | no <!-- run bafe20d0da2d9cbc0b3fb72e --> |
+| Debian | f7a950b5 | last_line | Chat | 901 | 4096 | cold | failed | wrong file · task-edit/1/tx_35_0001 | 29.23 | 41 | no <!-- run 8a352a752f2883185e503d54 --> |
+| Debian | f7a950b5 | last_line | Chat | 902 | 4096 | cold | not graded | Incomplete recording | — | — | no <!-- run ad77feb393bd36c1a9ce0b61 --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 2 1800s | Chat | 705 | 4096 | warm | failed | Task requirements | 17.79 | 21 | no <!-- run 0584b469b80ac9afd2b0b2ba --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 1 1800s | Chat | 706 | 4096 | cold | failed | Task requirements | 11.11 | 3 | no <!-- run 084291e152f06a7874521bd5 --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 1 1800s | Chat | 706 | 4096 | warm | failed | Task requirements | 1.33 | 3 | no <!-- run 6d0e89bdda64bd88f28d196d --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 2 1800s | Chat | 706 | 4096 | cold | failed | Task requirements | 11.16 | 3 | no <!-- run 2135b7752b0aaa60afaa6f45 --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 2 1800s | Chat | 706 | 4096 | warm | failed | Task requirements | 1.33 | 3 | no <!-- run cb045a5f9524c12eac562802 --> |
+| ASRock | 5a1d30a9 | control R1 readers 1 1800s | Chat | 711 | 4096 | cold | passed | — | 6.83 | 6 | no <!-- run cae83c1fce043af0d11fb5b3 --> |
+| ASRock | 5a1d30a9 | control R1 readers 1 1800s | Chat | 711 | 4096 | warm | passed | — | 5.48 | 6 | no <!-- run ce5a6583130c89e4f775da1f --> |
+| ASRock | 5a1d30a9 | control R1 readers 2 1800s | Chat | 711 | 4096 | cold | passed | — | 6.82 | 6 | no <!-- run a0db46791177830325314ec0 --> |
+| ASRock | 5a1d30a9 | hunks R1 readers 2 1800s | Messages | 705 | 4096 | warm | failed | Task requirements | 17.73 | 21 | no <!-- run 02cec1705634875a7730f2e1 --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 1 1800s | Messages | 706 | 4096 | cold | failed | Task requirements | 11.33 | 3 | no <!-- run fa58f014a8deaeecc52bc9fa --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 1 1800s | Messages | 706 | 4096 | warm | failed | Task requirements | 1.36 | 3 | no <!-- run 6200df44763f5b4ab50e7ab5 --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 2 1800s | Messages | 706 | 4096 | cold | failed | Task requirements | 11.23 | 3 | no <!-- run 08941efce285658a49355a53 --> |
+| ASRock | 5a1d30a9 | supplied R1 readers 2 1800s | Messages | 706 | 4096 | warm | failed | Task requirements | 1.34 | 3 | no <!-- run 38523ee1352da9a28d7c5f82 --> |
+| ASRock | 5a1d30a9 | control R1 readers 1 1800s | Messages | 711 | 4096 | cold | passed | — | 6.85 | 6 | no <!-- run 86b6757b81128728c45c0118 --> |
+| ASRock | 5a1d30a9 | control R1 readers 1 1800s | Messages | 711 | 4096 | warm | passed | — | 5.50 | 6 | no <!-- run 839ff33bcf83eacdd6c3d315 --> |
+| Colab | 413f7f0a | boundary | Chat | 901 | 4096 | — | not graded | edit refused · task-edit/1/tx_46_0001 | — | 47 | no <!-- run cfb3eb66dae4bb190a7d9da9 --> |
+| Colab | 413f7f0a | boundary | Chat | 902 | 4096 | — | not graded | edit refused · task-edit/1/tx_17_0001 | — | 18 | no <!-- run cb0e9ffdc9a16a4fcb129e39 --> |
+| Colab | 413f7f0a | boundary | Messages | 902 | 4096 | — | not graded | edit refused · task-edit/1/tx_17_0001 | — | 18 | no <!-- run 26e56751e0895761ed1a85f9 --> |
+| Colab | 461f4742 | carriage | Chat | 901 | 4096 | — | failed | edit refused · task-edit/1/tx_5_0001 | 0.25 | 5 | no <!-- run ae0a67f20ff0916492a24058 --> |
+| Colab | 461f4742 | carriage | Messages | 901 | 4096 | — | failed | edit refused · task-edit/1/tx_5_0001 | 0.31 | 5 | no <!-- run 244bc5d1419d5abc285a17c9 --> |
+| Colab | 461f4742 | carriage | Messages | 902 | 4096 | — | failed | edit refused · task-edit/1/tx_11_0001 | 0.53 | 11 | no <!-- run 3fa1af5ae998b5128e713bff --> |
+| Colab | 413f7f0a | last_line | Chat | 901 | 4096 | — | failed | wrong file · task-edit/1/tx_24_0001 | 1.34 | 30 | no <!-- run bde110a6b15153b54c086c3d --> |
+| Colab | 413f7f0a | last_line | Chat | 902 | 4096 | — | not graded | edit refused · task-edit/1/tx_12_0001 | — | 103 | no <!-- run b3b4ab79cae761ad63f8d445 --> |
+| Colab | 413f7f0a | last_line | Messages | 901 | 4096 | — | failed | edit refused · task-edit/1/tx_110_0001 | 4.18 | 113 | no <!-- run fe4785282182e519b62b3970 --> |
+| Colab | 413f7f0a | last_line | Messages | 902 | 4096 | — | not graded | edit refused · task-edit/1/tx_12_0001 | — | 97 | no <!-- run 3f8fbcedf6d97d5497db6f0c --> |
+| Colab | 413f7f0a | range | Chat | 901 | 4096 | — | failed | edit refused · task-edit/1/tx_6_0001 | 0.22 | 6 | no <!-- run 946b31dd8e2edcea5d30e64d --> |
+| Colab | 413f7f0a | range | Chat | 902 | 4096 | — | failed | edit refused · task-edit/1/tx_10_0001 | 0.29 | 10 | no <!-- run a7201b951751c7abb03742dd --> |
+| Colab | 413f7f0a | range | Messages | 901 | 4096 | — | failed | wrong file · task-edit/1/tx_5_0001 | 1.06 | 21 | no <!-- run 7cc9d8947bbb7848d9d56c05 --> |
+| Colab | 413f7f0a | range | Messages | 902 | 4096 | — | failed | edit refused · task-edit/1/tx_10_0001 | 0.29 | 10 | no <!-- run cca2006e64f1ad4f94de6573 --> |
+| Colab | 413f7f0a | carriage | Messages | 901 | 8192 | — | failed | edit refused · task-edit/1/tx_14_0001 | 1.24 | 15 | no <!-- run a1a6cd0afe8c4afd5b40c5dc --> |
+| Colab | 413f7f0a | carriage | Messages | 902 | 8192 | — | failed | edit refused · task-edit/1/tx_17_0001 | 0.97 | 18 | no <!-- run be32c5614fe7b4fe28714504 --> |
+
 ## 2026-12-30 20:25 AEDT
 
 The current builds include changes beyond the gate relative to 461f4742. Each API has its own row. The eight round 2 cloud rows cover four sampling values. Cloud 3 reported identical calls across the two APIs per value. GPU rows support accuracy only. Failed repairs list the last recorded write.
