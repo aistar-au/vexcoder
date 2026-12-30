@@ -229,3 +229,26 @@ async fn plan_00_one_call_three_consumers() {
     }
     assert_eq!(seen.len(), 14);
 }
+
+#[tokio::test]
+async fn plan_05_visibility() {
+    let check = |proto,
+                 build: fn(&[&str], bool) -> String,
+                 secret: &'static str,
+                 answer: &'static str| async move {
+        let first = build(&["<think>", secret, "</think>Searching.\n"], true);
+        let last = build(&[secret, "</thi", "nk>", answer], false);
+        let (api, batch, screen) = capture(proto, [first, last]).await;
+        let captured = format!("{api:?}{batch}{screen:?}");
+        for marker in ["private-a", "private-b"] {
+            assert!(!captured.contains(marker));
+        }
+        assert_eq!(api["text"], format!("Searching.\n{answer}"));
+        assert_eq!(batch, answer);
+        assert!(screen.iter().any(|row| row.contains(answer)));
+    };
+    tokio::join!(
+        check(Protocol::ChatCompat, chat, "private-a", "reply-a"),
+        check(Protocol::MessagesV1, messages, "private-b", "reply-b")
+    );
+}
