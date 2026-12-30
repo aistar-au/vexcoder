@@ -363,6 +363,17 @@ impl ConversationManager {
         self.task_doc.as_ref()
     }
 
+    pub(crate) fn bind_task(&mut self, id: &str, record: Option<TaskDocument>) {
+        if let Some(mut doc) = record {
+            doc.info.active_grants.clear();
+            self.task_doc = Some(doc);
+        }
+        self.ensure_task_doc();
+        if let Some(doc) = self.task_doc.as_mut() {
+            doc.info.id = id.to_owned();
+        }
+    }
+
     pub(super) fn ensure_task_doc(&mut self) {
         if self.task_doc.is_some() {
             return;

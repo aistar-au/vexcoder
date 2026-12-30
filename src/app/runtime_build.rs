@@ -14,6 +14,10 @@ pub fn build_runtime(config: Config) -> Result<(Runtime<TuiMode>, RuntimeContext
     if let Some(warning) = bootstrap.sandbox_warning {
         runtime.mode.push_history_line(warning);
     }
+    ctx.bind_task(
+        &runtime.mode.task_doc.info.id,
+        Some(runtime.mode.task_doc.clone()),
+    );
     Ok((runtime, ctx))
 }
 
@@ -48,5 +52,9 @@ pub fn build_runtime_with_resume(
                 .push_history_line(format!("[resume] working-set load failed: {error}"));
         }
     }
+    ctx.bind_task(
+        &runtime.mode.task_doc.info.id,
+        Some(runtime.mode.task_doc.clone()),
+    );
     Ok((runtime, ctx))
 }

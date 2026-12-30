@@ -111,3 +111,39 @@ async fn plan_10_delivery_keeps_one_decision_for_a_large_preview() {
     sender.await.unwrap();
     assert!(rx.recv().await.is_none());
 }
+
+#[tokio::test]
+async fn plan_06_bootstrap_admits_one_pulse_until_completion() {
+    let (tx, mut rx) = crate::runtime::inbox::channel();
+    let reply = vec![
+        "data: {\"choices\":[{\"delta\":{\"content\":\"one\"},\"finish_reason\":\"stop\"}]}\n\n"
+            .to_string(),
+    ];
+    let script = Arc::new(MockApiClient::new(vec![reply.clone(), reply]));
+    let mut ctx = RuntimeContext::new(
+        ConversationManager::new_mock(ApiClient::new_mock(script.clone()), HashMap::new()),
+        tx,
+        CancellationToken::new(),
+    );
+    ctx.start_pulse("first".into());
+    ctx.start_pulse("overlap".into());
+    for i in 0..2 {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while let Some(update) = rx.recv().await {
+                if matches!(update, UiUpdate::PulseComplete) {
+                    return;
+                }
+            }
+            panic!("missing completion");
+        })
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(script.remaining(), 1 - i);
+        assert!(rx.try_recv().is_err());
+        if i == 0 {
+            ctx.start_pulse("next".into());
+        }
+    }
+    ctx.shutdown_resources().await;
+}

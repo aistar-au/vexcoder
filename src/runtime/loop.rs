@@ -27,6 +27,7 @@ impl<M: RuntimeMode> Runtime<M> {
         let mut first_render_pending = true;
         loop {
             if frontend.should_quit() {
+                self.update_rx.close();
                 break;
             }
 
@@ -36,7 +37,10 @@ impl<M: RuntimeMode> Runtime<M> {
                 self.mode.on_frontend_signal(input, ctx);
             }
 
-            while let Ok(update) = self.update_rx.try_recv() {
+            for _ in 0..64 {
+                let Ok(update) = self.update_rx.try_recv() else {
+                    break;
+                };
                 state_changed = true;
                 self.mode.on_model_update(update, ctx);
             }
