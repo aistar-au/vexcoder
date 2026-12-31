@@ -136,8 +136,7 @@ impl FileChecks {
         // state before another call can rely on the previous revision's check.
         if !ledger.readback(root, self.baseline())? {
             return Ok(Some(
-                "The edits restored the starting files. No changes remain. No check ran for this revision. The task is incomplete."
-                    .into(),
+                crate::runtime::policy::RESTORED_WORKSPACE_NOTICE.into(),
             ));
         }
         self.validate(root, ledger).await?;
