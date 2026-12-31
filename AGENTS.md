@@ -180,8 +180,8 @@ one cause per commit.
 
 Replay the recorded exchange offline. Correct the mechanism first. Consider a
 wording change only when the refusal reason is accurate and the advice still
-misleads. Carry each edit's evidence, counts and remaining diagnosis time across
-hosts and sessions. Check that time before requesting another diagnostic
+misleads. Carry each edit's evidence, counts and remaining diagnosis time and tokens across
+hosts and sessions. Check both before requesting another diagnostic
 reply. Test queues continue regardless.
 
 Never disable, hide or remove a tool to make an edit pass. Send every
