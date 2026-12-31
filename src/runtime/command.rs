@@ -255,7 +255,7 @@ impl DefaultCommandRunner {
         limit: std::time::Duration,
         cancelled: &tokio_util::sync::CancellationToken,
     ) -> (Result<CommandResult>, Option<CommandStop>) {
-        let handle = match supervise(req, None) {
+        let handle = match start_command(req, None) {
             Ok(handle) => handle,
             Err(error) => return (Err(error), None),
         };
@@ -338,6 +338,31 @@ async fn drain(
     ))
 }
 
+pub(crate) async fn supervise<T>(
+    process: &mut tokio::process::Child,
+    cancel_rx: oneshot::Receiver<()>,
+    pipes: impl std::future::Future<Output = Result<T>>,
+) -> Result<(std::process::ExitStatus, T)> {
+    let pid = process.id();
+    let wait = async {
+        tokio::select! {
+            _ = cancel_rx => {
+                #[cfg(unix)]
+                { stop_group(process, pid).await }
+                #[cfg(not(unix))]
+                {
+                    kill_process_group(pid);
+                    let _ = process.start_kill();
+                    process.wait().await
+                }
+            }
+            result = process.wait() => result,
+        }
+        .context("Failed to wait on command")
+    };
+    collect_output_after_exit(wait, pipes).await
+}
+
 pub(crate) async fn collect_output_after_exit<T, U>(
     wait: impl std::future::Future<Output = Result<T>>,
     read: impl std::future::Future<Output = Result<U>>,
@@ -359,7 +384,7 @@ pub(crate) async fn collect_output_after_exit<T, U>(
     }
 }
 
-fn supervise(
+fn start_command(
     req: CommandRequest,
     tx: Option<tokio::sync::mpsc::Sender<OutputChunk>>,
 ) -> Result<CommandHandle> {
@@ -390,22 +415,6 @@ fn supervise(
 
     let cap = max_command_output_bytes();
     tokio::spawn(async move {
-        let wait = async {
-            tokio::select! {
-                _ = cancel_rx => {
-                    #[cfg(unix)]
-                    { stop_group(&mut process, pid).await }
-                    #[cfg(not(unix))]
-                    {
-                        kill_process_group(pid);
-                        let _ = process.start_kill();
-                        process.wait().await
-                    }
-                }
-                result = process.wait() => result,
-            }
-            .context("Failed to wait on command")
-        };
         let pipes = async move {
             let (stdout, stderr) = tokio::join!(
                 drain(stdout, tx.clone(), StreamKind::Stdout, cap),
@@ -418,7 +427,7 @@ fn supervise(
         };
         let result = async {
             let (status, ((stdout, out), (stderr, err))) =
-                collect_output_after_exit(wait, pipes).await?;
+                supervise(&mut process, cancel_rx, pipes).await?;
             let exit_code = status.code().unwrap_or(-1);
             Ok(Capture {
                 result: CommandResult {
@@ -442,14 +451,14 @@ fn supervise(
 
 impl CommandRunner for DefaultCommandRunner {
     async fn run_one_shot(&self, req: CommandRequest) -> Result<CommandResult> {
-        supervise(req, None)?.wait().await
+        start_command(req, None)?.wait().await
     }
     async fn run_with_timeout(
         &self,
         req: CommandRequest,
         limit: std::time::Duration,
     ) -> Result<Result<CommandResult>, tokio::time::error::Elapsed> {
-        let mut handle = match supervise(req, None) {
+        let mut handle = match start_command(req, None) {
             Ok(handle) => handle,
             Err(error) => return Ok(Err(error)),
         };
@@ -472,7 +481,7 @@ impl CommandRunner for DefaultCommandRunner {
         req: CommandRequest,
         tx: tokio::sync::mpsc::Sender<OutputChunk>,
     ) -> Result<CommandHandle> {
-        supervise(req, Some(tx))
+        start_command(req, Some(tx))
     }
     async fn cancel(&self, mut handle: CommandHandle) -> Result<()> {
         handle.cancel()

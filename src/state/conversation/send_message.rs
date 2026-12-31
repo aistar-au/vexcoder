@@ -512,7 +512,14 @@ impl ConversationManager {
                             }
                             if tool_use_blocks.is_empty()
                                 && !final_answer_attempted
-                                && corrections.insert(std::mem::discriminant(&kind))
+                                && kind.take_retry(&mut corrections, || {
+                                    matches!(
+                                        turn_tool_policy,
+                                        PulseToolPolicy::EditLoop { read_only: false }
+                                    ) && checks
+                                        .as_deref_mut()
+                                        .is_some_and(|state| state.take_text_retry())
+                                })
                             {
                                 recovery = Some(kind.prompt());
                                 break;
@@ -1131,6 +1138,15 @@ impl ConversationManager {
                 self.last_turn_tokens = turn_tokens;
                 self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
                 return Ok(String::new());
+            }
+            // A cancelled turn records the settled write before it stops. Validation is new work.
+            self.unless_cancelled().await;
+            if let Some(state) = checks.as_deref_mut()
+                && let Some(notice) = state
+                    .validation_feedback(self.tool_operator.working_dir(), &self.ledger)
+                    .await?
+            {
+                self.push_user_message(notice, None);
             }
             // Settle the whole response, including any later refusal, before
             // handing this revision to the loop for validation.

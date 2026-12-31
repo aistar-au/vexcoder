@@ -13,12 +13,26 @@ We revised the refusal twice before checking whether one edit could rename `had_
 3. **Correct the mechanism.** Begin with a failing regression. Cite the edit ID in the test and commit message. Address one cause per commit.
 4. **Review the advice.** Preserve the refusal reason. Consider revised wording only when replay confirms correct behavior and the advice still misleads.
 5. **Keep every tool.** Never disable, hide or remove a tool, or change its schema, to make an edit pass. Offer the profile's complete tool set in every test. Check that the recorded request contains the same tools and schemas as the source. Correct the client's handling instead. A run with fewer tools is not acceptance evidence.
+6. **Stop, patch, document, rerun.** When a run shows a client or driver fault, stop that test on every host, fix the fault, record the edit ID and the change, then rerun it on the corrected build. Other tests continue.
+
+## Live test queue
+
+The queue is late when hosts test a build that main or an approved pull request has already replaced, while the newer build has no live result. Three causes were recorded on 2026-12-31. Live tests of a change started after its merge. Several hosts repeated the same test on the same build. Long runs of tests that kept failing took the place of tests for the next merge.
+
+1. **Test the next main.** Merge the approved pull requests into one test branch and record its commit. The results count for main when `src`, `crates`, `models`, `build.rs`, `Cargo.toml` and `Cargo.lock` are identical there.
+2. **Keep this order.** Run tests of the next main first, then open acceptance rows, then exploratory tests.
+3. **Ask each question once.** Never repeat the same test, API, sampling value, build and settings on a second host, unless the host is the question or the study plans the repeat.
+4. **Set aside repeated failures.** When a test fails on two hosts for the same reason, take it off the queue until the client, model or settings change.
+5. **Leave no host idle.** Give every host its next two tests in advance. Save a failed run and start the next one.
+6. **Merge without waiting.** A merge needs its own test and green checks. It never waits for the queue. A wrong completion stops the merge of the change that caused it.
 
 ## Resource limits
 
-These limits apply only to diagnosing one failed edit. They never stop a test queue. Save a run that fails, times out or remains ungraded, then continue with the next one.
+The earlier limit counted per failed edit across all hosts and stopped whole queues. #550 removed it. This limit counts per run, so it can't stop a queue.
 
-Limit a diagnosis to 60 minutes of machine time unless the maintainer sets another limit. Count offline replays and live runs across all hosts and sessions. Stop when the question is answered or the time is used. There is no token limit.
+Limit each live test run to 200,000 tokens. Count the input of every request, cached input included, and all output. At the limit, end the run, save it as failed with `token_limit` and start the next test. The limit never stops the queue. A study that has already started keeps the limits in its plan.
+
+Limit the diagnosis of one failed edit to 60 minutes of machine time and 200,000 tokens, unless the maintainer sets another limit. Count offline replays and live runs across all hosts and sessions. Stop when the question is answered or either limit is reached. Test queues continue.
 
 Before an authorized comparison of refusal messages, define success. Vary only the advice in the recorded request. Require new evidence to repeat the comparison and measurable improvement to rerun the full task.
 

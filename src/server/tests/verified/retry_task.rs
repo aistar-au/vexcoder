@@ -2,6 +2,7 @@ use super::*;
 use std::path::Path;
 
 mod cut;
+mod feedback;
 mod remaining;
 
 fn done(protocol: ModelProtocol) -> String {
@@ -195,3 +196,6 @@ async fn scripted(
 }
 
 mod guard_receipt;
+
+#[cfg(test)]
+mod text_limit;

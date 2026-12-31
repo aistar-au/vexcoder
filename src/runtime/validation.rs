@@ -311,10 +311,10 @@ impl ValidationSuite {
         Self { commands }
     }
 
-    pub(crate) fn for_task(root: &Path) -> Result<Self> {
+    pub(crate) fn for_task(root: &Path) -> Result<(Self, bool)> {
         let path = root.join(".vex/validate.toml");
         if !path.try_exists()? {
-            return Ok(Self::infer_from_repo(root));
+            return Ok((Self::infer_from_repo(root), false));
         }
         let config: ValidateConfig = toml::from_str(&fs::read_to_string(path)?)?;
         anyhow::ensure!(
@@ -324,9 +324,12 @@ impl ValidationSuite {
                 .all(|c| !c.label.trim().is_empty() && !c.program.trim().is_empty()),
             "Invalid validation command"
         );
-        Ok(Self {
-            commands: config.commands,
-        })
+        Ok((
+            Self {
+                commands: config.commands,
+            },
+            true,
+        ))
     }
 
     pub fn load_or_infer(root: &Path) -> Self {
