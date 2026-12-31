@@ -159,6 +159,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Duet | 02e25379 | last_line-find | chat | 902 | failed, unchanged after 64 rounds | unknown |
 | Duet | 02e25379 | range-find | messages | 901 | failed, 64 rounds, empty patch | unknown |
 | Duet | 02e25379 | carriage-find | messages | 903 | failed, verification_failed, unchanged | 3 reported |
+| Duet | f2b62b6f | carriage-find | messages | 901 | failed, loop guard after 12 requests | no edit call |
 | Windows | 1 | carriage-find | messages | 901 | not graded | — |
 | Windows | 1 | range-find | messages | 901 | not graded | — |
 | Colab | 1 | carriage-find | messages | 901 | not graded | — |
@@ -218,6 +219,8 @@ A recorded compiler error in the edited source after a finished pulse counts as 
 | Colab-T4 | 02e25379 | WATTLE-80a1.carriage-find.both.chat.902 | not graded | failed, does not compile | `a2e8987ee725ac41d9afadc52e5b715257d959e7c43d955745e494c3042c82cb` |
 
 ## Reminder delivery by build
+
+Duet carriage-find Messages 901 on `f2b62b6f` ended at the loop guard after 12 requests and 4.6 minutes. The only reminder was in request 9. Three reads of visible lines followed. There was no edit call. Duet reported the same calls up to request 9 on `31424a41`, a warning retained from request 15 and three later edit attempts. Keep these results separate from the subsequent build that restores the warning.
 
 Duet reported one edit reminder in 131 forwarded requests for carriage-find Messages 903 on `02e25379`, at request 77. The next call was not identified in the report. The run ended after 50 minutes with `verification_failed` and an unchanged file. The client refused 14 patches. Twelve returned “Hunk 1 does not fit”, one requested “Read ... before editing” and one returned “supply exactly one of patch or content”. Duet attributed 11 of the 12 hunk mismatches to adding the existing `let text = ...` line without removing it. Three other edits reached the 512-token limit. The refusal identified the line and showed its text. This counts as a model limitation.
 
