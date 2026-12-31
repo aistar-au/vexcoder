@@ -348,7 +348,11 @@ A recorded compiler error in the edited source after a finished pulse counts as 
 
 Duet reports that carriage-find Messages 901 on `b22cea3b` completed after 27 requests, 74,100 tokens and 12.1 minutes. Requests 9 and 24 contained reminders and request 12 contained the loop warning. The client refused three patches without changed lines and accepted the patch from request 26. The named test passed. The repair removes every trailing carriage return even at a mid-line cut. The original removes one only at a real line ending. The test misses this case. Count it as **test passes, not exact**.
 
-Debian carriage-find Messages 901 on `f2b62b6f` reached the 64-round limit. Two reminders led to accepted patches. The third of four accepted edits passed the named test offline. The fourth failed it. The reread guard did not end this run. No exact repair has been attributed to a reminder. Manifest SHA-256 `06561641a0bfdee589506af99679c22aded3208c4f281c7269b85922c9e76ea1`.
+**Before.** Debian carriage-find Messages 901 on `f2b62b6f` reached the 64-round limit. Two reminders led to accepted patches. The third of four accepted edits passed the named test offline. The fourth failed it. The reread guard did not end this run. No exact repair has been attributed to a reminder. Manifest SHA-256 `06561641a0bfdee589506af99679c22aded3208c4f281c7269b85922c9e76ea1`.
+
+**After.** Debian repeated carriage-find Messages 901 on `3ea221de`. Request 27 contained “Validation passed. Exit 0.” and the task completed in that reply. The named test passed and the final file differed from the reference. Grade **test passes, not exact**. Manifest SHA-256 `2d1c38af15628f16040238d210134dc9c52d90cae81ce28261ea485c3f8a70e1`.
+
+Windows ran carriage-find on the same build. Chat 902 first received the passing result in request 37 and completed in 57 requests. Chat 904 received it in request 25 and completed there. Both grades are **test passes, not exact**. The respective manifest SHA-256 values are `6c3e5ba487058bec18d25e9fc7455268756d61fe217c398f99e1e744109c8d35` and `72a17fb3b3338c7b3ee2d4a42beb9cf1057fa52cf7e5097ebe94907978e57100`.
 
 Duet range-find Chat 904 on `f2b62b6f` failed after 46 requests and 127,507 tokens. The model reread the visible function `until` after the reminder at 17. Two patches left the file unchanged. Duet last_line-find Chat 904 on `02e25379` ended with a compiler error after 143 requests and 410,093 tokens.
 
