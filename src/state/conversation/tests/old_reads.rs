@@ -208,6 +208,16 @@ fn clearing_leaves_persistent_stores_unchanged() {
 /// copied from. The model then sent the same patch again, without the file in sight.
 #[test]
 fn a_refused_edit_keeps_the_reads_of_its_file() {
+    refused_edit_keeps_reads(false);
+}
+
+/// A check notice is a lone user message, so the exchanges after it are not in step with pairs.
+#[test]
+fn a_notice_between_the_reads_leaves_them_kept() {
+    refused_edit_keeps_reads(true);
+}
+
+fn refused_edit_keeps_reads(notice: bool) {
     let body: String = (1..=80)
         .map(|n| format!("let value_{n} = {n};\n"))
         .collect();
@@ -216,6 +226,11 @@ fn a_refused_edit_keeps_the_reads_of_its_file() {
     reader.ask(1);
     let first = reader.read(1, 30);
     reader.answered();
+    if notice {
+        reader
+            .manager
+            .push_user_message("The check still fails.".into(), None);
+    }
     let second = reader.read(31, 30);
     reader.answered();
     reader.path = "other.rs".into();

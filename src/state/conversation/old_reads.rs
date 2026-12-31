@@ -45,20 +45,32 @@ pub(super) fn reads_of_failed_edit(
         })
         .collect();
     let mut kept = HashSet::new();
-    for exchange in before.chunks_exact(2).rev() {
+    for exchange in exchanges(before)
+        .rev()
+        .filter(|exchange| exchange.len() > 1)
+    {
         let same_file = blocks(&exchange[0]).iter().any(|block| {
             matches!(block, ContentBlock::ToolUse { name, input, .. }
                 if name == "read_file"
                     && input.get("path").is_some_and(|path| paths.contains(path)))
         });
         let size = exchange.iter().map(counted_message).sum::<usize>();
-        if !same_file || !only_reads(&exchange[0]) || was_cleared(&exchange[1]) || size > room {
+        if !same_file
+            || !only_reads(&exchange[0])
+            || exchange.iter().any(was_cleared)
+            || size > room
+        {
             continue;
         }
         room -= size;
         kept.extend(blocks(&exchange[0]).iter().filter_map(call_id));
     }
     kept
+}
+
+/// Each reply with what follows it up to the next one: its results, and any notice.
+pub(super) fn exchanges(messages: &[ApiMessage]) -> impl DoubleEndedIterator<Item = &[ApiMessage]> {
+    messages.chunk_by(|_, next| next.role != "assistant")
 }
 
 fn call_id(block: &ContentBlock) -> Option<String> {
