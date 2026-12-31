@@ -23,13 +23,15 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | 02e25379 · 2 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 0 | 0 |
-| 02e25379 · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 1 |
+| 02e25379 · 2 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 2 | 0 | 0 | 0 |
+| 02e25379 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 1 |
 | 02e25379 · 6 corrected profile | Colab-T4 | 49/49 | 0 | 1 | 5 | 0 | 0 | 2 |
 
 ## Exceptions
 
 | Host and round | Test | API | Value | Outcome | Client words | Edit IDs | Original manifest SHA-256 |
 |---|---|---|---|---|---|---|---|
+| ASRock R02e25379 · corrected profile | carriage-find | messages | 901 | failed, does not compile | Hunk 1 does not fit src/tools/scan.rs: its old lines are not there one after the other. Its first line is at line 263. Line 266 is `let text = std::str::from_utf8(&bytes[first..end]).map_err(\|_\| Error::BadUtf8)?;`, but the hunk has `let text = std::str::from_utf8(&bytes[first..end])?;` there. Nothing was changed. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_15_0001, task-edit/1/tx_17_0001, task-edit/1/tx_19_0001, task-edit/1/tx_20_0001 | `f87ecbea19488bf49da41c49ac9927c71eeef027b36f82c3ae9cd556b2b5f240` |
 | ASRock R2 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `6ace11ef18c8140e49e642d45da4130d54d4363d814f2c90eaddf8195ed998c6` |
 | ASRock R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
 | ASRock R31424a41 · corrected profile | carriage-find | chat | 902 | failed · file unchanged · failed | — | No recorded write | `4b453fd55f39fdb9b56f883fa634b55f23a19dc38cd10b02b2b79fd271a7c311` |
@@ -45,6 +47,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Colab-T4 R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
 | Colab-T4 R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `fcebdc2e466f352a477d4b733e5fc97c291639533436e053c4334822dc25b486` |
 | Colab-T4 R31424a41 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `8edab6ff2326062e724141d6040da7c81f815b32704d259e133c44775b56a5b8` |
+| Debian-CUDA R02e25379 · corrected profile | range-find | chat | 902 | failed · wrong change · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_52_0001, task-edit/1/tx_58_0001, task-edit/1/tx_60_0001, task-edit/1/tx_61_0001 | `a8f939dcb940d524d3fae05f78e4b47178b56fe92b469a2319f263c9cf9f9646` |
 | Debian-CUDA R02e25379 · corrected profile | range-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Nothing was changed. apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. | task-edit/1/tx_26_0001, task-edit/1/tx_52_0001, task-edit/1/tx_54_0001, task-edit/1/tx_55_0001 | `5185417a24c74f7333730927c0a7936dc8800ec820a019f5cd437db82fa81d14` |
 | Debian-CUDA R2 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `48729398ef8677cfbb55f86d0a86d54f3b80e572514429ec62fb287e54a658c7` |
 | Debian-CUDA R2 · old profile | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
@@ -123,6 +126,10 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - Debian-CUDA, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Debian-CUDA, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
+- Debian-CUDA, `WATTLE-8a3d.range-find.both.chat.902`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Debian-CUDA, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
+- ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Colab-T4, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
@@ -179,6 +186,8 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | 02e25379 | range-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 02e25379 | range-find | chat | 902 | failed | 0 |
 | Debian-CUDA | 02e25379 | range-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 02e25379 | range-find | chat | 902 | failed | 0 |
+| ASRock | 02e25379 | carriage-find | messages | 901 | failed, does not compile | 2 |
 | Colab-T4 | 02e25379 | carriage-find | messages | 901 | failed | 1 |
 | Colab-T4 | 02e25379 | range-find | messages | 901 | test passes, not exact | 0 |
 | Colab-T4 | 02e25379 | last_line-find | messages | 901 | failed | 0 |
@@ -201,6 +210,7 @@ A recorded compiler error in the edited source after a finished pulse counts as 
 | Debian-CUDA | 4ccc8401 | WATTLE-b321.boundary-find.both.messages.901 | not graded | failed, does not compile | `05a3baca788a6f14b4f605bceb74e68e70ac1c6494bed752c218b46cfee6f028` |
 | Windows-PowerShell | 31424a41 | WATTLE-8a3d.range-find.both.messages.901 | not graded | not graded | `d1e361062fde81fb24bf053fdaad0cacab7b026da41d10b9053de2aa4ab89643` |
 | Windows-PowerShell | 31424a41 | WATTLE-8a3d.range-find.both.chat.902 | not graded | not graded | `bbf31fe7fcc97ddfff9b5637b3ec17fe5367f01558d5aa9d76686ddd433c6c5b` |
+| ASRock | 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | not graded | failed, does not compile | `f87ecbea19488bf49da41c49ac9927c71eeef027b36f82c3ae9cd556b2b5f240` |
 | Colab-T4 | 02e25379 | WATTLE-80a1.carriage-find.both.chat.902 | not graded | failed, does not compile | `a2e8987ee725ac41d9afadc52e5b715257d959e7c43d955745e494c3042c82cb` |
 
 ## Reminder delivery by build
@@ -214,6 +224,8 @@ Count each forwarded request containing the instruction, including retained hist
 | Windows-PowerShell 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Windows-PowerShell 02e25379 | WATTLE-8a3d.range-find.both.chat.902 | 10 | 70 → 70 apply_patch (edit), 71 → 71 read_file (read or search), 72 → 72 read_file (read or search), 88 → 88 apply_patch (edit), 89 → 89 edit_file (edit), 90 → 90 read_file (read or search), 91 → 92 search_files (read or search), 92 → 92 search_files (read or search), 93 → 93 read_file (read or search), 188 → 188 read_file (read or search) |
 | Debian-CUDA 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 5 | 20 → 20 read_file (read or search), 21 → 21 read_file (read or search), 22 → 22 read_file (read or search), 23 → 23 read_file (read or search), 24 → 24 search_files (read or search) |
+| Debian-CUDA 02e25379 | WATTLE-8a3d.range-find.both.chat.902 | 0 | Never sent. No evidence of reminder effect. |
+| ASRock 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Colab-T4 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Colab-T4 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Colab-T4 02e25379 | WATTLE-6b8e.last_line-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
@@ -228,6 +240,7 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 | Host | Task | API | Value | Revision | Earlier requests | Repeats | File | Pair inputs |
 |---|---|---|---|---|---|---|---|---|
 | ASRock | carriage-find | chat | 902 | 31424a41 | none in 13 | 4 | unchanged | pending |
+| ASRock | carriage-find | messages | 901 | 02e25379 | 6 | 4 | different | pending |
 | Colab-T4 | carriage-find | chat | 902 | 02e25379 | 31 | 11 | different | pending |
 | Colab-T4 | carriage-find | messages | 901 | 31424a41 | 64 | 31 | unchanged | incomplete |
 | Colab-T4 | carriage-find | messages | 901 | 02e25379 | 64 | 31 | unchanged | incomplete |
@@ -235,6 +248,7 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 | Colab-T4 | last_line-find | messages | 901 | 02e25379 | none in 65 | 32 | unchanged | pending |
 | Colab-T4 | range-find | chat | 902 | 02e25379 | 29 | 9 | unchanged | pending |
 | Colab-T4 | range-find | messages | 901 | 02e25379 | 12 | 2 | different | pending |
+| Debian-CUDA | range-find | chat | 902 | 02e25379 | 51 | 22 | different | pending |
 | Debian-CUDA | range-find | messages | 901 | 02e25379 | 25 | 9 | different | pending |
 | Windows-PowerShell | boundary-find | chat | 902 | 31424a41 | 7 | 6 | unchanged | pending |
 | Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
@@ -278,24 +292,24 @@ The following local records contain an explicit edit task, a client validation r
 
 ## Read visibility in failed find runs
 
-1080 reads across 26 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
+1144 reads across 28 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
 
 A means every returned byte was still visible. B means the full range had been shown before and some or all of it had left the prompt. C means at least one byte was new for that file version. The comparison combines adjacent and overlapping read_file pages. Search previews and unversioned quotations do not establish page coverage.
 
-Of 430 reads in B, 385 prompts contained a removal notice. In 292 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 361 reads in A, 138 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
+Of 459 reads in B, 410 prompts contained a removal notice. In 307 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 377 reads in A, 146 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
 
 The first 18 failures contained 655 reads. Of 227 visible reads, 45 matched a page exactly, 178 were proper subsets and four needed overlapping pages. Later arrivals are included below.
 
 The offline projection counts only reads whose earlier sources survive in the next saved prompt. Intervening calls and history cuts preserve the count. Each edit call starts a new count. The third qualifying read predicts one reminder on the next request. These are fixed transcripts, so later requests are conditional. This projection measures the additional rule independently of the existing consecutive-round guard.
 
-The new rule reached the threshold in 23 of 26 failed runs. It has no authority to end a task.
+The new rule reached the threshold in 25 of 28 failed runs. It has no authority to end a task.
 
 | Task | Same | Smaller | Combined | B | C | Visible in next request | Runs reaching three |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | boundary-find | 14 | 174 | 4 | 75 | 92 | 166 | 7/7 |
-| carriage-find | 38 | 25 | 3 | 50 | 42 | 53 | 8/8 |
+| carriage-find | 41 | 29 | 3 | 52 | 48 | 59 | 9/9 |
 | last_line-find | 3 | 19 | 0 | 87 | 33 | 17 | 3/3 |
-| range-find | 20 | 59 | 2 | 218 | 119 | 73 | 5/8 |
+| range-find | 20 | 68 | 2 | 245 | 132 | 81 | 6/9 |
 
 | Host | Series | Task | API | Value | Same | Smaller | Combined | B | C | Unknown | Predicted request numbers |
 |---|---|---|---|---|---:|---:|---:|---:|---:|---:|---|
@@ -320,6 +334,8 @@ The new rule reached the threshold in 23 of 26 failed runs. It has no authority 
 | Windows-PowerShell | 02e25379 | range-find | messages | 901 | 0 | 2 | 0 | 39 | 14 | 0 | — |
 | Windows-PowerShell | 02e25379 | range-find | chat | 902 | 12 | 31 | 2 | 48 | 39 | 1 | 43, 88, 172, 187 |
 | Debian-CUDA | 02e25379 | range-find | messages | 901 | 1 | 6 | 0 | 19 | 15 | 0 | 19 |
+| Debian-CUDA | 02e25379 | range-find | chat | 902 | 0 | 9 | 0 | 27 | 13 | 0 | 37 |
+| ASRock | 02e25379 | carriage-find | messages | 901 | 3 | 4 | 0 | 2 | 6 | 0 | 7 |
 | Colab-T4 | 02e25379 | carriage-find | messages | 901 | 8 | 6 | 1 | 19 | 9 | 0 | 14 |
 | Colab-T4 | 02e25379 | last_line-find | messages | 901 | 1 | 5 | 0 | 37 | 10 | 1 | 56 |
 | Colab-T4 | 02e25379 | carriage-find | chat | 902 | 4 | 5 | 1 | 11 | 8 | 0 | 21 |
@@ -472,6 +488,19 @@ The table excludes interruptions, reduced profiles and repairs that passed the n
 - smaller · 15, 16, 18, 21, 22, 49
 - B · 6, 9, 10, 13, 14, 23, 25, 28, 32, 33, 35, 38, 39, 44, 46, 47, 48, 52, 54
 - C · 1, 2, 3, 5, 7, 8, 12, 20, 29, 31, 36, 40, 41, 42, 43
+
+**Debian-CUDA · 02e25379 · range-find · chat 902**
+
+- smaller · 5, 12, 23, 36, 37, 48, 49, 50, 60
+- B · 10, 14, 15, 16, 18, 19, 21, 24, 25, 26, 27, 28, 30, 31, 32, 33, 34, 39, 40, 41, 42, 43, 45, 46, 51, 54, 55
+- C · 1, 2, 3, 4, 6, 8, 9, 11, 17, 20, 35, 56, 58
+
+**ASRock · 02e25379 · carriage-find · messages 901**
+
+- exact · 8, 10, 11
+- smaller · 4, 5, 6, 9
+- B · 14, 15
+- C · 1, 2, 3, 16, 18, 20
 
 **Colab-T4 · 02e25379 · carriage-find · messages 901**
 
