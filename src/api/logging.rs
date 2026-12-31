@@ -223,8 +223,9 @@ mod tests {
             temp.path().to_string_lossy().to_string(),
         );
 
+        let url = "https://example.invalid/prompt-redaction";
         emit_debug_payload(
-            "http://127.0.0.1:8000/v1/messages",
+            url,
             &json!({
                 "model": "local/test",
                 "messages": [{
@@ -241,6 +242,10 @@ mod tests {
             !content.contains("sentinel-elided-prompt-text"),
             "got: {content}"
         );
+        let content = content
+            .lines()
+            .find(|line| serde_json::from_str::<Value>(line).unwrap()["url"] == url)
+            .unwrap();
         assert!(content.contains("\"message_count\":1"), "got: {content}");
         assert!(
             content.contains("\"tool_names\":[\"read_file\"]"),
@@ -288,17 +293,16 @@ mod tests {
             temp.path().to_string_lossy().to_string(),
         );
 
-        emit_debug_payload(
-            "http://127.0.0.1:8000/v1/messages",
-            &json!({"messages": []}),
-        );
-        emit_debug_payload(
-            "http://127.0.0.1:8000/v1/messages",
-            &json!({"messages": []}),
-        );
+        let url = "https://example.invalid/ndjson";
+        emit_debug_payload("https://example.invalid/other", &json!({}));
+        emit_debug_payload(url, &json!({"messages": []}));
+        emit_debug_payload(url, &json!({"messages": []}));
 
         let content = std::fs::read_to_string(temp.path()).unwrap();
         assert!(!content.contains("\n\n"), "got: {content:?}");
-        assert_eq!(content.lines().count(), 2, "got: {content:?}");
+        let records = content
+            .lines()
+            .filter(|line| serde_json::from_str::<Value>(line).unwrap()["url"] == url);
+        assert_eq!(records.count(), 2, "got: {content:?}");
     }
 }

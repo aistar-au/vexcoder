@@ -83,6 +83,13 @@ fn plan_05_visibility_logs_counts_without_provider_strings() {
     let log = tempfile::NamedTempFile::new().unwrap();
     lock.set_var("VEX_DEBUG_PAYLOAD", "1");
     lock.set_var("VEX_API_LOG_PATH", log.path());
+    log_non_stream_response_shape(
+        ModelProtocol::MessagesV1,
+        &json!({"content":[{"type":"text","text":"other"}]}),
+        "other",
+        "https://example.invalid/other",
+    );
+    let url = "https://example.invalid/fallback-shape";
     let marker = "PRIVATE_DIAGNOSTIC";
     let chat = json!({"choices":[{"message":{"reasoning_content":marker,"content":null,"tool_calls":[{"function":{"arguments":{}}}]},"finish_reason":marker}]});
     let messages = json!({"content":[{"type":"text","text":marker},{"type":"tool_use","input":{}}],"stop_reason":marker});
@@ -90,7 +97,7 @@ fn plan_05_visibility_logs_counts_without_provider_strings() {
         (ModelProtocol::MessagesV1, messages),
         (ModelProtocol::ChatCompat, chat),
     ] {
-        log_non_stream_response_shape(protocol, &body, "private-test", "local");
+        log_non_stream_response_shape(protocol, &body, "private-test", url);
     }
     let error = serde_json::from_str::<usize>(&json!(marker).to_string()).unwrap_err();
     crate::api::logging::emit_sse_parse_error(
@@ -103,6 +110,7 @@ fn plan_05_visibility_logs_counts_without_provider_strings() {
     let rows = records
         .lines()
         .map(|s| serde_json::from_str::<Value>(s).unwrap())
+        .filter(|row| row["url"] == url)
         .collect::<Vec<_>>();
     let find = |key: &str| rows.iter().find(|r| r[key] == 1).unwrap();
     assert_eq!(find("text_block_count")["tool_use_input_object_count"], 1);
