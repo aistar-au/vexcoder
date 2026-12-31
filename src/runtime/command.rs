@@ -426,8 +426,14 @@ fn start_command(
             ))
         };
         let result = async {
-            let (status, ((stdout, out), (stderr, err))) =
-                supervise(&mut process, cancel_rx, pipes).await?;
+            let output = supervise(&mut process, cancel_rx, pipes).await;
+            // A command can exit while a process in its group still owns a pipe.
+            // End that group before reporting incomplete output.
+            #[cfg(unix)]
+            if output.is_err() {
+                kill_process_group(pid);
+            }
+            let (status, ((stdout, out), (stderr, err))) = output?;
             let exit_code = status.code().unwrap_or(-1);
             Ok(Capture {
                 result: CommandResult {

@@ -303,7 +303,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 292 | `src/runtime.rs` | 151 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime.rs> |
 | 293 | `src/runtime/approval.rs` | 287 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/approval.rs> |
 | 294 | `src/runtime/backend.rs` | 45 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/backend.rs> |
-| 295 | `src/runtime/command.rs` | 750 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command.rs> |
+| 295 | `src/runtime/command.rs` | 756 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command.rs> |
 | 296 | `src/runtime/context.rs` | 713 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context.rs> |
 | 297 | `src/runtime/context/tests.rs` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests.rs> |
 | 298 | `src/runtime/context_assembler/mod.rs` | 636 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_assembler/mod.rs> |
@@ -671,7 +671,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 660 | `src/wire/scoped.rs` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire/scoped.rs> |
 | 661 | `src/server/tests/approval/dispatch/counted.rs` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch/counted.rs> |
 | 662 | `src/server/tests/verified/retry_task/guard_receipt.rs` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/guard_receipt.rs> |
-| 663 | `src/runtime/command/cleanup.rs` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command/cleanup.rs> |
+| 663 | `src/runtime/command/cleanup.rs` | 195 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command/cleanup.rs> |
 | 664 | `src/runtime/validation/tests/cleanup.rs` | 35 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests/cleanup.rs> |
 | 665 | `src/runtime/json_handoff/protocol_ingress/tests/repeated.rs` | 103 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests/repeated.rs> |
 | 666 | `src/server/tests/verified/retry_task/text_limit.rs` | 81 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/text_limit.rs> |
