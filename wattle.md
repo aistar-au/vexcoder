@@ -158,6 +158,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Duet | 31424a41 | boundary-find | chat | 902 | failed, does not compile | unknown |
 | Duet | 02e25379 | last_line-find | chat | 902 | failed, unchanged after 64 rounds | unknown |
 | Duet | 02e25379 | range-find | messages | 901 | failed, 64 rounds, empty patch | unknown |
+| Duet | 02e25379 | carriage-find | messages | 903 | failed, verification_failed, unchanged | 3 reported |
 | Windows | 1 | carriage-find | messages | 901 | not graded | — |
 | Windows | 1 | range-find | messages | 901 | not graded | — |
 | Colab | 1 | carriage-find | messages | 901 | not graded | — |
@@ -217,6 +218,8 @@ A recorded compiler error in the edited source after a finished pulse counts as 
 | Colab-T4 | 02e25379 | WATTLE-80a1.carriage-find.both.chat.902 | not graded | failed, does not compile | `a2e8987ee725ac41d9afadc52e5b715257d959e7c43d955745e494c3042c82cb` |
 
 ## Reminder delivery by build
+
+Duet reported one edit reminder in 131 forwarded requests for carriage-find Messages 903 on `02e25379`, at request 77. The next call was not identified in the report. The run ended after 50 minutes with `verification_failed` and an unchanged file. The client refused 14 patches. Twelve returned “Hunk 1 does not fit”, one requested “Read ... before editing” and one returned “supply exactly one of patch or content”. Duet attributed 11 of the 12 hunk mismatches to adding the existing `let text = ...` line without removing it. Three other edits reached the 512-token limit. The refusal identified the line and showed its text. This counts as a model limitation.
 
 Duet reports zero deliveries of REPEATED_EDIT_INSTRUCTION in both 65-request failures on 02e25379. In last_line-find Chat 902, the first edit followed 12 requests. The output-limit retry from #555 appeared first at request 14, remained in 52 requests and led to another read of the same lines. Two patches and one edit proposed unchanged text. The file stayed unchanged after 35 minutes. Range-find Messages 901 reached the 64-round limit in 26 minutes with 54 reads and one empty patch at the end that did not run. Both results come from the operator. Neither run measures the reminder’s effect.
 
