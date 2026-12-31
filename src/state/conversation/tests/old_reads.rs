@@ -203,3 +203,54 @@ fn clearing_leaves_persistent_stores_unchanged() {
     assert_eq!(causes, [RewriteCause::BudgetPrune]);
     assert_eq!(files(&root), before);
 }
+
+/// Issue 510: a long refused patch filled the window, and the cut cleared the reads that it was
+/// copied from. The model then sent the same patch again, without the file in sight.
+#[test]
+fn a_refused_edit_keeps_the_reads_of_its_file() {
+    let body: String = (1..=80)
+        .map(|n| format!("let value_{n} = {n};\n"))
+        .collect();
+    let mut reader = Reader::new("edited.rs", &body);
+    fs::write(reader.dir.path().join("other.rs"), &body).unwrap();
+    reader.ask(1);
+    let first = reader.read(1, 30);
+    reader.answered();
+    let second = reader.read(31, 30);
+    reader.answered();
+    reader.path = "other.rs".into();
+    let unrelated = reader.read(1, 30);
+    reader.answered();
+
+    let patch = " let value_1 = 1;\n".repeat(20);
+    let call = ContentBlock::ToolUse {
+        id: "refused".into(),
+        name: "apply_patch".into(),
+        input: json!({ "path": "edited.rs", "patch": patch }),
+        metadata: None,
+    };
+    let result = ContentBlock::ToolResult {
+        tool_use_id: "refused".into(),
+        content: "apply_patch did not run: The patch changes nothing.".into(),
+        is_error: true,
+    };
+    for (role, block) in [("assistant", call), ("user", result)] {
+        reader.manager.api_messages.push(ApiMessage {
+            role: role.into(),
+            content: Content::Blocks(vec![block]),
+            cache_hint: None,
+        });
+    }
+
+    cut(&mut reader.manager);
+    let sent = serde_json::to_string(&reader.manager.api_messages).unwrap();
+    for id in [&first, &second] {
+        let seen = reader.seen(id);
+        assert_ne!(seen, CLEARED, "{sent}");
+        assert!(seen.contains("let value_"), "{seen}");
+    }
+    assert!(
+        !sent.contains(&unrelated) || reader.seen(&unrelated) == CLEARED,
+        "{sent}"
+    );
+}

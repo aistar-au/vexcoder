@@ -3,7 +3,7 @@
 mod refused;
 use super::ConversationManager;
 use super::history::message_contains_tool_result;
-use super::old_reads::{clear_old_reads, remove_old_reads};
+use super::old_reads::{clear_old_reads, reads_of_failed_edit, remove_old_reads};
 use super::prompt_log::RewriteCause::BudgetPrune;
 use crate::api::client::is_readonly_tool;
 use crate::runtime::policy::is_runtime_instruction;
@@ -154,7 +154,23 @@ impl ConversationManager {
         // well, even if all the exchanges before this notice have to go.
         let active = self.edit_instruction.filter(|&at| at < question);
         let reserved = active.map_or(0, |at| counted_message(&messages[at]));
-        let kept = reserved + counted_message(&messages[question]) + count(&messages[newest..]);
+        let mut kept = reserved + counted_message(&messages[question]) + count(&messages[newest..]);
+        let first = question + 1;
+        let newest = newest.max(first);
+        let read = reads_of_failed_edit(
+            &messages[first..newest],
+            &messages[newest..],
+            room.saturating_sub(kept),
+        );
+        kept += messages[first..newest]
+            .chunks_exact(2)
+            .filter(|exchange| {
+                matches!(&exchange[0].content, Content::Blocks(blocks) if blocks.iter().any(
+                    |block| matches!(block, ContentBlock::ToolUse { id, .. } if read.contains(id))
+                ))
+            })
+            .map(count)
+            .sum::<usize>();
         let target = kept + room.saturating_sub(kept) / 2;
         let total = count(messages);
         tracing::debug!(room, kept, target, total, "history cut");
@@ -178,18 +194,16 @@ impl ConversationManager {
         let retain = active.filter(|&at| at < earlier);
         let total = remaining(earlier);
         // This pulse without its newest exchange.
-        let first = question + 1;
-        let newest = newest.max(first);
         let mut part = messages[first..newest].to_vec();
         let surplus = total.saturating_sub(target);
         let (mut won, mut removed) = match surplus {
             0 => (0, Vec::new()),
-            _ => remove_old_reads(&mut part, 0),
+            _ => remove_old_reads(&mut part, 0, &read),
         };
-        let (more, start) = clear_old_reads(&mut part, surplus.saturating_sub(won));
+        let (more, start) = clear_old_reads(&mut part, surplus.saturating_sub(won), &read);
         won += more;
         if won < surplus {
-            let (more, reads) = remove_old_reads(&mut part, surplus - won);
+            let (more, reads) = remove_old_reads(&mut part, surplus - won, &read);
             won += more;
             removed.extend(reads);
         }
@@ -215,8 +229,8 @@ impl ConversationManager {
                 // Restrict pruning to the older prefix. No removed-read note may
                 // describe a result retained in the intact suffix.
                 part = older.to_vec();
-                removed = remove_old_reads(&mut part, usize::MAX).1;
-                clear_old_reads(&mut part, usize::MAX);
+                removed = remove_old_reads(&mut part, usize::MAX, &read).1;
+                clear_old_reads(&mut part, usize::MAX, &read);
             }
             // Apply whole-exchange removal to the pruned copy. Reverting to the
             // original prefix here can lose a fitting edit behind a large read.

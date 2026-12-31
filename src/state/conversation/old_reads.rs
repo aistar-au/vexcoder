@@ -9,11 +9,76 @@ use std::collections::HashSet;
 
 pub(super) const CLEARED: &str = "[This result was removed to make room.]";
 
+/// The reads of the file that the newest edit left unchanged, the newest first, as many as fit in
+/// `room` tokens. The next attempt has to copy its lines from them, so a cut keeps them.
+pub(super) fn reads_of_failed_edit(
+    before: &[ApiMessage],
+    newest: &[ApiMessage],
+    mut room: usize,
+) -> HashSet<String> {
+    let blocks = |message: &ApiMessage| match &message.content {
+        Content::Blocks(blocks) => blocks.clone(),
+        Content::Text(_) => Vec::new(),
+    };
+    let failed: HashSet<String> = newest
+        .iter()
+        .flat_map(blocks)
+        .filter_map(|block| match block {
+            ContentBlock::ToolResult {
+                tool_use_id,
+                is_error: true,
+                ..
+            } => Some(tool_use_id),
+            _ => None,
+        })
+        .collect();
+    let paths: Vec<_> = newest
+        .iter()
+        .flat_map(blocks)
+        .filter_map(|block| match block {
+            ContentBlock::ToolUse {
+                id, name, input, ..
+            } if failed.contains(&id) && matches!(name.as_str(), "apply_patch" | "edit_file") => {
+                input.get("path").cloned()
+            }
+            _ => None,
+        })
+        .collect();
+    let mut kept = HashSet::new();
+    for exchange in before.chunks_exact(2).rev() {
+        let same_file = blocks(&exchange[0]).iter().any(|block| {
+            matches!(block, ContentBlock::ToolUse { name, input, .. }
+                if name == "read_file"
+                    && input.get("path").is_some_and(|path| paths.contains(path)))
+        });
+        let size = exchange.iter().map(counted_message).sum::<usize>();
+        if !same_file || !only_reads(&exchange[0]) || was_cleared(&exchange[1]) || size > room {
+            continue;
+        }
+        room -= size;
+        kept.extend(blocks(&exchange[0]).iter().filter_map(call_id));
+    }
+    kept
+}
+
+fn call_id(block: &ContentBlock) -> Option<String> {
+    match block {
+        ContentBlock::ToolUse { id, .. } => Some(id.clone()),
+        _ => None,
+    }
+}
+
+fn holds(message: &ApiMessage, kept: &HashSet<String>) -> bool {
+    matches!(&message.content, Content::Blocks(blocks)
+        if blocks.iter().filter_map(call_id).any(|id| kept.contains(&id)))
+}
+
 /// Clears results, the oldest first, until `surplus` tokens are won. A failure is short and says
-/// what not to do again. Returns the tokens that are won and the first message that changed.
+/// what not to do again. Reads in `kept` stay. Returns the tokens that are won and the first message that changed.
 pub(super) fn clear_old_reads(
     messages: &mut [ApiMessage],
     surplus: usize,
+    kept: &HashSet<String>,
 ) -> (usize, Option<usize>) {
     let (mut won, mut start, mut reads) = (0, None, HashSet::new());
     let short = token_count(CLEARED);
@@ -30,7 +95,10 @@ pub(super) fn clear_old_reads(
                     tool_use_id,
                     content,
                     is_error: false,
-                } if won < surplus && reads.contains(tool_use_id) => {
+                } if won < surplus
+                    && reads.contains(tool_use_id)
+                    && !kept.contains(tool_use_id) =>
+                {
                     let tokens = token_count(content);
                     if tokens > short {
                         won += tokens - short;
@@ -51,13 +119,14 @@ pub(super) fn clear_old_reads(
 pub(super) fn remove_old_reads(
     messages: &mut Vec<ApiMessage>,
     surplus: usize,
+    kept: &HashSet<String>,
 ) -> (usize, Vec<ApiMessage>) {
     let (mut won, mut at, mut removed) = (0, 0, Vec::new());
     while at < messages.len() {
         let next = (at + 1..messages.len()).find(|index| messages[*index].role == "assistant");
         let end = next.unwrap_or(messages.len());
         let old = won < surplus || messages[at..end].iter().any(was_cleared);
-        if old && only_reads(&messages[at]) {
+        if old && only_reads(&messages[at]) && !holds(&messages[at], kept) {
             won += messages[at..end].iter().map(counted_message).sum::<usize>();
             removed.extend(messages.drain(at..end));
         } else {
