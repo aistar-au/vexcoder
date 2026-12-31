@@ -115,7 +115,14 @@ impl<Source> FrameBuilder<Source> {
             if let Block::Text(mut normaliser) = block {
                 envelopes.extend(self.close_text(index, &mut normaliser)?);
             } else if matches!(block, Block::Tool) {
-                self.protocol_ingress.failure = Some(Fault::Arguments);
+                // EOF without a final answer is a broken response on either API.
+                // A completed answer still requires a close for each tool block.
+                let cause = if self.protocol_ingress.answer_ended {
+                    Fault::Arguments
+                } else {
+                    Fault::Incomplete
+                };
+                self.protocol_ingress.failure.get_or_insert(cause);
             }
         }
 
