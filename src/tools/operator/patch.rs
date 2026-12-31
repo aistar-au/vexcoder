@@ -200,7 +200,7 @@ fn read(path: &str, patch: &str) -> Result<Vec<Hunk>> {
 }
 
 fn check_change(hunks: &[Hunk], patch: &str) -> Result<()> {
-    const FORM: &str = "Send just the changed lines. Use the exact indentation after each marker. Example of a replacement:\n@@\n-    old();\n+    new();\nOr call edit_file with old_str set to the lines to replace and new_str set to their replacement.";
+    const FORM: &str = "Send just the changed lines. Use the exact indentation after each marker. Example of a replacement:\n@@\n-    old();\n+    new();";
     if hunks
         .iter()
         .all(|hunk| hunk.lines.iter().all(|(kind, _)| *kind == Kind::Same))
@@ -466,16 +466,20 @@ mod insertion_tests {
 
 #[cfg(test)]
 mod refusal_tests {
-    /// #510 Debian carriage Messages 902, 5dfabeea, task-edit/1: a copy of the function with no
-    /// marked line, sent twice.
+    /// #510 Windows boundary Messages 901, 53f5e4a4, tx_4_0001: the task asked for one
+    /// apply_patch, and the refusal sent the model to another tool.
     #[test]
-    fn a_patch_without_markers_is_offered_edit_file() {
-        let patch = "@@ -1,3 +1,3 @@\n fn value() {\n     open();\n }";
-        let refused = super::read("a.rs", patch).err().unwrap().to_string();
-        assert!(refused.contains("changes nothing"), "{refused}");
-        assert!(
-            refused.contains("Or call edit_file with old_str"),
-            "{refused}"
-        );
+    fn a_refused_patch_does_not_name_another_tool() {
+        let unmarked = "@@ -1,3 +1,3 @@\n fn value() {\n     open();\n }";
+        let unchanged = "@@ -1,1 +1,1 @@\n-    open();\n+    open();";
+        for patch in [unmarked, unchanged] {
+            let refused = super::read("a.rs", patch).err().unwrap().to_string();
+            assert!(refused.contains("changes nothing"), "{refused}");
+            assert!(
+                refused.contains("@@\n-    old();\n+    new();"),
+                "{refused}"
+            );
+            assert!(!refused.contains("edit_file"), "{refused}");
+        }
     }
 }
