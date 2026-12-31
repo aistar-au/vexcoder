@@ -119,3 +119,141 @@ async fn repeated_reads_in_a_question_request_the_answer() {
         assert!(!text.contains("Make the edit now"));
     }
 }
+
+async fn visible_read_requests(
+    api: ModelProtocol,
+    edit: bool,
+    steps: &[(usize, usize)],
+) -> Vec<String> {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let source: String = (1..=700)
+        .map(|n| format!("let line_{n} = {n}; // value {n} for the read test\n"))
+        .collect();
+    std::fs::write(root.join("a.rs"), source).unwrap();
+    let input = if edit {
+        "[task]\nintent=\"edit\"\ninstruction=\"Repair a.rs.\""
+    } else {
+        "Show the contents of a.rs."
+    };
+    let mut replies: Vec<_> = steps
+        .iter()
+        .enumerate()
+        .map(|(i, &(offset, limit))| {
+            let id = format!("step-{i}");
+            if offset == 0 {
+                tool_reply(
+                    api,
+                    &id,
+                    "edit_file",
+                    json!({"path":"a.rs","old_str":"missing","new_str":"changed"}),
+                )
+            } else {
+                tool_reply(
+                    api,
+                    &id,
+                    "read_file",
+                    json!({"path":"a.rs","offset":offset,"limit":limit}),
+                )
+            }
+        })
+        .collect();
+    if edit {
+        replies.push(tool_reply(
+            api,
+            "finish",
+            "edit_file",
+            json!({"path":"a.rs","old_str":"let line_1 = 1;","new_str":"let line_1 = 2;"}),
+        ));
+    }
+    replies.push(done(api));
+    let (requests, _) = run(root, api, input.into(), replies).await;
+    requests.iter().map(Value::to_string).collect()
+}
+
+fn visible_nudges(requests: &[String]) -> Vec<usize> {
+    requests
+        .iter()
+        .enumerate()
+        .filter_map(|(i, r)| r.contains("The text is already in view.").then_some(i + 1))
+        .collect()
+}
+
+#[tokio::test]
+async fn visible_reads_across_a_cut_send_one_reminder() {
+    for api in APIS {
+        let requests = visible_read_requests(
+            api,
+            true,
+            &[
+                (1, 12),
+                (2, 3),
+                (4, 2),
+                (80, 50),
+                (140, 50),
+                (200, 50),
+                (260, 50),
+                (440, 50),
+                (441, 2),
+                (443, 2),
+            ],
+        )
+        .await;
+        assert!(
+            requests[..9]
+                .iter()
+                .any(|r| r.contains("removed to make room")),
+            "{api:?}"
+        );
+        assert_eq!(visible_nudges(&requests), [10], "{api:?}");
+    }
+}
+
+#[tokio::test]
+async fn visible_reads_exclude_a_page_that_left_the_prompt() {
+    for api in APIS {
+        let requests = visible_read_requests(
+            api,
+            true,
+            &[
+                (1, 12),
+                (2, 3),
+                (4, 2),
+                (80, 50),
+                (140, 50),
+                (200, 50),
+                (260, 50),
+                (320, 50),
+                (380, 50),
+                (440, 50),
+                (5, 2),
+            ],
+        )
+        .await;
+        assert!(!requests[10].contains("let line_5 ="), "{api:?}");
+        assert!(requests[11].contains("let line_5 ="), "{api:?}");
+        assert!(visible_nudges(&requests).is_empty(), "{api:?}");
+    }
+}
+
+#[tokio::test]
+async fn visible_reads_restart_after_an_edit_call() {
+    for api in APIS {
+        let requests = visible_read_requests(
+            api,
+            true,
+            &[(1, 12), (2, 2), (3, 2), (0, 0), (4, 2), (5, 2), (6, 2)],
+        )
+        .await;
+        assert_eq!(visible_nudges(&requests), [8], "{api:?}");
+    }
+}
+
+#[tokio::test]
+async fn visible_reads_leave_questions_unchanged() {
+    for api in APIS {
+        let requests = visible_read_requests(api, false, &[(1, 12), (2, 2), (3, 2), (4, 2)]).await;
+        assert!(visible_nudges(&requests).is_empty());
+        assert!(!requests[4].contains("answer now"));
+    }
+}
