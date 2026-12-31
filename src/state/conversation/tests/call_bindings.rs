@@ -157,7 +157,7 @@ async fn a_cut_and_a_rejected_argument_have_separate_budgets() -> Result<()> {
     let err = twice.send_message("go".into(), None).await.unwrap_err();
     assert_eq!(
         err.downcast::<StreamFailure>().unwrap().code,
-        "incomplete_tool_call"
+        "cut_tool_call"
     );
     Ok(())
 }
