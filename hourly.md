@@ -85,10 +85,15 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9102 | 4096 | cold | failed | 13 calls, 0 without a result · verification_failed | — | 12 | no <!-- run b5f57bb16dff9bd95d553446 --> |
 | M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9104 | 4096 | cold | failed | 11 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 9f2e2cb0a8c3718d3f35bd07 --> |
 | M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9106 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run de59d894008da6e9baf73e98 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9108 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run 8df62c69ce2b680bdb398c6e --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9110 | 4096 | cold | failed | 13 calls, 0 without a result · verification_failed | — | 12 | no <!-- run 094676b4dabd470e4e882105 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9112 | 4096 | cold | failed | 22 calls, 0 without a result · does_not_compile | — | 23 | no <!-- run 5489651acf1595f0dee6cbd0 --> |
 | M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9101 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run 7d848e8f3c4565e16e771f28 --> |
 | M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9103 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 14 | no <!-- run 59b489b7f5185662adc46606 --> |
 | M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9105 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run f6896d0074c658399ea70ae9 --> |
 | M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9107 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run e438fafb178c5320ed00cc46 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9109 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 47dff689e609389e1bbf7edd --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9111 | 4096 | cold | failed | 17 calls, 0 without a result · verification_failed | — | 19 | no <!-- run 26460428ee86503f6124ba99 --> |
 | M4 smoke, not in the score | 38c697a0 | carriage-given | Chat | 911 | 4096 | cold | failed | 3 calls, 0 without a result · server parsing · compile_error | — | 5 | no <!-- run b7626e1729b00d651b44361a --> |
 | M4 smoke, not in the score | 38c697a0 | carriage-given | Messages | 910 | 4096 | cold | failed | 7 calls, 0 without a result · server parsing · compile_error | — | 12 | no <!-- run 0916671c2b1e0eabcf703b0e --> |
 | M4 smoke, not in the score | 38c697a0 | last_line-given | Chat | 911 | 4096 | cold | failed | 6 calls, 0 without a result · server parsing · verification_failed | — | 8 | no <!-- run 8a3512158522b9fcfb5b5f03 --> |
