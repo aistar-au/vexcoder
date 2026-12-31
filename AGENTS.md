@@ -180,12 +180,32 @@ one cause per commit.
 
 Replay the recorded exchange offline. Correct the mechanism first. Consider a
 wording change only when the refusal reason is accurate and the advice still
-misleads. Carry each edit's evidence, counts and remaining diagnosis time across
-hosts and sessions. Check that time before requesting another diagnostic
+misleads. Carry each edit's evidence, counts and remaining diagnosis time and tokens across
+hosts and sessions. Check both before requesting another diagnostic
 reply. Test queues continue regardless.
 
 Never disable, hide or remove a tool to make an edit pass. Send every
 tool in the profile with its schema unchanged.
+
+## Live test queue
+
+Follow the queue rules in [ADR-056](adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md)
+before giving any host a live test. Never give every host the same test. Each
+repeat costs time and tokens and answers nothing new.
+
+1. Check what the other hosts have run and what they are running now.
+2. Choose in this order: the next main, open acceptance rows, exploratory tests.
+3. Give each host a different test, API or sampling value. Repeat one only when
+   the host itself is the question or the study plans the repeat.
+4. Test the newest approved build. Never start a test on a build that main or an
+   approved pull request has replaced, unless a comparison needs it.
+5. Take a test off the queue when it fails on two hosts for the same reason. Put
+   it back when the client, model or settings change.
+6. Queue the next two tests for every host. Stop a run at 200,000 tokens, save it
+   as failed and start the next one.
+
+Record the host, build, test, API, sampling value and question for each
+assignment before it starts.
 
 ## Pull requests
 
