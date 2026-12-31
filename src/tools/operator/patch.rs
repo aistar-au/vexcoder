@@ -60,6 +60,19 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
                         "Hunk {number} comes before the end of hunk {index} in {path}. Send the hunks in the order of the file. Nothing was changed."
                     ),
                     [] => {
+                        if let Some((line, count)) = applied_at(&bare, hunk) {
+                            let which = match hunks.len() {
+                                1 => "This change".to_owned(),
+                                _ => format!("Hunk {number}"),
+                            };
+                            let next = match hunks.len() {
+                                1 => "go to the next change",
+                                _ => "leave that hunk out",
+                            };
+                            bail!(
+                                "{which} may already be in {path} at line {line}. Nothing changed. Check it with read_file offset={line}, limit={count}. If it is there, {next}."
+                            );
+                        }
                         let (content, wanted) = (content.unwrap_or(""), wanted.join("\n"));
                         let told = differing_line(content, &wanted)
                             .map(|line| format!(" {}", line.told("the hunk")))
@@ -112,6 +125,25 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
         bail!("The patch changes nothing: its new lines are the old ones. {path} is as it was.");
     }
     Ok(text)
+}
+
+/// The line and length of a hunk's new side, when the hunk adds lines and the
+/// file holds that side in exactly one place.
+fn applied_at(bare: &[&str], hunk: &Hunk) -> Option<(usize, usize)> {
+    if !hunk.lines.iter().any(|(kind, _)| *kind == Kind::In) {
+        return None;
+    }
+    let new: Vec<&str> = hunk
+        .lines
+        .iter()
+        .filter(|(kind, _)| *kind != Kind::Out)
+        .map(|(_, line)| line.as_str())
+        .collect();
+    let mut places = (0..bare.len()).filter(|at| bare[*at..].starts_with(&new));
+    match (places.next(), places.next()) {
+        (Some(at), None) => Some((at + 1, new.len())),
+        _ => None,
+    }
 }
 
 /// What is wrong with the text of a patch whatever the file says, so nobody is asked to allow it.
@@ -477,5 +509,37 @@ mod refusal_tests {
             refused.contains("Or call edit_file with old_str"),
             "{refused}"
         );
+    }
+}
+
+#[cfg(test)]
+mod applied_tests {
+    /// #510 Debian range Chat 901, bcda5f23, task-edit/1/tx_25_0001: a hunk sent again
+    /// after it had applied.
+    #[test]
+    fn a_hunk_whose_new_lines_are_in_the_file_says_so() {
+        let content = "fn value() {\n    new();\n}\n";
+        let patch = "@@ -1,3 +1,3 @@\n fn value() {\n-    old();\n+    new();\n }";
+        let refused = super::patched("a.rs", Some(content), patch)
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(
+            refused.contains("may already be in a.rs at line 1"),
+            "{refused}"
+        );
+        assert!(refused.contains("read_file offset=1, limit=3"), "{refused}");
+    }
+
+    #[test]
+    fn new_lines_found_twice_or_not_at_all_give_no_such_answer() {
+        let patch = "@@ -1 +1 @@\n-    old();\n+    new();";
+        for content in ["    new();\n    new();\n", "    other();\n"] {
+            let refused = super::patched("a.rs", Some(content), patch)
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(!refused.contains("already"), "{refused}");
+        }
     }
 }
