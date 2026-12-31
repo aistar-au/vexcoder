@@ -110,15 +110,53 @@ pub(crate) struct FileChecks {
     task: std::sync::Arc<Admission>,
     failure: Option<native::Failure>,
     last_rename: Option<usize>,
-    text_limit_retried: bool,
+    pub(crate) task_recoveries: super::json_handoff::UsedRecoveries,
+    suite: ValidationSuite,
+    sandbox: ConfiguredSandbox,
+    explicit: bool,
+    pending: bool,
+    checked: Option<(u128, ValidationResult)>,
     ready: bool,
     #[cfg(test)]
     runs: usize,
 }
 
 impl FileChecks {
-    pub(crate) fn take_text_retry(&mut self) -> bool {
-        !std::mem::replace(&mut self.text_limit_retried, true)
+    // Only the final state of a settled tool round reaches the next request.
+    pub(crate) async fn validation_feedback(
+        &mut self,
+        root: &Path,
+        ledger: &crate::tools::pulse_ledger::PulseLedger,
+    ) -> Result<Option<String>> {
+        if !std::mem::take(&mut self.pending) || !ledger.readback(root, self.baseline())? {
+            return Ok(None);
+        }
+        self.validate(root, ledger).await?;
+        Ok(self
+            .checked
+            .as_ref()
+            .map(|(_, result)| self.suite.format_for_retry(result)))
+    }
+
+    async fn validate(
+        &mut self,
+        root: &Path,
+        ledger: &crate::tools::pulse_ledger::PulseLedger,
+    ) -> Result<()> {
+        let revision = ledger.revision();
+        if self
+            .checked
+            .as_ref()
+            .is_none_or(|(key, _)| *key != revision)
+        {
+            let result = self
+                .suite
+                .run_in_dir_with_sandbox(&DefaultCommandRunner::new(), &self.sandbox, Some(root))
+                .await?;
+            ledger.readback(root, self.baseline())?;
+            self.checked = Some((revision, result));
+        }
+        Ok(())
     }
 
     pub(crate) fn instruction(&self) -> &str {
@@ -149,6 +187,7 @@ impl EditLoop {
             .as_ref()
             .is_none_or(|skill| skill.checks.is_empty())
         {
+            checks.pending = checks.explicit && !checks.suite.commands.is_empty();
             return Ok(());
         }
         let changed = ledger.readback(root, &task.original)?;
@@ -247,21 +286,24 @@ impl EditLoop {
             }
         }
         let root = self.working_dir.clone();
-        let validation_suite = if read_only {
-            ValidationSuite::default()
+        let (suite, explicit) = if read_only {
+            (ValidationSuite::default(), false)
         } else {
             ValidationSuite::for_task(&root)?
         };
-        let runner = DefaultCommandRunner::new();
 
         let mut ledger = crate::tools::pulse_ledger::PulseLedger::default();
         self.last_validation_result = None;
-        let mut validated = None;
         let mut checks = FileChecks {
             task: task.clone(),
             failure: None,
             last_rename: None,
-            text_limit_retried: false,
+            task_recoveries: Default::default(),
+            suite,
+            sandbox: self.sandbox.clone(),
+            explicit,
+            pending: false,
+            checked: None,
             ready: false,
             #[cfg(test)]
             runs: 0,
@@ -342,33 +384,35 @@ impl EditLoop {
                     failure.notice(&task),
                 )
             } else {
-                if validation_suite.commands.is_empty() {
+                if checks.suite.commands.is_empty() {
                     return Ok(EditLoopOutcome::FinishedUnverified);
                 }
                 let revision = ledger.revision();
-                if validated != Some(revision) {
+                if checks
+                    .checked
+                    .as_ref()
+                    .is_none_or(|(key, _)| *key != revision)
+                {
                     #[cfg(test)]
                     {
-                        self.processes += validation_suite.commands.len();
+                        self.processes += checks.suite.commands.len();
                     }
                     ctx.emit_transcript_line("Running validation.".to_string())
                         .await;
-                    let result = tokio::select! {
+                    tokio::select! {
                         biased;
                         _=cancel.cancelled()=>return Ok(EditLoopOutcome::Cancelled),
-                        result=validation_suite.run_in_dir_with_sandbox(&runner,&self.sandbox,Some(&root))=> result?,
+                        result=checks.validate(&root, &ledger)=> result?,
                     };
-                    ledger.readback(&root, &task.original)?;
                     if cancel.is_cancelled() {
                         return Ok(EditLoopOutcome::Cancelled);
                     }
-                    self.last_validation_result = Some(result);
-                    validated = Some(revision);
                 }
-                let result = self
-                    .last_validation_result
+                let (_, result) = checks
+                    .checked
                     .as_ref()
                     .ok_or_else(|| anyhow::anyhow!("Missing validation result"))?;
+                self.last_validation_result = Some(result.clone());
                 if result.passed {
                     ctx.emit_transcript_line("Validation passed. Exit 0.".into())
                         .await;
@@ -382,7 +426,7 @@ impl EditLoop {
                     last_error = None;
                     continue;
                 }
-                let notice = validation_suite.format_for_retry(result);
+                let notice = checks.suite.format_for_retry(result);
                 anyhow::ensure!(
                     result.outputs.iter().all(|o| o.stop_reason.is_none()),
                     "{notice}"
@@ -410,13 +454,18 @@ impl EditLoop {
                 } => Some(""),
                 _ => None,
             };
+            let cut = key == FailureKey::CutOff;
             let count = attempts.entry(key).or_insert(0);
             *count += 1;
             if *count >= 3 {
                 return Ok(EditLoopOutcome::RepeatedFailure {
-                    notice: super::validation::bounded_notice(&format!(
-                        "Check failed 3 times. {notice}"
-                    )),
+                    notice: if cut {
+                        "The edit was cut off 3 times.".into()
+                    } else {
+                        super::validation::bounded_notice(&format!(
+                            "Check failed 3 times. {notice}"
+                        ))
+                    },
                 });
             }
             let reason = super::validation::bounded_notice(&notice);

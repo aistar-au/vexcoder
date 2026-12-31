@@ -49,7 +49,13 @@ async fn edit_round_limit_stops_before_validation_or_retry() {
         );
         assert_eq!(script.requests.lock().unwrap().len(), 3);
         assert!(driver.last_validation_result().is_none());
-        assert!(!root.join("checks").exists());
+        // A write returns feedback in request two. The round limit runs no further check.
+        if write {
+            let log = std::fs::read_to_string(root.join("checks")).unwrap();
+            assert_eq!(log.lines().collect::<Vec<_>>(), ["checked"]);
+        } else {
+            assert!(!root.join("checks").exists());
+        }
     }
 }
 

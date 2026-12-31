@@ -2,6 +2,7 @@ use super::*;
 use std::path::Path;
 
 mod cut;
+mod feedback;
 mod remaining;
 
 fn done(protocol: ModelProtocol) -> String {
