@@ -33,7 +33,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 22 | `Makefile` | 393 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Makefile> |
 | 23 | `README.md` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
 | 24 | `RELEASING.md` | 304 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/RELEASING.md> |
-| 25 | `TASKS/ACTIVE-ROADMAP.md` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
+| 25 | `TASKS/ACTIVE-ROADMAP.md` | 120 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
 | 26 | `TASKS/ADR-051-AGENT-GUIDE.md` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ADR-051-AGENT-GUIDE.md> |
 | 27 | `TASKS/PE-01-batch-mode.md` | 239 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PE-01-batch-mode.md> |
 | 28 | `TASKS/PI-10-PI-12-adr025-phase1-continuation.md` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PI-10-PI-12-adr025-phase1-continuation.md> |
