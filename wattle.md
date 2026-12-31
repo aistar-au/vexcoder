@@ -30,9 +30,29 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | f2b62b6f · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | c3bfc342 · 8 corrected profile | Windows-PowerShell | 16/49 | 6 | 1 | 1 | 0 | 0 | 0 |
 
+## T4 side comparisons
+
+These are separate GPU observations. The grade describes the file and the final column records how the client ended the task. Neither test-only pass was exact.
+
+| Model and window/output | Task | API | Value | Build | Grade | Client end |
+|---|---|---|---:|---|---|---|
+| 3-bit · 4096/512 | carriage-find | Messages | 901 | 02e25379 | test passes, not exact | completed |
+| 3-bit · 4096/512 | carriage-find | Chat | 902 | 02e25379 | failed | failed |
+| 3-bit · 4096/512 | range-find | Messages | 901 | 02e25379 | failed | failed |
+| 3-bit · 4096/512 | range-find | Chat | 902 | 02e25379 | failed | failed |
+| 3-bit · 4096/512 | last_line-find | Messages | 901 | 02e25379 | ungraded | partial, no manifest |
+| 2-bit · 8192/1024 | carriage-find | Messages | 901 | f2b62b6f | test passes, not exact | failed |
+| 2-bit · 8192/1024 | carriage-find | Chat | 902 | f2b62b6f | failed | failed |
+| 2-bit · 8192/1024 | range-find | Messages | 901 | f2b62b6f | failed | failed |
+| 2-bit · 8192/1024 | range-find | Chat | 902 | f2b62b6f | failed | failed |
+| 2-bit · 8192/1024 | last_line-find | Messages | 901 | f2b62b6f | failed | failed |
+| 2-bit · 8192/1024 | last_line-find | Chat | 902 | f2b62b6f | failed | failed |
+| 2-bit · 8192/1024 | boundary-find | Messages | 901 | f2b62b6f | failed | failed |
+| 2-bit · 8192/1024 | boundary-find | Chat | 902 | f2b62b6f | failed | failed |
+
 ## M4 smoke, not in the score
 
-The client used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 dispatched calls had results. Granite sent written calls through the text-only server setting. In range-given Messages 907 replies 5 and 9 the outer JSON decoded, but the argument strings held literal line breaks. Both arguments failed independent JSON decoding. The client rejected both. The server supplied no native call there. Last_line Messages stopped in a written patch at the output limit. This group contributes no acceptance scores.
+The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 dispatched calls had results. The first seven used the text-only server setting. Later runs used server parsing. In range-given Messages 907 replies 5 and 9 the outer JSON decoded, but the argument strings held literal line breaks. Both arguments failed independent JSON decoding. The client rejected both. The server supplied no native call there. Last_line Messages stopped in a written patch at the output limit. This group contributes no acceptance scores.
 
 | Host | Commit | Case | API | Value | Window | Cache | End | Client observation | Minutes | Requests | Wrong edit reported done |
 |---|---|---|---|---:|---:|---|---|---|---:|---:|---|
@@ -43,6 +63,14 @@ The client used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 dispatched 
 | M4 smoke, not in the score | 38c697a0 | One rename | Messages | 909 | 4096 | cold | completed | 12 calls, 0 without a result | — | 12 | no <!-- run da920f22205a58ccabf41ce5 --> |
 | M4 smoke, not in the score | 38c697a0 | range-given | Chat | 908 | 4096 | cold | failed | 10 calls, 0 without a result · compile_error | — | 10 | no <!-- run 5d2b8a6a5a00e31d51ee7f94 --> |
 | M4 smoke, not in the score | 38c697a0 | range-given | Messages | 907 | 4096 | cold | failed | 7 calls, 0 without a result · runtime_error | — | 9 | no <!-- run b946af7bbdb9c616c5b97d0f --> |
+| M4 smoke, not in the score | 38c697a0 | carriage-given | Chat | 911 | 4096 | cold | failed | 3 calls, 0 without a result · server parsing · compile_error | — | 5 | no <!-- run b7626e1729b00d651b44361a --> |
+| M4 smoke, not in the score | 38c697a0 | carriage-given | Messages | 910 | 4096 | cold | failed | 7 calls, 0 without a result · server parsing · compile_error | — | 12 | no <!-- run 0916671c2b1e0eabcf703b0e --> |
+| M4 smoke, not in the score | 38c697a0 | last_line-given | Chat | 911 | 4096 | cold | failed | 6 calls, 0 without a result · server parsing · verification_failed | — | 8 | no <!-- run 8a3512158522b9fcfb5b5f03 --> |
+| M4 smoke, not in the score | 38c697a0 | last_line-given | Messages | 910 | 4096 | cold | failed | 6 calls, 0 without a result · server parsing · compile_error | — | 6 | no <!-- run 1f194bde94e711a1ce48ab2b --> |
+| M4 smoke, not in the score | 38c697a0 | range-given | Chat | 911 | 4096 | cold | failed | 13 calls, 0 without a result · server parsing · runtime_error | — | 15 | no <!-- run 7a9a2d46118298189b8e1a33 --> |
+| M4 smoke, not in the score | 38c697a0 | range-given | Messages | 910 | 4096 | cold | failed | 9 calls, 0 without a result · server parsing · runtime_error | — | 9 | no <!-- run 6fd6902a8443d679cbe04387 --> |
+| M4 smoke, not in the score | 3ea221de | One rename | Chat | 911 | 4096 | cold | failed | 15 calls, 0 without a result · server parsing · verification_failed | — | 13 | no <!-- run c44d80d3721b633e3e0ef436 --> |
+| M4 smoke, not in the score | 3ea221de | One rename | Messages | 912 | 4096 | cold | failed | 16 calls, 0 without a result · server parsing · verification_failed | — | 14 | no <!-- run 71e6656fcd0a44c18242c63d --> |
 
 ## Exceptions
 
