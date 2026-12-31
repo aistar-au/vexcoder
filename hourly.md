@@ -50,6 +50,21 @@ These are separate GPU observations. The grade describes the file and the final 
 | 2-bit · 8192/1024 | boundary-find | Messages | 901 | f2b62b6f | failed | failed |
 | 2-bit · 8192/1024 | boundary-find | Chat | 902 | f2b62b6f | failed | failed |
 
+## Final T4 queue
+
+Supporting GPU observations for the 3-bit file at 4,096/512, one slot, all 49 layers. The client was `13c06871` with the mutating override off. Token totals include cached input. A limit reached during a reply counts as a failure. Each archive digest and all files listed by its manifest verified on the Mac.
+
+| Test | API | Value | Build | Grade | Outcome | Requests | Tokens | Manifest SHA-256 |
+|---|---|---:|---|---|---|---:|---:|---|
+| last_line-find | Chat | 906 | 13c06871 | failed | wrong change | 65 | 181,536 | `0ebb2ca20d7c25775162dfbbff98cc5a687a646f72a6f2816bab4431bbf5ff7a` |
+| last_line-find | Messages | 905 | 13c06871 | failed | token_limit | 72 | 202,537 | `ad154389209a7e946915058afd38814083b3c97ba332e4756cdb344894ba0f03` |
+| carriage-find | Chat | 906 | 13c06871 | failed | file unchanged | 38 | 102,487 | `509c202f80bdfa99ab63f359e004cdc5e8237bb3ea864f7589515ac4ff59cfb4` |
+| carriage-find | Messages | 905 | 13c06871 | failed | file unchanged | 31 | 82,132 | `3f06079df447862be640ab39eb01533f14aa0d203f4b07b55229ab186e97d38d` |
+| range-find | Chat | 906 | 13c06871 | failed | file unchanged | 65 | 181,562 | `2db0281eaf447b896a02081a827824692ee23d01dc8be55c754640049564ec34` |
+| range-find | Messages | 905 | 13c06871 | failed | file unchanged | 65 | 180,083 | `95dccb6cb949be4a4214efa1bdf79d3b960a6b0ae3f1e7825b8c549674e712a1` |
+| boundary-find | Chat | 906 | 13c06871 | failed | token_limit | 69 | 200,264 | `0678be702b79dbc766702744001eb70a8c1aff9f5e72c392ad3ed46dfb724fb8` |
+| boundary-find | Messages | 905 | 13c06871 | failed | token_limit | 72 | 201,695 | `bcdb8a486e9435df0d399f261ba4a0cf1f95664abc5d4ab6a0c3f6cfd6d9faff` |
+
 ## M4 smoke, not in the score
 
 The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 dispatched calls had results. The first seven used the text-only server setting. Later runs used server parsing. In range-given Messages 907 replies 5 and 9 the outer JSON decoded, but the argument strings held literal line breaks. Both arguments failed independent JSON decoding. The client rejected both. The server supplied no native call there. Last_line Messages stopped in a written patch at the output limit. This group contributes no acceptance scores.
