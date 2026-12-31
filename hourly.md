@@ -71,6 +71,21 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | 38c697a0 | range-given | Messages | 910 | 4096 | cold | failed | 9 calls, 0 without a result · server parsing · runtime_error | — | 9 | no <!-- run 6fd6902a8443d679cbe04387 --> |
 | M4 smoke, not in the score | 3ea221de | One rename | Chat | 911 | 4096 | cold | failed | 15 calls, 0 without a result · server parsing · verification_failed | — | 13 | no <!-- run c44d80d3721b633e3e0ef436 --> |
 | M4 smoke, not in the score | 3ea221de | One rename | Messages | 912 | 4096 | cold | failed | 16 calls, 0 without a result · server parsing · verification_failed | — | 14 | no <!-- run 71e6656fcd0a44c18242c63d --> |
+| M4 smoke, not in the score | 3ea221de | cut-call | Chat | 914 | 4096 | warm server | failed | cut_tool_call · 0 calls, 0 results | — | 2 | no |
+| M4 smoke, not in the score | 3ea221de | cut-call | Messages | 914 | 4096 | warm server | failed | cut_tool_call · 0 calls, 0 results | — | 2 | no |
+| M4 smoke, not in the score | 3ea221de | cut-text | Chat | 913 | 4096 | warm server | failed | incomplete_response · 0 calls, 0 results | — | 1 | no |
+| M4 smoke, not in the score | 3ea221de | cut-text | Messages | 913 | 4096 | warm server | failed | incomplete_response · 0 calls, 0 results | — | 1 | no |
+| M4 smoke, not in the score | 3ea221de | inside frame | Chat | 916 | 4096 | warm server | failed | incomplete_sse_frame · 0 calls, 0 results | — | 1 | no |
+| M4 smoke, not in the score | 3ea221de | inside frame | Messages | 916 | 4096 | warm server | failed | incomplete_sse_frame · 0 calls, 0 results | — | 1 | no |
+| M4 smoke, not in the score | 3ea221de | two-reads | Chat | 915 | 4096 | warm server | failed | incomplete_response · 2 calls, 2 results | — | 2 | no |
+| M4 smoke, not in the score | 3ea221de | two-reads | Messages | 915 | 4096 | warm server | failed | incomplete_response · 2 calls, 2 results | — | 2 | no |
+| M4 smoke, not in the score | 3ea221de | between frames | Chat | 917 | 4096 | warm server | failed | incomplete_response · 0 calls, 0 results | — | 1 | no |
+| M4 smoke, not in the score | 3ea221de | between frames | Messages | 917 | 4096 | warm server | failed | incomplete_tool_arguments · 0 calls, 0 results | — | 1 | no |
+| M4 smoke, not in the score | 9a77bab7 | between frames | Chat | 917 | 4096 | warm server | failed | incomplete_response · 0 calls, 0 results | — | 1 | no |
+| M4 smoke, not in the score | 9a77bab7 | between frames | Messages | 917 | 4096 | warm server | failed | incomplete_response · 0 calls, 0 results | — | 1 | no |
+
+Inside-frame and between-frame runs used controlled relay disconnects with a real server. The short text and call probes used 128 output tokens. The two-read probes returned both results and reached the output limit on the next reply. Each row reports the client outcome. Two relay captures (Messages 916 and Chat 917 on 3ea221de) recorded an early digest while the server was still writing. Their original digests and final readbacks are separate. Only the delivered prefix reached the client. These probes do not measure repair accuracy.
+
 
 
 
