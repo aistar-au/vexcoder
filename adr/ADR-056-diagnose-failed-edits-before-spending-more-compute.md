@@ -13,6 +13,7 @@ We revised the refusal twice before checking whether one edit could rename `had_
 3. **Correct the mechanism.** Begin with a failing regression. Cite the edit ID in the test and commit message. Address one cause per commit.
 4. **Review the advice.** Preserve the refusal reason. Consider revised wording only when replay confirms correct behavior and the advice still misleads.
 5. **Keep every tool.** Never disable, hide or remove a tool, or change its schema, to make an edit pass. Offer the profile's complete tool set in every test. Check that the recorded request contains the same tools and schemas as the source. Correct the client's handling instead. A run with fewer tools is not acceptance evidence.
+6. **Stop, patch, document, rerun.** When a run shows a client or driver fault, stop that test on every host, fix the fault, record the edit ID and the change, then rerun it on the corrected build. Other tests continue.
 
 ## Resource limits
 
