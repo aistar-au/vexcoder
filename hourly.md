@@ -111,6 +111,63 @@ See [individual failures and original manifests](wattle.md). Cloud 2 reported a 
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-31 16:25 AEDT
+
+**Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 14 | 47 | 5 | 114 | 60 |
+| Debian #510 | 0 | 9 | 9 | 62 | 0 |
+| ASRock (current queue) | 88 | 48 | 12 | 92 | 0 |
+| Colab (current queue) | 0 | 4 | 0 | 12 | 0 |
+| 4096 cold candidate R1 | 4 | 14 | 2 | 0 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 cold control R1 | 0 | 4 | 2 | 14 | 0 |
+| 4096 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm candidate R1 | 4 | 9 | 7 | 0 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 2 | 18 | 0 | 0 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 4 | 11 | 3 | 2 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-31T05:23:00Z — balance unavailable.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 918 | 4096 | cold | failed | 4 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run 3547b9a386881e9817482f90 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 918 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run bdcce1039d4310c8c1e222c6 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 918 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 8a9c6b72f94653eaec40f6e1 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 918 | 4096 | cold | failed | 4 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 260bc606f4c5a28f2b85ddf7 --> |
+| Windows | b36c2be9 | last_line-find | Chat | 902 | 4096 | cold | failed | file unchanged | 11.0 | 65 | no <!-- run d470fd9371d71e611d049c50 --> |
+| Windows | b36c2be9 | range-find | Chat | 902 | 4096 | cold | failed | token_limit | 14.3 | 71 | no <!-- run 8fccdb0806a421886b790515 --> |
+| Windows | b36c2be9 | boundary-find | Chat | 902 | 4096 | cold | failed | file unchanged | 3.0 | 14 | no <!-- run 9703c83d1affbe5204174930 --> |
+| Debian | b36c2be9 | range-find | Messages | 901 | 4096 | cold | failed | file unchanged | 8.7 | 20 | no <!-- run e9f06e8acba66c0ae0aa8c8b --> |
+| Debian | b36c2be9 | boundary-find | Messages | 901 | 4096 | cold | failed | token_limit | — | 69 | no <!-- run bdc6353b888693472adacb1d --> |
+
 ## 2026-12-31 15:25 AEDT
 
 **Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40
