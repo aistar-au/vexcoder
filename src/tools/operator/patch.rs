@@ -31,6 +31,7 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
     let had_end = old.last().is_none_or(|line| line.ends_with('\n'));
 
     let mut new: Vec<Cow<'_, str>> = Vec::with_capacity(old.len());
+    let mut previous_start = 0;
     let (mut next, mut open_end) = (0, !had_end);
     for (index, hunk) in hunks.iter().enumerate() {
         let number = index + 1;
@@ -56,6 +57,12 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
                     .collect();
                 match places[..] {
                     [at] if at >= next => at,
+                    [at] if at + wanted.len() > previous_start => {
+                        let line = at.max(previous_start) + 1;
+                        bail!(
+                            "Hunks {index} and {number} overlap in {path} at line {line}. Combine the changes into one hunk and include shared context only once. Nothing was changed."
+                        );
+                    }
                     [_] => bail!(
                         "Hunk {number} comes before the end of hunk {index} in {path}. Send the hunks in the order of the file. Nothing was changed."
                     ),
@@ -90,6 +97,7 @@ pub(super) fn patched(path: &str, content: Option<&str>, patch: &str) -> Result<
             }
         };
         new.extend(old[next..at].iter().map(|line| Cow::from(*line)));
+        previous_start = at;
         next = at;
         for (kind, line) in &hunk.lines {
             match kind {
@@ -559,5 +567,30 @@ mod applied_tests {
                 .to_string();
             assert!(!refused.contains("already"), "{refused}");
         }
+    }
+
+    // #510 last_line, task-edit/1/tx_7_0001. Context on the same source
+    // line belongs in one hunk even if the headers look consecutive.
+    #[test]
+    fn hunk_overlap_is_distinct_from_reverse_order() {
+        let file = "first\nshared\nlast\n";
+        let patch =
+            "@@ -1,2 +1,2 @@\n-first\n+new\n shared\n@@ -3,2 +3,2 @@\n shared\n-last\n+end\n";
+        let refused = super::patched("a.rs", Some(file), patch)
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains("overlap in a.rs at line 2"), "{refused}");
+        assert!(refused.contains("one hunk"), "{refused}");
+        assert!(!refused.contains("order of the file"));
+        let reverse = "@@ -3 +3 @@\n-last\n+end\n@@ -1 +1 @@\n-first\n+new\n";
+        let refused = super::patched("a.rs", Some(file), reverse)
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains("order of the file"), "{refused}");
+        let adjacent = "@@ -1,2 +1,2 @@\n-first\n+new\n shared\n@@ -3 +3 @@\n-last\n+end\n";
+        assert_eq!(
+            super::patched("a.rs", Some(file), adjacent).unwrap(),
+            "new\nshared\nend\n"
+        );
     }
 }
