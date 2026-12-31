@@ -18,7 +18,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 4 | 0 | 0 | 0 |
-| 4ccc8401 · 3 corrected profile | ASRock | 0/49 | 1 | 0 | 2 | 0 | 0 | 2 |
+| 4ccc8401 · 4 corrected profile | ASRock | 0/49 | 1 | 0 | 3 | 0 | 0 | 1 |
 | 31424a41 · 4 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 2 | 4 |
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
@@ -37,6 +37,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | ASRock R31424a41 · corrected profile | carriage-find | chat | 902 | failed · file unchanged · failed | — | No recorded write | `4b453fd55f39fdb9b56f883fa634b55f23a19dc38cd10b02b2b79fd271a7c311` |
 | ASRock R4ccc8401 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `1adb057fe85fe99652feb758b8f86bf58c762e2e0c05eda2692585b478cda59a` |
 | ASRock R4ccc8401 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `62fbc8c0c0da92bc1e5c0fc80001cdcf3854763f8e2b96f22ea740b294c59bae` |
+| ASRock R4ccc8401 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `f5b7c1730627d358477b4bf864f03ca72b0b0a3be25c99d06fac16f204c9cb09` |
 | Colab R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
 | Colab R1 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11` |
 | Colab-T4 R02e25379 · corrected profile | carriage-find | chat | 902 | failed, does not compile | — | task-edit/1/tx_32_0001 | `a2e8987ee725ac41d9afadc52e5b715257d959e7c43d955745e494c3042c82cb` |
@@ -109,6 +110,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - Debian-CUDA, `WATTLE-6b8e.last_line-find.both.messages.901`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `6f1e8ff8ed3a58f67f16c479858a5d8b13e167c588d6f5c77f56208a745049c6`.
 - ASRock, `WATTLE-b321.boundary-find.both.messages.901`, validation file verified for `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so`, SHA-256 `466267ecf8a34690775231887a5f54c36670480ade2bd23b5ed6a8c92179a377`.
+- ASRock, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
 - Windows-PowerShell, `WATTLE-b321.boundary-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
@@ -177,6 +179,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Debian-CUDA | 4ccc8401 | last_line-find | messages | 901 | failed | 1 |
 | ASRock | 4ccc8401 | carriage-find | messages | 901 | failed | 2 |
 | ASRock | 4ccc8401 | boundary-find | messages | 901 | failed | 0 |
+| ASRock | 4ccc8401 | range-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 31424a41 | boundary-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 31424a41 | range-find | messages | 901 | not graded | — |
 | Windows-PowerShell | 31424a41 | boundary-find | chat | 902 | failed | 1 |
@@ -292,24 +295,24 @@ The following local records contain an explicit edit task, a client validation r
 
 ## Read visibility in failed find runs
 
-1144 reads across 28 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
+1163 reads across 29 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
 
 A means every returned byte was still visible. B means the full range had been shown before and some or all of it had left the prompt. C means at least one byte was new for that file version. The comparison combines adjacent and overlapping read_file pages. Search previews and unversioned quotations do not establish page coverage.
 
-Of 459 reads in B, 410 prompts contained a removal notice. In 307 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 377 reads in A, 146 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
+Of 469 reads in B, 420 prompts contained a removal notice. In 316 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 378 reads in A, 146 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
 
 The first 18 failures contained 655 reads. Of 227 visible reads, 45 matched a page exactly, 178 were proper subsets and four needed overlapping pages. Later arrivals are included below.
 
 The offline projection counts only reads whose earlier sources survive in the next saved prompt. Intervening calls and history cuts preserve the count. Each edit call starts a new count. The third qualifying read predicts one reminder on the next request. These are fixed transcripts, so later requests are conditional. This projection measures the additional rule independently of the existing consecutive-round guard.
 
-The new rule reached the threshold in 25 of 28 failed runs. It has no authority to end a task.
+The new rule reached the threshold in 25 of 29 failed runs. It has no authority to end a task.
 
 | Task | Same | Smaller | Combined | B | C | Visible in next request | Runs reaching three |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | boundary-find | 14 | 174 | 4 | 75 | 92 | 166 | 7/7 |
 | carriage-find | 41 | 29 | 3 | 52 | 48 | 59 | 9/9 |
 | last_line-find | 3 | 19 | 0 | 87 | 33 | 17 | 3/3 |
-| range-find | 20 | 68 | 2 | 245 | 132 | 81 | 6/9 |
+| range-find | 20 | 69 | 2 | 255 | 140 | 82 | 6/10 |
 
 | Host | Series | Task | API | Value | Same | Smaller | Combined | B | C | Unknown | Predicted request numbers |
 |---|---|---|---|---|---:|---:|---:|---:|---:|---:|---|
@@ -327,6 +330,7 @@ The new rule reached the threshold in 25 of 28 failed runs. It has no authority 
 | Debian-CUDA | 4ccc8401 | last_line-find | messages | 901 | 2 | 10 | 0 | 29 | 17 | 0 | 18 |
 | ASRock | 4ccc8401 | carriage-find | messages | 901 | 3 | 4 | 0 | 0 | 3 | 0 | 7 |
 | ASRock | 4ccc8401 | boundary-find | messages | 901 | 0 | 4 | 0 | 4 | 4 | 0 | 13 |
+| ASRock | 4ccc8401 | range-find | messages | 901 | 0 | 1 | 0 | 10 | 8 | 0 | — |
 | Windows-PowerShell | 31424a41 | boundary-find | messages | 901 | 4 | 58 | 1 | 28 | 34 | 0 | 6, 23, 44, 63, 80, 103, 124, 149 |
 | Windows-PowerShell | 31424a41 | boundary-find | chat | 902 | 1 | 32 | 1 | 9 | 4 | 0 | 13, 30, 46 |
 | ASRock | 31424a41 | carriage-find | chat | 902 | 4 | 0 | 0 | 1 | 4 | 0 | 13 |
@@ -436,6 +440,12 @@ The table excludes interruptions, reduced profiles and repairs that passed the n
 - smaller · 7, 8, 12, 13
 - B · 6, 10, 11, 15
 - C · 1, 2, 3, 4
+
+**ASRock · 4ccc8401 · range-find · messages 901**
+
+- smaller · 16
+- B · 7, 11, 12, 13, 14, 15, 19, 20, 21, 22
+- C · 1, 2, 3, 5, 6, 8, 9, 10
 
 **Windows-PowerShell · 31424a41 · boundary-find · messages 901**
 
