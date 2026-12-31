@@ -14,12 +14,15 @@ use std::collections::{HashMap, HashSet};
 #[derive(Default)]
 pub(super) struct CorrectionBudget {
     refused: HashSet<String>,
+    hunk_sent: bool,
     insertion: Option<serde_json::Value>,
     admitted: Vec<(String, serde_json::Value)>,
 }
 
 #[derive(Default)]
 pub(super) struct RoundCalls {
+    edit: bool,
+    suggests_hunk: bool,
     retry: Option<serde_json::Value>,
     offered: Option<serde_json::Value>,
     native_ids: HashMap<String, String>,
@@ -34,6 +37,7 @@ impl RoundCalls {
     pub(super) fn begin(previous: &mut CorrectionBudget, edit: bool) -> Self {
         let retry = previous.insertion.take().filter(|_| edit);
         Self {
+            edit,
             retry,
             ..Self::default()
         }
@@ -157,10 +161,12 @@ impl RoundCalls {
                     if self.native_ids.contains_key(id)
                         && input.as_object().is_some_and(|o| o.len() == 2)
                     {
+                        self.suggests_hunk = self.edit
+                            && matches!(hint, crate::tools::operator::PatchFeedback::Hunk(_));
                         self.offered = Some(input.clone());
                     }
                     reason.push('\n');
-                    reason.push_str(&hint);
+                    reason.push_str(hint.message());
                 }
                 self.refused.insert(id.clone(), reason);
             }
@@ -192,7 +198,8 @@ impl RoundCalls {
             .collect()
     }
 
-    /// A second refused call of the same tool ends the round before any effect.
+    /// Give a single native edit one chance to use its first concrete hunk.
+    /// Otherwise a second refusal of the same tool ends the round before any effect.
     /// Only a complete accepted round restores that opportunity.
     pub(super) fn correction_failed(
         &mut self,
@@ -204,9 +211,11 @@ impl RoundCalls {
             if let ContentBlock::ToolUse { id, name, .. } = block
                 && let Some(reason) = self.refused.get(id)
             {
-                if previous.refused.contains(name) {
+                let deliver = calls.len() == 1 && self.suggests_hunk && !previous.hunk_sent;
+                if previous.refused.contains(name) && !deliver {
                     return Some(format!("Wrong tool arguments twice. {reason}"));
                 }
+                previous.hunk_sent |= self.suggests_hunk;
                 refused.insert(name.clone());
             }
         }
@@ -243,6 +252,7 @@ impl RoundCalls {
             previous.insertion = self.offered.take();
         }
         if refused.is_empty() {
+            previous.hunk_sent = false;
             previous.refused.clear();
             previous.admitted.clear();
         } else {

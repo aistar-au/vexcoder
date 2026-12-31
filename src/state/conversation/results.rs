@@ -87,12 +87,12 @@ pub(super) struct HeldPages {
 }
 
 impl HeldPages {
-    pub(super) fn compare_patch(
+    pub(super) fn compare_patch<T>(
         &self,
         input: &Value,
         task: Option<&String>,
-        compare: fn(&str, &str, &str) -> Option<String>,
-    ) -> Option<String> {
+        compare: fn(&str, &str, &str) -> Option<T>,
+    ) -> Option<T> {
         let path = input["path"].as_str()?;
         let patch = input["patch"].as_str()?;
         let (id, held) = self.order.iter().rev().find_map(|id| {

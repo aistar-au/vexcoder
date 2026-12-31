@@ -390,3 +390,83 @@ async fn no_op_patch_repeated_insertion_goes_through_approval() -> Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn second_refusal_delivers_one_first_concrete_patch() -> Result<()> {
+    // #510. Use the unmarked replacement shape of task-edit/1/tx_18_0001
+    // after a separate no-op. The supplied correction still needs approval.
+    let original = "begin\nold\nend\n";
+    let copy = "@@\n begin\n old\n end";
+    let unmarked = "@@\n begin\n new\n end";
+    let corrected = "@@\n-old\n+new";
+    for messages in [true, false] {
+        for (first, second, third, success) in [
+            (copy, unmarked, corrected, true),
+            (copy, unmarked, unmarked, false),
+            (copy, copy, corrected, false),
+            (unmarked, unmarked, corrected, false),
+        ] {
+            let dir = TempDir::new()?;
+            let file = dir.path().join("a.rs");
+            std::fs::write(&file, original)?;
+            let call = |id: &str, name: &str, args: Value| {
+                if messages {
+                    crate::runtime::edit_loop::tests::readback::call(id, name, args)
+                } else {
+                    chat(&[(id, name, &args.to_string())], "tool_calls")
+                }
+            };
+            let patch =
+                |id, text: &str| call(id, "apply_patch", json!({"path":"a.rs","patch":text}));
+            let replies = vec![
+                call("r", "read_file", json!({"path":"a.rs"})),
+                patch("first", first),
+                patch("second", second),
+                patch("third", third),
+                plain_text_round("end", "done"),
+            ];
+            let mut manager = ConversationManager::new(
+                ApiClient::new_mock(Arc::new(MockApiClient::new(replies))).with_read_profile(
+                    crate::config::ReadProfile {
+                        targeted: true,
+                        ..Default::default()
+                    },
+                ),
+                ToolOperator::new(dir.path().to_owned()),
+            );
+            let (tx, rx) = mpsc::unbounded_channel();
+            let decisions = super::hooks::approval_responder(rx, true);
+            let result = manager
+                .send_message_with_policy(
+                    "Edit a.rs".into(),
+                    Some(&tx),
+                    PulseToolPolicy::EditLoop { read_only: false },
+                    None,
+                )
+                .await;
+            drop(tx);
+            let approved = decisions.await??;
+            if success {
+                assert_eq!(result?, "done");
+                assert_eq!(approved, ["apply_patch"]);
+                let Content::Blocks(results) = &manager.request_messages()[6].content else {
+                    panic!()
+                };
+                assert!(
+                    matches!(&results[0], ContentBlock::ToolResult{content,is_error:true,..} if content.contains("-old\n+new"))
+                );
+                assert_eq!(std::fs::read_to_string(&file)?, "begin\nnew\nend\n");
+            } else {
+                assert!(
+                    result
+                        .unwrap_err()
+                        .to_string()
+                        .contains("Wrong tool arguments twice")
+                );
+                assert!(approved.is_empty());
+                assert_eq!(std::fs::read_to_string(&file)?, original);
+            }
+        }
+    }
+    Ok(())
+}

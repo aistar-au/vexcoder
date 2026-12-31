@@ -340,9 +340,24 @@ pub(crate) fn marked_insertion(path: &str, patch: &str, visible: &str) -> Option
     Some(result)
 }
 
+#[derive(Debug, PartialEq)]
+pub(crate) enum PatchFeedback {
+    Copied(&'static str),
+    Hunk(String),
+}
+
+impl PatchFeedback {
+    pub(crate) fn message(&self) -> &str {
+        match self {
+            Self::Copied(text) => text,
+            Self::Hunk(text) => text,
+        }
+    }
+}
+
 /// Explain a refused patch using only text in the last visible read. The
 /// comparison is feedback. A new call still needs every check and approval.
-pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<String> {
+pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<PatchFeedback> {
     if patch.len() > 8_192 {
         return None;
     }
@@ -361,7 +376,9 @@ pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<S
         return None;
     }
     if copied_source(patch, visible) || old.windows(proposed.len()).any(|lines| lines == proposed) {
-        return Some("The hunk only copied lines from the read. For an insertion, keep one unchanged line prefixed with a space and put + before each new line.".into());
+        return Some(PatchFeedback::Copied(
+            "The hunk only copied lines from the read. For an insertion, keep one unchanged line prefixed with a space and put + before each new line.",
+        ));
     }
     // Require a unique location between unchanged lines. Avoid suggesting
     // removals when a model merely omitted part of the surrounding context.
@@ -403,9 +420,9 @@ pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<S
     if diff.is_empty() || diff.len() > 512 {
         return None;
     }
-    Some(format!(
+    Some(PatchFeedback::Hunk(format!(
         "A line marked as context differs from the read. If you intended that change, send this hunk with apply_patch:\n{diff}"
-    ))
+    )))
 }
 
 #[cfg(test)]
@@ -422,6 +439,7 @@ mod feedback_tests {
         assert!(
             patch_feedback("x", patch, visible)
                 .unwrap()
+                .message()
                 .contains("only copied")
         );
         assert!(patch_feedback("x", patch, "unrelated").is_none());
@@ -456,7 +474,7 @@ mod feedback_tests {
         let patch = "@@\n begin\n     match mode {\n         A => n.max(1),\n-        B => n,\n+        B => n,\n     }\n end";
         assert!(patched("a", Some(file), patch).is_err());
         let hint = patch_feedback("a", patch, file).unwrap();
-        let (_, diff) = hint.split_once('\n').unwrap();
+        let (_, diff) = hint.message().split_once('\n').unwrap();
         assert_eq!(
             patched("a", Some(file), diff).unwrap(),
             file.replace("max(0)", "max(1)")
