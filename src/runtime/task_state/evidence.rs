@@ -23,6 +23,8 @@ pub struct ResultRef {
     pub bytes: usize,
     pub lines: usize,
     pub sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retained_sha256: Option<String>,
     pub kept: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
@@ -147,6 +149,10 @@ impl ResultStore {
             bytes: text.len(),
             lines: text.lines().count(),
             sha256: format!("{:x}", Sha256::digest(text)),
+            retained_sha256: body
+                .as_ref()
+                .filter(|_| text.len() > ONE)
+                .map(|bytes| format!("{:x}", Sha256::digest(bytes.as_bytes()))),
             kept: !read,
             path: read
                 .then(|| input["path"].as_str().map(str::to_owned))
@@ -204,12 +210,11 @@ pub(crate) fn page(
         "result_expired"
     );
     let text = fs::read_to_string(path).map_err(|_| anyhow::anyhow!("result_expired"))?;
-    if item.bytes <= ONE {
-        ensure!(
-            format!("{:x}", Sha256::digest(&text)) == item.sha256,
-            "result_expired"
-        );
-    }
+    let expected = item.retained_sha256.as_ref().unwrap_or(&item.sha256);
+    ensure!(
+        &format!("{:x}", Sha256::digest(&text)) == expected,
+        "result_expired"
+    );
     let mut lines = Vec::new();
     for mut line in text.lines() {
         while line.len() > 600 {

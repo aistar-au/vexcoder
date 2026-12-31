@@ -95,3 +95,30 @@ fn plan_08_budget_oldest_unprotected_result_expires_first() {
     assert!(dir.join("1").is_file() && !dir.join("2").exists());
     assert_eq!(fs::read_to_string(dir.join("17")).unwrap(), "one more");
 }
+
+#[test]
+fn plan_08_budget_restart_verifies_the_retained_part_of_a_large_result() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = tmp.path().join(".vex/state");
+    let text = "a".repeat(ONE + 1);
+    let args = serde_json::Value::Null;
+    ResultStore::default()
+        .save(&state, "limited", "call", "search_files", &args, &text)
+        .unwrap();
+    let item = load(&state, "limited").unwrap().remove(0);
+    assert_eq!(item.sha256, format!("{:x}", Sha256::digest(&text)));
+    assert!(
+        page(&state, "limited", 1, 1, &args)
+            .unwrap()
+            .contains("aaa")
+    );
+    let file = folder(&state, "limited").unwrap().join("1");
+    let mut bytes = fs::read(&file).unwrap();
+    bytes[0] = b'b';
+    fs::write(file, bytes).unwrap();
+    let result = page(&state, "limited", 1, 1, &args);
+    assert_eq!(
+        result.err().map(|e| e.to_string()).as_deref(),
+        Some("result_expired")
+    );
+}
