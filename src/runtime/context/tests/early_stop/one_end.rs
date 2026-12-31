@@ -59,13 +59,10 @@ async fn plan_05_a_lost_answer_has_one_error() {
             let [Err(error)] = &ends[..] else {
                 panic!("{protocol:?}: {ends:?}");
             };
-            let open = protocol == ModelProtocol::MessagesV1 && kept < 3;
-            let code = if open {
-                "incomplete_tool_arguments"
-            } else {
-                "incomplete_response"
-            };
-            assert_eq!(error.code, code, "{protocol:?} {kept}: {error}");
+            assert_eq!(
+                error.code, "incomplete_response",
+                "{protocol:?} {kept}: {error}"
+            );
             let conversation = conversation.lock().await;
             let pulses = &conversation.task_doc().unwrap().completed_turns;
             let message = error.to_string();
