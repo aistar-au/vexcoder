@@ -22,6 +22,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 2 | 5 |
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
+| 02e25379 · 1 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 0 | 1 |
 
 ## Exceptions
 
@@ -49,6 +50,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Windows R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `2cb51a3648b222e55360791b8915a487339b3a6f53c4c38ed23103507efba92c` |
 | Windows R1 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_2_0001, task-edit/1/tx_5_0001 | `5e1a7c4191df4919e4f2351065e2a031c9f9d33566f373adf2c4d4039e04e903` |
 | Windows R1 · old profile | range-find | messages | 901 | not graded | — | No recorded write | `ae7c8334babe2d6d81f6f3096db34719cbdc8eb4f1d30286b4d2518b7bc4ed92` |
+| Windows-PowerShell R02e25379 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `4970ff76511b40c62c1ff15a9ad4f55941b76fb46cf730a175698dfaf35fd144` |
 | Windows-PowerShell R2 · old profile | boundary-find | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `6aee82cbbf09aca7b61276ceb50dad04f1d62ae1181be9e78e76a9773711d2ff` |
 | Windows-PowerShell R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | invalid_stop_sequence before the edit | No recorded write | `fb059b6eef54fa03c05817c6671e53fcc6c6890ba8d172031d941d0e30e2250b` |
 | Windows-PowerShell R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `11f60293e4549bc8a01d5a258f49775763446d1877e8caa6cab385b996dd2157` |
@@ -103,6 +105,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
+- Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
 
 ## Find cases
@@ -141,6 +145,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | 31424a41 | range-find | chat | 902 | not graded | — |
 | ASRock | 31424a41 | carriage-find | chat | 902 | failed | 0 |
 | Colab-T4 | 31424a41 | carriage-find | messages | 901 | failed | 1 |
+| Windows-PowerShell | 02e25379 | range-find | messages | 901 | failed | 0 |
 
 ## Output checks
 
@@ -164,7 +169,7 @@ Count each forwarded request containing the instruction, including retained hist
 
 | Host | Assignment | Requests with reminder | Request → next tool |
 |---|---|---|---|
-
+| Windows-PowerShell | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 
 ## Repeated reads before the first proposed edit
 
@@ -176,7 +181,8 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 | Colab-T4 | carriage-find | messages | 901 | 31424a41 | 64 | 31 | unchanged | pending |
 | Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
 | Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | pending |
-| Windows-PowerShell | range-find | messages | 901 | 31424a41 | none in 27 | 4 | unverified | pending |
+| Windows-PowerShell | range-find | messages | 901 | 31424a41 | none in 27 | 4 | unverified | match |
+| Windows-PowerShell | range-find | messages | 901 | 02e25379 | 64 | 25 | unchanged | match |
 
 ## Repeated Messages headers
 
