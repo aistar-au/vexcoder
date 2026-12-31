@@ -5,680 +5,683 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 673
+- Total tracked files: 676
 
-| # | Path | Lines | Raw URL |
-| ---: | :--- | ---: | :--- |
-| 1 | `.gitattributes` | 3 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitattributes> |
-| 2 | `.github/instructions/repository.instructions.md` | 204 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/repository.instructions.md> |
-| 3 | `.github/instructions/rust.instructions.md` | 105 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/rust.instructions.md> |
-| 4 | `.github/instructions/third-party.instructions.md` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/third-party.instructions.md> |
-| 5 | `.github/workflows/arch-contracts.yml` | 59 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/arch-contracts.yml> |
-| 6 | `.github/workflows/ci.yml` | 357 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/ci.yml> |
-| 7 | `.github/workflows/deny.yml` | 61 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/deny.yml> |
-| 8 | `.github/workflows/doc-ref-check.yml` | 213 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/doc-ref-check.yml> |
-| 9 | `.github/workflows/docs-build-and-deploy.yml` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build-and-deploy.yml> |
-| 10 | `.github/workflows/docs-build.yml` | 46 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build.yml> |
-| 11 | `.github/workflows/hosted-agent-setup-checks.yml` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/hosted-agent-setup-checks.yml> |
-| 12 | `.github/workflows/nightly.yml` | 78 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/nightly.yml> |
-| 13 | `.github/workflows/release.yml` | 516 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
-| 14 | `.github/workflows/version-bump.yml` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/version-bump.yml> |
-| 15 | `.gitignore` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitignore> |
-| 16 | `AGENTS.md` | 277 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
-| 17 | `CHANGELOG.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CHANGELOG.md> |
-| 18 | `CONTRIBUTING.md` | 530 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CONTRIBUTING.md> |
-| 19 | `Cargo.lock` | 6823 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.lock> |
-| 20 | `Cargo.toml` | 423 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.toml> |
-| 21 | `LICENSE` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/LICENSE> |
-| 22 | `Makefile` | 393 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Makefile> |
-| 23 | `README.md` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
-| 24 | `RELEASING.md` | 304 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/RELEASING.md> |
-| 25 | `TASKS/ACTIVE-ROADMAP.md` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
-| 26 | `TASKS/ADR-051-AGENT-GUIDE.md` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ADR-051-AGENT-GUIDE.md> |
-| 27 | `TASKS/PE-01-batch-mode.md` | 239 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PE-01-batch-mode.md> |
-| 28 | `TASKS/PI-10-PI-12-adr025-phase1-continuation.md` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PI-10-PI-12-adr025-phase1-continuation.md> |
-| 29 | `TASKS/PJ-03-memory-notes-injection.md` | 178 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PJ-03-memory-notes-injection.md> |
-| 30 | `TASKS/PJ-03-memory-notes.md` | 111 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PJ-03-memory-notes.md> |
-| 31 | `TASKS/PM-01-conversation-compaction.md` | 120 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-01-conversation-compaction.md> |
-| 32 | `TASKS/PM-02-undo-checkpoints.md` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-02-undo-checkpoints.md> |
-| 33 | `TASKS/PM-03-code-search.md` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-03-code-search.md> |
-| 34 | `TASKS/PM-04-auto-memory.md` | 113 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-04-auto-memory.md> |
-| 35 | `TASKS/PM-05-crate-boundaries-and-tool-calls.md` | 81 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-05-crate-boundaries-and-tool-calls.md> |
-| 36 | `TASKS/PN-01-working-set-record.md` | 202 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PN-01-working-set-record.md> |
-| 37 | `TASKS/PR-347-ratatui-native-followup.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-347-ratatui-native-followup.md> |
-| 38 | `TASKS/PR-348-transcript-first-debug.md` | 105 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-348-transcript-first-debug.md> |
-| 39 | `TASKS/PR-390-detached-worktree-skill-bootstrap-followup.md` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-390-detached-worktree-skill-bootstrap-followup.md> |
-| 40 | `TASKS/PR-4-renderer-simplification.md` | 185 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-4-renderer-simplification.md> |
-| 41 | `TASKS/PR-400-ratatui-api-surface-map.md` | 257 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-400-ratatui-api-surface-map.md> |
-| 42 | `TASKS/PR-400-ratatui-crossterm-tty-contract-plan.md` | 123 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-400-ratatui-crossterm-tty-contract-plan.md> |
-| 43 | `TASKS/PR-405-permissions-overlay-followup.md` | 73 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-405-permissions-overlay-followup.md> |
-| 44 | `TASKS/REF-01-cli-tui-envelope-consumer-audit.md` | 121 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-cli-tui-envelope-consumer-audit.md> |
-| 45 | `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
-| 46 | `TASKS/TASKS-WORK-MAP.md` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
-| 47 | `TASKS/completed/PL-01-pre-post-tool-hooks.md` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
-| 48 | `TASKS/completed/REPO-RAW-URL-MAP.md` | 684 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
-| 49 | `TASKS/transcript-first-task-state.md` | 175 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
-| 50 | `adr/ADR-013-tui-completion-deployment-plan.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
-| 51 | `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
-| 52 | `adr/ADR-021-codebase-audit-unused-code-duplication-shared-code-opportunities.md` | 20 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-021-codebase-audit-unused-code-duplication-shared-code-opportunities.md> |
-| 53 | `adr/ADR-022-amendment-2026-03-03.md` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-amendment-2026-03-03.md> |
-| 54 | `adr/ADR-022-amendment-2026-03-13.md` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-amendment-2026-03-13.md> |
-| 55 | `adr/ADR-022-amendment-2026-04-20.md` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-amendment-2026-04-20.md> |
-| 56 | `adr/ADR-022-free-open-coding-agent-roadmap.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-free-open-coding-agent-roadmap.md> |
-| 57 | `adr/ADR-023-amendment-2026-05-01.md` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-01.md> |
-| 58 | `adr/ADR-023-amendment-2026-05-03.md` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-03.md> |
-| 59 | `adr/ADR-023-deterministic-edit-loop.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-deterministic-edit-loop.md> |
-| 60 | `adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md> |
-| 61 | `adr/ADR-025-runtime-json-handoff-contract.md` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-025-runtime-json-handoff-contract.md> |
-| 62 | `adr/ADR-026-localapiserver-transport-binding.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-026-localapiserver-transport-binding.md> |
-| 63 | `adr/ADR-027-full-screen-tui-command-session-capture.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-027-full-screen-tui-command-session-capture.md> |
-| 64 | `adr/ADR-028-application-facade-and-transport-boundaries.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-028-application-facade-and-transport-boundaries.md> |
-| 65 | `adr/ADR-029-stream-parser-completeness-and-session-persistence.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-029-stream-parser-completeness-and-session-persistence.md> |
-| 66 | `adr/ADR-030-runtime-task-state-and-orchestrator-control-flow.md` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-030-runtime-task-state-and-orchestrator-control-flow.md> |
-| 67 | `adr/ADR-031-operator-surface-ui-overhaul.md` | 30 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-031-operator-surface-ui-overhaul.md> |
-| 68 | `adr/ADR-032-amendment-2026-05-01.md` | 55 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-032-amendment-2026-05-01.md> |
-| 69 | `adr/ADR-032-prompt-area-interactivity-and-context-guard.md` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-032-prompt-area-interactivity-and-context-guard.md> |
-| 70 | `adr/ADR-033-amendment-2026-05-12.md` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-amendment-2026-05-12.md> |
-| 71 | `adr/ADR-033-hybrid-retrieval-context-architecture.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-hybrid-retrieval-context-architecture.md> |
-| 72 | `adr/ADR-034-multi-agent-parallel-task-execution.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-034-multi-agent-parallel-task-execution.md> |
-| 73 | `adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md` | 22 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md> |
-| 74 | `adr/ADR-038-amendment-2026-04-13.md` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-038-amendment-2026-04-13.md> |
-| 75 | `adr/ADR-038-memory-first-architecture-with-minimal-disk-io.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-038-memory-first-architecture-with-minimal-disk-io.md> |
-| 76 | `adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md` | 25 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md> |
-| 77 | `adr/ADR-040-real-time-local-pulse-telemetry.md` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-040-real-time-local-pulse-telemetry.md> |
-| 78 | `adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md> |
-| 79 | `adr/ADR-042-tool-registration-and-approval-layer.md` | 30 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
-| 80 | `adr/ADR-043-structured-output-parser-adoption-gates.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-043-structured-output-parser-adoption-gates.md> |
-| 81 | `adr/ADR-044-test-suite-scalability-and-fixture-patterns.md` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-044-test-suite-scalability-and-fixture-patterns.md> |
-| 82 | `adr/ADR-045-replay-first-task-document-and-single-writer-state.md` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-045-replay-first-task-document-and-single-writer-state.md> |
-| 83 | `adr/ADR-046-agent-peer-message-channel.md` | 26 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-046-agent-peer-message-channel.md> |
-| 84 | `adr/ADR-047-amendment-2026-04-16-addendum.md` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-04-16-addendum.md> |
-| 85 | `adr/ADR-047-amendment-2026-04-16.md` | 21 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-04-16.md> |
-| 86 | `adr/ADR-047-amendment-2026-04-20.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-04-20.md> |
-| 87 | `adr/ADR-047-amendment-2026-05-01.md` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-05-01.md> |
-| 88 | `adr/ADR-047-amendment-2026-05-03.md` | 51 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-05-03.md> |
-| 89 | `adr/ADR-047-block-delta-protocol-discovery-dual-protocol-support.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-block-delta-protocol-discovery-dual-protocol-support.md> |
-| 90 | `adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md> |
-| 91 | `adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md> |
-| 92 | `adr/ADR-050-doc-codepath-drift-detection.md` | 136 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-050-doc-codepath-drift-detection.md> |
-| 93 | `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | 411 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
-| 94 | `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
-| 95 | `adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md> |
-| 96 | `adr/ADR-README.md` | 104 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
-| 97 | `adr/completed/ADR-001-tdm-agentic-checklist-strategy.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-001-tdm-agentic-checklist-strategy.md> |
-| 98 | `adr/completed/ADR-002-lexical-path-normalization.md` | 14 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-002-lexical-path-normalization.md> |
-| 99 | `adr/completed/ADR-003-dual-protocol-api-auto-detection.md` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-003-dual-protocol-api-auto-detection.md> |
-| 100 | `adr/completed/ADR-004-runtime-seam-headless-first.md` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-004-runtime-seam-headless-first.md> |
-| 101 | `adr/completed/ADR-005-cfg-test-mock-injection.md` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-005-cfg-test-mock-injection.md> |
-| 102 | `adr/completed/ADR-006-runtime-mode-contracts.md` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-006-runtime-mode-contracts.md> |
-| 103 | `adr/completed/ADR-007-runtime-accepted-work-path-no-alt-routing.md` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-007-runtime-accepted-work-path-no-alt-routing.md> |
-| 104 | `adr/completed/ADR-008-runtime-cutover-parity-guardrails.md` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-008-runtime-cutover-parity-guardrails.md> |
-| 105 | `adr/completed/ADR-009-runtime-core-tui-interaction-contract.md` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-009-runtime-core-tui-interaction-contract.md> |
-| 106 | `adr/completed/ADR-010-runtime-core-tui-viewport-and-transcript.md` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-010-runtime-core-tui-viewport-and-transcript.md> |
-| 107 | `adr/completed/ADR-011-runtime-core-tui-render-loop-and-lifecycle.md` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-011-runtime-core-tui-render-loop-and-lifecycle.md> |
-| 108 | `adr/completed/ADR-012-runtime-core-tui-deployment-gate.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-012-runtime-core-tui-deployment-gate.md> |
-| 109 | `adr/completed/ADR-014-runtime-core-policy-dedup-and-enforcement.md` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-014-runtime-core-policy-dedup-and-enforcement.md> |
-| 110 | `adr/completed/ADR-015-local-endpoint-text-protocol-default.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-015-local-endpoint-text-protocol-default.md> |
-| 111 | `adr/completed/ADR-016-local-tool-loop-guard-and-correction.md` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-016-local-tool-loop-guard-and-correction.md> |
-| 112 | `adr/completed/ADR-017-append-single-session-runtime.md` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-017-append-single-session-runtime.md> |
-| 113 | `adr/completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md> |
-| 114 | `adr/completed/ADR-020-looping-architecture-enriched-response-correctness.md` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-020-looping-architecture-enriched-response-correctness.md> |
-| 115 | `book.toml` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/book.toml> |
-| 116 | `build.rs` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/build.rs> |
-| 117 | `clippy.toml` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/clippy.toml> |
-| 118 | `crates/vexcoder-api-types/Cargo.toml` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/crates/vexcoder-api-types/Cargo.toml> |
-| 119 | `crates/vexcoder-api-types/src/lib.rs` | 440 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/crates/vexcoder-api-types/src/lib.rs> |
-| 120 | `deny.toml` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/deny.toml> |
-| 121 | `docs/src/SUMMARY.md` | 6 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/SUMMARY.md> |
-| 122 | `docs/src/commands.md` | 391 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
-| 123 | `docs/src/config-update.md` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
-| 124 | `docs/src/configuration.md` | 693 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
-| 125 | `docs/src/dependency-upgrades.md` | 260 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
-| 126 | `docs/src/introduction.md` | 16 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/introduction.md> |
-| 127 | `docs/src/linting.md` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linting.md> |
-| 128 | `docs/src/linux.md` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linux.md> |
-| 129 | `docs/src/macos.md` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/macos.md> |
-| 130 | `docs/src/msrv.md` | 69 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/msrv.md> |
-| 131 | `docs/src/performance.md` | 75 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/performance.md> |
-| 132 | `docs/src/privacy.md` | 146 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/privacy.md> |
-| 133 | `docs/src/quick-start.md` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/quick-start.md> |
-| 134 | `docs/src/windows.md` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/windows.md> |
-| 135 | `grammars/tool_call.gbnf` | 66 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/grammars/tool_call.gbnf> |
-| 136 | `models/api-balanced.toml` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/api-balanced.toml> |
-| 137 | `models/api-structured.toml` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/api-structured.toml> |
-| 138 | `models/local-balanced.toml` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/local-balanced.toml> |
-| 139 | `models/local-tagged.toml` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/local-tagged.toml> |
-| 140 | `packaging/homebrew/vex.rb` | 64 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/homebrew/vex.rb> |
-| 141 | `packaging/macos/Cargo.toml` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/Cargo.toml> |
-| 142 | `packaging/macos/Info.plist` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/Info.plist> |
-| 143 | `packaging/macos/build-app.sh` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/build-app.sh> |
-| 144 | `packaging/macos/src/bundle.rs` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/src/bundle.rs> |
-| 145 | `packaging/macos/src/keychain.rs` | 194 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/src/keychain.rs> |
-| 146 | `packaging/macos/src/main.rs` | 177 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/src/main.rs> |
-| 147 | `schemas/join_index.schema.json` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/join_index.schema.json> |
-| 148 | `schemas/memory_candidates.schema.json` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/memory_candidates.schema.json> |
-| 149 | `schemas/runtime_envelope_v1.json` | 1384 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/runtime_envelope_v1.json> |
-| 150 | `schemas/runtime_request_v1.json` | 123 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/runtime_request_v1.json> |
-| 151 | `schemas/working_set.schema.json` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/working_set.schema.json> |
-| 152 | `scripts/bump-version.sh` | 97 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/bump-version.sh> |
-| 153 | `scripts/check_forbidden_imports.sh` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_forbidden_imports.sh> |
-| 154 | `scripts/check_forbidden_names.sh` | 400 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_forbidden_names.sh> |
-| 155 | `scripts/check_no_alternate_routing.sh` | 80 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_no_alternate_routing.sh> |
-| 156 | `scripts/generate_release_notes.py` | 197 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/generate_release_notes.py> |
-| 157 | `scripts/release.ps1` | 380 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/release.ps1> |
-| 158 | `scripts/release.sh` | 193 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/release.sh> |
-| 159 | `scripts/taplo_safe.sh` | 72 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/taplo_safe.sh> |
-| 160 | `scripts/update_homebrew_formula.py` | 124 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/update_homebrew_formula.py> |
-| 161 | `scripts/upgrade-deps.sh` | 165 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/upgrade-deps.sh> |
-| 162 | `src/agents.rs` | 693 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/agents.rs> |
-| 163 | `src/api.rs` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api.rs> |
-| 164 | `src/api/client/mod.rs` | 1448 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/mod.rs> |
-| 165 | `src/api/client/protocol_discovery.rs` | 270 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/protocol_discovery.rs> |
-| 166 | `src/api/client/tests.rs` | 411 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests.rs> |
-| 167 | `src/api/client/tests/protocol.rs` | 297 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/protocol.rs> |
-| 168 | `src/api/client/tools.rs` | 402 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tools.rs> |
-| 169 | `src/api/logging.rs` | 304 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/logging.rs> |
-| 170 | `src/api/mock_client.rs` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/mock_client.rs> |
-| 171 | `src/api/stream.rs` | 118 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream.rs> |
-| 172 | `src/api/stream/chat_compat.rs` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/chat_compat.rs> |
-| 173 | `src/api/stream/ingress_adapter.rs` | 115 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/ingress_adapter.rs> |
-| 174 | `src/api/stream/provider.rs` | 92 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/provider.rs> |
-| 175 | `src/api/stream/sse_framing.rs` | 235 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/sse_framing.rs> |
-| 176 | `src/api/stream/tests.rs` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/tests.rs> |
-| 177 | `src/api/stream/tests/messages_v1.rs` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/tests/messages_v1.rs> |
-| 178 | `src/api/stream/text_normaliser.rs` | 322 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/text_normaliser.rs> |
-| 179 | `src/api/stream_ingress.rs` | 556 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress.rs> |
-| 180 | `src/api/stream_ingress/non_stream.rs` | 450 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/non_stream.rs> |
-| 181 | `src/api/stream_ingress/tests.rs` | 119 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests.rs> |
-| 182 | `src/api/stream_ingress/tests/local_retry.rs` | 110 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/local_retry.rs> |
-| 183 | `src/api/stream_ingress/tests/stream_lifecycle.rs` | 143 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/stream_lifecycle.rs> |
-| 184 | `src/app.rs` | 519 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app.rs> |
-| 185 | `src/app/commands/code.rs` | 321 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/code.rs> |
-| 186 | `src/app/commands/info.rs` | 442 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/info.rs> |
-| 187 | `src/app/commands/memory.rs` | 203 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/memory.rs> |
-| 188 | `src/app/commands/mod.rs` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/mod.rs> |
-| 189 | `src/app/commands/run.rs` | 219 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/run.rs> |
-| 190 | `src/app/commands/session.rs` | 463 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/session.rs> |
-| 191 | `src/app/ctor.rs` | 88 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/ctor.rs> |
-| 192 | `src/app/errors.rs` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/errors.rs> |
-| 193 | `src/app/facade.rs` | 147 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/facade.rs> |
-| 194 | `src/app/inline.rs` | 142 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/inline.rs> |
-| 195 | `src/app/input.rs` | 132 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/input.rs> |
-| 196 | `src/app/layout.rs` | 556 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/layout.rs> |
-| 197 | `src/app/layout/helpers.rs` | 148 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/layout/helpers.rs> |
-| 198 | `src/app/model_update.rs` | 417 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/model_update.rs> |
-| 199 | `src/app/overlay.rs` | 266 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/overlay.rs> |
-| 200 | `src/app/pulse.rs` | 350 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/pulse.rs> |
-| 201 | `src/app/pulse_start.rs` | 91 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/pulse_start.rs> |
-| 202 | `src/app/queries.rs` | 496 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/queries.rs> |
-| 203 | `src/app/runtime_build.rs` | 60 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/runtime_build.rs> |
-| 204 | `src/app/scroll.rs` | 239 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/scroll.rs> |
-| 205 | `src/app/shell.rs` | 134 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/shell.rs> |
-| 206 | `src/app/slash_commands.rs` | 516 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/slash_commands.rs> |
-| 207 | `src/app/subtask_orchestrator/mod.rs` | 322 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/subtask_orchestrator/mod.rs> |
-| 208 | `src/app/subtask_orchestrator/tests.rs` | 299 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/subtask_orchestrator/tests.rs> |
-| 209 | `src/app/task_facade.rs` | 130 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade.rs> |
-| 210 | `src/app/task_facade/agents.rs` | 211 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/agents.rs> |
-| 211 | `src/app/task_facade/envelope.rs` | 17 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/envelope.rs> |
-| 212 | `src/app/task_facade/peer.rs` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/peer.rs> |
-| 213 | `src/app/task_facade/projection.rs` | 110 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/projection.rs> |
-| 214 | `src/app/task_facade/query.rs` | 166 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/query.rs> |
-| 215 | `src/app/task_facade/schedule.rs` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/schedule.rs> |
-| 216 | `src/app/task_facade/tests.rs` | 222 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/tests.rs> |
-| 217 | `src/app/task_facade/types.rs` | 149 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/types.rs> |
-| 218 | `src/app/tests/input.rs` | 113 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/input.rs> |
-| 219 | `src/app/tests/memory.rs` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/memory.rs> |
-| 220 | `src/app/tests/mod.rs` | 22 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/mod.rs> |
-| 221 | `src/app/tests/model_turn/mod.rs` | 129 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/mod.rs> |
-| 222 | `src/app/tests/model_turn/permissions.rs` | 57 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/permissions.rs> |
-| 223 | `src/app/tests/model_turn/shell_execution.rs` | 81 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/shell_execution.rs> |
-| 224 | `src/app/tests/model_turn/slash_commands.rs` | 55 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/slash_commands.rs> |
-| 225 | `src/app/tests/model_turn/tool_approval.rs` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/tool_approval.rs> |
-| 226 | `src/app/tests/model_turn/tool_rendering.rs` | 132 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/tool_rendering.rs> |
-| 227 | `src/app/tests/overlay.rs` | 83 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/overlay.rs> |
-| 228 | `src/app/tests/render.rs` | 55 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/render.rs> |
-| 229 | `src/app/tests/session/compact.rs` | 251 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/compact.rs> |
-| 230 | `src/app/tests/session/fork.rs` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/fork.rs> |
-| 231 | `src/app/tests/session/mod.rs` | 176 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/mod.rs> |
-| 232 | `src/app/tests/session/permissions.rs` | 74 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/permissions.rs> |
-| 233 | `src/app/tests/session/runtime.rs` | 81 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/runtime.rs> |
-| 234 | `src/app/tests/setup.rs` | 85 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/setup.rs> |
-| 235 | `src/app/tests/slash_commands.rs` | 100 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/slash_commands.rs> |
-| 236 | `src/app/tests/task_layout.rs` | 134 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/task_layout.rs> |
-| 237 | `src/app/tests/transcript.rs` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/transcript.rs> |
-| 238 | `src/app/transcript_projection.rs` | 450 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/transcript_projection.rs> |
-| 239 | `src/app/transcript_row.rs` | 62 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/transcript_row.rs> |
-| 240 | `src/app/util.rs` | 285 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/util.rs> |
-| 241 | `src/auto_memory.rs` | 218 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/auto_memory.rs> |
-| 242 | `src/batch_mode.rs` | 641 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode.rs> |
-| 243 | `src/batch_mode/tests.rs` | 294 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests.rs> |
-| 244 | `src/bin/vex.rs` | 585 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex.rs> |
-| 245 | `src/bin/vex/cli.rs` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/cli.rs> |
-| 246 | `src/bin/vex/tests.rs` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/tests.rs> |
-| 247 | `src/bin/vex/tests/picker.rs` | 74 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/tests/picker.rs> |
-| 248 | `src/clipboard.rs` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/clipboard.rs> |
-| 249 | `src/config.rs` | 578 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config.rs> |
-| 250 | `src/config/cache.rs` | 38 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/cache.rs> |
-| 251 | `src/config/hooks.rs` | 53 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/hooks.rs> |
-| 252 | `src/config/load/merge.rs` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/merge.rs> |
-| 253 | `src/config/load/mod.rs` | 563 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/mod.rs> |
-| 254 | `src/config/load/parse.rs` | 75 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/parse.rs> |
-| 255 | `src/config/load/paths.rs` | 97 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/paths.rs> |
-| 256 | `src/config/load/resolve.rs` | 430 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/resolve.rs> |
-| 257 | `src/config/load/tests.rs` | 77 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/tests.rs> |
-| 258 | `src/config/startup.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/startup.rs> |
-| 259 | `src/config/tests.rs` | 203 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/tests.rs> |
-| 260 | `src/credentials.rs` | 157 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/credentials.rs> |
-| 261 | `src/custom_commands.rs` | 216 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/custom_commands.rs> |
-| 262 | `src/disk_policy.rs` | 231 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/disk_policy.rs> |
-| 263 | `src/doctor.rs` | 411 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/doctor.rs> |
-| 264 | `src/edit_diff.rs` | 148 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/edit_diff.rs> |
-| 265 | `src/exec.rs` | 84 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/exec.rs> |
-| 266 | `src/export.rs` | 233 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/export.rs> |
-| 267 | `src/git_hooks.rs` | 244 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git_hooks.rs> |
-| 268 | `src/http_facade.rs` | 7 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/http_facade.rs> |
-| 269 | `src/init.rs` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/init.rs> |
-| 270 | `src/lib.rs` | 48 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/lib.rs> |
-| 271 | `src/local_api.rs` | 1060 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/local_api.rs> |
-| 272 | `src/mcp.rs` | 505 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp.rs> |
-| 273 | `src/net.rs` | 5 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net.rs> |
-| 274 | `src/net/compression.rs` | 220 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/compression.rs> |
-| 275 | `src/net/dns.rs` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/dns.rs> |
-| 276 | `src/net/http_client.rs` | 42 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/http_client.rs> |
-| 277 | `src/net/jwt.rs` | 328 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/jwt.rs> |
-| 278 | `src/net/proxy.rs` | 123 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/proxy.rs> |
-| 279 | `src/observability.rs` | 351 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/observability.rs> |
-| 280 | `src/pr_summary.rs` | 185 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/pr_summary.rs> |
-| 281 | `src/privacy.rs` | 226 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/privacy.rs> |
-| 282 | `src/prompts.rs` | 184 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts.rs> |
-| 283 | `src/prompts/coder_system.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/coder_system.txt> |
-| 284 | `src/prompts/edit_template.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/edit_template.txt> |
-| 285 | `src/prompts/explain_template.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/explain_template.txt> |
-| 286 | `src/prompts/fix_template.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/fix_template.txt> |
-| 287 | `src/prompts/generate_tests_template.txt` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/generate_tests_template.txt> |
-| 288 | `src/prompts/plan_template.txt` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/plan_template.txt> |
-| 289 | `src/prompts/pr_summary_template.txt` | 23 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/pr_summary_template.txt> |
-| 290 | `src/prompts/review_template.txt` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/review_template.txt> |
-| 291 | `src/pulse_evidence.rs` | 205 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/pulse_evidence.rs> |
-| 292 | `src/runtime.rs` | 151 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime.rs> |
-| 293 | `src/runtime/approval.rs` | 287 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/approval.rs> |
-| 294 | `src/runtime/backend.rs` | 45 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/backend.rs> |
-| 295 | `src/runtime/command.rs` | 770 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command.rs> |
-| 296 | `src/runtime/context.rs` | 713 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context.rs> |
-| 297 | `src/runtime/context/tests.rs` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests.rs> |
-| 298 | `src/runtime/context_assembler/mod.rs` | 636 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_assembler/mod.rs> |
-| 299 | `src/runtime/context_assembler/reads.rs` | 205 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_assembler/reads.rs> |
-| 300 | `src/runtime/context_cache.rs` | 264 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_cache.rs> |
-| 301 | `src/runtime/delta_accumulator.rs` | 475 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delta_accumulator.rs> |
-| 302 | `src/runtime/edit_loop.rs` | 512 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop.rs> |
-| 303 | `src/runtime/edit_loop/tests.rs` | 290 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
-| 304 | `src/runtime/frontend.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/frontend.rs> |
-| 305 | `src/runtime/git_parse.rs` | 504 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_parse.rs> |
-| 306 | `src/runtime/git_rollup.rs` | 379 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |
-| 307 | `src/runtime/json_handoff.rs` | 1139 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff.rs> |
-| 308 | `src/runtime/json_handoff/derived.rs` | 104 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/derived.rs> |
-| 309 | `src/runtime/json_handoff/protocol_ingress.rs` | 322 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress.rs> |
-| 310 | `src/runtime/json_handoff/tests.rs` | 266 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/tests.rs> |
-| 311 | `src/runtime/json_handoff/tool_calls.rs` | 334 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/tool_calls.rs> |
-| 312 | `src/runtime/loop.rs` | 268 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/loop.rs> |
-| 313 | `src/runtime/memory_candidates.rs` | 477 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/memory_candidates.rs> |
-| 314 | `src/runtime/mode.rs` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/mode.rs> |
-| 315 | `src/runtime/multiplex_prefix.rs` | 372 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/multiplex_prefix.rs> |
-| 316 | `src/runtime/policy.rs` | 109 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/policy.rs> |
-| 317 | `src/runtime/project_instructions.rs` | 267 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/project_instructions.rs> |
-| 318 | `src/runtime/rate_limit.rs` | 233 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/rate_limit.rs> |
-| 319 | `src/runtime/sandbox.rs` | 730 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/sandbox.rs> |
-| 320 | `src/runtime/secrets.rs` | 252 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/secrets.rs> |
-| 321 | `src/runtime/session_task.rs` | 206 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/session_task.rs> |
-| 322 | `src/runtime/task_document.rs` | 13 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document.rs> |
-| 323 | `src/runtime/task_document/condenser.rs` | 473 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/condenser.rs> |
-| 324 | `src/runtime/task_document/model.rs` | 256 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/model.rs> |
-| 325 | `src/runtime/task_document/task_state_bridge.rs` | 423 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/task_state_bridge.rs> |
-| 326 | `src/runtime/task_document/tests.rs` | 245 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/tests.rs> |
-| 327 | `src/runtime/task_state/envelope.rs` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/envelope.rs> |
-| 328 | `src/runtime/task_state/header_cache.rs` | 231 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/header_cache.rs> |
-| 329 | `src/runtime/task_state/join_index.rs` | 227 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/join_index.rs> |
-| 330 | `src/runtime/task_state/lazy_task_handle.rs` | 100 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/lazy_task_handle.rs> |
-| 331 | `src/runtime/task_state/mod.rs` | 264 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/mod.rs> |
-| 332 | `src/runtime/task_state/peer_channel.rs` | 511 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/peer_channel.rs> |
-| 333 | `src/runtime/task_state/persist.rs` | 821 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/persist.rs> |
-| 334 | `src/runtime/task_state/task_header.rs` | 107 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/task_header.rs> |
-| 335 | `src/runtime/task_state/working_set.rs` | 381 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/working_set.rs> |
-| 336 | `src/runtime/text_util.rs` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/text_util.rs> |
-| 337 | `src/runtime/token_count.rs` | 95 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/token_count.rs> |
-| 338 | `src/runtime/tokio.rs` | 25 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/tokio.rs> |
-| 339 | `src/runtime/update.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/update.rs> |
-| 340 | `src/runtime/validation.rs` | 468 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation.rs> |
-| 341 | `src/runtime/validation/tests.rs` | 297 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests.rs> |
-| 342 | `src/runtime/worktree_lease.rs` | 237 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease.rs> |
-| 343 | `src/server.rs` | 140 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server.rs> |
-| 344 | `src/server/handlers/mod.rs` | 499 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/mod.rs> |
-| 345 | `src/server/handlers/session.rs` | 436 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/session.rs> |
-| 346 | `src/server/http.rs` | 423 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/http.rs> |
-| 347 | `src/server/socket.rs` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/socket.rs> |
-| 348 | `src/server/sse.rs` | 28 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/sse.rs> |
-| 349 | `src/server/tests.rs` | 29 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests.rs> |
-| 350 | `src/server/tests/core.rs` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/core.rs> |
-| 351 | `src/server/tests/graph.rs` | 109 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/graph.rs> |
-| 352 | `src/server/tests/phase_e.rs` | 281 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/phase_e.rs> |
-| 353 | `src/server/tests/teams.rs` | 85 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/teams.rs> |
-| 354 | `src/server/tests/watch.rs` | 122 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/watch.rs> |
-| 355 | `src/server/util.rs` | 220 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/util.rs> |
-| 356 | `src/session_notes.rs` | 182 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/session_notes.rs> |
-| 357 | `src/skills.rs` | 494 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/skills.rs> |
-| 358 | `src/startup.rs` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/startup.rs> |
-| 359 | `src/state.rs` | 12 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state.rs> |
-| 360 | `src/state/conversation.rs` | 32 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation.rs> |
-| 361 | `src/state/conversation/core.rs` | 148 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core.rs> |
-| 362 | `src/state/conversation/core_tests.rs` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core_tests.rs> |
-| 363 | `src/state/conversation/history.rs` | 938 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/history.rs> |
-| 364 | `src/state/conversation/send_message.rs` | 1202 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/send_message.rs> |
-| 365 | `src/state/conversation/state.rs` | 514 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/state.rs> |
-| 366 | `src/state/conversation/streaming.rs` | 209 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/streaming.rs> |
-| 367 | `src/state/conversation/tests/approval.rs` | 255 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/approval.rs> |
-| 368 | `src/state/conversation/tests/edit_location_probe.rs` | 298 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/edit_location_probe.rs> |
-| 369 | `src/state/conversation/tests/history.rs` | 243 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history.rs> |
-| 370 | `src/state/conversation/tests/hooks.rs` | 258 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/hooks.rs> |
-| 371 | `src/state/conversation/tests/mod.rs` | 60 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/mod.rs> |
-| 372 | `src/state/conversation/tests/read_file_guard.rs` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_file_guard.rs> |
-| 373 | `src/state/conversation/tests/setup.rs` | 170 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/setup.rs> |
-| 374 | `src/state/conversation/tests/streaming.rs` | 192 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/streaming.rs> |
-| 375 | `src/state/conversation/tests/tool_execution.rs` | 292 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/tool_execution.rs> |
-| 376 | `src/state/conversation/tests/undo.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/undo.rs> |
-| 377 | `src/state/conversation/tests/write_guards.rs` | 74 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_guards.rs> |
-| 378 | `src/state/conversation/tools/config.rs` | 31 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/config.rs> |
-| 379 | `src/state/conversation/tools/formatting.rs` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/formatting.rs> |
-| 380 | `src/state/conversation/tools/index.rs` | 169 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/index.rs> |
-| 381 | `src/state/conversation/tools/mod.rs` | 944 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/mod.rs> |
-| 382 | `src/state/conversation/tools/routing.rs` | 414 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/routing.rs> |
-| 383 | `src/state/conversation/tools/tests.rs` | 131 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/tests.rs> |
-| 384 | `src/state/conversation/tools/validation.rs` | 257 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/validation.rs> |
-| 385 | `src/state/stream_block.rs` | 61 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/stream_block.rs> |
-| 386 | `src/state/conversation/calls.rs` | 271 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/calls.rs> |
-| 387 | `src/status_contract.rs` | 107 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/status_contract.rs> |
-| 388 | `src/test_support.rs` | 262 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/test_support.rs> |
-| 389 | `src/tool_preview.rs` | 505 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tool_preview.rs> |
-| 390 | `src/tools.rs` | 17 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools.rs> |
-| 391 | `src/tools/embed.rs` | 215 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/embed.rs> |
-| 392 | `src/tools/index.rs` | 754 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/index.rs> |
-| 393 | `src/tools/operator/core.rs` | 386 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/core.rs> |
-| 394 | `src/tools/operator/file_ops.rs` | 449 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/file_ops.rs> |
-| 395 | `src/tools/operator/git_ops.rs` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_ops.rs> |
-| 396 | `src/tools/operator/mod.rs` | 305 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/mod.rs> |
-| 397 | `src/tools/operator/policy.rs` | 52 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/policy.rs> |
-| 398 | `src/tools/operator/search.rs` | 163 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/search.rs> |
-| 399 | `src/tools/pulse_ledger.rs` | 999 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pulse_ledger.rs> |
-| 400 | `src/tools/search.rs` | 955 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/search.rs> |
-| 401 | `src/tools/semantic.rs` | 460 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/semantic.rs> |
-| 402 | `src/tools/workspace_explore.rs` | 383 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_explore.rs> |
-| 403 | `src/tools/workspace_ignore.rs` | 153 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_ignore.rs> |
-| 404 | `src/tui_frontend.rs` | 886 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tui_frontend.rs> |
-| 405 | `src/tui_frontend/picker.rs` | 243 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tui_frontend/picker.rs> |
-| 406 | `src/tui_handle.rs` | 171 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tui_handle.rs> |
-| 407 | `src/types.rs` | 4 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/types.rs> |
-| 408 | `src/types/model_profile.rs` | 162 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/types/model_profile.rs> |
-| 409 | `src/ui.rs` | 5 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui.rs> |
-| 410 | `src/ui/editor/mod.rs` | 414 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/editor/mod.rs> |
-| 411 | `src/ui/editor/tests.rs` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/editor/tests.rs> |
-| 412 | `src/ui/input_metrics.rs` | 225 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/input_metrics.rs> |
-| 413 | `src/ui/layout.rs` | 204 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/layout.rs> |
-| 414 | `src/ui/render/markdown.rs` | 278 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/markdown.rs> |
-| 415 | `src/ui/render/mod.rs` | 609 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/mod.rs> |
-| 416 | `src/ui/render/tests.rs` | 104 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/tests.rs> |
-| 417 | `src/ui/render/transcript.rs` | 971 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/transcript.rs> |
-| 418 | `src/ui/tui.rs` | 41 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/tui.rs> |
-| 419 | `src/usage.rs` | 146 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/usage.rs> |
-| 420 | `src/util.rs` | 213 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/util.rs> |
-| 421 | `src/workspace.rs` | 49 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/workspace.rs> |
-| 422 | `tests/agents_config_tests.rs` | 70 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/agents_config_tests.rs> |
-| 423 | `tests/dependency_direction_tests.rs` | 377 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/dependency_direction_tests.rs> |
-| 424 | `tests/disk_policy_tests.rs` | 107 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/disk_policy_tests.rs> |
-| 425 | `tests/integration_test.rs` | 385 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/integration_test.rs> |
-| 426 | `tests/layout_underflow_tests.rs` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/layout_underflow_tests.rs> |
-| 427 | `tests/live_server_test.rs` | 268 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test.rs> |
-| 428 | `tests/live_server_test/logging.rs` | 70 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/logging.rs> |
-| 429 | `tests/live_server_test/protocol.rs` | 59 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/protocol.rs> |
-| 430 | `tests/live_server_test/tool_calls.rs` | 146 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/tool_calls.rs> |
-| 431 | `tests/release_notes_script_test.py` | 85 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/release_notes_script_test.py> |
-| 432 | `tests/signal_handling_tests.rs` | 79 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/signal_handling_tests.rs> |
-| 433 | `tests/stream_parser_tests.rs` | 184 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/stream_parser_tests.rs> |
-| 434 | `tests/tool_operator_tests.rs` | 185 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/tool_operator_tests.rs> |
-| 435 | `scripts/check_test_module_growth.py` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_test_module_growth.py> |
-| 436 | `scripts/check_runtime_envelope.py` | 132 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_runtime_envelope.py> |
-| 437 | `src/server/tests/schema.rs` | 298 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema.rs> |
-| 438 | `src/server/tests/approval.rs` | 300 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval.rs> |
-| 439 | `scripts/check_git_contract_drift.py` | 91 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_git_contract_drift.py> |
-| 440 | `scripts/test_git_contract_drift.py` | 90 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/test_git_contract_drift.py> |
-| 441 | `src/api/client/tests/config_fixture.rs` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/config_fixture.rs> |
-| 442 | `src/api/client/tests/token_budget.rs` | 91 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/token_budget.rs> |
-| 443 | `src/app/task_facade/tests/worktree.rs` | 103 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/tests/worktree.rs> |
-| 444 | `src/runtime/worktree_lease/git.rs` | 45 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/git.rs> |
-| 445 | `src/runtime/worktree_lease/lifecycle.rs` | 249 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/lifecycle.rs> |
-| 446 | `src/runtime/worktree_lease/persistence.rs` | 54 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/persistence.rs> |
-| 447 | `src/runtime/worktree_lease/tests.rs` | 53 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests.rs> |
-| 448 | `src/runtime/worktree_lease/tests/creation.rs` | 153 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/creation.rs> |
-| 449 | `src/runtime/worktree_lease/tests/disposition.rs` | 102 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/disposition.rs> |
-| 450 | `src/runtime/worktree_lease/tests/recovery.rs` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/recovery.rs> |
-| 451 | `src/runtime/worktree_lease/tests/workspace.rs` | 96 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/workspace.rs> |
-| 452 | `src/server/tests/fixtures.rs` | 47 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/fixtures.rs> |
-| 453 | `src/test_support/git.rs` | 46 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/test_support/git.rs> |
-| 454 | `tests/adr_cli_contract_tests.rs` | 74 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/adr_cli_contract_tests.rs> |
-| 455 | `adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md` | 27 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md> |
-| 456 | `tests/ingress_fidelity.rs` | 299 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity.rs> |
-| 457 | `tests/ingress_fidelity/conditions.rs` | 138 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity/conditions.rs> |
-| 458 | `src/git.rs` | 215 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git.rs> |
-| 459 | `src/git/sandbox.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/sandbox.rs> |
-| 460 | `src/git/tests.rs` | 293 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests.rs> |
-| 461 | `src/runtime/git_rollup/tests/native_git.rs` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup/tests/native_git.rs> |
-| 462 | `src/runtime/timestamp.rs` | 112 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/timestamp.rs> |
-| 463 | `.config/nextest.toml` | 12 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.config/nextest.toml> |
-| 464 | `src/git/admission.rs` | 221 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission.rs> |
-| 465 | `src/git/admission/scope.rs` | 238 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/scope.rs> |
-| 466 | `src/git/admission/tests.rs` | 233 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests.rs> |
-| 467 | `src/mcp/evidence.rs` | 80 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence.rs> |
-| 468 | `src/mcp/evidence_tests.rs` | 276 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence_tests.rs> |
-| 469 | `src/runtime/json_handoff/evidence_tests.rs` | 142 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/evidence_tests.rs> |
-| 470 | `src/state/conversation/tests/history/compaction.rs` | 117 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/compaction.rs> |
-| 471 | `src/state/conversation/tests/history/local_summary.rs` | 254 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/local_summary.rs> |
-| 472 | `src/state/conversation/tests/history/overflow_retry.rs` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/overflow_retry.rs> |
-| 473 | `src/state/conversation/tests/history/pruning.rs` | 245 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/pruning.rs> |
-| 474 | `src/state/conversation/tests/tool_evidence.rs` | 148 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/tool_evidence.rs> |
-| 475 | `src/tool_evidence.rs` | 243 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tool_evidence.rs> |
-| 476 | `TASKS/REF-02-runtime-direction-audit.md` | 128 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-direction-audit.md> |
-| 477 | `adr/ADR-055-runtime-result-ownership.md` | 18 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-055-runtime-result-ownership.md> |
-| 478 | `TASKS/REF-02-runtime-implementation-checklist.md` | 90 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-implementation-checklist.md> |
-| 479 | `tests/fixtures/runtime_audit/README.md` | 70 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/README.md> |
-| 480 | `tests/fixtures/runtime_audit/SHA256SUMS` | 10 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/SHA256SUMS> |
-| 481 | `tests/fixtures/runtime_audit/combined.patch` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/combined.patch> |
-| 482 | `tests/fixtures/runtime_audit/compare_schemas.py` | 53 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/compare_schemas.py> |
-| 483 | `tests/fixtures/runtime_audit/headless.py` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/headless.py> |
-| 484 | `tests/fixtures/runtime_audit/inventory.json` | 166 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/inventory.json> |
-| 485 | `tests/fixtures/runtime_audit/logs.zip` | 1984 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/logs.zip> |
-| 486 | `tests/fixtures/runtime_audit/main.patch` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/main.patch> |
-| 487 | `tests/fixtures/runtime_audit/reproduce.sh` | 94 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/reproduce.sh> |
-| 488 | `tests/fixtures/runtime_audit/results.txt` | 155 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/results.txt> |
-| 489 | `tests/fixtures/runtime_audit/schemas.txt` | 8 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/schemas.txt> |
-| 490 | `TASKS/REF-03-runtime-implementation.md` | 642 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-runtime-implementation.md> |
-| 491 | `TASKS/REF-03-upstream.md` | 670 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-upstream.md> |
-| 492 | `tests/fixtures/runtime_spec/SHA256SUMS` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/SHA256SUMS> |
-| 493 | `tests/fixtures/runtime_spec/baseline.patch` | 82 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.patch> |
-| 494 | `tests/fixtures/runtime_spec/baseline.txt` | 36 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.txt> |
-| 495 | `tests/fixtures/runtime_spec/calls.tsv` | 114 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/calls.tsv> |
-| 496 | `tests/fixtures/runtime_spec/dependencies.tsv` | 104 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/dependencies.tsv> |
-| 497 | `tests/fixtures/runtime_spec/format-control.txt` | 11 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/format-control.txt> |
-| 498 | `tests/fixtures/runtime_spec/production.tsv` | 305 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/production.tsv> |
-| 499 | `tests/fixtures/runtime_spec/source-index.zip` | 2657 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/source-index.zip> |
-| 500 | `tests/fixtures/runtime_spec/verify.py` | 151 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/verify.py> |
-| 501 | `tests/fixtures/runtime_spec/controls.txt` | 34 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/controls.txt> |
-| 502 | `TASKS/REF-04-runtime-contract.md` | 776 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-04-runtime-contract.md> |
-| 503 | `tests/fixtures/runtime_contract/README.md` | 133 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/README.md> |
-| 504 | `tests/fixtures/runtime_contract/SHA256SUMS` | 9 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/SHA256SUMS> |
-| 505 | `tests/fixtures/runtime_contract/probes.patch` | 1269 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/probes.patch> |
-| 506 | `tests/fixtures/runtime_contract/prototype.patch` | 6778 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/prototype.patch> |
-| 507 | `tests/fixtures/runtime_contract/results-baseline.txt` | 153 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-baseline.txt> |
-| 508 | `tests/fixtures/runtime_contract/results-prototype.txt` | 188 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-prototype.txt> |
-| 509 | `tests/fixtures/runtime_contract/run.sh` | 69 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/run.sh> |
-| 510 | `tests/fixtures/runtime_contract/planted-parser.patch` | 15 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/planted-parser.patch> |
-| 511 | `tests/fixtures/runtime_contract/P00.md` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/P00.md> |
-| 512 | `tests/fixtures/runtime_contract/results-p00.txt` | 145 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-p00.txt> |
-| 513 | `tests/fixtures/runtime_spec/read-prerequisites.patch` | 241 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/read-prerequisites.patch> |
-| 514 | `src/api/stream/envelope_cursor.rs` | 303 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/envelope_cursor.rs> |
-| 515 | `src/api/stream/envelope_cursor/tests.rs` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/envelope_cursor/tests.rs> |
-| 516 | `src/api/stream/strict_json.rs` | 204 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/strict_json.rs> |
-| 517 | `src/api/stream/tests/wire.rs` | 250 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/tests/wire.rs> |
-| 518 | `src/api/stream/text_normaliser/tests.rs` | 213 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/text_normaliser/tests.rs> |
-| 519 | `src/api/stream_ingress/tests/fallback_calls.rs` | 118 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/fallback_calls.rs> |
-| 520 | `src/runtime/json_handoff/protocol_ingress/calls.rs` | 340 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/calls.rs> |
-| 521 | `src/runtime/json_handoff/protocol_ingress/messages.rs` | 295 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/messages.rs> |
-| 522 | `src/runtime/json_handoff/protocol_ingress/round.rs` | 273 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/round.rs> |
-| 523 | `src/runtime/json_handoff/protocol_ingress/tests.rs` | 300 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests.rs> |
-| 524 | `src/runtime/json_handoff/protocol_ingress/tests/chat.rs` | 86 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests/chat.rs> |
-| 525 | `src/runtime/json_handoff/publication.rs` | 326 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/publication.rs> |
-| 526 | `src/runtime/json_handoff/publication/tests.rs` | 254 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/publication/tests.rs> |
-| 527 | `src/server/handlers/request.rs` | 49 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/request.rs> |
-| 528 | `src/server/tests/schema/plan_03_call_schemas.rs` | 278 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas.rs> |
-| 529 | `src/server/tests/schema/plan_03_call_schemas/fixture.rs` | 196 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/fixture.rs> |
-| 530 | `src/server/tests/schema/plan_03_call_schemas/pairs.rs` | 153 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/pairs.rs> |
-| 531 | `src/server/tests/schema/plan_03_wire.rs` | 288 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_wire.rs> |
-| 532 | `src/state/conversation/tests/call_bindings.rs` | 276 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/call_bindings.rs> |
-| 533 | `src/state/conversation/tools/arguments.rs` | 297 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments.rs> |
-| 534 | `src/state/conversation/tools/arguments_tests.rs` | 110 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments_tests.rs> |
-| 535 | `src/wire.rs` | 134 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire.rs> |
-| 536 | `tests/fixtures/runtime_contract/messages-cuts.json` | 127 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-cuts.json> |
-| 537 | `tests/live_server_test/argument_limit.rs` | 265 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
-| 538 | `src/api/client/tests/projection.rs` | 282 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/projection.rs> |
-| 539 | `src/app/tests/session/cleared.rs` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/cleared.rs> |
-| 540 | `src/runtime/context/tests/early_stop.rs` | 299 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop.rs> |
-| 541 | `src/runtime/context/tests/early_stop/cancel_order.rs` | 202 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order.rs> |
-| 542 | `src/runtime/context/tests/early_stop/cancel_order/client.rs` | 298 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order/client.rs> |
-| 543 | `src/runtime/context/tests/early_stop/one_end.rs` | 240 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/one_end.rs> |
-| 544 | `src/runtime/context/tests/early_stop/round.rs` | 256 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/round.rs> |
-| 545 | `src/runtime/token_budget.rs` | 98 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/token_budget.rs> |
-| 546 | `src/server/tests/repairs.rs` | 296 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs.rs> |
-| 547 | `src/server/tests/repairs/cases.rs` | 261 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs/cases.rs> |
-| 548 | `src/server/tests/repairs/receipt.rs` | 298 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs/receipt.rs> |
-| 549 | `src/state/conversation/abandon.rs` | 248 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/abandon.rs> |
-| 550 | `src/state/conversation/admission.rs` | 619 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission.rs> |
-| 551 | `src/state/conversation/admission_contract_tests.rs` | 283 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_contract_tests.rs> |
-| 552 | `src/state/conversation/admission_note_tests.rs` | 289 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
-| 553 | `src/state/conversation/admission_tests.rs` | 224 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_tests.rs> |
-| 554 | `src/state/conversation/admit.rs` | 114 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admit.rs> |
-| 555 | `src/state/conversation/comparisons.rs` | 204 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/comparisons.rs> |
-| 556 | `src/state/conversation/excerpt.rs` | 129 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/excerpt.rs> |
-| 557 | `src/state/conversation/observations.rs` | 111 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/observations.rs> |
-| 558 | `src/state/conversation/old_reads.rs` | 89 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/old_reads.rs> |
-| 559 | `src/state/conversation/prompt_log.rs` | 154 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/prompt_log.rs> |
-| 560 | `src/state/conversation/results.rs` | 820 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/results.rs> |
-| 561 | `src/state/conversation/tests/abandon.rs` | 266 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/abandon.rs> |
-| 562 | `src/state/conversation/tests/comparisons.rs` | 207 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/comparisons.rs> |
-| 563 | `src/state/conversation/tests/history/removed.rs` | 77 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/removed.rs> |
-| 564 | `src/state/conversation/tests/known_reads.rs` | 195 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/known_reads.rs> |
-| 565 | `src/state/conversation/tests/old_reads.rs` | 205 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/old_reads.rs> |
-| 566 | `src/state/conversation/tests/read_cursor.rs` | 201 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_cursor.rs> |
-| 567 | `src/state/conversation/tests/read_evidence.rs` | 269 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_evidence.rs> |
-| 568 | `src/state/conversation/tests/read_pages.rs` | 256 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_pages.rs> |
-| 569 | `src/state/conversation/tests/read_pressure.rs` | 197 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_pressure.rs> |
-| 570 | `src/state/conversation/tests/reading.rs` | 210 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/reading.rs> |
-| 571 | `src/state/conversation/tests/two_readers.rs` | 290 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/two_readers.rs> |
-| 572 | `src/state/conversation/tests/two_workspaces.rs` | 232 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/two_workspaces.rs> |
-| 573 | `src/tools/cursor.rs` | 71 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/cursor.rs> |
-| 574 | `src/tools/memory.rs` | 197 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/memory.rs> |
-| 575 | `src/tools/operator/edit.rs` | 294 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/edit.rs> |
-| 576 | `src/tools/operator/patch.rs` | 216 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/patch.rs> |
-| 577 | `src/tools/pages.rs` | 461 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages.rs> |
-| 578 | `src/tools/pages_ends_tests.rs` | 45 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages_ends_tests.rs> |
-| 579 | `src/tools/pages_tests.rs` | 298 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages_tests.rs> |
-| 580 | `src/tools/records.rs` | 272 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/records.rs> |
-| 581 | `src/tools/records_tests.rs` | 173 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/records_tests.rs> |
-| 582 | `src/tools/source.rs` | 314 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/source.rs> |
-| 583 | `tests/fixtures/runtime_contract/ingress/SHA256SUMS` | 2 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/SHA256SUMS> |
-| 584 | `tests/fixtures/runtime_contract/ingress/long-901.json.gz` | 75 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/long-901.json.gz> |
-| 585 | `tests/fixtures/runtime_contract/ingress/repairs.json.gz` | 416 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/repairs.json.gz> |
-| 586 | `src/server/tests/schema/plan_03_call_schemas/patch.rs` | 190 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/patch.rs> |
-| 587 | `src/state/conversation/tests/authority.rs` | 280 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/authority.rs> |
-| 588 | `src/tools/operator/approval.rs` | 113 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/approval.rs> |
-| 589 | `src/state/conversation/tests/write_result.rs` | 161 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result.rs> |
-| 590 | `src/state/conversation/tests/write_result/started.rs` | 259 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result/started.rs> |
-| 591 | `adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md` | 39 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md> |
-| 592 | `src/state/conversation/tests/write_recovery.rs` | 247 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_recovery.rs> |
-| 593 | `src/state/conversation/tests/write_protection.rs` | 234 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_protection.rs> |
-| 594 | `src/runtime/context/tests/early_stop/later_turn.rs` | 131 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/later_turn.rs> |
-| 595 | `src/state/conversation/tests/write_aliases.rs` | 167 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_aliases.rs> |
-| 596 | `src/state/conversation/tests/write_moves.rs` | 150 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_moves.rs> |
-| 597 | `tests/live_server_test/responses.rs` | 214 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/responses.rs> |
-| 598 | `tests/live_server_test/servers.rs` | 259 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/servers.rs> |
-| 599 | `src/runtime/edit_loop/admission.rs` | 287 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/admission.rs> |
-| 600 | `src/runtime/edit_loop/tests/readback.rs` | 267 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/readback.rs> |
-| 601 | `src/runtime/edit_loop/native.rs` | 218 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/native.rs> |
-| 602 | `src/runtime/edit_loop/tests/rename.rs` | 145 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/rename.rs> |
-| 603 | `src/runtime/edit_loop/tests/retry.rs` | 262 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/retry.rs> |
-| 604 | `src/runtime/edit_loop/tests/round.rs` | 278 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/round.rs> |
-| 605 | `src/server/tests/verified.rs` | 299 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified.rs> |
-| 606 | `src/runtime/edit_loop/tests/stops.rs` | 282 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/stops.rs> |
-| 607 | `src/runtime/edit_loop/tests/approval.rs` | 260 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/approval.rs> |
-| 608 | `src/batch_mode/tests/limit.rs` | 141 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/limit.rs> |
-| 609 | `src/runtime/validation/tests/diagnostics.rs` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests/diagnostics.rs> |
-| 610 | `tests/live_server_test/batch_verification.rs` | 247 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/batch_verification.rs> |
-| 611 | `src/server/tests/verified/failures.rs` | 287 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/failures.rs> |
-| 612 | `src/app/tests/edit_verification.rs` | 119 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/edit_verification.rs> |
-| 613 | `src/batch_mode/tests/reader.rs` | 78 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/reader.rs> |
-| 614 | `src/runtime/edit_loop/tests/handoff.rs` | 201 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/handoff.rs> |
-| 615 | `tests/live_server_test/argument_server.rs` | 85 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_server.rs> |
-| 616 | `TASKS/REF-06-verified-completion.md` | 398 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-06-verified-completion.md> |
-| 617 | `adr/ADR-047-amendment-2026-12-30.md` | 24 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-12-30.md> |
-| 618 | `scripts/check_ingress_tests.py` | 39 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_ingress_tests.py> |
-| 619 | `src/api/stream_ingress/tests/parity.rs` | 284 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/parity.rs> |
-| 620 | `src/server/tests/one_ingress.rs` | 226 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/one_ingress.rs> |
-| 621 | `src/state/conversation/tools/visibility_tests.rs` | 157 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/visibility_tests.rs> |
-| 622 | `tests/ingress_boundary_tests.rs` | 286 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_boundary_tests.rs> |
-| 623 | `src/server/tests/evidence.rs` | 142 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/evidence.rs> |
-| 624 | `TASKS/REF-05-correctness-audit.md` | 341 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-correctness-audit.md> |
-| 625 | `TASKS/REF-05-stdio-transport.md` | 707 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-stdio-transport.md> |
-| 626 | `tests/fixtures/stdio_507/check-edit-fixture.py` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/stdio_507/check-edit-fixture.py> |
-| 627 | `tests/fixtures/stdio_507/check-v1-boundaries.py` | 87 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/stdio_507/check-v1-boundaries.py> |
-| 628 | `src/runtime/delivery.rs` | 179 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delivery.rs> |
-| 629 | `src/runtime/inbox.rs` | 221 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/inbox.rs> |
-| 630 | `src/runtime/task_run.rs` | 365 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_run.rs> |
-| 631 | `src/server/tests/schema/delivery.rs` | 50 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/delivery.rs> |
-| 632 | `src/batch_mode/tests/bootstrap.rs` | 115 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/bootstrap.rs> |
-| 633 | `src/runtime/context/tests/early_stop/profiles.rs` | 39 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/profiles.rs> |
-| 634 | `tests/runtime_integration.rs` | 22 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration.rs> |
-| 635 | `src/runtime/json_handoff/batch.rs` | 238 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/batch.rs> |
-| 636 | `src/server/tests/schema/projections.rs` | 276 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/projections.rs> |
-| 637 | `src/server/tests/approval/dispatch.rs` | 282 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch.rs> |
-| 638 | `src/server/tests/verified/compact.rs` | 67 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/compact.rs> |
-| 639 | `src/runtime/edit_loop/notice.rs` | 274 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/notice.rs> |
-| 640 | `src/runtime/edit_loop/proposal.rs` | 218 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/proposal.rs> |
-| 641 | `src/runtime/edit_loop/separated.rs` | 103 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/separated.rs> |
-| 642 | `src/runtime/edit_loop/tests/combined.rs` | 193 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/combined.rs> |
-| 643 | `src/server/tests/verified/recorded_919.rs` | 84 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/recorded_919.rs> |
-| 644 | `src/server/tests/verified/retry_task.rs` | 201 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task.rs> |
-| 645 | `src/server/tests/verified/retry_task/cut.rs` | 228 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/cut.rs> |
-| 646 | `src/server/tests/verified/retry_task/remaining.rs` | 277 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining.rs> |
-| 647 | `src/server/tests/verified/retry_task/remaining/apart.rs` | 230 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/apart.rs> |
-| 648 | `src/server/tests/verified/retry_task/remaining/clearing.rs` | 68 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/clearing.rs> |
-| 649 | `src/server/tests/verified/retry_task/remaining/had_end.rs` | 196 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/had_end.rs> |
-| 650 | `src/server/tests/verified/retry_task/remaining/next_file.rs` | 271 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/next_file.rs> |
-| 651 | `src/server/tests/verified/retry_task/remaining/proposal.rs` | 204 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/proposal.rs> |
-| 652 | `src/state/conversation/admission/refused.rs` | 100 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission/refused.rs> |
-| 653 | `src/state/conversation/tests/abandon/rename.rs` | 65 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/abandon/rename.rs> |
-| 654 | `src/batch_mode/tests/decisions.rs` | 106 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/decisions.rs> |
-| 655 | `src/server/tests/approval/expiry.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/expiry.rs> |
-| 656 | `src/state/conversation/tools/grant.rs` | 49 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/grant.rs> |
-| 657 | `src/state/conversation/tools/grant_tests.rs` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/grant_tests.rs> |
-| 658 | `src/git/admission/tests/binding.rs` | 111 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests/binding.rs> |
-| 659 | `src/server/tests/schema/repository_wire.rs` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/repository_wire.rs> |
-| 660 | `src/wire/scoped.rs` | 116 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire/scoped.rs> |
-| 661 | `src/server/tests/approval/dispatch/counted.rs` | 191 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch/counted.rs> |
-| 662 | `src/server/tests/verified/retry_task/guard_receipt.rs` | 63 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/guard_receipt.rs> |
-| 663 | `src/runtime/command/cleanup.rs` | 220 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command/cleanup.rs> |
-| 664 | `src/runtime/validation/tests/cleanup.rs` | 35 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests/cleanup.rs> |
-| 665 | `src/runtime/json_handoff/protocol_ingress/tests/repeated.rs` | 103 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests/repeated.rs> |
-| 666 | `src/server/tests/verified/retry_task/text_limit.rs` | 81 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/text_limit.rs> |
-| 667 | `tests/fixtures/runtime_contract/messages-repeated-edit.sse` | 1518 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-repeated-edit.sse> |
-| 668 | `tests/fixtures/runtime_contract/messages-repeated-start.sse` | 1458 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-repeated-start.sse> |
-| 669 | `src/server/tests/verified/retry_task/feedback.rs` | 123 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/feedback.rs> |
-| 670 | `src/git/tests/drain.rs` | 37 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests/drain.rs> |
-| 671 | `src/state/conversation/tools/effects.rs` | 189 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/effects.rs> |
-| 672 | `src/runtime/task_state/evidence.rs` | 169 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence.rs> |
-| 673 | `src/runtime/task_state/evidence/tests.rs` | 61 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence/tests.rs> |
+| Path | Raw URL |
+| :--- | :--- |
+| `.gitattributes` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitattributes> |
+| `.github/instructions/repository.instructions.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/repository.instructions.md> |
+| `.github/instructions/rust.instructions.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/rust.instructions.md> |
+| `.github/instructions/third-party.instructions.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/instructions/third-party.instructions.md> |
+| `.github/workflows/arch-contracts.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/arch-contracts.yml> |
+| `.github/workflows/ci.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/ci.yml> |
+| `.github/workflows/deny.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/deny.yml> |
+| `.github/workflows/doc-ref-check.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/doc-ref-check.yml> |
+| `.github/workflows/docs-build-and-deploy.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build-and-deploy.yml> |
+| `.github/workflows/docs-build.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/docs-build.yml> |
+| `.github/workflows/hosted-agent-setup-checks.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/hosted-agent-setup-checks.yml> |
+| `.github/workflows/nightly.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/nightly.yml> |
+| `.github/workflows/release.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/release.yml> |
+| `.github/workflows/version-bump.yml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.github/workflows/version-bump.yml> |
+| `.gitignore` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.gitignore> |
+| `AGENTS.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/AGENTS.md> |
+| `CHANGELOG.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CHANGELOG.md> |
+| `CONTRIBUTING.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/CONTRIBUTING.md> |
+| `Cargo.lock` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.lock> |
+| `Cargo.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Cargo.toml> |
+| `LICENSE` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/LICENSE> |
+| `Makefile` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/Makefile> |
+| `README.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/README.md> |
+| `RELEASING.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/RELEASING.md> |
+| `TASKS/ACTIVE-ROADMAP.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ACTIVE-ROADMAP.md> |
+| `TASKS/ADR-051-AGENT-GUIDE.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/ADR-051-AGENT-GUIDE.md> |
+| `TASKS/PE-01-batch-mode.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PE-01-batch-mode.md> |
+| `TASKS/PI-10-PI-12-adr025-phase1-continuation.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PI-10-PI-12-adr025-phase1-continuation.md> |
+| `TASKS/PJ-03-memory-notes-injection.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PJ-03-memory-notes-injection.md> |
+| `TASKS/PJ-03-memory-notes.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PJ-03-memory-notes.md> |
+| `TASKS/PM-01-conversation-compaction.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-01-conversation-compaction.md> |
+| `TASKS/PM-02-undo-checkpoints.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-02-undo-checkpoints.md> |
+| `TASKS/PM-03-code-search.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-03-code-search.md> |
+| `TASKS/PM-04-auto-memory.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-04-auto-memory.md> |
+| `TASKS/PM-05-crate-boundaries-and-tool-calls.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PM-05-crate-boundaries-and-tool-calls.md> |
+| `TASKS/PN-01-working-set-record.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PN-01-working-set-record.md> |
+| `TASKS/PR-347-ratatui-native-followup.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-347-ratatui-native-followup.md> |
+| `TASKS/PR-348-transcript-first-debug.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-348-transcript-first-debug.md> |
+| `TASKS/PR-390-detached-worktree-skill-bootstrap-followup.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-390-detached-worktree-skill-bootstrap-followup.md> |
+| `TASKS/PR-4-renderer-simplification.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-4-renderer-simplification.md> |
+| `TASKS/PR-400-ratatui-api-surface-map.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-400-ratatui-api-surface-map.md> |
+| `TASKS/PR-400-ratatui-crossterm-tty-contract-plan.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-400-ratatui-crossterm-tty-contract-plan.md> |
+| `TASKS/PR-405-permissions-overlay-followup.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/PR-405-permissions-overlay-followup.md> |
+| `TASKS/REF-01-cli-tui-envelope-consumer-audit.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-cli-tui-envelope-consumer-audit.md> |
+| `TASKS/REF-01-runtime-envelope-api-sse-normalization.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-01-runtime-envelope-api-sse-normalization.md> |
+| `TASKS/TASKS-WORK-MAP.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/TASKS-WORK-MAP.md> |
+| `TASKS/completed/PL-01-pre-post-tool-hooks.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/PL-01-pre-post-tool-hooks.md> |
+| `TASKS/completed/REPO-RAW-URL-MAP.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/completed/REPO-RAW-URL-MAP.md> |
+| `TASKS/transcript-first-task-state.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/transcript-first-task-state.md> |
+| `adr/ADR-013-tui-completion-deployment-plan.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-013-tui-completion-deployment-plan.md> |
+| `adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-018-managed-tui-scrollback-streaming-cell-overlays.md> |
+| `adr/ADR-021-codebase-audit-unused-code-duplication-shared-code-opportunities.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-021-codebase-audit-unused-code-duplication-shared-code-opportunities.md> |
+| `adr/ADR-022-amendment-2026-03-03.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-amendment-2026-03-03.md> |
+| `adr/ADR-022-amendment-2026-03-13.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-amendment-2026-03-13.md> |
+| `adr/ADR-022-amendment-2026-04-20.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-amendment-2026-04-20.md> |
+| `adr/ADR-022-free-open-coding-agent-roadmap.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-022-free-open-coding-agent-roadmap.md> |
+| `adr/ADR-023-amendment-2026-05-01.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-01.md> |
+| `adr/ADR-023-amendment-2026-05-03.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-amendment-2026-05-03.md> |
+| `adr/ADR-023-deterministic-edit-loop.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-023-deterministic-edit-loop.md> |
+| `adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-024-zero-licensing-cost-agent-parity-gaps.md> |
+| `adr/ADR-025-runtime-json-handoff-contract.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-025-runtime-json-handoff-contract.md> |
+| `adr/ADR-026-localapiserver-transport-binding.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-026-localapiserver-transport-binding.md> |
+| `adr/ADR-027-full-screen-tui-command-session-capture.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-027-full-screen-tui-command-session-capture.md> |
+| `adr/ADR-028-application-facade-and-transport-boundaries.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-028-application-facade-and-transport-boundaries.md> |
+| `adr/ADR-029-stream-parser-completeness-and-session-persistence.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-029-stream-parser-completeness-and-session-persistence.md> |
+| `adr/ADR-030-runtime-task-state-and-orchestrator-control-flow.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-030-runtime-task-state-and-orchestrator-control-flow.md> |
+| `adr/ADR-031-operator-surface-ui-overhaul.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-031-operator-surface-ui-overhaul.md> |
+| `adr/ADR-032-amendment-2026-05-01.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-032-amendment-2026-05-01.md> |
+| `adr/ADR-032-prompt-area-interactivity-and-context-guard.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-032-prompt-area-interactivity-and-context-guard.md> |
+| `adr/ADR-033-amendment-2026-05-12.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-amendment-2026-05-12.md> |
+| `adr/ADR-033-hybrid-retrieval-context-architecture.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-033-hybrid-retrieval-context-architecture.md> |
+| `adr/ADR-034-multi-agent-parallel-task-execution.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-034-multi-agent-parallel-task-execution.md> |
+| `adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-035-undo-checkpoints-and-binary-safe-rollback.md> |
+| `adr/ADR-038-amendment-2026-04-13.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-038-amendment-2026-04-13.md> |
+| `adr/ADR-038-memory-first-architecture-with-minimal-disk-io.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-038-memory-first-architecture-with-minimal-disk-io.md> |
+| `adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-039-neutral-cli-voice-and-spatial-status-language.md> |
+| `adr/ADR-040-real-time-local-pulse-telemetry.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-040-real-time-local-pulse-telemetry.md> |
+| `adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md> |
+| `adr/ADR-042-tool-registration-and-approval-layer.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-042-tool-registration-and-approval-layer.md> |
+| `adr/ADR-043-structured-output-parser-adoption-gates.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-043-structured-output-parser-adoption-gates.md> |
+| `adr/ADR-044-test-suite-scalability-and-fixture-patterns.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-044-test-suite-scalability-and-fixture-patterns.md> |
+| `adr/ADR-045-replay-first-task-document-and-single-writer-state.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-045-replay-first-task-document-and-single-writer-state.md> |
+| `adr/ADR-046-agent-peer-message-channel.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-046-agent-peer-message-channel.md> |
+| `adr/ADR-047-amendment-2026-04-16-addendum.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-04-16-addendum.md> |
+| `adr/ADR-047-amendment-2026-04-16.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-04-16.md> |
+| `adr/ADR-047-amendment-2026-04-20.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-04-20.md> |
+| `adr/ADR-047-amendment-2026-05-01.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-05-01.md> |
+| `adr/ADR-047-amendment-2026-05-03.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-05-03.md> |
+| `adr/ADR-047-block-delta-protocol-discovery-dual-protocol-support.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-block-delta-protocol-discovery-dual-protocol-support.md> |
+| `adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-048-operator-permissions-overlay-and-mode-precedence.md> |
+| `adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-049-shared-prefix-prompt-caching-and-fork-controls.md> |
+| `adr/ADR-050-doc-codepath-drift-detection.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-050-doc-codepath-drift-detection.md> |
+| `adr/ADR-051-durable-working-set-record-and-context-continuity.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-051-durable-working-set-record-and-context-continuity.md> |
+| `adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-052-canonical-tool-evidence-and-internal-api-conformance.md> |
+| `adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md> |
+| `adr/ADR-README.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-README.md> |
+| `adr/completed/ADR-001-tdm-agentic-checklist-strategy.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-001-tdm-agentic-checklist-strategy.md> |
+| `adr/completed/ADR-002-lexical-path-normalization.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-002-lexical-path-normalization.md> |
+| `adr/completed/ADR-003-dual-protocol-api-auto-detection.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-003-dual-protocol-api-auto-detection.md> |
+| `adr/completed/ADR-004-runtime-seam-headless-first.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-004-runtime-seam-headless-first.md> |
+| `adr/completed/ADR-005-cfg-test-mock-injection.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-005-cfg-test-mock-injection.md> |
+| `adr/completed/ADR-006-runtime-mode-contracts.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-006-runtime-mode-contracts.md> |
+| `adr/completed/ADR-007-runtime-accepted-work-path-no-alt-routing.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-007-runtime-accepted-work-path-no-alt-routing.md> |
+| `adr/completed/ADR-008-runtime-cutover-parity-guardrails.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-008-runtime-cutover-parity-guardrails.md> |
+| `adr/completed/ADR-009-runtime-core-tui-interaction-contract.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-009-runtime-core-tui-interaction-contract.md> |
+| `adr/completed/ADR-010-runtime-core-tui-viewport-and-transcript.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-010-runtime-core-tui-viewport-and-transcript.md> |
+| `adr/completed/ADR-011-runtime-core-tui-render-loop-and-lifecycle.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-011-runtime-core-tui-render-loop-and-lifecycle.md> |
+| `adr/completed/ADR-012-runtime-core-tui-deployment-gate.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-012-runtime-core-tui-deployment-gate.md> |
+| `adr/completed/ADR-014-runtime-core-policy-dedup-and-enforcement.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-014-runtime-core-policy-dedup-and-enforcement.md> |
+| `adr/completed/ADR-015-local-endpoint-text-protocol-default.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-015-local-endpoint-text-protocol-default.md> |
+| `adr/completed/ADR-016-local-tool-loop-guard-and-correction.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-016-local-tool-loop-guard-and-correction.md> |
+| `adr/completed/ADR-017-append-single-session-runtime.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-017-append-single-session-runtime.md> |
+| `adr/completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md> |
+| `adr/completed/ADR-020-looping-architecture-enriched-response-correctness.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/completed/ADR-020-looping-architecture-enriched-response-correctness.md> |
+| `book.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/book.toml> |
+| `build.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/build.rs> |
+| `clippy.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/clippy.toml> |
+| `crates/vexcoder-api-types/Cargo.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/crates/vexcoder-api-types/Cargo.toml> |
+| `crates/vexcoder-api-types/src/lib.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/crates/vexcoder-api-types/src/lib.rs> |
+| `deny.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/deny.toml> |
+| `docs/src/SUMMARY.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/SUMMARY.md> |
+| `docs/src/commands.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/commands.md> |
+| `docs/src/config-update.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/config-update.md> |
+| `docs/src/configuration.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/configuration.md> |
+| `docs/src/dependency-upgrades.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/dependency-upgrades.md> |
+| `docs/src/introduction.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/introduction.md> |
+| `docs/src/linting.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linting.md> |
+| `docs/src/linux.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/linux.md> |
+| `docs/src/macos.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/macos.md> |
+| `docs/src/msrv.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/msrv.md> |
+| `docs/src/performance.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/performance.md> |
+| `docs/src/privacy.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/privacy.md> |
+| `docs/src/quick-start.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/quick-start.md> |
+| `docs/src/windows.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/docs/src/windows.md> |
+| `grammars/tool_call.gbnf` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/grammars/tool_call.gbnf> |
+| `models/api-balanced.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/api-balanced.toml> |
+| `models/api-structured.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/api-structured.toml> |
+| `models/local-balanced.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/local-balanced.toml> |
+| `models/local-tagged.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/models/local-tagged.toml> |
+| `packaging/homebrew/vex.rb` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/homebrew/vex.rb> |
+| `packaging/macos/Cargo.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/Cargo.toml> |
+| `packaging/macos/Info.plist` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/Info.plist> |
+| `packaging/macos/build-app.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/build-app.sh> |
+| `packaging/macos/src/bundle.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/src/bundle.rs> |
+| `packaging/macos/src/keychain.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/src/keychain.rs> |
+| `packaging/macos/src/main.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/packaging/macos/src/main.rs> |
+| `schemas/join_index.schema.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/join_index.schema.json> |
+| `schemas/memory_candidates.schema.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/memory_candidates.schema.json> |
+| `schemas/runtime_envelope_v1.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/runtime_envelope_v1.json> |
+| `schemas/runtime_request_v1.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/runtime_request_v1.json> |
+| `schemas/working_set.schema.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/schemas/working_set.schema.json> |
+| `scripts/bump-version.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/bump-version.sh> |
+| `scripts/check_forbidden_imports.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_forbidden_imports.sh> |
+| `scripts/check_forbidden_names.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_forbidden_names.sh> |
+| `scripts/check_no_alternate_routing.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_no_alternate_routing.sh> |
+| `scripts/generate_release_notes.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/generate_release_notes.py> |
+| `scripts/release.ps1` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/release.ps1> |
+| `scripts/release.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/release.sh> |
+| `scripts/taplo_safe.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/taplo_safe.sh> |
+| `scripts/update_homebrew_formula.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/update_homebrew_formula.py> |
+| `scripts/upgrade-deps.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/upgrade-deps.sh> |
+| `src/agents.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/agents.rs> |
+| `src/api.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api.rs> |
+| `src/api/client/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/mod.rs> |
+| `src/api/client/protocol_discovery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/protocol_discovery.rs> |
+| `src/api/client/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests.rs> |
+| `src/api/client/tests/protocol.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/protocol.rs> |
+| `src/api/client/tools.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tools.rs> |
+| `src/api/logging.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/logging.rs> |
+| `src/api/mock_client.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/mock_client.rs> |
+| `src/api/stream.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream.rs> |
+| `src/api/stream/chat_compat.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/chat_compat.rs> |
+| `src/api/stream/ingress_adapter.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/ingress_adapter.rs> |
+| `src/api/stream/provider.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/provider.rs> |
+| `src/api/stream/sse_framing.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/sse_framing.rs> |
+| `src/api/stream/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/tests.rs> |
+| `src/api/stream/tests/messages_v1.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/tests/messages_v1.rs> |
+| `src/api/stream/text_normaliser.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/text_normaliser.rs> |
+| `src/api/stream_ingress.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress.rs> |
+| `src/api/stream_ingress/non_stream.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/non_stream.rs> |
+| `src/api/stream_ingress/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests.rs> |
+| `src/api/stream_ingress/tests/local_retry.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/local_retry.rs> |
+| `src/api/stream_ingress/tests/stream_lifecycle.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/stream_lifecycle.rs> |
+| `src/app.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app.rs> |
+| `src/app/commands/code.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/code.rs> |
+| `src/app/commands/info.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/info.rs> |
+| `src/app/commands/memory.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/memory.rs> |
+| `src/app/commands/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/mod.rs> |
+| `src/app/commands/run.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/run.rs> |
+| `src/app/commands/session.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/commands/session.rs> |
+| `src/app/ctor.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/ctor.rs> |
+| `src/app/errors.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/errors.rs> |
+| `src/app/facade.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/facade.rs> |
+| `src/app/inline.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/inline.rs> |
+| `src/app/input.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/input.rs> |
+| `src/app/layout.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/layout.rs> |
+| `src/app/layout/helpers.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/layout/helpers.rs> |
+| `src/app/model_update.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/model_update.rs> |
+| `src/app/overlay.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/overlay.rs> |
+| `src/app/pulse.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/pulse.rs> |
+| `src/app/pulse_start.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/pulse_start.rs> |
+| `src/app/queries.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/queries.rs> |
+| `src/app/runtime_build.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/runtime_build.rs> |
+| `src/app/scroll.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/scroll.rs> |
+| `src/app/shell.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/shell.rs> |
+| `src/app/slash_commands.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/slash_commands.rs> |
+| `src/app/subtask_orchestrator/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/subtask_orchestrator/mod.rs> |
+| `src/app/subtask_orchestrator/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/subtask_orchestrator/tests.rs> |
+| `src/app/task_facade.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade.rs> |
+| `src/app/task_facade/agents.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/agents.rs> |
+| `src/app/task_facade/envelope.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/envelope.rs> |
+| `src/app/task_facade/peer.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/peer.rs> |
+| `src/app/task_facade/projection.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/projection.rs> |
+| `src/app/task_facade/query.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/query.rs> |
+| `src/app/task_facade/schedule.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/schedule.rs> |
+| `src/app/task_facade/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/tests.rs> |
+| `src/app/task_facade/types.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/types.rs> |
+| `src/app/tests/input.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/input.rs> |
+| `src/app/tests/memory.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/memory.rs> |
+| `src/app/tests/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/mod.rs> |
+| `src/app/tests/model_turn/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/mod.rs> |
+| `src/app/tests/model_turn/permissions.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/permissions.rs> |
+| `src/app/tests/model_turn/shell_execution.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/shell_execution.rs> |
+| `src/app/tests/model_turn/slash_commands.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/slash_commands.rs> |
+| `src/app/tests/model_turn/tool_approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/tool_approval.rs> |
+| `src/app/tests/model_turn/tool_rendering.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/model_turn/tool_rendering.rs> |
+| `src/app/tests/overlay.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/overlay.rs> |
+| `src/app/tests/render.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/render.rs> |
+| `src/app/tests/session/compact.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/compact.rs> |
+| `src/app/tests/session/fork.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/fork.rs> |
+| `src/app/tests/session/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/mod.rs> |
+| `src/app/tests/session/permissions.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/permissions.rs> |
+| `src/app/tests/session/runtime.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/runtime.rs> |
+| `src/app/tests/setup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/setup.rs> |
+| `src/app/tests/slash_commands.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/slash_commands.rs> |
+| `src/app/tests/task_layout.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/task_layout.rs> |
+| `src/app/tests/transcript.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/transcript.rs> |
+| `src/app/transcript_projection.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/transcript_projection.rs> |
+| `src/app/transcript_row.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/transcript_row.rs> |
+| `src/app/util.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/util.rs> |
+| `src/auto_memory.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/auto_memory.rs> |
+| `src/batch_mode.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode.rs> |
+| `src/batch_mode/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests.rs> |
+| `src/bin/vex.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex.rs> |
+| `src/bin/vex/cli.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/cli.rs> |
+| `src/bin/vex/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/tests.rs> |
+| `src/bin/vex/tests/picker.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/bin/vex/tests/picker.rs> |
+| `src/clipboard.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/clipboard.rs> |
+| `src/config.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config.rs> |
+| `src/config/cache.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/cache.rs> |
+| `src/config/hooks.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/hooks.rs> |
+| `src/config/load/merge.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/merge.rs> |
+| `src/config/load/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/mod.rs> |
+| `src/config/load/parse.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/parse.rs> |
+| `src/config/load/paths.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/paths.rs> |
+| `src/config/load/resolve.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/resolve.rs> |
+| `src/config/load/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/load/tests.rs> |
+| `src/config/startup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/startup.rs> |
+| `src/config/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/config/tests.rs> |
+| `src/credentials.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/credentials.rs> |
+| `src/custom_commands.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/custom_commands.rs> |
+| `src/disk_policy.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/disk_policy.rs> |
+| `src/doctor.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/doctor.rs> |
+| `src/edit_diff.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/edit_diff.rs> |
+| `src/exec.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/exec.rs> |
+| `src/export.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/export.rs> |
+| `src/git_hooks.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git_hooks.rs> |
+| `src/http_facade.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/http_facade.rs> |
+| `src/init.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/init.rs> |
+| `src/lib.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/lib.rs> |
+| `src/local_api.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/local_api.rs> |
+| `src/mcp.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp.rs> |
+| `src/net.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net.rs> |
+| `src/net/compression.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/compression.rs> |
+| `src/net/dns.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/dns.rs> |
+| `src/net/http_client.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/http_client.rs> |
+| `src/net/jwt.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/jwt.rs> |
+| `src/net/proxy.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/net/proxy.rs> |
+| `src/observability.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/observability.rs> |
+| `src/pr_summary.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/pr_summary.rs> |
+| `src/privacy.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/privacy.rs> |
+| `src/prompts.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts.rs> |
+| `src/prompts/coder_system.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/coder_system.txt> |
+| `src/prompts/edit_template.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/edit_template.txt> |
+| `src/prompts/explain_template.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/explain_template.txt> |
+| `src/prompts/fix_template.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/fix_template.txt> |
+| `src/prompts/generate_tests_template.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/generate_tests_template.txt> |
+| `src/prompts/plan_template.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/plan_template.txt> |
+| `src/prompts/pr_summary_template.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/pr_summary_template.txt> |
+| `src/prompts/review_template.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/prompts/review_template.txt> |
+| `src/pulse_evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/pulse_evidence.rs> |
+| `src/runtime.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime.rs> |
+| `src/runtime/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/approval.rs> |
+| `src/runtime/backend.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/backend.rs> |
+| `src/runtime/command.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command.rs> |
+| `src/runtime/context.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context.rs> |
+| `src/runtime/context/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests.rs> |
+| `src/runtime/context_assembler/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_assembler/mod.rs> |
+| `src/runtime/context_assembler/reads.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_assembler/reads.rs> |
+| `src/runtime/context_cache.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_cache.rs> |
+| `src/runtime/delta_accumulator.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delta_accumulator.rs> |
+| `src/runtime/edit_loop.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop.rs> |
+| `src/runtime/edit_loop/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
+| `src/runtime/frontend.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/frontend.rs> |
+| `src/runtime/git_parse.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_parse.rs> |
+| `src/runtime/git_rollup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |
+| `src/runtime/json_handoff.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff.rs> |
+| `src/runtime/json_handoff/derived.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/derived.rs> |
+| `src/runtime/json_handoff/protocol_ingress.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress.rs> |
+| `src/runtime/json_handoff/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/tests.rs> |
+| `src/runtime/json_handoff/tool_calls.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/tool_calls.rs> |
+| `src/runtime/loop.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/loop.rs> |
+| `src/runtime/memory_candidates.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/memory_candidates.rs> |
+| `src/runtime/mode.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/mode.rs> |
+| `src/runtime/multiplex_prefix.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/multiplex_prefix.rs> |
+| `src/runtime/policy.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/policy.rs> |
+| `src/runtime/project_instructions.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/project_instructions.rs> |
+| `src/runtime/rate_limit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/rate_limit.rs> |
+| `src/runtime/sandbox.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/sandbox.rs> |
+| `src/runtime/secrets.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/secrets.rs> |
+| `src/runtime/session_task.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/session_task.rs> |
+| `src/runtime/task_document.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document.rs> |
+| `src/runtime/task_document/condenser.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/condenser.rs> |
+| `src/runtime/task_document/model.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/model.rs> |
+| `src/runtime/task_document/task_state_bridge.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/task_state_bridge.rs> |
+| `src/runtime/task_document/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_document/tests.rs> |
+| `src/runtime/task_state/envelope.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/envelope.rs> |
+| `src/runtime/task_state/header_cache.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/header_cache.rs> |
+| `src/runtime/task_state/join_index.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/join_index.rs> |
+| `src/runtime/task_state/lazy_task_handle.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/lazy_task_handle.rs> |
+| `src/runtime/task_state/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/mod.rs> |
+| `src/runtime/task_state/peer_channel.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/peer_channel.rs> |
+| `src/runtime/task_state/persist.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/persist.rs> |
+| `src/runtime/task_state/task_header.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/task_header.rs> |
+| `src/runtime/task_state/working_set.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/working_set.rs> |
+| `src/runtime/text_util.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/text_util.rs> |
+| `src/runtime/token_count.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/token_count.rs> |
+| `src/runtime/tokio.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/tokio.rs> |
+| `src/runtime/update.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/update.rs> |
+| `src/runtime/validation.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation.rs> |
+| `src/runtime/validation/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests.rs> |
+| `src/runtime/worktree_lease.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease.rs> |
+| `src/server.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server.rs> |
+| `src/server/handlers/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/mod.rs> |
+| `src/server/handlers/session.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/session.rs> |
+| `src/server/http.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/http.rs> |
+| `src/server/socket.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/socket.rs> |
+| `src/server/sse.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/sse.rs> |
+| `src/server/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests.rs> |
+| `src/server/tests/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/core.rs> |
+| `src/server/tests/graph.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/graph.rs> |
+| `src/server/tests/phase_e.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/phase_e.rs> |
+| `src/server/tests/teams.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/teams.rs> |
+| `src/server/tests/watch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/watch.rs> |
+| `src/server/util.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/util.rs> |
+| `src/session_notes.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/session_notes.rs> |
+| `src/skills.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/skills.rs> |
+| `src/startup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/startup.rs> |
+| `src/state.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state.rs> |
+| `src/state/conversation.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation.rs> |
+| `src/state/conversation/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core.rs> |
+| `src/state/conversation/core_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core_tests.rs> |
+| `src/state/conversation/history.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/history.rs> |
+| `src/state/conversation/send_message.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/send_message.rs> |
+| `src/state/conversation/state.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/state.rs> |
+| `src/state/conversation/streaming.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/streaming.rs> |
+| `src/state/conversation/tests/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/approval.rs> |
+| `src/state/conversation/tests/edit_location_probe.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/edit_location_probe.rs> |
+| `src/state/conversation/tests/history.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history.rs> |
+| `src/state/conversation/tests/hooks.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/hooks.rs> |
+| `src/state/conversation/tests/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/mod.rs> |
+| `src/state/conversation/tests/read_file_guard.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_file_guard.rs> |
+| `src/state/conversation/tests/setup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/setup.rs> |
+| `src/state/conversation/tests/streaming.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/streaming.rs> |
+| `src/state/conversation/tests/tool_execution.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/tool_execution.rs> |
+| `src/state/conversation/tests/undo.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/undo.rs> |
+| `src/state/conversation/tests/write_guards.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_guards.rs> |
+| `src/state/conversation/tools/config.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/config.rs> |
+| `src/state/conversation/tools/formatting.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/formatting.rs> |
+| `src/state/conversation/tools/index.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/index.rs> |
+| `src/state/conversation/tools/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/mod.rs> |
+| `src/state/conversation/tools/routing.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/routing.rs> |
+| `src/state/conversation/tools/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/tests.rs> |
+| `src/state/conversation/tools/validation.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/validation.rs> |
+| `src/state/stream_block.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/stream_block.rs> |
+| `src/state/conversation/calls.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/calls.rs> |
+| `src/status_contract.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/status_contract.rs> |
+| `src/test_support.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/test_support.rs> |
+| `src/tool_preview.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tool_preview.rs> |
+| `src/tools.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools.rs> |
+| `src/tools/embed.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/embed.rs> |
+| `src/tools/index.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/index.rs> |
+| `src/tools/operator/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/core.rs> |
+| `src/tools/operator/file_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/file_ops.rs> |
+| `src/tools/operator/git_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_ops.rs> |
+| `src/tools/operator/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/mod.rs> |
+| `src/tools/operator/policy.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/policy.rs> |
+| `src/tools/operator/search.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/search.rs> |
+| `src/tools/pulse_ledger.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pulse_ledger.rs> |
+| `src/tools/search.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/search.rs> |
+| `src/tools/semantic.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/semantic.rs> |
+| `src/tools/workspace_explore.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_explore.rs> |
+| `src/tools/workspace_ignore.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/workspace_ignore.rs> |
+| `src/tui_frontend.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tui_frontend.rs> |
+| `src/tui_frontend/picker.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tui_frontend/picker.rs> |
+| `src/tui_handle.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tui_handle.rs> |
+| `src/types.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/types.rs> |
+| `src/types/model_profile.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/types/model_profile.rs> |
+| `src/ui.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui.rs> |
+| `src/ui/editor/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/editor/mod.rs> |
+| `src/ui/editor/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/editor/tests.rs> |
+| `src/ui/input_metrics.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/input_metrics.rs> |
+| `src/ui/layout.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/layout.rs> |
+| `src/ui/render/markdown.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/markdown.rs> |
+| `src/ui/render/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/mod.rs> |
+| `src/ui/render/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/tests.rs> |
+| `src/ui/render/transcript.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/render/transcript.rs> |
+| `src/ui/tui.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/ui/tui.rs> |
+| `src/usage.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/usage.rs> |
+| `src/util.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/util.rs> |
+| `src/workspace.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/workspace.rs> |
+| `tests/agents_config_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/agents_config_tests.rs> |
+| `tests/dependency_direction_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/dependency_direction_tests.rs> |
+| `tests/disk_policy_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/disk_policy_tests.rs> |
+| `tests/integration_test.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/integration_test.rs> |
+| `tests/layout_underflow_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/layout_underflow_tests.rs> |
+| `tests/live_server_test.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test.rs> |
+| `tests/live_server_test/logging.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/logging.rs> |
+| `tests/live_server_test/protocol.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/protocol.rs> |
+| `tests/live_server_test/tool_calls.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/tool_calls.rs> |
+| `tests/release_notes_script_test.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/release_notes_script_test.py> |
+| `tests/signal_handling_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/signal_handling_tests.rs> |
+| `tests/stream_parser_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/stream_parser_tests.rs> |
+| `tests/tool_operator_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/tool_operator_tests.rs> |
+| `scripts/check_test_module_growth.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_test_module_growth.py> |
+| `scripts/check_runtime_envelope.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_runtime_envelope.py> |
+| `src/server/tests/schema.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema.rs> |
+| `src/server/tests/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval.rs> |
+| `scripts/check_git_contract_drift.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_git_contract_drift.py> |
+| `scripts/test_git_contract_drift.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/test_git_contract_drift.py> |
+| `src/api/client/tests/config_fixture.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/config_fixture.rs> |
+| `src/api/client/tests/token_budget.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/token_budget.rs> |
+| `src/app/task_facade/tests/worktree.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/tests/worktree.rs> |
+| `src/runtime/worktree_lease/git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/git.rs> |
+| `src/runtime/worktree_lease/lifecycle.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/lifecycle.rs> |
+| `src/runtime/worktree_lease/persistence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/persistence.rs> |
+| `src/runtime/worktree_lease/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests.rs> |
+| `src/runtime/worktree_lease/tests/creation.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/creation.rs> |
+| `src/runtime/worktree_lease/tests/disposition.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/disposition.rs> |
+| `src/runtime/worktree_lease/tests/recovery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/recovery.rs> |
+| `src/runtime/worktree_lease/tests/workspace.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/worktree_lease/tests/workspace.rs> |
+| `src/server/tests/fixtures.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/fixtures.rs> |
+| `src/test_support/git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/test_support/git.rs> |
+| `tests/adr_cli_contract_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/adr_cli_contract_tests.rs> |
+| `adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-054-upstream-sandbox-admission-and-execution-boundary.md> |
+| `tests/ingress_fidelity.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity.rs> |
+| `tests/ingress_fidelity/conditions.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity/conditions.rs> |
+| `src/git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git.rs> |
+| `src/git/sandbox.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/sandbox.rs> |
+| `src/git/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests.rs> |
+| `src/runtime/git_rollup/tests/native_git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup/tests/native_git.rs> |
+| `src/runtime/timestamp.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/timestamp.rs> |
+| `.config/nextest.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.config/nextest.toml> |
+| `src/git/admission.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission.rs> |
+| `src/git/admission/scope.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/scope.rs> |
+| `src/git/admission/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests.rs> |
+| `src/mcp/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence.rs> |
+| `src/mcp/evidence_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence_tests.rs> |
+| `src/runtime/json_handoff/evidence_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/evidence_tests.rs> |
+| `src/state/conversation/tests/history/compaction.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/compaction.rs> |
+| `src/state/conversation/tests/history/local_summary.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/local_summary.rs> |
+| `src/state/conversation/tests/history/overflow_retry.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/overflow_retry.rs> |
+| `src/state/conversation/tests/history/pruning.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/pruning.rs> |
+| `src/state/conversation/tests/tool_evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/tool_evidence.rs> |
+| `src/tool_evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tool_evidence.rs> |
+| `TASKS/REF-02-runtime-direction-audit.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-direction-audit.md> |
+| `adr/ADR-055-runtime-result-ownership.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-055-runtime-result-ownership.md> |
+| `TASKS/REF-02-runtime-implementation-checklist.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-02-runtime-implementation-checklist.md> |
+| `tests/fixtures/runtime_audit/README.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/README.md> |
+| `tests/fixtures/runtime_audit/SHA256SUMS` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/SHA256SUMS> |
+| `tests/fixtures/runtime_audit/combined.patch` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/combined.patch> |
+| `tests/fixtures/runtime_audit/compare_schemas.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/compare_schemas.py> |
+| `tests/fixtures/runtime_audit/headless.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/headless.py> |
+| `tests/fixtures/runtime_audit/inventory.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/inventory.json> |
+| `tests/fixtures/runtime_audit/logs.zip` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/logs.zip> |
+| `tests/fixtures/runtime_audit/main.patch` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/main.patch> |
+| `tests/fixtures/runtime_audit/reproduce.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/reproduce.sh> |
+| `tests/fixtures/runtime_audit/results.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/results.txt> |
+| `tests/fixtures/runtime_audit/schemas.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_audit/schemas.txt> |
+| `TASKS/REF-03-runtime-implementation.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-runtime-implementation.md> |
+| `TASKS/REF-03-upstream.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-03-upstream.md> |
+| `tests/fixtures/runtime_spec/SHA256SUMS` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/SHA256SUMS> |
+| `tests/fixtures/runtime_spec/baseline.patch` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.patch> |
+| `tests/fixtures/runtime_spec/baseline.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/baseline.txt> |
+| `tests/fixtures/runtime_spec/calls.tsv` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/calls.tsv> |
+| `tests/fixtures/runtime_spec/dependencies.tsv` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/dependencies.tsv> |
+| `tests/fixtures/runtime_spec/format-control.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/format-control.txt> |
+| `tests/fixtures/runtime_spec/production.tsv` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/production.tsv> |
+| `tests/fixtures/runtime_spec/source-index.zip` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/source-index.zip> |
+| `tests/fixtures/runtime_spec/verify.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/verify.py> |
+| `tests/fixtures/runtime_spec/controls.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/controls.txt> |
+| `TASKS/REF-04-runtime-contract.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-04-runtime-contract.md> |
+| `tests/fixtures/runtime_contract/README.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/README.md> |
+| `tests/fixtures/runtime_contract/SHA256SUMS` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/SHA256SUMS> |
+| `tests/fixtures/runtime_contract/probes.patch` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/probes.patch> |
+| `tests/fixtures/runtime_contract/prototype.patch` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/prototype.patch> |
+| `tests/fixtures/runtime_contract/results-baseline.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-baseline.txt> |
+| `tests/fixtures/runtime_contract/results-prototype.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-prototype.txt> |
+| `tests/fixtures/runtime_contract/run.sh` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/run.sh> |
+| `tests/fixtures/runtime_contract/planted-parser.patch` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/planted-parser.patch> |
+| `tests/fixtures/runtime_contract/P00.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/P00.md> |
+| `tests/fixtures/runtime_contract/results-p00.txt` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/results-p00.txt> |
+| `tests/fixtures/runtime_spec/read-prerequisites.patch` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_spec/read-prerequisites.patch> |
+| `src/api/stream/envelope_cursor.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/envelope_cursor.rs> |
+| `src/api/stream/envelope_cursor/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/envelope_cursor/tests.rs> |
+| `src/api/stream/strict_json.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/strict_json.rs> |
+| `src/api/stream/tests/wire.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/tests/wire.rs> |
+| `src/api/stream/text_normaliser/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream/text_normaliser/tests.rs> |
+| `src/api/stream_ingress/tests/fallback_calls.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/fallback_calls.rs> |
+| `src/runtime/json_handoff/protocol_ingress/calls.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/calls.rs> |
+| `src/runtime/json_handoff/protocol_ingress/messages.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/messages.rs> |
+| `src/runtime/json_handoff/protocol_ingress/round.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/round.rs> |
+| `src/runtime/json_handoff/protocol_ingress/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests.rs> |
+| `src/runtime/json_handoff/protocol_ingress/tests/chat.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests/chat.rs> |
+| `src/runtime/json_handoff/publication.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/publication.rs> |
+| `src/runtime/json_handoff/publication/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/publication/tests.rs> |
+| `src/server/handlers/request.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/request.rs> |
+| `src/server/tests/schema/plan_03_call_schemas.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas.rs> |
+| `src/server/tests/schema/plan_03_call_schemas/fixture.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/fixture.rs> |
+| `src/server/tests/schema/plan_03_call_schemas/pairs.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/pairs.rs> |
+| `src/server/tests/schema/plan_03_wire.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_wire.rs> |
+| `src/state/conversation/tests/call_bindings.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/call_bindings.rs> |
+| `src/state/conversation/tools/arguments.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments.rs> |
+| `src/state/conversation/tools/arguments_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/arguments_tests.rs> |
+| `src/wire.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire.rs> |
+| `tests/fixtures/runtime_contract/messages-cuts.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-cuts.json> |
+| `tests/live_server_test/argument_limit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_limit.rs> |
+| `src/api/client/tests/projection.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/client/tests/projection.rs> |
+| `src/app/tests/session/cleared.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/cleared.rs> |
+| `src/runtime/context/tests/early_stop.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop.rs> |
+| `src/runtime/context/tests/early_stop/cancel_order.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order.rs> |
+| `src/runtime/context/tests/early_stop/cancel_order/client.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/cancel_order/client.rs> |
+| `src/runtime/context/tests/early_stop/one_end.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/one_end.rs> |
+| `src/runtime/context/tests/early_stop/round.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/round.rs> |
+| `src/runtime/token_budget.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/token_budget.rs> |
+| `src/server/tests/repairs.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs.rs> |
+| `src/server/tests/repairs/cases.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs/cases.rs> |
+| `src/server/tests/repairs/receipt.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/repairs/receipt.rs> |
+| `src/state/conversation/abandon.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/abandon.rs> |
+| `src/state/conversation/admission.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission.rs> |
+| `src/state/conversation/admission_contract_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_contract_tests.rs> |
+| `src/state/conversation/admission_note_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests.rs> |
+| `src/state/conversation/admission_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_tests.rs> |
+| `src/state/conversation/admit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admit.rs> |
+| `src/state/conversation/comparisons.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/comparisons.rs> |
+| `src/state/conversation/excerpt.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/excerpt.rs> |
+| `src/state/conversation/observations.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/observations.rs> |
+| `src/state/conversation/old_reads.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/old_reads.rs> |
+| `src/state/conversation/prompt_log.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/prompt_log.rs> |
+| `src/state/conversation/results.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/results.rs> |
+| `src/state/conversation/tests/abandon.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/abandon.rs> |
+| `src/state/conversation/tests/comparisons.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/comparisons.rs> |
+| `src/state/conversation/tests/history/removed.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history/removed.rs> |
+| `src/state/conversation/tests/known_reads.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/known_reads.rs> |
+| `src/state/conversation/tests/old_reads.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/old_reads.rs> |
+| `src/state/conversation/tests/read_cursor.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_cursor.rs> |
+| `src/state/conversation/tests/read_evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_evidence.rs> |
+| `src/state/conversation/tests/read_pages.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_pages.rs> |
+| `src/state/conversation/tests/read_pressure.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_pressure.rs> |
+| `src/state/conversation/tests/reading.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/reading.rs> |
+| `src/state/conversation/tests/two_readers.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/two_readers.rs> |
+| `src/state/conversation/tests/two_workspaces.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/two_workspaces.rs> |
+| `src/tools/cursor.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/cursor.rs> |
+| `src/tools/memory.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/memory.rs> |
+| `src/tools/operator/edit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/edit.rs> |
+| `src/tools/operator/patch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/patch.rs> |
+| `src/tools/pages.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages.rs> |
+| `src/tools/pages_ends_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages_ends_tests.rs> |
+| `src/tools/pages_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/pages_tests.rs> |
+| `src/tools/records.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/records.rs> |
+| `src/tools/records_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/records_tests.rs> |
+| `src/tools/source.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/source.rs> |
+| `tests/fixtures/runtime_contract/ingress/SHA256SUMS` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/SHA256SUMS> |
+| `tests/fixtures/runtime_contract/ingress/long-901.json.gz` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/long-901.json.gz> |
+| `tests/fixtures/runtime_contract/ingress/repairs.json.gz` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ingress/repairs.json.gz> |
+| `src/server/tests/schema/plan_03_call_schemas/patch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/patch.rs> |
+| `src/state/conversation/tests/authority.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/authority.rs> |
+| `src/tools/operator/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/approval.rs> |
+| `src/state/conversation/tests/write_result.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result.rs> |
+| `src/state/conversation/tests/write_result/started.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result/started.rs> |
+| `adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md> |
+| `src/state/conversation/tests/write_recovery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_recovery.rs> |
+| `src/state/conversation/tests/write_protection.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_protection.rs> |
+| `src/runtime/context/tests/early_stop/later_turn.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/later_turn.rs> |
+| `src/state/conversation/tests/write_aliases.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_aliases.rs> |
+| `src/state/conversation/tests/write_moves.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_moves.rs> |
+| `tests/live_server_test/responses.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/responses.rs> |
+| `tests/live_server_test/servers.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/servers.rs> |
+| `src/runtime/edit_loop/admission.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/admission.rs> |
+| `src/runtime/edit_loop/tests/readback.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/readback.rs> |
+| `src/runtime/edit_loop/native.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/native.rs> |
+| `src/runtime/edit_loop/tests/rename.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/rename.rs> |
+| `src/runtime/edit_loop/tests/retry.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/retry.rs> |
+| `src/runtime/edit_loop/tests/round.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/round.rs> |
+| `src/server/tests/verified.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified.rs> |
+| `src/runtime/edit_loop/tests/stops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/stops.rs> |
+| `src/runtime/edit_loop/tests/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/approval.rs> |
+| `src/batch_mode/tests/limit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/limit.rs> |
+| `src/runtime/validation/tests/diagnostics.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests/diagnostics.rs> |
+| `tests/live_server_test/batch_verification.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/batch_verification.rs> |
+| `src/server/tests/verified/failures.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/failures.rs> |
+| `src/app/tests/edit_verification.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/edit_verification.rs> |
+| `src/batch_mode/tests/reader.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/reader.rs> |
+| `src/runtime/edit_loop/tests/handoff.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/handoff.rs> |
+| `tests/live_server_test/argument_server.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test/argument_server.rs> |
+| `TASKS/REF-06-verified-completion.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-06-verified-completion.md> |
+| `adr/ADR-047-amendment-2026-12-30.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-047-amendment-2026-12-30.md> |
+| `scripts/check_ingress_tests.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/scripts/check_ingress_tests.py> |
+| `src/api/stream_ingress/tests/parity.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/parity.rs> |
+| `src/server/tests/one_ingress.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/one_ingress.rs> |
+| `src/state/conversation/tools/visibility_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/visibility_tests.rs> |
+| `tests/ingress_boundary_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_boundary_tests.rs> |
+| `src/server/tests/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/evidence.rs> |
+| `TASKS/REF-05-correctness-audit.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-correctness-audit.md> |
+| `TASKS/REF-05-stdio-transport.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/TASKS/REF-05-stdio-transport.md> |
+| `tests/fixtures/stdio_507/check-edit-fixture.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/stdio_507/check-edit-fixture.py> |
+| `tests/fixtures/stdio_507/check-v1-boundaries.py` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/stdio_507/check-v1-boundaries.py> |
+| `src/runtime/delivery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delivery.rs> |
+| `src/runtime/inbox.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/inbox.rs> |
+| `src/runtime/task_run.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_run.rs> |
+| `src/server/tests/schema/delivery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/delivery.rs> |
+| `src/batch_mode/tests/bootstrap.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/bootstrap.rs> |
+| `src/runtime/context/tests/early_stop/profiles.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context/tests/early_stop/profiles.rs> |
+| `tests/runtime_integration.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/runtime_integration.rs> |
+| `src/runtime/json_handoff/batch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/batch.rs> |
+| `src/server/tests/schema/projections.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/projections.rs> |
+| `src/server/tests/approval/dispatch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch.rs> |
+| `src/server/tests/verified/compact.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/compact.rs> |
+| `src/runtime/edit_loop/notice.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/notice.rs> |
+| `src/runtime/edit_loop/proposal.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/proposal.rs> |
+| `src/runtime/edit_loop/separated.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/separated.rs> |
+| `src/runtime/edit_loop/tests/combined.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/combined.rs> |
+| `src/server/tests/verified/recorded_919.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/recorded_919.rs> |
+| `src/server/tests/verified/retry_task.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task.rs> |
+| `src/server/tests/verified/retry_task/cut.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/cut.rs> |
+| `src/server/tests/verified/retry_task/remaining.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining.rs> |
+| `src/server/tests/verified/retry_task/remaining/apart.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/apart.rs> |
+| `src/server/tests/verified/retry_task/remaining/clearing.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/clearing.rs> |
+| `src/server/tests/verified/retry_task/remaining/had_end.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/had_end.rs> |
+| `src/server/tests/verified/retry_task/remaining/next_file.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/next_file.rs> |
+| `src/server/tests/verified/retry_task/remaining/proposal.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/remaining/proposal.rs> |
+| `src/state/conversation/admission/refused.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission/refused.rs> |
+| `src/state/conversation/tests/abandon/rename.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/abandon/rename.rs> |
+| `src/batch_mode/tests/decisions.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/batch_mode/tests/decisions.rs> |
+| `src/server/tests/approval/expiry.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/expiry.rs> |
+| `src/state/conversation/tools/grant.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/grant.rs> |
+| `src/state/conversation/tools/grant_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/grant_tests.rs> |
+| `src/git/admission/tests/binding.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests/binding.rs> |
+| `src/server/tests/schema/repository_wire.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/repository_wire.rs> |
+| `src/wire/scoped.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/wire/scoped.rs> |
+| `src/server/tests/approval/dispatch/counted.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch/counted.rs> |
+| `src/server/tests/verified/retry_task/guard_receipt.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/guard_receipt.rs> |
+| `src/runtime/command/cleanup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/command/cleanup.rs> |
+| `src/runtime/validation/tests/cleanup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/validation/tests/cleanup.rs> |
+| `src/runtime/json_handoff/protocol_ingress/tests/repeated.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests/repeated.rs> |
+| `src/server/tests/verified/retry_task/text_limit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/text_limit.rs> |
+| `tests/fixtures/runtime_contract/messages-repeated-edit.sse` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-repeated-edit.sse> |
+| `tests/fixtures/runtime_contract/messages-repeated-start.sse` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-repeated-start.sse> |
+| `src/server/tests/verified/retry_task/feedback.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/feedback.rs> |
+| `src/git/tests/drain.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests/drain.rs> |
+| `src/state/conversation/tools/effects.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/effects.rs> |
+| `src/api/stream_ingress/tests/capture.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/capture.rs> |
+| `src/api/stream_ingress/tests/recovery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/recovery.rs> |
+| `src/app/tests/session/working_set.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/working_set.rs> |
+| `src/runtime/task_state/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence.rs> |
+| `src/runtime/task_state/evidence/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence/tests.rs> |

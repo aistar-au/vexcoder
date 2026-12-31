@@ -16,6 +16,9 @@ const REPEATED_TOOL_ROUND_INSTRUCTION: &str = "You repeated the same read/search
 Do not repeat identical tool calls. Use existing tool results to answer now. \
 Only call a different tool if new evidence is required.";
 
+pub(crate) const REPEATED_EDIT_INSTRUCTION: &str =
+    "The text is already in view. Make the edit now with edit_file or apply_patch.";
+
 const FINAL_ANSWER_INSTRUCTION: &str = "You have reached the tool-call budget for this turn. \
 Stop calling tools and write your final answer now using the information already gathered. \
 Summarize the relevant findings and respond directly to the user's request.";
@@ -57,6 +60,7 @@ pub(crate) fn is_runtime_instruction(text: &str) -> bool {
     [
         TOOL_RETRY_INSTRUCTION,
         REPEATED_TOOL_ROUND_INSTRUCTION,
+        REPEATED_EDIT_INSTRUCTION,
         FINAL_ANSWER_INSTRUCTION,
     ]
     .contains(&text)

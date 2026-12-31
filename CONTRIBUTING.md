@@ -519,7 +519,7 @@ vexcoder/ (standalone view)
 
 ## Source Paths and Architecture References
 
-The sole tracked-file inventory is [REPO-RAW-URL-MAP.md](TASKS/completed/REPO-RAW-URL-MAP.md). It contains all files from `git ls-files`, their GitHub raw URLs, and line counts. The [documentation workflow](.github/workflows/doc-ref-check.yml) verifies exact path membership, row identifiers and URLs on every push and pull request.
+The sole tracked-file inventory is [REPO-RAW-URL-MAP.md](TASKS/completed/REPO-RAW-URL-MAP.md). It contains every path from `git ls-files`, its GitHub raw URL and the total number of tracked files. Update the map when adding, renaming or removing files. The [documentation workflow](.github/workflows/doc-ref-check.yml) verifies the paths, URLs and total on every push and pull request.
 
 Use these stable entry points for a first inspection: [crate root](src/lib.rs), [binary](src/bin/vex.rs), [runtime](src/runtime.rs), [application facade](src/app.rs), [API](src/api.rs), [conversation state](src/state.rs), [tool routing](src/tools.rs), and [Ratatui entry](src/tui_handle.rs). Consult the canonical file inventory for the current module tree rather than maintaining a second table in this guide.
 ---
