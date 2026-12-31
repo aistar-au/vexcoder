@@ -237,3 +237,196 @@ The following local records contain an explicit edit task, a client validation r
 | Debian | last_line-given | `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor` | 0 | `b1bbfa27f0dd62599d74a3c44e89d3bf5cae1ac3b782c9048539c76d2e0b7dbe` |
 | ASRock | last_line-given | `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor` | 0 | `47831ddd9eb86c20b45bffb5fac97280922c2a1396710cd6ee71fac2f5f166a4` |
 | T4 | boundary-given | `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so` | 0 | `9ea3b2fcd8e1de09fb41c43293fb2f5f85946e4ac7db14ebfb57098f8dd20987` |
+
+## Read visibility in failed find runs
+
+768 reads across 21 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
+
+A means every returned byte was still visible. B means the full range had been shown before and some or all of it had left the prompt. C means at least one byte was new for that file version. The comparison combines adjacent and overlapping read_file pages. Search previews and unversioned quotations do not establish page coverage.
+
+Of 291 reads in B, 267 prompts contained a removal notice. In 213 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 259 reads in A, 96 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
+
+The first 18 failures contained 655 reads. Of 227 visible reads, 45 matched a page exactly, 178 were proper subsets and four needed overlapping pages. Later arrivals are included below.
+
+The offline projection counts only reads whose earlier sources survive in the next saved prompt. Intervening calls and history cuts preserve the count. Each edit call starts a new count. The third qualifying read predicts one reminder on the next request. These are fixed transcripts, so later requests are conditional. This projection measures the additional rule independently of the existing consecutive-round guard.
+
+The new rule reached the threshold in 18 of 21 failed runs. It has no authority to end a task.
+
+| Task | Same | Smaller | Combined | B | C | Visible in next request | Runs reaching three |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| boundary-find | 13 | 142 | 3 | 66 | 88 | 136 | 6/6 |
+| carriage-find | 38 | 25 | 3 | 50 | 42 | 53 | 8/8 |
+| last_line-find | 2 | 10 | 0 | 29 | 17 | 9 | 1/1 |
+| range-find | 5 | 18 | 0 | 146 | 71 | 21 | 3/6 |
+
+| Host | Series | Task | API | Value | Same | Smaller | Combined | B | C | Unknown | Predicted request numbers |
+|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| Windows-PowerShell | 2 | carriage-find | messages | 901 | 1 | 2 | 0 | 0 | 3 | 0 | 8 |
+| Windows-PowerShell | 2 | boundary-find | messages | 901 | 3 | 3 | 0 | 0 | 2 | 0 | 6 |
+| Windows-PowerShell | 2 | range-find | messages | 901 | 0 | 2 | 0 | 39 | 14 | 0 | — |
+| Debian-CUDA | 2 | carriage-find | messages | 901 | 5 | 1 | 0 | 0 | 3 | 0 | 8 |
+| Debian-CUDA | 2 | range-find | messages | 901 | 2 | 3 | 0 | 5 | 7 | 0 | 19 |
+| ASRock | 2 | boundary-find | messages | 901 | 0 | 4 | 0 | 4 | 4 | 0 | 13 |
+| Windows-PowerShell | 3 | boundary-find | messages | 901 | 4 | 58 | 1 | 28 | 34 | 0 | 6, 23, 44, 63, 80, 103, 124, 149 |
+| Windows-PowerShell | 3 | range-find | messages | 901 | 0 | 2 | 0 | 39 | 14 | 0 | — |
+| Debian-CUDA | 4ccc8401 | carriage-find | messages | 901 | 5 | 1 | 0 | 0 | 3 | 0 | 8 |
+| Debian-CUDA | 4ccc8401 | boundary-find | messages | 901 | 2 | 15 | 1 | 2 | 10 | 0 | 6, 31 |
+| Debian-CUDA | 4ccc8401 | range-find | messages | 901 | 2 | 3 | 0 | 5 | 7 | 0 | 19 |
+| Debian-CUDA | 4ccc8401 | last_line-find | messages | 901 | 2 | 10 | 0 | 29 | 17 | 0 | 18 |
+| ASRock | 4ccc8401 | carriage-find | messages | 901 | 3 | 4 | 0 | 0 | 3 | 0 | 7 |
+| ASRock | 4ccc8401 | boundary-find | messages | 901 | 0 | 4 | 0 | 4 | 4 | 0 | 13 |
+| Windows-PowerShell | 31424a41 | boundary-find | messages | 901 | 4 | 58 | 1 | 28 | 34 | 0 | 6, 23, 44, 63, 80, 103, 124, 149 |
+| ASRock | 31424a41 | carriage-find | chat | 902 | 4 | 0 | 0 | 1 | 4 | 0 | 13 |
+| Colab-T4 | 31424a41 | carriage-find | messages | 901 | 8 | 6 | 1 | 19 | 9 | 0 | 14 |
+| Windows-PowerShell | 02e25379 | range-find | messages | 901 | 0 | 2 | 0 | 39 | 14 | 0 | — |
+| Debian-CUDA | 02e25379 | range-find | messages | 901 | 1 | 6 | 0 | 19 | 15 | 0 | 19 |
+| Colab-T4 | 02e25379 | carriage-find | messages | 901 | 8 | 6 | 1 | 19 | 9 | 0 | 14 |
+| Colab-T4 | 02e25379 | carriage-find | chat | 902 | 4 | 5 | 1 | 11 | 8 | 0 | 21 |
+
+The table excludes interruptions, reduced profiles and repairs that passed the named test. Duet reported exact repeats on 31424a41 for carriage-find Chat 902 (9/28), Chat 904 (1/13), Messages 901 (15/33) and boundary-find Chat 902 (32/64). Those counts cannot establish visibility without the forwarded requests. The comparison for #556 includes only runs with a recorded reminder.
+
+<details><summary>Request numbers per read, by class</summary>
+
+**Windows-PowerShell · 2 · carriage-find · messages 901**
+
+- exact · 7
+- smaller · 4, 6
+- C · 1, 2, 3
+
+**Windows-PowerShell · 2 · boundary-find · messages 901**
+
+- exact · 6, 8, 9
+- smaller · 3, 4, 5
+- C · 1, 2
+
+**Windows-PowerShell · 2 · range-find · messages 901**
+
+- smaller · 14, 21
+- B · 8, 10, 11, 12, 15, 16, 17, 20, 22, 23, 24, 25, 26, 27, 28, 29, 32, 35, 37, 38, 40, 41, 43, 44, 48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62, 63, 64
+- C · 1, 2, 4, 5, 6, 7, 13, 18, 31, 33, 34, 36, 42, 45
+
+**Debian-CUDA · 2 · carriage-find · messages 901**
+
+- exact · 6, 7, 8, 9, 10
+- smaller · 4
+- C · 1, 2, 3
+
+**Debian-CUDA · 2 · range-find · messages 901**
+
+- exact · 19, 20
+- smaller · 15, 16, 18
+- B · 6, 9, 10, 13, 14
+- C · 1, 2, 3, 5, 7, 8, 12
+
+**ASRock · 2 · boundary-find · messages 901**
+
+- smaller · 7, 8, 12, 13
+- B · 6, 10, 11, 15
+- C · 1, 2, 3, 4
+
+**Windows-PowerShell · 3 · boundary-find · messages 901**
+
+- exact · 6, 8, 9, 80
+- smaller · 3, 4, 5, 10, 11, 17, 21, 22, 24, 26, 28, 29, 30, 39, 40, 41, 43, 55, 56, 62, 63, 64, 65, 67, 68, 77, 78, 79, 81, 87, 89, 90, 98, 99, 102, 103, 104, 106, 107, 117, 120, 121, 123, 124, 126, 127, 129, 130, 135, 136, 137, 144, 147, 148, 149, 155, 156, 157
+- combined · 76
+- B · 13, 25, 27, 31, 33, 42, 44, 46, 47, 48, 60, 61, 66, 69, 71, 86, 88, 91, 122, 131, 132, 134, 138, 140, 142, 146, 150, 154
+- C · 1, 2, 16, 19, 20, 36, 37, 38, 50, 52, 53, 54, 58, 74, 75, 82, 83, 84, 94, 95, 96, 97, 101, 109, 110, 112, 114, 115, 119, 125, 128, 151, 152, 153
+
+**Windows-PowerShell · 3 · range-find · messages 901**
+
+- smaller · 14, 21
+- B · 8, 10, 11, 12, 15, 16, 17, 20, 22, 23, 24, 25, 26, 27, 28, 29, 32, 35, 37, 38, 40, 41, 43, 44, 48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62, 63, 64
+- C · 1, 2, 4, 5, 6, 7, 13, 18, 31, 33, 34, 36, 42, 45
+
+**Debian-CUDA · 4ccc8401 · carriage-find · messages 901**
+
+- exact · 6, 7, 8, 9, 10
+- smaller · 4
+- C · 1, 2, 3
+
+**Debian-CUDA · 4ccc8401 · boundary-find · messages 901**
+
+- exact · 3, 8
+- smaller · 4, 5, 6, 11, 12, 14, 15, 24, 25, 28, 29, 30, 34, 37, 38
+- combined · 13
+- B · 26, 35
+- C · 1, 2, 9, 10, 18, 19, 21, 22, 23, 32
+
+**Debian-CUDA · 4ccc8401 · range-find · messages 901**
+
+- exact · 19, 20
+- smaller · 15, 16, 18
+- B · 6, 9, 10, 13, 14
+- C · 1, 2, 3, 5, 7, 8, 12
+
+**Debian-CUDA · 4ccc8401 · last_line-find · messages 901**
+
+- exact · 20, 65
+- smaller · 14, 16, 17, 18, 25, 26, 27, 28, 33, 57
+- B · 12, 15, 19, 22, 23, 32, 39, 40, 41, 43, 45, 46, 48, 50, 51, 53, 54, 55, 56, 61, 62, 63, 64, 68, 69, 70, 72, 73, 74
+- C · 1, 3, 4, 6, 7, 8, 9, 10, 13, 30, 35, 36, 42, 47, 52, 59, 66
+
+**ASRock · 4ccc8401 · carriage-find · messages 901**
+
+- exact · 8, 10, 11
+- smaller · 4, 5, 6, 9
+- C · 1, 2, 3
+
+**ASRock · 4ccc8401 · boundary-find · messages 901**
+
+- smaller · 7, 8, 12, 13
+- B · 6, 10, 11, 15
+- C · 1, 2, 3, 4
+
+**Windows-PowerShell · 31424a41 · boundary-find · messages 901**
+
+- exact · 6, 8, 9, 80
+- smaller · 3, 4, 5, 10, 11, 17, 21, 22, 24, 26, 28, 29, 30, 39, 40, 41, 43, 55, 56, 62, 63, 64, 65, 67, 68, 77, 78, 79, 81, 87, 89, 90, 98, 99, 102, 103, 104, 106, 107, 117, 120, 121, 123, 124, 126, 127, 129, 130, 135, 136, 137, 144, 147, 148, 149, 155, 156, 157
+- combined · 76
+- B · 13, 25, 27, 31, 33, 42, 44, 46, 47, 48, 60, 61, 66, 69, 71, 86, 88, 91, 122, 131, 132, 134, 138, 140, 142, 146, 150, 154
+- C · 1, 2, 16, 19, 20, 36, 37, 38, 50, 52, 53, 54, 58, 74, 75, 82, 83, 84, 94, 95, 96, 97, 101, 109, 110, 112, 114, 115, 119, 125, 128, 151, 152, 153
+
+**ASRock · 31424a41 · carriage-find · chat 902**
+
+- exact · 10, 11, 12, 13
+- B · 9
+- C · 1, 2, 7, 8
+
+**Colab-T4 · 31424a41 · carriage-find · messages 901**
+
+- exact · 9, 13, 20, 33, 42, 43, 63, 64
+- smaller · 10, 12, 25, 26, 28, 50
+- combined · 21
+- B · 11, 17, 19, 27, 32, 34, 35, 41, 45, 48, 49, 51, 53, 55, 56, 58, 59, 61, 62
+- C · 1, 2, 3, 18, 23, 24, 37, 38, 40
+
+**Windows-PowerShell · 02e25379 · range-find · messages 901**
+
+- smaller · 14, 21
+- B · 8, 10, 11, 12, 15, 16, 17, 20, 22, 23, 24, 25, 26, 27, 28, 29, 32, 35, 37, 38, 40, 41, 43, 44, 48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62, 63, 64
+- C · 1, 2, 4, 5, 6, 7, 13, 18, 31, 33, 34, 36, 42, 45
+
+**Debian-CUDA · 02e25379 · range-find · messages 901**
+
+- exact · 19
+- smaller · 15, 16, 18, 21, 22, 49
+- B · 6, 9, 10, 13, 14, 23, 25, 28, 32, 33, 35, 38, 39, 44, 46, 47, 48, 52, 54
+- C · 1, 2, 3, 5, 7, 8, 12, 20, 29, 31, 36, 40, 41, 42, 43
+
+**Colab-T4 · 02e25379 · carriage-find · messages 901**
+
+- exact · 9, 13, 20, 33, 42, 43, 63, 64
+- smaller · 10, 12, 25, 26, 28, 50
+- combined · 21
+- B · 11, 17, 19, 27, 32, 34, 35, 41, 45, 48, 49, 51, 53, 55, 56, 58, 59, 61, 62
+- C · 1, 2, 3, 18, 23, 24, 37, 38, 40
+
+**Colab-T4 · 02e25379 · carriage-find · chat 902**
+
+- exact · 20, 29, 31, 35
+- smaller · 18, 19, 21, 27, 30
+- combined · 26
+- B · 11, 14, 15, 16, 17, 23, 24, 25, 36, 37, 39
+- C · 1, 2, 9, 10, 12, 33, 34, 38
+
+</details>
