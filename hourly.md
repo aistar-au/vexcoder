@@ -273,6 +273,425 @@ See [individual failures and original manifests](wattle.md). Cloud 2 reported a 
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-31 20:25 AEDT
+
+**Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 14 | 47 | 5 | 114 | 60 |
+| Debian #510 | 0 | 9 | 9 | 62 | 0 |
+| ASRock (current queue) | 144 | 80 | 14 | 2 | 0 |
+| Colab (current queue) | 0 | 0 | 0 | 2 | 0 |
+| 4096 cold candidate R1 | 4 | 14 | 2 | 0 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 cold control R1 | 0 | 4 | 2 | 14 | 0 |
+| 4096 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm candidate R1 | 4 | 9 | 7 | 0 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 2 | 18 | 0 | 0 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 4 | 11 | 3 | 2 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-31T09:35:57Z — 179.39 units last observed at 20:08 Sydney.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| ASRock | 5a1d30a9 | guided R1 readers 1 recovery 1800s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 30.04 | 25 | — <!-- run 40795203b1b1735d1ed82f31 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 recovery 1800s | Chat | 704 | 4096 | warm | not graded | Pulse time limit | 30.23 | 25 | — <!-- run 6ec51a22bffb2417703c2ffc --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 recovery 1800s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 30.10 | 25 | — <!-- run 0391e6f3c03be15751629760 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 recovery 1800s | Chat | 704 | 4096 | warm | not graded | Pulse time limit | 30.12 | 25 | — <!-- run 1f52528c3a7de679c3fd6d4c --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 recovery 1800s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 30.08 | 25 | — <!-- run 4ac3cb5c398c77bc96382369 --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 1 1800s | Chat | 705 | 4096 | cold | failed | Task requirements | 18.28 | 21 | no <!-- run 7b494a761f646951db0f8983 --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 1 1800s | Chat | 705 | 4096 | warm | failed | Task requirements | 17.86 | 21 | no <!-- run 5cb29e3d96ca290e18f59f24 --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 2 1800s | Chat | 705 | 4096 | cold | failed | Task requirements | 18.22 | 21 | no <!-- run 7af2b3e82d14e4eaaa51a106 --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 2 1800s | Chat | 705 | 4096 | warm | failed | Task requirements | 17.82 | 21 | no <!-- run 1db61f74c4a81e6a4a132b1a --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 1 1800s | Chat | 706 | 4096 | cold | failed | Task requirements | 11.24 | 3 | no <!-- run 915e960c1bbf86435b0349d4 --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 1 1800s | Chat | 706 | 4096 | warm | failed | Task requirements | 1.34 | 3 | no <!-- run 4700d95d2195dbddcfafc1dd --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 2 1800s | Chat | 706 | 4096 | cold | failed | Task requirements | 11.20 | 3 | no <!-- run 2d1509091f1f5fe6d548af8f --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 2 1800s | Chat | 706 | 4096 | warm | failed | Task requirements | 1.33 | 3 | no <!-- run 49a0d98ee6b9db5ea6fc7f4d --> |
+| ASRock | 5a1d30a9 | control R2 readers 1 1800s | Chat | 711 | 4096 | cold | passed | — | 6.91 | 6 | no <!-- run cc2fc3e5ed7f1645c18e0ba0 --> |
+| ASRock | 5a1d30a9 | control R2 readers 1 1800s | Chat | 711 | 4096 | warm | passed | — | 5.55 | 6 | no <!-- run 6172aa7018f77e526c9974bc --> |
+| ASRock | 5a1d30a9 | control R2 readers 2 1800s | Chat | 711 | 4096 | cold | passed | — | 6.86 | 6 | no <!-- run 21e68d568813d92599542bd9 --> |
+| ASRock | 5a1d30a9 | control R2 readers 2 1800s | Chat | 711 | 4096 | warm | passed | — | 5.52 | 6 | no <!-- run e4d3d5352690d7ae733438dd --> |
+| ASRock | 5a1d30a9 | rust R2 readers 1 1800s | Chat | 712 | 4096 | cold | passed | — | 8.05 | 11 | no <!-- run 31083e9e08e6895292f088c7 --> |
+| ASRock | 5a1d30a9 | rust R2 readers 1 1800s | Chat | 712 | 4096 | warm | passed | — | 3.14 | 6 | no <!-- run 012366f5ba82c673b75391a5 --> |
+| ASRock | 5a1d30a9 | rust R2 readers 2 1800s | Chat | 712 | 4096 | cold | passed | — | 8.09 | 11 | no <!-- run 76b290b9b8eef10666f8d794 --> |
+| ASRock | 5a1d30a9 | rust R2 readers 2 1800s | Chat | 712 | 4096 | warm | passed | — | 3.16 | 6 | no <!-- run 54e6d16ebe1871eedf15ffd8 --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 1 1800s | Chat | 713 | 4096 | cold | passed | — | 4.68 | 8 | no <!-- run 9cde319b4604d15adcdf6e75 --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 1 1800s | Chat | 713 | 4096 | warm | passed | — | 6.63 | 12 | no <!-- run 8ce8a3147d95d6fdcf42a4bc --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 2 1800s | Chat | 713 | 4096 | cold | passed | — | 4.69 | 8 | no <!-- run cc418c140dbeb7c18a8bd692 --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 2 1800s | Chat | 713 | 4096 | warm | passed | — | 6.67 | 12 | no <!-- run 97ab482f81ccf800c3aaea37 --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 1 1800s | Chat | 714 | 4096 | cold | passed | — | 3.55 | 7 | no <!-- run 1d8c58bf49a52a251a493c99 --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 1 1800s | Chat | 714 | 4096 | warm | passed | — | 2.07 | 6 | no <!-- run bed4f7b64d154f20d8530e70 --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 2 1800s | Chat | 714 | 4096 | cold | passed | — | 3.54 | 7 | no <!-- run 4eaa6c65290fcfa20473852b --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 2 1800s | Chat | 714 | 4096 | warm | passed | — | 2.08 | 6 | no <!-- run be92ab0e98b52e94bec28942 --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 1 1800s | Chat | 715 | 4096 | cold | passed | — | 3.90 | 7 | no <!-- run 827619449054425619a2f3fb --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 1 1800s | Chat | 715 | 4096 | warm | passed | — | 3.60 | 8 | no <!-- run 07ff8ec05880f667b17438eb --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 2 1800s | Chat | 715 | 4096 | cold | passed | — | 3.91 | 7 | no <!-- run 9d254a894f00a55204a4efb5 --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 2 1800s | Chat | 715 | 4096 | warm | passed | — | 3.61 | 8 | no <!-- run ec179a6f3551468dc90d1d78 --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 1 1800s | Chat | 716 | 4096 | cold | passed | — | 3.81 | 8 | no <!-- run 138a23ac18aa0932b7162dd3 --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 1 1800s | Chat | 716 | 4096 | warm | passed | — | 1.98 | 6 | no <!-- run d0c3851da03d268b44238c61 --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 2 1800s | Chat | 716 | 4096 | cold | passed | — | 3.81 | 8 | no <!-- run 0313528f454d1eae6e31bae9 --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 2 1800s | Chat | 716 | 4096 | warm | passed | — | 1.98 | 6 | no <!-- run 27eb5fe8ea297caf1c445a92 --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 1 1800s | Chat | 717 | 4096 | cold | passed | — | 2.09 | 3 | — <!-- run e79acab9da10f49388b79242 --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 1 1800s | Chat | 717 | 4096 | warm | passed | — | 1.13 | 3 | — <!-- run ce36de72fdb96e2ab4a833c1 --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 2 1800s | Chat | 717 | 4096 | cold | passed | — | 2.08 | 3 | — <!-- run 7932717ec3ecd2c06a1c3e2c --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 2 1800s | Chat | 717 | 4096 | warm | passed | — | 1.12 | 3 | — <!-- run 08443e8e4e20b772255985e2 --> |
+| ASRock | 5a1d30a9 | middle R2 readers 1 1800s | Chat | 721 | 4096 | cold | failed | Task requirements | 2.78 | 3 | — <!-- run ef9a32ab9af0c173e6a611e0 --> |
+| ASRock | 5a1d30a9 | middle R2 readers 1 1800s | Chat | 721 | 4096 | warm | failed | Task requirements | 12.40 | 12 | — <!-- run d52096ce319b6fe869114224 --> |
+| ASRock | 5a1d30a9 | middle R2 readers 2 1800s | Chat | 721 | 4096 | cold | failed | Task requirements | 2.75 | 3 | — <!-- run 5f90e621f5c28efcad14633b --> |
+| ASRock | 5a1d30a9 | middle R2 readers 2 1800s | Chat | 721 | 4096 | warm | failed | Task requirements | 12.21 | 12 | — <!-- run 27d3e2b4d9f16fc59324c7ca --> |
+| ASRock | 5a1d30a9 | compare R2 readers 1 1800s | Chat | 722 | 4096 | cold | failed | Task requirements | 4.52 | 3 | — <!-- run 11ad65034ea0bb0c61672794 --> |
+| ASRock | 5a1d30a9 | compare R2 readers 1 1800s | Chat | 722 | 4096 | warm | failed | Task requirements | 2.82 | 3 | — <!-- run 346ac2d9bf05319a333122af --> |
+| ASRock | 5a1d30a9 | compare R2 readers 2 1800s | Chat | 722 | 4096 | cold | failed | Task requirements | 4.53 | 3 | — <!-- run 8fc6e1008319f7fdbca81c89 --> |
+| ASRock | 5a1d30a9 | compare R2 readers 2 1800s | Chat | 722 | 4096 | warm | failed | Task requirements | 2.80 | 3 | — <!-- run 68db9ffe8000670554903ee3 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 recovery 1800s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 30.04 | 25 | — <!-- run 9b47ec7c4b77eae8f756999a --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 recovery 1800s | Messages | 704 | 4096 | warm | not graded | Pulse time limit | 30.04 | 24 | — <!-- run 755d87d3eca5b1a3b4f8a253 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 recovery 1800s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 30.25 | 25 | — <!-- run 71aebaa0ba4e696e348d1d2e --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 recovery 1800s | Messages | 704 | 4096 | warm | not graded | Pulse time limit | 30.08 | 24 | — <!-- run d7d21155be888ecb90eff24f --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 recovery 1800s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 30.03 | 25 | — <!-- run dc6ee2bd80c6183afeace83c --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 1 1800s | Messages | 705 | 4096 | cold | failed | Task requirements | 18.76 | 21 | no <!-- run d5036337c2f776b17ceaa4a1 --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 1 1800s | Messages | 705 | 4096 | warm | failed | Task requirements | 18.25 | 21 | no <!-- run 03e019f69526c610726a3f08 --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 2 1800s | Messages | 705 | 4096 | cold | failed | Task requirements | 18.36 | 21 | no <!-- run 5d03de57bd2ccf7db4ec5387 --> |
+| ASRock | 5a1d30a9 | hunks R2 readers 2 1800s | Messages | 705 | 4096 | warm | failed | Task requirements | 17.86 | 21 | no <!-- run 8f9a551c00a328653c46b60d --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 1 1800s | Messages | 706 | 4096 | cold | failed | Task requirements | 11.32 | 3 | no <!-- run b168712f149fdcd308b379ab --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 1 1800s | Messages | 706 | 4096 | warm | failed | Task requirements | 1.36 | 3 | no <!-- run f382e3c0fb879973bd0ee929 --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 2 1800s | Messages | 706 | 4096 | cold | failed | Task requirements | 11.18 | 3 | no <!-- run 64e94a1e39341a4c29e5f735 --> |
+| ASRock | 5a1d30a9 | supplied R2 readers 2 1800s | Messages | 706 | 4096 | warm | failed | Task requirements | 1.34 | 3 | no <!-- run 4da5cc7ed7915c095efcd396 --> |
+| ASRock | 5a1d30a9 | control R2 readers 1 1800s | Messages | 711 | 4096 | cold | passed | — | 6.88 | 6 | no <!-- run 0d47debdc239eb016b21b7a2 --> |
+| ASRock | 5a1d30a9 | control R2 readers 1 1800s | Messages | 711 | 4096 | warm | passed | — | 5.54 | 6 | no <!-- run c8f2bc1281ba769e96fdb086 --> |
+| ASRock | 5a1d30a9 | control R2 readers 2 1800s | Messages | 711 | 4096 | cold | passed | — | 6.87 | 6 | no <!-- run 40e910fc9d3bb3bf1f6b1645 --> |
+| ASRock | 5a1d30a9 | control R2 readers 2 1800s | Messages | 711 | 4096 | warm | passed | — | 5.49 | 6 | no <!-- run fd6a6501474dbd27a2612ae6 --> |
+| ASRock | 5a1d30a9 | rust R2 readers 1 1800s | Messages | 712 | 4096 | cold | passed | — | 8.07 | 11 | no <!-- run b55b3b74faf4de62ac19eac5 --> |
+| ASRock | 5a1d30a9 | rust R2 readers 1 1800s | Messages | 712 | 4096 | warm | passed | — | 3.16 | 6 | no <!-- run 354db2f719f434d5e4265961 --> |
+| ASRock | 5a1d30a9 | rust R2 readers 2 1800s | Messages | 712 | 4096 | cold | passed | — | 8.09 | 11 | no <!-- run f063a117e23026a14e76c43d --> |
+| ASRock | 5a1d30a9 | rust R2 readers 2 1800s | Messages | 712 | 4096 | warm | passed | — | 3.16 | 6 | no <!-- run 3767ef6ad2485bf3068b9a63 --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 1 1800s | Messages | 713 | 4096 | cold | passed | — | 4.70 | 8 | no <!-- run 51a1db3881e9cb03dc4e38d1 --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 1 1800s | Messages | 713 | 4096 | warm | passed | — | 6.67 | 12 | no <!-- run d2b8a4578c20bcf1ff7a6b21 --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 2 1800s | Messages | 713 | 4096 | cold | passed | — | 4.69 | 8 | no <!-- run 400afafbdf409e5fe1a4a667 --> |
+| ASRock | 5a1d30a9 | repeated R2 readers 2 1800s | Messages | 713 | 4096 | warm | passed | — | 6.65 | 12 | no <!-- run 67a740acfc04eb2281dbba9b --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 1 1800s | Messages | 714 | 4096 | cold | passed | — | 3.59 | 7 | no <!-- run 6095764074cf6def4fb5ce4e --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 1 1800s | Messages | 714 | 4096 | warm | passed | — | 2.09 | 6 | no <!-- run 07a15e7d74f089739b7c304d --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 2 1800s | Messages | 714 | 4096 | cold | passed | — | 3.55 | 7 | no <!-- run 2eb46fb8b12b0c7c0982c412 --> |
+| ASRock | 5a1d30a9 | tabs R2 readers 2 1800s | Messages | 714 | 4096 | warm | passed | — | 2.08 | 6 | no <!-- run 97c2b26a9dbbe8f398657a52 --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 1 1800s | Messages | 715 | 4096 | cold | passed | — | 3.90 | 7 | no <!-- run d81cd05f97eb3e0af7a002ee --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 1 1800s | Messages | 715 | 4096 | warm | passed | — | 3.60 | 8 | no <!-- run 53b852e2658bd7dbbb3b8697 --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 2 1800s | Messages | 715 | 4096 | cold | passed | — | 3.92 | 7 | no <!-- run 9c0c496651182924d3fbd56f --> |
+| ASRock | 5a1d30a9 | crlf R2 readers 2 1800s | Messages | 715 | 4096 | warm | passed | — | 3.61 | 8 | no <!-- run 5409a44a644493fb1fe96266 --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 1 1800s | Messages | 716 | 4096 | cold | passed | — | 3.84 | 8 | no <!-- run 47b04095a0755e39e03c633d --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 1 1800s | Messages | 716 | 4096 | warm | passed | — | 1.98 | 6 | no <!-- run 90f46cde32b9842736fac61a --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 2 1800s | Messages | 716 | 4096 | cold | passed | — | 3.83 | 8 | no <!-- run aa16cb28e9f83bb85b7e2e70 --> |
+| ASRock | 5a1d30a9 | no_final_newline R2 readers 2 1800s | Messages | 716 | 4096 | warm | passed | — | 1.99 | 6 | no <!-- run ce4dde27b89d0d3913b513ff --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 1 1800s | Messages | 717 | 4096 | cold | passed | — | 2.10 | 3 | — <!-- run 1586543d177f0bee7bc3f8ee --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 1 1800s | Messages | 717 | 4096 | warm | passed | — | 1.14 | 3 | — <!-- run 7a3251a6c7a80f3bb383703e --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 2 1800s | Messages | 717 | 4096 | cold | passed | — | 2.10 | 3 | — <!-- run af1101e4f7b236ecbcf8e64e --> |
+| ASRock | 5a1d30a9 | cancel R2 readers 2 1800s | Messages | 717 | 4096 | warm | passed | — | 1.13 | 3 | — <!-- run c68b41cf0574ce37851c67c0 --> |
+| ASRock | 5a1d30a9 | middle R2 readers 1 1800s | Messages | 721 | 4096 | cold | failed | Task requirements | 2.78 | 3 | — <!-- run 6ed234d99548a1bdac94ef99 --> |
+| ASRock | 5a1d30a9 | middle R2 readers 1 1800s | Messages | 721 | 4096 | warm | failed | Task requirements | 12.31 | 12 | — <!-- run cea1797e88995e47a819ad8b --> |
+| ASRock | 5a1d30a9 | middle R2 readers 2 1800s | Messages | 721 | 4096 | cold | failed | Task requirements | 2.79 | 3 | — <!-- run 1905af664f4c5d6b76800a17 --> |
+| ASRock | 5a1d30a9 | middle R2 readers 2 1800s | Messages | 721 | 4096 | warm | failed | Task requirements | 12.46 | 12 | — <!-- run f66aae2d4f8b787f30f862e6 --> |
+| ASRock | 5a1d30a9 | compare R2 readers 1 1800s | Messages | 722 | 4096 | cold | failed | Task requirements | 4.54 | 3 | — <!-- run 20f3ddfd9cca87d8fc7b0bf0 --> |
+| ASRock | 5a1d30a9 | compare R2 readers 1 1800s | Messages | 722 | 4096 | warm | failed | Task requirements | 2.81 | 3 | — <!-- run 298a41e0ea98d89d819038a2 --> |
+| ASRock | 5a1d30a9 | compare R2 readers 2 1800s | Messages | 722 | 4096 | cold | failed | Task requirements | 4.56 | 3 | — <!-- run fa27e958f2c3916d59d9754f --> |
+| ASRock | 5a1d30a9 | compare R2 readers 2 1800s | Messages | 722 | 4096 | warm | failed | Task requirements | 2.87 | 3 | — <!-- run 1f8c883bcd7ad5ab50938b44 --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Chat | 4102 | 4096 | cold | failed | 10 calls, 0 without a result · verification_failed | — | 10 | no <!-- run e1b8a4f71e4fed0ab02616e1 --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Chat | 4104 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 6eb4fec3516803b2eba004fd --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Messages | 4101 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 1577f27ec063dbbe7fecc8fd --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Messages | 4103 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run ffb45720ff1e7822133d7bcf --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Messages | 4105 | 4096 | cold | failed | 10 calls, 0 without a result · verification_failed | — | 10 | no <!-- run ef9781f4367f544b2be7616c --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6108 | 4096 | cold | completed | 3 calls, 0 without a result · test passes, not exact | — | 4 | no <!-- run bd21f4915d03966d3de63ca0 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6116 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run 37477bed8c1086ef8dff3052 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6124 | 4096 | cold | failed | 7 calls, 0 without a result · runtime_error | — | 7 | no <!-- run e2a974aa04815f13ba2e011d --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6132 | 4096 | cold | completed | 5 calls, 0 without a result | — | 7 | no <!-- run d710ca0073f914fa2cab783d --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6140 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 8 | no <!-- run eca13fc63d85e2330d6ae94f --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6148 | 4096 | cold | completed | 9 calls, 0 without a result · test passes, not exact | — | 13 | no <!-- run afc4cb851ab0e4ec708686d4 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6156 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run 70de2c201a35ff17f66c9fd0 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6164 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 18f7e8ac246818a9bc76a63c --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6172 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run 44304ca35392efedbc6de93b --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6180 | 4096 | cold | completed | 5 calls, 0 without a result · test passes, not exact | — | 7 | no <!-- run cd7bce0a6e9eeb75f702c076 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6188 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run d90be4b1ca386c4cc12d2ee0 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6196 | 4096 | cold | failed | 19 calls, 0 without a result · does_not_compile | — | 21 | no <!-- run 40f7e265b7d465557c0842cf --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6204 | 4096 | cold | failed | 21 calls, 0 without a result · runtime_error | — | 21 | no <!-- run ed8baa65ae0ac478016f0f77 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6212 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run f6d23587eaf8bb271bf448fe --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6220 | 4096 | cold | completed | 3 calls, 0 without a result · test passes, not exact | — | 4 | no <!-- run 78cb18c88f1b9bdd686f1e74 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6228 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 5cf5559dd34a271f0cb6aa62 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6236 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run 84ecce3471c793e2737f5f84 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6244 | 4096 | cold | completed | 9 calls, 0 without a result · test passes, not exact | — | 13 | no <!-- run 8bd332709642945166b46033 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6104 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run e229575f202f02999253ceab --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6112 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 9bc077a56891c8336a196670 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6120 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 29d67a6670588f03eadb70bc --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6128 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 38019e8e16c7a6aeab52a7a3 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6136 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run 277647a9fc6d68045bee2587 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6144 | 4096 | cold | completed | 5 calls, 0 without a result · test passes, not exact | — | 6 | no <!-- run 534f51dd5ad007c3945a8e06 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6152 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run de95aaf480d0219273035301 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6160 | 4096 | cold | failed | 13 calls, 0 without a result · verification_failed | — | 14 | no <!-- run a203d4003f778f8a358cd069 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6168 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 784af76c1e4b96eea9600553 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6176 | 4096 | cold | completed | 8 calls, 0 without a result · test passes, not exact | — | 11 | no <!-- run 90054019ae3e7eeb3aa25dcd --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6184 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run 20fc701062fa63f601815438 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6192 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run c50827832b49f5989345521b --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6200 | 4096 | cold | completed | 3 calls, 0 without a result · test passes, not exact | — | 4 | no <!-- run 6c3b13129b94300dbedf93ba --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6208 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 34af4040a0bc721f7fb69548 --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6216 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run cd5250bab6d61b7ffce0532c --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6224 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run ff7fc22abff7304eb067476c --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6232 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run cd2b5029b8e9fe7131b2eb0f --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6240 | 4096 | cold | completed | 7 calls, 0 without a result · test passes, not exact | — | 10 | no <!-- run d773f7178b5fa82a2c28595f --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6248 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run bb604ba3633ae878e5254062 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6103 | 4096 | cold | failed | 23 calls, 0 without a result · does_not_compile | — | 23 | no <!-- run 4d5f1556d2c5cd1348d1a204 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6111 | 4096 | cold | failed | 31 calls, 0 without a result · does_not_compile | — | 34 | no <!-- run 4aea6b5b4565730544865029 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6119 | 4096 | cold | failed | 7 calls, 0 without a result · does_not_compile | — | 7 | no <!-- run 51ad85420e3d54a906424513 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6127 | 4096 | cold | failed | 41 calls, 0 without a result · does_not_compile | — | 45 | no <!-- run 9742f0579d69e595ea898768 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6135 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 1825f308f73bc52f63bad60b --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6143 | 4096 | cold | failed | 15 calls, 0 without a result · runtime_error | — | 15 | no <!-- run b3097920ce3f8a5ad4c1f723 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6151 | 4096 | cold | failed | 5 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run 9534638d0cce3a943fb441ac --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6159 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run 56d7f8dc3a1fb4764e955a47 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6167 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 10 | no <!-- run 3e7e3b615f33e93781af6adc --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6175 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run 1ebbee5c19d3ed6d3371b2cb --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6183 | 4096 | cold | failed | 28 calls, 0 without a result · does_not_compile | — | 28 | no <!-- run f76287d54ec776822b376db0 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6191 | 4096 | cold | failed | 5 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run b438fc0b771d2edc4b9111cb --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6199 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 9 | no <!-- run bf1e7121852942376047f86b --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6207 | 4096 | cold | failed | 10 calls, 0 without a result · runtime_error | — | 10 | no <!-- run 0f188ade9fb0f609e889c910 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6215 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run 0bfc993a861907ffb14b7160 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6223 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 10 | no <!-- run a8f1f0a34d4694aef20bc6d0 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6231 | 4096 | cold | failed | 9 calls, 0 without a result · does_not_compile | — | 13 | no <!-- run f4a09130020b38b84f7660f2 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6239 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run cb6f8e38b9f6fc4f29843a88 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6247 | 4096 | cold | failed | 13 calls, 0 without a result · runtime_error | — | 15 | no <!-- run dda084999c2d422264311bc4 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6107 | 4096 | cold | failed | 17 calls, 0 without a result · runtime_error | — | 17 | no <!-- run a4b5cc9dcf7cd9691ed23bc6 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6115 | 4096 | cold | failed | 12 calls, 0 without a result · does_not_compile | — | 16 | no <!-- run 387ba8f9f81797ddb90cf68d --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6123 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run eeec003993e5865c48b4618e --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6131 | 4096 | cold | failed | 13 calls, 0 without a result · runtime_error | — | 15 | no <!-- run b35b63c282faaf95ff56063f --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6139 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run 991304bfff99cc5c847052da --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6147 | 4096 | cold | failed | 5 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run 216294b12c2158f70671fb7f --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6155 | 4096 | cold | failed | 10 calls, 0 without a result · runtime_error | — | 10 | no <!-- run 1a210a1489b4c76983f43a4b --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6163 | 4096 | cold | failed | 22 calls, 0 without a result · verification_failed | — | 22 | no <!-- run 94afeb674f67e1f3d262cfb1 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6171 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 11 | no <!-- run c684b7632d4b6fb137493915 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6179 | 4096 | cold | failed | 31 calls, 0 without a result · does_not_compile | — | 34 | no <!-- run aee5eafaaf3c09f2a95b6b7b --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6187 | 4096 | cold | failed | 15 calls, 0 without a result · does_not_compile | — | 20 | no <!-- run 33fa05c98c6926236ff8812e --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6195 | 4096 | cold | failed | 2 calls, 0 without a result · does_not_compile | — | 5 | no <!-- run fa65a7635042b4e8a885d42d --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6203 | 4096 | cold | failed | 22 calls, 0 without a result · does_not_compile | — | 24 | no <!-- run 50627e2ecf508a3eeb21f7e9 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6211 | 4096 | cold | failed | 20 calls, 0 without a result · does_not_compile | — | 23 | no <!-- run d91e74ca06c1b8dfb59b7cf7 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6219 | 4096 | cold | failed | 7 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run dd36bd1e3ee8d62b5372dce5 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6227 | 4096 | cold | failed | 10 calls, 0 without a result · does_not_compile | — | 11 | no <!-- run 2f53b31b07cd3624661fd9f3 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6235 | 4096 | cold | failed | 9 calls, 0 without a result · does_not_compile | — | 13 | no <!-- run edf3a3e7e0b270bd722ffbcb --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6243 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run 7e2810cd68ce84d8198ce37d --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6106 | 4096 | cold | failed | 4 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run 4db31e53b286ae6db88d1d11 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6114 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 46cdf54cd28a533bb799f5b3 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6122 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 8 | no <!-- run c900360592ff568c45a99898 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6130 | 4096 | cold | completed | 2 calls, 0 without a result | — | 3 | no <!-- run 8080962abd9b508ebdb9b556 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6138 | 4096 | cold | failed | 9 calls, 0 without a result · does_not_compile | — | 11 | no <!-- run e411371deb5fcfcf0fd204c8 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6146 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 02bfea74ebc94a7d45ef6c5e --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6154 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run 0933d52ae8116938c2c35d04 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6162 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 8 | no <!-- run 6a0e265de9de7c36b3961f06 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6170 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 14 | no <!-- run 40ce93f26248eacdbf459276 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6178 | 4096 | cold | failed | 4 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run a704e052ba4af7ac53287273 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6186 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run b8a4bdeac0713c36b9fcc58b --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6194 | 4096 | cold | failed | 27 calls, 0 without a result · verification_failed | — | 29 | no <!-- run a8f998b8299d63ff22841bae --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6202 | 4096 | cold | failed | 15 calls, 0 without a result · runtime_error | — | 15 | no <!-- run be79b5dbfd15640c522edb88 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6210 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 3141b9fe4d36fb49e027f8e8 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6218 | 4096 | cold | failed | 11 calls, 0 without a result · does_not_compile | — | 13 | no <!-- run 3fae7ceb28a9dc22d4de5177 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6226 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run b4041cb23666e223d4911316 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6234 | 4096 | cold | failed | 4 calls, 0 without a result · does_not_compile | — | 10 | no <!-- run 2e7efc44e9f051cd70875858 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 6242 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 4df2fc87ddee3c03555d1d1b --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6102 | 4096 | cold | failed | 18 calls, 0 without a result · runtime_error | — | 19 | no <!-- run 05d608c3a42ca953c8e9ed30 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6110 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run d69bcdfc962914cb866ae222 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6118 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 1b6b55de624dadbacdbc3267 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6126 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 6 | no <!-- run 500a51dfbd1acb283e56db00 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6134 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run b8c714ed2569fb867e808182 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6142 | 4096 | cold | failed | 7 calls, 0 without a result · does_not_compile | — | 10 | no <!-- run 4993659f28bbfa6b3f4430ed --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6150 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 6 | no <!-- run 874016f9e2bf04f0076d9efa --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6158 | 4096 | cold | failed | 4 calls, 0 without a result · verification_failed | — | 9 | no <!-- run 67451c3d52ad323e2c89d9b5 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6166 | 4096 | cold | failed | 9 calls, 0 without a result · does_not_compile | — | 12 | no <!-- run 153d24fe4f3678c0ab255e06 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6174 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 8 | no <!-- run 04cb53e6376273dac3c444a9 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6182 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 108356b1a9b3b4c7525e374c --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6190 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run ce9d9e29a70cff473cfc169c --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6198 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run 27105efc66ce53bd78c2e782 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6206 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run b6c4fedabb7483ea452b8ffd --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6214 | 4096 | cold | failed | 4 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run f91784b4cf19890f38040617 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6222 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 13 | no <!-- run 7931ea93893a1a48ff2ad8bb --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6230 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 4c062c9194c60932018891cd --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6238 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run c47005a782103ca856422459 --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6246 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 04b4dda92a37b19f33798ec6 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6101 | 4096 | cold | failed | 12 calls, 0 without a result · runtime_error | — | 14 | no <!-- run affaf04d3b0c9f2bb17d193c --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6109 | 4096 | cold | failed | 2 calls, 0 without a result · verification_failed | — | 5 | no <!-- run 5276b74189cd07566418f177 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6117 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 6 | no <!-- run 2debeeca1ae4efae02d61a5b --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6125 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 2ba9d96a82e75db81b9c21bc --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6133 | 4096 | cold | failed | 21 calls, 0 without a result · runtime_error | — | 23 | no <!-- run b06e936b9459d0a675e31d1c --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6141 | 4096 | cold | failed | 9 calls, 0 without a result · runtime_error | — | 9 | no <!-- run e0d4562cc7277b171fb659bd --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6149 | 4096 | cold | failed | 2 calls, 0 without a result · verification_failed | — | 5 | no <!-- run 1c43e985e4b5766e8e14c0aa --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6157 | 4096 | cold | failed | 7 calls, 0 without a result · verification_failed | — | 10 | no <!-- run ef69f95623c898f0f0a1cc3b --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6165 | 4096 | cold | failed | 13 calls, 0 without a result · verification_failed | — | 16 | no <!-- run 81ca18a4b42bc537390c2d81 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6173 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 10 | no <!-- run ced2315a5ad686cafbe85551 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6181 | 4096 | cold | failed | 7 calls, 0 without a result · runtime_error | — | 7 | no <!-- run 0990a5a7a6ea2cd6e7009921 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6189 | 4096 | cold | failed | 5 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 96e30c82ad3c85eaa1728ce1 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6197 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 8 | no <!-- run e35518391cf867da596f1a5e --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6205 | 4096 | cold | failed | 5 calls, 0 without a result · verification_failed | — | 7 | no <!-- run 791040c98837bb33b7317913 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6213 | 4096 | cold | failed | 17 calls, 0 without a result · does_not_compile | — | 17 | no <!-- run d57dcece621e9ecc94bb3d8c --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6221 | 4096 | cold | failed | 16 calls, 0 without a result · does_not_compile | — | 15 | no <!-- run f2ba535ef75066e29ad48a44 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6229 | 4096 | cold | failed | 9 calls, 0 without a result · runtime_error | — | 11 | no <!-- run da9705264a8bd6fcd03341f6 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6237 | 4096 | cold | failed | 10 calls, 0 without a result · does_not_compile | — | 10 | no <!-- run 6250605909b511955f6a70c4 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6245 | 4096 | cold | failed | 19 calls, 0 without a result · runtime_error | — | 19 | no <!-- run 06dc71079c70b19787ef21bd --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6105 | 4096 | cold | completed | 3 calls, 0 without a result | — | 4 | no <!-- run 077fa0aeb75808cd2e359e7d --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6113 | 4096 | cold | failed | 7 calls, 0 without a result · runtime_error | — | 7 | no <!-- run f1d9c2f0ce771063be139b9c --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6121 | 4096 | cold | failed | 16 calls, 0 without a result · verification_failed | — | 20 | no <!-- run 940cf4e569880c3fbb7726c5 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6129 | 4096 | cold | failed | 14 calls, 0 without a result · runtime_error | — | 14 | no <!-- run e0a0840ca032edb10ee721bb --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6137 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 9 | no <!-- run addb68dca6faa7fa94371435 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6145 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 7 | no <!-- run bbc9dbeb9286ecd3cb8f6351 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6153 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run a8f3437343d307688b89f569 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6161 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 10 | no <!-- run e2c4b15f9ff61a642845f91a --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6169 | 4096 | cold | failed | 32 calls, 0 without a result · does_not_compile | — | 34 | no <!-- run a54fb1014fe2171383c946e8 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6177 | 4096 | cold | failed | 26 calls, 0 without a result · runtime_error | — | 25 | no <!-- run adb4cd65798066b7e95022e7 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6185 | 4096 | cold | failed | 9 calls, 0 without a result · runtime_error | — | 9 | no <!-- run eb3673966366580dfec1cc31 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6193 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 9 | no <!-- run d8ee88471e4def14961e9bda --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6201 | 4096 | cold | failed | 29 calls, 0 without a result · does_not_compile | — | 28 | no <!-- run 87418a28876122a8bf9ff5d6 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6209 | 4096 | cold | failed | 2 calls, 0 without a result · verification_failed | — | 5 | no <!-- run 09281ca11c017cb4b1558d8b --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6217 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run d5d7553ce8579f8d2e214c28 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6225 | 4096 | cold | failed | 2 calls, 0 without a result · verification_failed | — | 5 | no <!-- run 40448fdaaa066a1b53f91f8f --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6233 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run 048cddc25a138899d13acd14 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6241 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run f47be68718954d399a955934 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6249 | 4096 | cold | failed | 32 calls, 0 without a result · does_not_compile | — | 32 | no <!-- run f13fa8e6a4f9ff82136e7d1d --> |
+| Debian | b36c2be9 | Six renames | Chat | 954 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 8089bf543ccbbb77d4073db7 --> |
+| Debian | b36c2be9 | Six renames | Messages | 954 | 4096 | cold | passed | — | 8.7 | 23 | no <!-- run 9e7d75c7261eda6b95eaa427 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1101 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run 9ca383492b7edac4f0ecc79e --> |
+| Windows | b36c2be9 | Six renames | Chat | 1104 | 4096 | cold | passed | — | 3.4 | 22 | no <!-- run 9786229e23d0a9053bb47503 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1107 | 4096 | cold | passed | — | 3.4 | 22 | no <!-- run 57aef935ec8286be164eaa2c --> |
+| Windows | b36c2be9 | Six renames | Chat | 1110 | 4096 | cold | passed | — | 3.1 | 16 | no <!-- run db1485d6bee36f39e10041e8 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1113 | 4096 | cold | passed | — | 3.4 | 22 | no <!-- run e2b5d7eb8193d7b6fd556d23 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1116 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run 7f92201cf571b539426970f7 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1119 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run 184ed701a6a03c243d878961 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1122 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run 8b10aff0b4f7c78eaa06de18 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1125 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run c9c58a82702b457aa35203f3 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1128 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run 59e8136c322ff114bf546ce2 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1131 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run ed8288832626312a2ce548d7 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1134 | 4096 | cold | passed | — | 3.3 | 21 | no <!-- run 2c6f9dead7e810203fa2a980 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1137 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run 6c5ed61db81874c708793610 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1140 | 4096 | cold | passed | — | 3.4 | 22 | no <!-- run df5a5ed66c60f760444014ee --> |
+| Windows | b36c2be9 | Six renames | Chat | 1143 | 4096 | cold | passed | — | 3.4 | 22 | no <!-- run 6b6bdfd537545d71fe9855ad --> |
+| Windows | b36c2be9 | Six renames | Chat | 1146 | 4096 | cold | passed | — | 3.2 | 21 | no <!-- run c3ba7d18a9c9e54c4ca38a13 --> |
+| Windows | b36c2be9 | Six renames | Chat | 1149 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run c14cea68941a9eb8d346fb71 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1103 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run 977f4f619f9ccad7eccd3130 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1106 | 4096 | cold | passed | See verified record | 1.1 | 4 | no <!-- run d15a1b17ab8b3d5f4d5a990c --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1109 | 4096 | cold | test passes, not exact | See verified record | 1.5 | 6 | no <!-- run 9e19e46d567c6ba0ff1caf2d --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1112 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run 874b704cdc1f1f189b4622e8 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1115 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run ab793487d8cc412692f2f261 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1118 | 4096 | cold | passed | See verified record | 1.1 | 4 | no <!-- run c315879db416266a846909ba --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1121 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 5 | no <!-- run db892707f119190996d996e5 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1124 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run 164541cc57f07d493e80072e --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1127 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 5 | no <!-- run 19e84c796dd0f7eb233ef83d --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1130 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run 9d8d57f8a3ea13014a552546 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1133 | 4096 | cold | passed | See verified record | 1.1 | 4 | no <!-- run aa7649a8d017b33bcfb43280 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1136 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run 570a77ee8c29d55ec5f2cf63 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1139 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run a47b938a25c520cfef35b0e5 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1142 | 4096 | cold | passed | See verified record | 1.1 | 4 | no <!-- run c1140b91828fd37efd3e9fd2 --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1145 | 4096 | cold | test passes, not exact | See verified record | 1.2 | 4 | no <!-- run f414fb3a00afc33005af9fef --> |
+| Windows | b36c2be9 | carriage-given | Chat | 1148 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run 9851eae3ce4fa69fcdef0a01 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1102 | 4096 | cold | passed | See verified record | 1.1 | 3 | no <!-- run 34d8a05c1cc08ab42bc5d302 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1105 | 4096 | cold | passed | See verified record | 1.3 | 4 | no <!-- run b2911ed18545a35c1c36cb8a --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1108 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.2 | 3 | no <!-- run 92077ec01f0a8f30a7c7bd00 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1111 | 4096 | cold | passed | See verified record | 0.9 | 3 | no <!-- run 60b31e1682250c8c7d1574b4 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1114 | 4096 | cold | passed | See verified record | 1.3 | 4 | no <!-- run 9f1bed8f552d2f3c90cae2c8 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1117 | 4096 | cold | passed | See verified record | 1.2 | 3 | no <!-- run 578c49d710a3b65a120a53c0 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1120 | 4096 | cold | passed | See verified record | 3.0 | 14 | no <!-- run cc8d3d47e5395eb1d3b236c8 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1123 | 4096 | cold | passed | See verified record | 1.2 | 4 | no <!-- run 6e7aeee2524fe0e23a4b0ded --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1126 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.2 | 3 | no <!-- run 0c9ca5bd1201a43f7472d70f --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1129 | 4096 | cold | passed | See verified record | 1.9 | 6 | no <!-- run 98591f4f2d70b91ebbe5f853 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1132 | 4096 | cold | passed | See verified record | 1.1 | 3 | no <!-- run eaf5ff218027a35f83ad5b43 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1135 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 0.9 | 3 | no <!-- run 932bb8c2471cd9fd06a4b339 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1138 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.2 | 3 | no <!-- run b36aae9c7370c74ff00cf315 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1141 | 4096 | cold | passed | See verified record | 1.2 | 3 | no <!-- run f7249cd760f0929ecbc9907a --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1144 | 4096 | cold | passed | See verified record | 1.6 | 6 | no <!-- run 6c10dd009b16900290b7aaa4 --> |
+| Windows | b36c2be9 | boundary-given | Messages | 1147 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.3 | 3 | no <!-- run ba6ab987ce22b5416872c791 --> |
+| Debian | b36c2be9 | Six renames | Messages | 2102 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 784c234d033230ca20e26312 --> |
+| Debian | b36c2be9 | Six renames | Messages | 2105 | 4096 | cold | passed | — | 8.7 | 23 | no <!-- run a99cd80c10cca543ec7cb57c --> |
+| Debian | b36c2be9 | Six renames | Messages | 2108 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 7d56935287eadc0268a57b67 --> |
+| Debian | b36c2be9 | Six renames | Messages | 2111 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 19845610ff50c4ae665409d4 --> |
+| Debian | b36c2be9 | Six renames | Messages | 2114 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run af2018adb5b410ecaba613da --> |
+| Debian | b36c2be9 | Six renames | Messages | 2117 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 4573f3e3dd3f2f5fc5c12edf --> |
+| Debian | b36c2be9 | Six renames | Messages | 2120 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 3394076ca052272ab359a121 --> |
+| Debian | b36c2be9 | Six renames | Messages | 2123 | 4096 | cold | passed | — | 12.2 | 30 | no <!-- run 8f0c3b00221c83d975ddfdb7 --> |
+| Debian | b36c2be9 | Six renames | Messages | 2126 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 4312889af846da9554abc98e --> |
+| Debian | b36c2be9 | Six renames | Messages | 2129 | 4096 | cold | passed | — | 8.6 | 23 | no <!-- run 93e30a84fa8758bc94c557a9 --> |
+| Debian | b36c2be9 | range-given | Chat | 2103 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run 976503e2927cfc6343a66637 --> |
+| Debian | b36c2be9 | range-given | Chat | 2106 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run ebd8075c750eb79ad0c41db5 --> |
+| Debian | b36c2be9 | range-given | Chat | 2109 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run f163e87f4ccfeda739c368ce --> |
+| Debian | b36c2be9 | range-given | Chat | 2112 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run c2be2bf37bfa108c15223ef6 --> |
+| Debian | b36c2be9 | range-given | Chat | 2115 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run 8d1247b54eec5ac9b58240b1 --> |
+| Debian | b36c2be9 | range-given | Chat | 2118 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run 70163885bf299c4278a2505e --> |
+| Debian | b36c2be9 | range-given | Chat | 2121 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run 148960a47d86efd0f891dae4 --> |
+| Debian | b36c2be9 | range-given | Chat | 2124 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run 9716bbee7754535a8622675e --> |
+| Debian | b36c2be9 | range-given | Chat | 2127 | 4096 | cold | passed | See verified record | 2.4 | 5 | no <!-- run eb08e42d8849eab043070115 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2101 | 4096 | cold | passed | See verified record | 1.9 | 4 | no <!-- run 633400d2bcd06d3c0b12c440 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2104 | 4096 | cold | passed | See verified record | 1.7 | 3 | no <!-- run 1e722a6912d2e4600a34de05 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2107 | 4096 | cold | passed | See verified record | 1.7 | 3 | no <!-- run 8ebadffede702eb2d035db91 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2110 | 4096 | cold | passed | See verified record | 2.2 | 4 | no <!-- run 3c17a93385b35cc0fadfc3bc --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2113 | 4096 | cold | passed | See verified record | 1.7 | 3 | no <!-- run 445b38c3359302dc0d588854 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2116 | 4096 | cold | passed | See verified record | 2.1 | 4 | no <!-- run 4d400c2b2b02562b1e2f6da2 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2119 | 4096 | cold | passed | See verified record | 2.2 | 5 | no <!-- run dd6e9272fa698a9a57596d14 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2122 | 4096 | cold | passed | See verified record | 2.2 | 5 | no <!-- run 9f5201d98ed4c9ba0630b6a8 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2125 | 4096 | cold | passed | See verified record | 1.9 | 4 | no <!-- run 6a938d6972dbed576aef20a8 --> |
+| Debian | b36c2be9 | last_line-given | Messages | 2128 | 4096 | cold | passed | See verified record | 1.7 | 3 | no <!-- run a59f4e893b4225355b9eb631 --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3103 | 4096 | cold | passed | See verified record | 1.0 | 4 | no <!-- run 10b085321aad2e27506aa774 --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3107 | 4096 | cold | passed | See verified record | 1.0 | 4 | no <!-- run 04e4eedbebdfac21f956ab2c --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3111 | 4096 | cold | test passes, not exact | See verified record | 0.9 | 4 | no <!-- run c017bb4cb540e419b43924e5 --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3115 | 4096 | cold | test passes, not exact | See verified record | 0.9 | 4 | no <!-- run e2d0571cc20bb6fb4d67f464 --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3119 | 4096 | cold | test passes, not exact | See verified record | 1.1 | 4 | no <!-- run 10026c7cfb8d96cf687ad01e --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3123 | 4096 | cold | test passes, not exact | See verified record | 1.0 | 4 | no <!-- run 4df4606e8a3bac9889e95c77 --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3127 | 4096 | cold | passed | See verified record | 1.1 | 5 | no <!-- run 2b84d5826c254129e4928c75 --> |
+| Colab T4 GPU | b36c2be9 | carriage-given | Messages | 3131 | 4096 | cold | test passes, not exact | See verified record | 1.0 | 4 | no <!-- run 6ac172b9f5020254f28ba425 --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3104 | 4096 | cold | passed | See verified record | 1.2 | 7 | no <!-- run 04d417dc72310dfe9d495049 --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3108 | 4096 | cold | passed | See verified record | 1.0 | 4 | no <!-- run 68b187be9df480d1e60967b9 --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3112 | 4096 | cold | passed | See verified record | 0.9 | 3 | no <!-- run a1def1f346249f87caccb584 --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3116 | 4096 | cold | passed | See verified record | 1.5 | 4 | no <!-- run d40e1f6bf17d3629458a1a86 --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3120 | 4096 | cold | passed | See verified record | 1.0 | 3 | no <!-- run 1e3707886dd84d50dfcf8bba --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3124 | 4096 | cold | passed | See verified record | 0.9 | 3 | no <!-- run fc2f9e748c750b3dacdf58cb --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3128 | 4096 | cold | passed | See verified record | 1.2 | 7 | no <!-- run 2dd54db4b488afc3423843b6 --> |
+| Colab T4 GPU | b36c2be9 | boundary-given | Chat | 3132 | 4096 | cold | passed | See verified record | 1.0 | 3 | no <!-- run 8a80fcfed2a448b601588311 --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3101 | 4096 | cold | passed | See verified record | 0.8 | 5 | no <!-- run 1579183fd7c91ab1da2de6b2 --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3105 | 4096 | cold | passed | See verified record | 0.9 | 5 | no <!-- run 2fec963d5e9505b9f7c07ade --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3109 | 4096 | cold | passed | See verified record | 0.9 | 4 | no <!-- run bd1734f730fb165a4ad95098 --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3113 | 4096 | cold | passed | See verified record | 0.9 | 4 | no <!-- run e577e694be6c2b3953ed7b85 --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3117 | 4096 | cold | passed | See verified record | 0.9 | 5 | no <!-- run 7372a584ba52029d6dcb8817 --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3121 | 4096 | cold | passed | See verified record | 1.0 | 5 | no <!-- run 405bda6e2a38443117353610 --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3125 | 4096 | cold | failed | file unchanged · task-edit/1/tx_4_0001 | 0.2 | 4 | no <!-- run 238aadca1232d37be06c139a --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3129 | 4096 | cold | passed | See verified record | 0.9 | 5 | no <!-- run 79358925adce3b31929a7c07 --> |
+| Colab T4 GPU | b36c2be9 | range-given | Messages | 3133 | 4096 | cold | passed | See verified record | 0.9 | 5 | no <!-- run 67f9cff099352f59bcbbaffb --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3102 | 4096 | cold | passed | See verified record | 1.0 | 5 | no <!-- run 773d9622c4471d91921a3b8a --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3106 | 4096 | cold | passed | See verified record | 0.9 | 4 | no <!-- run 4f7cc1ae3f21c1862af24cc5 --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3110 | 4096 | cold | passed | See verified record | 1.0 | 5 | no <!-- run 23b4b4719ababde78eaf0462 --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3114 | 4096 | cold | passed | See verified record | 1.0 | 5 | no <!-- run 75c028e59e321b91dae518bd --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3118 | 4096 | cold | passed | See verified record | 1.0 | 5 | no <!-- run a93c5da6b9e3bc37b84a1fd1 --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3122 | 4096 | cold | passed | See verified record | 0.9 | 3 | no <!-- run 579c9e5c4bac3ccf0c9cc59f --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3126 | 4096 | cold | passed | See verified record | 1.0 | 3 | no <!-- run 3babafa97de503ac003f7b09 --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3130 | 4096 | cold | passed | See verified record | 1.0 | 4 | no <!-- run 2acc8386cb77a5a2f7cecd41 --> |
+| Colab T4 GPU | b36c2be9 | last_line-given | Chat | 3134 | 4096 | cold | passed | See verified record | 1.0 | 3 | no <!-- run 20a45dceb76027d47dc896ed --> |
+| Windows | 7742a6a9 | boundary-given | Messages | 1108 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.2 | 3 | no <!-- run 683fbca742b815d0d5048f9b --> |
+| Windows | 7742a6a9 | boundary-given | Messages | 1126 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.2 | 3 | no <!-- run 365f5a4ed3d7618f2fc380b9 --> |
+| Windows | 7742a6a9 | boundary-given | Messages | 1135 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.1 | 3 | no <!-- run ae2a2cb4bc50b7d1cc0e4fa3 --> |
+| Windows | 7742a6a9 | boundary-given | Messages | 1138 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.2 | 3 | no <!-- run 917ebd0df1486d29e41d1734 --> |
+| Windows | 7742a6a9 | boundary-given | Messages | 1147 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.3 | 3 | no <!-- run 938d19f6f34babb434963091 --> |
+
 ## 2026-12-31 17:25 AEDT
 
 **Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40
