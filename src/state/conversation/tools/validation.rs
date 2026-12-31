@@ -103,7 +103,7 @@ pub(crate) fn is_read_only_user_request(input: &str) -> bool {
         .iter()
         .any(|hint| contains_hint(&normalized, hint));
 
-    let requests_repair = normalized
+    let requests_edit = normalized
         .split(['.', '!', '?', '\n', ',', ';'])
         .flat_map(|part| part.split(" and "))
         .map(|part| {
@@ -112,7 +112,11 @@ pub(crate) fn is_read_only_user_request(input: &str) -> bool {
                 .unwrap_or(part.trim_start())
         })
         .any(|part| {
-            part.starts_with("repair ")
+            [
+                "repair ", "change ", "replace ", "correct ", "set ", "insert ",
+            ]
+            .iter()
+            .any(|verb| part.starts_with(verb))
                 || part.starts_with("make this change:")
                 || part.starts_with("make exactly this change:")
         });
@@ -126,7 +130,7 @@ pub(crate) fn is_read_only_user_request(input: &str) -> bool {
     ]
     .iter()
     .any(|hint| contains_hint(&normalized, hint));
-    has_read_only_hint && !has_mutating_hint && (!requests_repair || inspection_only)
+    has_read_only_hint && !has_mutating_hint && (!requests_edit || inspection_only)
 }
 
 fn contains_hint(normalized: &str, hint: &str) -> bool {
