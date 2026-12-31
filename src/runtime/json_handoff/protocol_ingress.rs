@@ -70,6 +70,12 @@ impl<Source> FrameBuilder<Source> {
         use super::CallRecovery;
         let mut frame = self.emit_protocol_ingress_error(code.into(), message.into())?;
         frame.recovery = match fault {
+            Fault::TextLimit
+                if self.protocol_ingress.visible
+                    && !self.protocol_ingress.calls.has_candidates() =>
+            {
+                Some(CallRecovery::TextLimit)
+            }
             Fault::BrokenText => Some(CallRecovery::BrokenWritten),
             Fault::Cut => Some(CallRecovery::Cut {
                 edit: self.protocol_ingress.calls.has_file_edit(),

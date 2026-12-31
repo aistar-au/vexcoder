@@ -110,12 +110,17 @@ pub(crate) struct FileChecks {
     task: std::sync::Arc<Admission>,
     failure: Option<native::Failure>,
     last_rename: Option<usize>,
+    text_limit_retried: bool,
     ready: bool,
     #[cfg(test)]
     runs: usize,
 }
 
 impl FileChecks {
+    pub(crate) fn take_text_retry(&mut self) -> bool {
+        !std::mem::replace(&mut self.text_limit_retried, true)
+    }
+
     pub(crate) fn instruction(&self) -> &str {
         &self.task.instruction
     }
@@ -256,6 +261,7 @@ impl EditLoop {
             task: task.clone(),
             failure: None,
             last_rename: None,
+            text_limit_retried: false,
             ready: false,
             #[cfg(test)]
             runs: 0,
