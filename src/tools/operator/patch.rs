@@ -124,7 +124,7 @@ fn without_end(line: &str) -> &str {
     line.strip_suffix('\r').unwrap_or(line)
 }
 
-fn read(path: &str, patch: &str) -> Result<Vec<Hunk>> {
+fn parse(path: &str, patch: &str) -> Result<Vec<Hunk>> {
     let lines: Vec<&str> = patch.lines().collect();
     let header = |at: usize| {
         lines[at].starts_with("diff --git ")
@@ -190,14 +190,25 @@ fn read(path: &str, patch: &str) -> Result<Vec<Hunk>> {
             hunk.lines.pop();
         }
     }
+    Ok(hunks)
+}
+
+fn read(path: &str, patch: &str) -> Result<Vec<Hunk>> {
+    let hunks = parse(path, patch)?;
+    check_change(&hunks, patch)?;
+    Ok(hunks)
+}
+
+fn check_change(hunks: &[Hunk], patch: &str) -> Result<()> {
+    const FORM: &str = "Send just the changed lines. Use the exact indentation after each marker. Example of a replacement:\n@@\n-    old();\n+    new();";
     if hunks
         .iter()
         .all(|hunk| hunk.lines.iter().all(|(kind, _)| *kind == Kind::Same))
     {
-        bail!("The patch has no line with \"-\" or \"+\", so it changes nothing.");
+        bail!("The patch has no line with \"-\" or \"+\", so it changes nothing. {FORM}");
     }
     // A line with "\\" may say that only the end of the file is new.
-    if !lines.iter().any(|line| line.starts_with('\\'))
+    if !patch.lines().any(|line| line.starts_with('\\'))
         && hunks.iter().all(|hunk| {
             let without = |skip| {
                 hunk.lines
@@ -208,9 +219,114 @@ fn read(path: &str, patch: &str) -> Result<Vec<Hunk>> {
             without(Kind::In).eq(without(Kind::Out))
         })
     {
-        bail!(
-            "The patch changes nothing: its \"+\" lines are the same as its \"-\" lines. Write the old line with \"-\" and the new one with \"+\"."
+        bail!("The patch changes nothing: its \"+\" lines are the same as its \"-\" lines. {FORM}");
+    }
+    Ok(())
+}
+
+/// Explain a refused patch using only text in the last visible read. The
+/// comparison is feedback. A new call still needs every check and approval.
+pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<String> {
+    if patch.len() > 8_192 {
+        return None;
+    }
+    let hunks = parse(path, patch).ok()?;
+    let [hunk] = hunks.as_slice() else {
+        return None;
+    };
+    check_change(&hunks, patch).err()?;
+    let proposed: Vec<_> = hunk
+        .lines
+        .iter()
+        .filter_map(|(kind, text)| (*kind != Kind::Out).then_some(text.as_str()))
+        .collect();
+    let old: Vec<_> = visible.lines().take(512).collect();
+    if proposed.len() < 3 {
+        return None;
+    }
+    if old.windows(proposed.len()).any(|lines| lines == proposed) {
+        return Some("The hunk only copied lines from the read. For an insertion, keep one unchanged line prefixed with a space and put + before each new line.".into());
+    }
+    // Require a unique location between unchanged lines. Avoid suggesting
+    // removals when a model merely omitted part of the surrounding context.
+    if proposed[0].trim().is_empty() {
+        return None;
+    }
+    let mut locations = old.iter().enumerate().filter(|(_, w)| **w == proposed[0]);
+    let (at, _) = locations.next()?;
+    if locations.next().is_some() {
+        return None;
+    }
+    let same = old[at..]
+        .iter()
+        .zip(&proposed)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut change = None;
+    for remove in 0..=1 {
+        for add in 1..=3 {
+            let Some(tail) = proposed.get(same + add..) else {
+                continue;
+            };
+            if (remove == 1 && old.get(at + same) == proposed.get(same + add - 1))
+                || tail.is_empty()
+                || tail[0].trim().is_empty()
+                || old.get(at + same + remove..at + same + remove + tail.len()) != Some(tail)
+            {
+                continue;
+            }
+            let before = old[at + same - 1..=at + same + remove].join("\n") + "\n";
+            let after = proposed[same - 1..=same + add].join("\n") + "\n";
+            if change.replace((before, after)).is_some() {
+                return None;
+            }
+        }
+    }
+    let (before, after) = change?;
+    let diff = crate::edit_diff::format_unified_patch(&before, &after);
+    if diff.is_empty() || diff.len() > 512 {
+        return None;
+    }
+    Some(format!(
+        "A line marked as context differs from the read. If you intended that change, send this hunk with apply_patch:\n{diff}"
+    ))
+}
+
+#[cfg(test)]
+mod feedback_tests {
+    use super::*;
+
+    #[test]
+    fn no_op_patch_uses_only_unambiguous_read_text() {
+        for rejected in ["@@\n copied", "@@\n-same\n+same"] {
+            let error = check_patch("a", rejected).unwrap_err().to_string();
+            assert!(error.contains("\n@@\n-    old();\n+    new();"));
+        }
+        let input = "@@\n begin\n inserted\n end";
+        for text in ["", "begin\n", "begin\nend\nbegin\nend\n", "unrelated\n"] {
+            assert_eq!(patch_feedback("a", input, text), None);
+        }
+        for patch in [
+            "@@\n begin\n+added\n end",
+            "@@\n begin\n-initial\n+new\n end",
+            "@@\n begin\n@@\n end",
+            "bad",
+        ] {
+            assert_eq!(patch_feedback("a", patch, "begin\nend\n"), None);
+        }
+    }
+
+    #[test]
+    fn no_op_patch_recovers_markers_only_when_the_model_resubmits() {
+        // #510 Windows 8192 cold range Messages 901, task-edit/1/tx_18_0001.
+        let file = "begin\n    match mode {\n        A => n.max(0),\n        B => n,\n    }\nend\n";
+        let patch = "@@\n begin\n     match mode {\n         A => n.max(1),\n-        B => n,\n+        B => n,\n     }\n end";
+        assert!(patched("a", Some(file), patch).is_err());
+        let hint = patch_feedback("a", patch, file).unwrap();
+        let (_, diff) = hint.split_once('\n').unwrap();
+        assert_eq!(
+            patched("a", Some(file), diff).unwrap(),
+            file.replace("max(0)", "max(1)")
         );
     }
-    Ok(hunks)
 }

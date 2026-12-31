@@ -118,10 +118,17 @@ impl RoundCalls {
             Err(reason) => {
                 let prompt = missing_read_only_location_prompt(name, input)
                     .or_else(|| missing_mutating_location_prompt(name, input));
-                let reason = match prompt {
+                let mut reason = match prompt {
                     Some(prompt) => format!("{prompt} {reason}"),
                     None => reason,
                 };
+                if name == "apply_patch"
+                    && input.get("content").is_none()
+                    && let Some(hint) = manager.read_pages.patch_feedback(input, manager.task_id())
+                {
+                    reason.push('\n');
+                    reason.push_str(&hint);
+                }
                 self.refused.insert(id.clone(), reason);
             }
         }
