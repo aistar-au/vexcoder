@@ -82,3 +82,77 @@ fn warning_suggestions_leave_the_first_failure_visible() {
         Some("+ unexpected")
     );
 }
+
+// The panic text comes from saved failures of these four tests.
+#[test]
+fn retry_reports_the_panic_message_after_its_location() {
+    let carriage = format!(
+        "\"{}needle\\r [bytes 8000-9007 of a long line]\"",
+        "x".repeat(993)
+    );
+    let boundary = format!(
+        "byte index 100 is not a char boundary; it is inside 'é' (bytes 99..101) of `{}{}`[...]",
+        "z".repeat(99),
+        "é".repeat(78)
+    );
+    let pair = format!(
+        "assertion `left == right` failed\n  left: \"{0}a\"\n right: \"{0}b\"",
+        "尾".repeat(4000)
+    );
+    for (header, message, wanted) in [
+        (
+            "thread 'tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return' (1668436) panicked at src/tools/scan_tests.rs:128:5:",
+            carriage.as_str(),
+            vec!["\"xxx", "needle\\r [bytes 8000-9007 of a long line]\""],
+        ),
+        (
+            "thread 'tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so' (37549795) panicked at src/tools/pages.rs:110:28:",
+            &boundary,
+            vec!["byte index 100 is not a char boundary; it is inside 'é' (bytes 99..101)"],
+        ),
+        (
+            "thread 'tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor' (1521504) panicked at src/tools/pages_tests.rs:127:5:",
+            "assertion `left == right` failed\n  left: Line(6)\n right: Line(4)",
+            vec!["assertion `left == right` failed left: Line(6) right: Line(4)"],
+        ),
+        (
+            "thread 'state::conversation::tools::arguments::tests::schema_domain_regression' (37557882) panicked at src/state/conversation/tools/arguments_tests.rs:139:5:",
+            "(x: lines 2-3 of 3, 11 bytes from 6, version 7abb0791, end of the file)\nbeta\ngamma",
+            vec![
+                "(x: lines 2-3 of 3, 11 bytes from 6, version 7abb0791, end of the file) beta gamma",
+            ],
+        ),
+        (
+            "thread 'a' (1) panicked at a.rs:1:1:",
+            &pair,
+            vec!["left: \"尾", "尾a\" right: \"尾", "尾b\""],
+        ),
+        ("thread 'a' (1) panicked at a.rs:1:1:", "", vec![]),
+    ] {
+        let stdout = format!(
+            "running 1 test\ntest case ... FAILED\n\nfailures:\n\n---- case stdout ----\n\n{header}\n{message}\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    case\n\ntest result: FAILED. 0 passed; 1 failed\n"
+        );
+        let rerun = "error: test failed, to rerun pass `--lib`";
+        for exit_code in [101, i32::MAX] {
+            let failed = output("focused test", exit_code, rerun, &stdout);
+            let notice = ValidationSuite::default().format_for_retry(&ValidationResult {
+                passed: false,
+                outputs: vec![failed],
+            });
+            assert!(
+                notice.starts_with(&format!(
+                    "Exit {exit_code}. 1 check failed. focused test. {header}"
+                )),
+                "{notice}"
+            );
+            for part in &wanted {
+                assert!(notice.contains(part), "{part} is missing from {notice}");
+            }
+            assert!(
+                notice.ends_with(wanted.last().unwrap_or(&header)) || message == boundary,
+                "{notice}"
+            );
+            assert!(notice.chars().count() <= 300, "{notice}");
+        }
+    }
+}
