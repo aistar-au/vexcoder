@@ -243,3 +243,61 @@ async fn named_test_links_the_selector_messages() {
 async fn named_test_links_the_selector_chat() {
     check_selector(ModelProtocol::ChatCompat).await;
 }
+
+// ASRock b48f13c8, task-edit/1/tx_12_0001 and task-edit/1/tx_14_0001.
+// A successful restoration must be visible before another edit.
+async fn check_restoration(protocol: ModelProtocol) {
+    let space = tempfile::tempdir().unwrap();
+    let root = space.path();
+    declared_rename(root);
+    let original = std::fs::read_to_string(root.join("a.rs")).unwrap();
+    std::fs::write(root.join(".vex/validate.toml"),
+        "[[commands]]\nlabel='focused'\nprogram='sh'\nargs=['-c','echo checked >> checks; grep -q fixed a.rs || { echo error: expected fixed; exit 7; }']\n").unwrap();
+    let write = |id, text: &str| {
+        tool_reply(
+            protocol,
+            id,
+            "apply_patch",
+            json!({"path":"a.rs","content":text}),
+        )
+    };
+    let replies = vec![
+        write("attempt", "fn partial() {}\n"),
+        write("restore", &original),
+        write("repair", "fn fixed() {}\n"),
+        done(protocol),
+    ];
+    let input = "[task]\nintent='edit'\ninstruction='Repair the function in a.rs.'".into();
+    let (requests, events) = run(root, protocol, input, replies).await;
+    assert_eq!(requests.len(), 4);
+    let last = |i: usize| {
+        requests[i]["messages"].as_array().unwrap().last().unwrap()["content"]
+            .as_str()
+            .unwrap_or("")
+    };
+    assert!(last(1).contains("error: expected fixed"));
+    assert!(last(2).contains("restored the starting") && last(2).contains("No changes remain"));
+    assert!(last(3).contains("Validation passed. Exit 0."));
+    assert_eq!(events.last().unwrap()["status"], "completed");
+    assert_eq!(
+        std::fs::read_to_string(root.join("checks"))
+            .unwrap()
+            .lines()
+            .count(),
+        2
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.rs")).unwrap(),
+        "fn fixed() {}\n"
+    );
+}
+
+#[tokio::test]
+async fn undo_feedback_messages() {
+    check_restoration(ModelProtocol::MessagesV1).await;
+}
+
+#[tokio::test]
+async fn undo_feedback_chat() {
+    check_restoration(ModelProtocol::ChatCompat).await;
+}
