@@ -183,6 +183,7 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6190 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run ce9d9e29a70cff473cfc169c --> |
 | M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6198 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run 27105efc66ce53bd78c2e782 --> |
 | M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6206 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run b6c4fedabb7483ea452b8ffd --> |
+| M4 smoke, not in the score | b36c2be9 | last_line-given | Messages | 6214 | 4096 | cold | failed | 4 calls, 0 without a result · does_not_compile | — | 9 | no <!-- run f91784b4cf19890f38040617 --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6101 | 4096 | cold | failed | 12 calls, 0 without a result · runtime_error | — | 14 | no <!-- run affaf04d3b0c9f2bb17d193c --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6109 | 4096 | cold | failed | 2 calls, 0 without a result · verification_failed | — | 5 | no <!-- run 5276b74189cd07566418f177 --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6117 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 6 | no <!-- run 2debeeca1ae4efae02d61a5b --> |
@@ -197,6 +198,7 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6189 | 4096 | cold | failed | 5 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 96e30c82ad3c85eaa1728ce1 --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6197 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 8 | no <!-- run e35518391cf867da596f1a5e --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6205 | 4096 | cold | failed | 5 calls, 0 without a result · verification_failed | — | 7 | no <!-- run 791040c98837bb33b7317913 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6213 | 4096 | cold | failed | 17 calls, 0 without a result · does_not_compile | — | 17 | no <!-- run d57dcece621e9ecc94bb3d8c --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6105 | 4096 | cold | completed | 3 calls, 0 without a result | — | 4 | no <!-- run 077fa0aeb75808cd2e359e7d --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6113 | 4096 | cold | failed | 7 calls, 0 without a result · runtime_error | — | 7 | no <!-- run f1d9c2f0ce771063be139b9c --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6121 | 4096 | cold | failed | 16 calls, 0 without a result · verification_failed | — | 20 | no <!-- run 940cf4e569880c3fbb7726c5 --> |
