@@ -3,7 +3,7 @@
 mod refused;
 use super::ConversationManager;
 use super::history::message_contains_tool_result;
-use super::old_reads::{clear_old_reads, reads_of_failed_edit, remove_old_reads};
+use super::old_reads::{clear_old_reads, exchanges, reads_of_failed_edit, remove_old_reads};
 use super::prompt_log::RewriteCause::BudgetPrune;
 use crate::api::client::is_readonly_tool;
 use crate::runtime::policy::is_runtime_instruction;
@@ -162,8 +162,7 @@ impl ConversationManager {
             &messages[newest..],
             room.saturating_sub(kept),
         );
-        kept += messages[first..newest]
-            .chunks_exact(2)
+        kept += exchanges(&messages[first..newest])
             .filter(|exchange| {
                 matches!(&exchange[0].content, Content::Blocks(blocks) if blocks.iter().any(
                     |block| matches!(block, ContentBlock::ToolUse { id, .. } if read.contains(id))
