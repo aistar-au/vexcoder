@@ -135,6 +135,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Duet | 31424a41 | carriage-find | chat | 902 | failed, does not compile | unknown |
 | Duet | 31424a41 | carriage-find | messages | 901 | failed, unchanged | 3 reported |
 | Duet | 31424a41 | boundary-find | chat | 902 | failed, does not compile | unknown |
+| Duet | 02e25379 | last_line-find | chat | 902 | failed, unchanged after 64 rounds | unknown |
 | Windows | 1 | carriage-find | messages | 901 | not graded | — |
 | Windows | 1 | range-find | messages | 901 | not graded | — |
 | Colab | 1 | carriage-find | messages | 901 | not graded | — |
@@ -185,18 +186,20 @@ A recorded compiler error in the edited source after a finished pulse counts as 
 | Windows-PowerShell | 31424a41 | WATTLE-8a3d.range-find.both.chat.902 | not graded | not graded | `bbf31fe7fcc97ddfff9b5637b3ec17fe5367f01558d5aa9d76686ddd433c6c5b` |
 | Colab-T4 | 02e25379 | WATTLE-80a1.carriage-find.both.chat.902 | not graded | failed, does not compile | `a2e8987ee725ac41d9afadc52e5b715257d959e7c43d955745e494c3042c82cb` |
 
-## Reminder delivery on 02e25379
+## Reminder delivery by build
+
+Duet reported last_line-find Chat 902 on 02e25379 took 35 minutes. Its first edit followed 12 requests. The reminder appeared in 52 of 65 requests from request 14. Two apply_patch calls and one edit_file call proposed unchanged text. The first edit preceded the reminder. The raw recording is unavailable here.
 
 Count each forwarded request containing the instruction, including retained history. Request numbers start at one. Each arrow points to the first tool named in that reply or a later reply. A streamed proposal does not establish that the client ran a tool.
 
 | Host | Assignment | Requests with reminder | Request → next tool |
 |---|---|---|---|
-| Windows-PowerShell | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
-| Windows-PowerShell | WATTLE-8a3d.range-find.both.chat.902 | 10 | 70 → 70 apply_patch (edit), 71 → 71 read_file (read or search), 72 → 72 read_file (read or search), 88 → 88 apply_patch (edit), 89 → 89 edit_file (edit), 90 → 90 read_file (read or search), 91 → 92 search_files (read or search), 92 → 92 search_files (read or search), 93 → 93 read_file (read or search), 188 → 188 read_file (read or search) |
-| Debian-CUDA | WATTLE-8a3d.range-find.both.messages.901 | 5 | 20 → 20 read_file (read or search), 21 → 21 read_file (read or search), 22 → 22 read_file (read or search), 23 → 23 read_file (read or search), 24 → 24 search_files (read or search) |
-| Colab-T4 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
-| Colab-T4 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
-| Colab-T4 | WATTLE-80a1.carriage-find.both.chat.902 | 0 | Never sent. No evidence of reminder effect. |
+| Windows-PowerShell 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
+| Windows-PowerShell 02e25379 | WATTLE-8a3d.range-find.both.chat.902 | 10 | 70 → 70 apply_patch (edit), 71 → 71 read_file (read or search), 72 → 72 read_file (read or search), 88 → 88 apply_patch (edit), 89 → 89 edit_file (edit), 90 → 90 read_file (read or search), 91 → 92 search_files (read or search), 92 → 92 search_files (read or search), 93 → 93 read_file (read or search), 188 → 188 read_file (read or search) |
+| Debian-CUDA 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 5 | 20 → 20 read_file (read or search), 21 → 21 read_file (read or search), 22 → 22 read_file (read or search), 23 → 23 read_file (read or search), 24 → 24 search_files (read or search) |
+| Colab-T4 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
+| Colab-T4 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
+| Colab-T4 02e25379 | WATTLE-80a1.carriage-find.both.chat.902 | 0 | Never sent. No evidence of reminder effect. |
 
 ## Repeated reads before the first proposed edit
 
