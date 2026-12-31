@@ -306,6 +306,7 @@ impl ConversationManager {
                 // stop immediately even when an earlier write still holds it.
                 delivery = Some(self.file_results.read().await);
                 let running = Arc::clone(&turn);
+                let task_id = self.task_id().cloned();
                 let mut task = tokio::task::spawn_blocking(move || {
                     // Locals drop in reverse order. Release admission before waking a writer.
                     let (_running, admitted) = (running, admitted);
@@ -330,6 +331,30 @@ impl ConversationManager {
                         });
                     }
 
+                    if task_name == "read_file"
+                        && let Some(number) = task_input["path"]
+                            .as_str()
+                            .and_then(|p| p.strip_prefix("result:"))
+                            .and_then(|n| n.parse::<u64>().ok())
+                    {
+                        let id = task_id
+                            .as_deref()
+                            .ok_or_else(|| anyhow::anyhow!("result_unknown"))?;
+                        let dir =
+                            crate::runtime::TaskState::state_dir_from(task_executor.working_dir());
+                        let text = crate::runtime::task_state::evidence::page(
+                            &dir,
+                            id,
+                            number,
+                            config::read_file_max_lines(),
+                            &task_input,
+                        )?;
+                        return Ok(Done {
+                            room: admitted.map(|reader| reader.keep(text.capacity())),
+                            text,
+                            ..Done::default()
+                        });
+                    }
                     if let Some((path, start)) = place {
                         let page = task_executor.read_page(&path, &start, most)?;
                         return Ok(Done {

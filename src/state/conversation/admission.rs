@@ -40,6 +40,11 @@ impl ConversationManager {
     pub(super) fn admit_request(&mut self, question: usize, wanted: usize) -> Result<Admitted> {
         #[cfg(test)]
         let observed = super::observations::before(self);
+        if self.results.degraded {
+            anyhow::bail!(
+                "storage_degraded: Could not preserve required tool output. History is unchanged."
+            );
+        }
         let budget = self.client.budget();
         if budget.known && budget.window < 2048 {
             anyhow::bail!("context_too_small: the server window is below 2048 tokens");

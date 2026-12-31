@@ -59,3 +59,39 @@ fn a_link_cannot_redirect_results_to_a_different_task() {
     );
     assert!(outside.read_dir().unwrap().next().is_none());
 }
+
+#[test]
+fn plan_08_budget_oldest_unprotected_result_expires_first() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = tmp.path().join(".vex/state");
+    let mut store = ResultStore::default();
+    let body = "a".repeat(ONE);
+    for n in 1..=16 {
+        store
+            .save(
+                &state,
+                "bounded",
+                &n.to_string(),
+                "search_files",
+                &serde_json::Value::Null,
+                &body,
+            )
+            .unwrap();
+    }
+    store.protected.insert("1".into());
+    store
+        .save(
+            &state,
+            "bounded",
+            "17",
+            "search_files",
+            &serde_json::Value::Null,
+            "one more",
+        )
+        .unwrap();
+    let refs = load(&state, "bounded").unwrap();
+    assert!(refs[0].kept && !refs[1].kept && refs[2].kept);
+    let dir = folder(&state, "bounded").unwrap();
+    assert!(dir.join("1").is_file() && !dir.join("2").exists());
+    assert_eq!(fs::read_to_string(dir.join("17")).unwrap(), "one more");
+}

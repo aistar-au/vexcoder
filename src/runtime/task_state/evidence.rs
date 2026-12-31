@@ -75,6 +75,7 @@ fn retained(text: &str) -> Box<str> {
 pub(crate) struct ResultStore {
     resident: VecDeque<(u64, Box<str>)>,
     pub(crate) degraded: bool,
+    pub(crate) protected: std::collections::HashSet<String>,
 }
 
 impl ResultStore {
@@ -86,7 +87,7 @@ impl ResultStore {
         tool: &str,
         input: &serde_json::Value,
         text: &str,
-    ) -> Result<()> {
+    ) -> Result<u64> {
         let dir = folder(state, task)?;
         fs::create_dir_all(&dir)?;
         let lock_path = dir.join("lock");
@@ -114,6 +115,22 @@ impl ResultStore {
         }
         let path = dir.join(number.to_string());
         if let Some(bytes) = &body {
+            for old in &mut refs {
+                if stored.saturating_add(bytes.len() as u64) <= DISK as u64 {
+                    break;
+                }
+                if !old.kept || self.protected.contains(&old.call_id) {
+                    continue;
+                }
+                let expired = dir.join(old.number.to_string());
+                if expired.try_exists()? {
+                    let len = expired.symlink_metadata()?.len();
+                    fs::remove_file(expired)?;
+                    stored = stored.saturating_sub(len);
+                }
+                old.kept = false;
+                self.resident.retain(|(id, _)| *id != old.number);
+            }
             ensure!(
                 stored + bytes.len() as u64 <= DISK as u64,
                 "Result storage is full"
@@ -161,8 +178,67 @@ impl ResultStore {
             }
             self.resident.push_back((number, bytes));
         }
-        Ok(())
+        Ok(number)
     }
+}
+
+pub(crate) fn page(
+    state: &Path,
+    task: &str,
+    number: u64,
+    limit: usize,
+    input: &serde_json::Value,
+) -> Result<String> {
+    let refs = load(state, task)?;
+    let item = refs
+        .iter()
+        .find(|r| r.number == number)
+        .ok_or_else(|| anyhow::anyhow!("result_unknown"))?;
+    ensure!(item.tool != "read_file", "result_not_kept");
+    let path = folder(state, task)?.join(number.to_string());
+    ensure!(
+        item.kept
+            && path
+                .symlink_metadata()
+                .is_ok_and(|m| m.is_file() && m.len() <= ONE as u64),
+        "result_expired"
+    );
+    let text = fs::read_to_string(path).map_err(|_| anyhow::anyhow!("result_expired"))?;
+    if item.bytes <= ONE {
+        ensure!(
+            format!("{:x}", Sha256::digest(&text)) == item.sha256,
+            "result_expired"
+        );
+    }
+    let mut lines = Vec::new();
+    for mut line in text.lines() {
+        while line.len() > 600 {
+            let split = line.floor_char_boundary(600);
+            lines.push(&line[..split]);
+            line = &line[split..];
+        }
+        lines.push(line);
+    }
+    let total = lines.len();
+    let first = input["offset"].as_u64().unwrap_or(1).max(1) as usize;
+    let limit = limit.max(1);
+    let count = input["limit"]
+        .as_u64()
+        .unwrap_or(limit as u64)
+        .clamp(1, limit as u64) as usize;
+    if first > total {
+        return Ok(format!("(end of result, {total} lines)"));
+    }
+    let last = total.min(first.saturating_add(count - 1));
+    let next = if last < total {
+        format!(", next offset {}", last + 1)
+    } else {
+        String::new()
+    };
+    Ok(format!(
+        "(showing lines {first}-{last} of {total}{next})\n{}",
+        lines[first - 1..last].join("\n")
+    ))
 }
 
 #[cfg(test)]

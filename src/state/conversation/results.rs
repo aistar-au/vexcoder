@@ -348,17 +348,26 @@ impl ConversationManager {
             round.notice(id.clone(), &name, text, result.is_err());
         }
         let has_notice = rename_notice.is_some();
+        let private_page = name == "read_file"
+            && input["path"]
+                .as_str()
+                .is_some_and(|p| p.starts_with("result:"))
+            && result.is_ok();
         let block = StreamBlock::ToolResult {
-            output: rename_notice.unwrap_or_else(|| {
-                evidence.as_ref().map_or_else(
-                    || {
-                        result
-                            .as_ref()
-                            .map_or_else(ToString::to_string, Clone::clone)
-                    },
-                    |record| record.projection(),
-                )
-            }),
+            output: if private_page {
+                "Read retained output.".into()
+            } else {
+                rename_notice.unwrap_or_else(|| {
+                    evidence.as_ref().map_or_else(
+                        || {
+                            result
+                                .as_ref()
+                                .map_or_else(ToString::to_string, Clone::clone)
+                        },
+                        |record| record.projection(),
+                    )
+                })
+            },
             evidence,
             tool_call_id: id.clone(),
             is_error: result.is_err(),
@@ -370,15 +379,28 @@ impl ConversationManager {
         read
     }
 
-    fn save_result(&mut self, id: &str, name: &str, input: &Value, text: &str) {
-        let Some(doc) = &self.task_doc else { return };
+    fn save_result(&mut self, id: &str, name: &str, input: &Value, text: &str) -> Option<u64> {
+        let doc = self.task_doc.as_ref()?;
         let state = crate::runtime::TaskState::state_dir_from(self.tool_operator.working_dir());
-        if self
+        self.results.protected.clear();
+        for message in &self.api_messages {
+            if let Content::Blocks(blocks) = &message.content {
+                for block in blocks {
+                    if let ContentBlock::ToolResult { tool_use_id, .. } = block {
+                        self.results.protected.insert(tool_use_id.clone());
+                    }
+                }
+            }
+        }
+        match self
             .results
             .save(&state, &doc.info.id, id, name, input, text)
-            .is_err()
         {
-            self.results.degraded = true;
+            Ok(n) => Some(n),
+            Err(_) => {
+                self.results.degraded = true;
+                None
+            }
         }
     }
 
@@ -409,11 +431,25 @@ impl ConversationManager {
             _ => self.excerpt(name, input, result, room),
         };
         let input = source.as_ref().unwrap_or(input);
-        match result {
+        let number = match result {
             Ok(full) if !full.is_empty() => self.save_result(&id, name, input, full),
             Ok(_) => self.save_result(&id, name, input, &text),
             Err(error) => self.save_result(&id, name, input, &error.to_string()),
-        }
+        };
+        let (body, text) = if let (Some(n), Ok(full)) = (number, result)
+            && name != "read_file"
+            && full.chars().count() > room
+            && !full.is_empty()
+        {
+            let note = format!("\n[read_file path \"result:{n}\" shows the retained output]");
+            let shown = Excerpt::of(full, room.saturating_sub(note.len()))
+                .shown(room.saturating_sub(note.len()));
+            let excerpt = Excerpt::of(&(shown + &note), room);
+            let text = excerpt.shown(room);
+            (Body::Text(excerpt), text)
+        } else {
+            (body, text)
+        };
         round.items.push(RoundResult {
             id,
             name: name.into(),
