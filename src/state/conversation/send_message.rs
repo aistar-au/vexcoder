@@ -8,6 +8,7 @@ use super::{
     tools::*,
 };
 use crate::runtime::backend::ModelBackend;
+use crate::runtime::json_handoff::RecoveryDecision;
 use crate::runtime::policy::{RuntimeCorePolicy, default_runtime_policy};
 use crate::runtime::task_document::PulseOutcome;
 use crate::runtime::timestamp::UtcTimestamp;
@@ -510,21 +511,27 @@ impl ConversationManager {
                                     self.fail(crate::runtime::edit_loop::CutOffEdit, turn_tokens)
                                 );
                             }
-                            if tool_use_blocks.is_empty()
-                                && !final_answer_attempted
-                                && kind.take_retry(&mut corrections, || {
-                                    matches!(
-                                        turn_tool_policy,
-                                        PulseToolPolicy::EditLoop { read_only: false }
-                                    ) && checks
-                                        .as_deref_mut()
-                                        .is_some_and(|state| state.take_text_retry())
-                                })
-                            {
-                                recovery = Some(kind.prompt());
-                                break;
+                            if tool_use_blocks.is_empty() && !final_answer_attempted {
+                                let task = checks
+                                    .as_deref_mut()
+                                    .filter(|_| {
+                                        matches!(
+                                            turn_tool_policy,
+                                            PulseToolPolicy::EditLoop { read_only: false }
+                                        )
+                                    })
+                                    .map(|state| &mut state.task_recoveries);
+                                match kind.recover(&mut corrections, task) {
+                                    RecoveryDecision::Retry(prompt) => {
+                                        recovery = Some(prompt);
+                                        break;
+                                    }
+                                    RecoveryDecision::Exhausted(message) => {
+                                        failure.message = message.into()
+                                    }
+                                    RecoveryDecision::Unavailable => {}
+                                }
                             }
-                            kind.explain(&mut failure);
                         }
                         self.finish_turn_doc(
                             PulseOutcome::Failed {

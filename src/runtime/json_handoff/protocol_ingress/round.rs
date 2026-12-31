@@ -1,3 +1,4 @@
+use super::super::{RecoveryDecision, RetryScope, UsedRecoveries};
 use super::*;
 
 impl super::super::CallRecovery {
@@ -8,15 +9,37 @@ impl super::super::CallRecovery {
         }
     }
 
-    pub(crate) fn take_retry(
-        &self,
-        turn: &mut std::collections::HashSet<std::mem::Discriminant<Self>>,
-        edit_retry: impl FnOnce() -> bool,
-    ) -> bool {
+    fn retry_scope(&self) -> RetryScope {
         match self {
-            Self::TextLimit => edit_retry(),
-            Self::BrokenWritten | Self::Cut { .. } => turn.insert(std::mem::discriminant(self)),
+            Self::TextLimit => RetryScope::Task,
+            Self::BrokenWritten | Self::Cut { .. } => RetryScope::Turn,
         }
+    }
+
+    pub(crate) fn recover(
+        self,
+        turn: &mut UsedRecoveries,
+        task: Option<&mut UsedRecoveries>,
+    ) -> RecoveryDecision {
+        let used = match self.retry_scope() {
+            RetryScope::Turn => turn,
+            RetryScope::Task => match task {
+                Some(used) => used,
+                None => return RecoveryDecision::Unavailable,
+            },
+        };
+        if used.insert(std::mem::discriminant(&self)) {
+            return RecoveryDecision::Retry(self.prompt());
+        }
+        RecoveryDecision::Exhausted(match self {
+            Self::TextLimit => {
+                "The reply was cut at the output limit twice. The task is incomplete."
+            }
+            Self::BrokenWritten => {
+                "The written tool call was invalid again. Check the server's chat template for this model."
+            }
+            Self::Cut { .. } => "The output limit interrupted another call. No call ran.",
+        })
     }
 
     pub(crate) fn prompt(self) -> &'static str {
@@ -32,17 +55,6 @@ impl super::super::CallRecovery {
             }
         }
     }
-
-    pub(crate) fn explain(self, failure: &mut crate::state::StreamFailure) {
-        failure.message = match self {
-            Self::TextLimit => return,
-            Self::BrokenWritten => "The written tool call was invalid again. Check the server's chat template for this model.",
-            Self::Cut { .. } => {
-                failure.code = "incomplete_tool_call".into();
-                "The output limit interrupted another call. No call ran."
-            }
-        }.into();
-    }
 }
 
 impl RoundFacts {
@@ -52,6 +64,9 @@ impl RoundFacts {
         }
         if self.calls.has_candidates() && self.unsupported_choice {
             return Err(Fault::Index);
+        }
+        if !self.answer_ended && self.calls.interrupted_arguments() {
+            return Err(Fault::Arguments);
         }
         if self.calls.has_repeated_start() && !self.tool_stop {
             return Err(Fault::Incomplete);
@@ -114,8 +129,10 @@ impl<Source> FrameBuilder<Source> {
         for (index, block) in std::mem::take(&mut self.protocol_ingress.blocks) {
             if let Block::Text(mut normaliser) = block {
                 envelopes.extend(self.close_text(index, &mut normaliser)?);
-            } else if matches!(block, Block::Tool) {
-                self.protocol_ingress.failure = Some(Fault::Arguments);
+            } else if matches!(block, Block::Tool) && self.protocol_ingress.answer_ended {
+                self.protocol_ingress
+                    .failure
+                    .get_or_insert(Fault::Arguments);
             }
         }
 

@@ -110,7 +110,7 @@ pub(crate) struct FileChecks {
     task: std::sync::Arc<Admission>,
     failure: Option<native::Failure>,
     last_rename: Option<usize>,
-    text_limit_retried: bool,
+    pub(crate) task_recoveries: super::json_handoff::UsedRecoveries,
     suite: ValidationSuite,
     sandbox: ConfiguredSandbox,
     explicit: bool,
@@ -157,10 +157,6 @@ impl FileChecks {
             self.checked = Some((revision, result));
         }
         Ok(())
-    }
-
-    pub(crate) fn take_text_retry(&mut self) -> bool {
-        !std::mem::replace(&mut self.text_limit_retried, true)
     }
 
     pub(crate) fn instruction(&self) -> &str {
@@ -302,7 +298,7 @@ impl EditLoop {
             task: task.clone(),
             failure: None,
             last_rename: None,
-            text_limit_retried: false,
+            task_recoveries: Default::default(),
             suite,
             sandbox: self.sandbox.clone(),
             explicit,
