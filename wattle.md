@@ -145,6 +145,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Duet | 31424a41 | carriage-find | messages | 901 | failed, unchanged | 3 reported |
 | Duet | 31424a41 | boundary-find | chat | 902 | failed, does not compile | unknown |
 | Duet | 02e25379 | last_line-find | chat | 902 | failed, unchanged after 64 rounds | unknown |
+| Duet | 02e25379 | range-find | messages | 901 | failed, 64 rounds, empty patch | unknown |
 | Windows | 1 | carriage-find | messages | 901 | not graded | — |
 | Windows | 1 | range-find | messages | 901 | not graded | — |
 | Colab | 1 | carriage-find | messages | 901 | not graded | — |
@@ -200,7 +201,7 @@ A recorded compiler error in the edited source after a finished pulse counts as 
 
 ## Reminder delivery by build
 
-Duet reported last_line-find Chat 902 on 02e25379 took 35 minutes. Its first edit followed 12 requests. The reminder appeared in 52 of 65 requests from request 14. Two apply_patch calls and one edit_file call proposed unchanged text. The first edit preceded the reminder. The raw recording is unavailable here.
+Duet reports zero deliveries of REPEATED_EDIT_INSTRUCTION in both 65-request failures on 02e25379. In last_line-find Chat 902, the first edit followed 12 requests. The output-limit retry from #555 appeared first at request 14, remained in 52 requests and led to another read of the same lines. Two patches and one edit proposed unchanged text. The file stayed unchanged after 35 minutes. Range-find Messages 901 reached the 64-round limit in 26 minutes with 54 reads and one empty patch at the end that did not run. Both results come from the operator. Neither run measures the reminder’s effect.
 
 Count each forwarded request containing the instruction, including retained history. Request numbers start at one. Each arrow points to the first tool named in that reply or a later reply. A streamed proposal does not establish that the client ran a tool.
 
@@ -512,4 +513,4 @@ Offline replay of saved requests and replies through 11:23 AEDT, 31 December. Ea
 
 Both given repairs were ASRock last_line Messages 901. Each would receive the reminder and make the edit on request 5. Windows carriage-find would receive it on request 8 and edit on request 23. Request 8 held lines 243–292. The later read of 240–259 included three lines absent from request 8. All six later reads of absent ranges revisited previously delivered text. The trace leaves open whether the model needed that context. Both find repairs in the table passed the named test and differed from the target file.
 
-Duet carriage-find Chat 904 also passed the named test with a different file. Its request sequence is unavailable for replay. Three partial reference exports lack files needed for verification and are excluded. Windows range-find Messages 901 remains below the threshold.
+Duet supplied a separate replay of carriage-find Chat 904 on 31424a41. Rereads at requests 5, 6 and 8 would trigger the reminder on request 8, six requests before the patch on request 14. Every later read stayed within lines 243–292, visible since request 7. The named test passed with a different file. The local counts exclude this external replay. Three partial reference exports lack files needed for verification and are excluded. Windows range-find Messages 901 remains below the threshold.
