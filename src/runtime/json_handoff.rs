@@ -64,6 +64,19 @@ pub struct RuntimeEnvelope {
     pub(crate) recovery: Option<CallRecovery>,
 }
 
+pub(crate) type UsedRecoveries = std::collections::HashSet<std::mem::Discriminant<CallRecovery>>;
+
+enum RetryScope {
+    Turn,
+    Task,
+}
+
+pub(crate) enum RecoveryDecision {
+    Retry(&'static str),
+    Exhausted(&'static str),
+    Unavailable,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum CallRecovery {
     BrokenWritten,

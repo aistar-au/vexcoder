@@ -1,3 +1,4 @@
+use super::super::{RecoveryDecision, RetryScope, UsedRecoveries};
 use super::*;
 
 impl super::super::CallRecovery {
@@ -8,15 +9,37 @@ impl super::super::CallRecovery {
         }
     }
 
-    pub(crate) fn take_retry(
-        &self,
-        turn: &mut std::collections::HashSet<std::mem::Discriminant<Self>>,
-        edit_retry: impl FnOnce() -> bool,
-    ) -> bool {
+    fn retry_scope(&self) -> RetryScope {
         match self {
-            Self::TextLimit => edit_retry(),
-            Self::BrokenWritten | Self::Cut { .. } => turn.insert(std::mem::discriminant(self)),
+            Self::TextLimit => RetryScope::Task,
+            Self::BrokenWritten | Self::Cut { .. } => RetryScope::Turn,
         }
+    }
+
+    pub(crate) fn recover(
+        self,
+        turn: &mut UsedRecoveries,
+        task: Option<&mut UsedRecoveries>,
+    ) -> RecoveryDecision {
+        let used = match self.retry_scope() {
+            RetryScope::Turn => turn,
+            RetryScope::Task => match task {
+                Some(used) => used,
+                None => return RecoveryDecision::Unavailable,
+            },
+        };
+        if used.insert(std::mem::discriminant(&self)) {
+            return RecoveryDecision::Retry(self.prompt());
+        }
+        RecoveryDecision::Exhausted(match self {
+            Self::TextLimit => {
+                "The reply was cut at the output limit twice. The task is incomplete."
+            }
+            Self::BrokenWritten => {
+                "The written tool call was invalid again. Check the server's chat template for this model."
+            }
+            Self::Cut { .. } => "The output limit interrupted another call. No call ran.",
+        })
     }
 
     pub(crate) fn prompt(self) -> &'static str {
@@ -31,17 +54,6 @@ impl super::super::CallRecovery {
                 "The output limit cut the tool call before it ran. Send a complete, smaller call."
             }
         }
-    }
-
-    pub(crate) fn explain(self, failure: &mut crate::state::StreamFailure) {
-        failure.message = match self {
-            Self::TextLimit => return,
-            Self::BrokenWritten => "The written tool call was invalid again. Check the server's chat template for this model.",
-            Self::Cut { .. } => {
-                failure.code = "incomplete_tool_call".into();
-                "The output limit interrupted another call. No call ran."
-            }
-        }.into();
     }
 }
 
