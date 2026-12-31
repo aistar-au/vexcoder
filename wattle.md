@@ -14,7 +14,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
 | 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 0 | 5 |
 | 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
-| 3 · 4 corrected profile | Windows-PowerShell | 16/49 | 1 | 1 | 2 | 0 | 0 | 4 |
+| 3 · 5 corrected profile | Windows-PowerShell | 16/49 | 1 | 1 | 3 | 0 | 0 | 3 |
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 4 | 0 | 0 | 0 |
@@ -69,6 +69,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Windows-PowerShell R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | Blocked mutating tool call `apply_patch` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. Blocked mutating tool call `edit_file` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made. | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `11f60293e4549bc8a01d5a258f49775763446d1877e8caa6cab385b996dd2157` |
 | Windows-PowerShell R2 · old profile | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `bfa977419627e0c696664c0d62a20bebe27c7f626da2d48feddac63ff7f604f6` |
 | Windows-PowerShell R3 · corrected profile | boundary-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 115. Line 118 is `let left = self.room - self.chars;`, but the hunk has `let fits = line` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 106. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 105. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". Tool round limit reached (64). No call ran. | task-edit/1/tx_14_0001, task-edit/1/tx_31_0001, task-edit/1/tx_33_0001, task-edit/1/tx_47_0001, task-edit/1/tx_67_0001, task-edit/1/tx_69_0001, task-edit/1/tx_88_0001, task-edit/1/tx_103_0001, task-edit/1/tx_106_0001, task-edit/1/tx_108_0001, task-edit/1/tx_111_0001, task-edit/1/tx_128_0001, task-edit/1/tx_134_0001, task-edit/1/tx_136_0001, task-edit/1/tx_138_0001, task-edit/1/tx_153_0001 | `a78db98f2cb9fbab315d9cbd1ef4bcf74038623209d912d342ff260044a27b68` |
+| Windows-PowerShell R3 · corrected profile | last_line-find | messages | 901 | failed · wrong change · failed | apply_patch did not run: supply exactly one of patch or content apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_21_0001, task-edit/1/tx_27_0001, task-edit/1/tx_29_0001, task-edit/1/tx_37_0001 | `c379e44b13da759707ea56b9e78b8add85feaea379ffb489df03b04fcfca022f` |
 | Windows-PowerShell R3 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | Tool round limit reached (64). No call ran. | task-edit/1/tx_65_0001 | `dcea44b77d7ce6a1a4257f7970c0450482cf4c9105b16f4541de138be1e41f81` |
 | Windows-PowerShell R31424a41 · corrected profile | boundary-find | chat | 902 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_20_0001, task-edit/1/tx_22_0001, task-edit/1/tx_37_0001, task-edit/1/tx_54_0001 | `2dffb3165513a3120b0494a40cc5d678f28aea0a9d5107e8b656bf600f48152c` |
 | Windows-PowerShell R31424a41 · corrected profile | boundary-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 115. Line 118 is `let left = self.room - self.chars;`, but the hunk has `let fits = line` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 106. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 105. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". Tool round limit reached (64). No call ran. | task-edit/1/tx_14_0001, task-edit/1/tx_31_0001, task-edit/1/tx_33_0001, task-edit/1/tx_47_0001, task-edit/1/tx_67_0001, task-edit/1/tx_69_0001, task-edit/1/tx_88_0001, task-edit/1/tx_103_0001, task-edit/1/tx_106_0001, task-edit/1/tx_108_0001, task-edit/1/tx_111_0001, task-edit/1/tx_128_0001, task-edit/1/tx_134_0001, task-edit/1/tx_136_0001, task-edit/1/tx_138_0001, task-edit/1/tx_153_0001 | `1c4a1bf14f726e9bff90eb376a76a0ff06bf8883030d4f3910dc24c3cdb5d7e2` |
@@ -108,6 +109,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Round 2, Windows-GPU, `WATTLE-0022.carriage-given.edit.messages.901`, `cf541be876883c3e978e32789d7bf3aa7f184a0d6ebe566183c614e5d49ff94a` · reduced tools, not evidence.
 - Round 2, Windows-GPU, `WATTLE-73fd.boundary-given.edit.messages.901`, `a61ac60c431db48416e9762c5ac1196bef061c8ca79ac0d17ecc7ae701b54233` · reduced tools, not evidence.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
+- Windows-PowerShell, `WATTLE-6b8e.last_line-find.both.messages.901`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `21703f28cfc057e383fcfc9e19ccadd4a3e619d85ac8c89035fc68816f4187e4`.
 - Debian-CUDA, `WATTLE-6b8e.last_line-find.both.messages.901`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `6f1e8ff8ed3a58f67f16c479858a5d8b13e167c588d6f5c77f56208a745049c6`.
 - ASRock, `WATTLE-b321.boundary-find.both.messages.901`, validation file verified for `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so`, SHA-256 `466267ecf8a34690775231887a5f54c36670480ade2bd23b5ed6a8c92179a377`.
 - ASRock, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
@@ -175,6 +177,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | 3 | carriage-find | messages | 901 | test passes, not exact | 2 |
 | Windows-PowerShell | 3 | boundary-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 3 | range-find | messages | 901 | failed | 0 |
+| Windows-PowerShell | 3 | last_line-find | messages | 901 | failed | 0 |
 | Debian-CUDA | 4ccc8401 | carriage-find | messages | 901 | failed | 0 |
 | Debian-CUDA | 4ccc8401 | boundary-find | messages | 901 | failed, does not compile | 0 |
 | Debian-CUDA | 4ccc8401 | range-find | messages | 901 | failed | 0 |
@@ -301,23 +304,23 @@ The following local records contain an explicit edit task, a client validation r
 
 ## Read visibility in failed find runs
 
-1163 reads across 29 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
+1233 reads across 30 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
 
 A means every returned byte was still visible. B means the full range had been shown before and some or all of it had left the prompt. C means at least one byte was new for that file version. The comparison combines adjacent and overlapping read_file pages. Search previews and unversioned quotations do not establish page coverage.
 
-Of 469 reads in B, 420 prompts contained a removal notice. In 316 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 378 reads in A, 146 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
+Of 509 reads in B, 426 prompts contained a removal notice. In 322 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 394 reads in A, 149 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
 
 The first 18 failures contained 655 reads. Of 227 visible reads, 45 matched a page exactly, 178 were proper subsets and four needed overlapping pages. Later arrivals are included below.
 
 The offline projection counts only reads whose earlier sources survive in the next saved prompt. Intervening calls and history cuts preserve the count. Each edit call starts a new count. The third qualifying read predicts one reminder on the next request. These are fixed transcripts, so later requests are conditional. This projection measures the additional rule independently of the existing consecutive-round guard.
 
-The new rule reached the threshold in 25 of 29 failed runs. It has no authority to end a task.
+The new rule reached the threshold in 26 of 30 failed runs. It has no authority to end a task.
 
 | Task | Same | Smaller | Combined | B | C | Visible in next request | Runs reaching three |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | boundary-find | 14 | 174 | 4 | 75 | 92 | 166 | 7/7 |
 | carriage-find | 41 | 29 | 3 | 52 | 48 | 59 | 9/9 |
-| last_line-find | 3 | 19 | 0 | 87 | 33 | 17 | 3/3 |
+| last_line-find | 7 | 31 | 0 | 127 | 46 | 30 | 4/4 |
 | range-find | 20 | 69 | 2 | 255 | 140 | 82 | 6/10 |
 
 | Host | Series | Task | API | Value | Same | Smaller | Combined | B | C | Unknown | Predicted request numbers |
@@ -330,6 +333,7 @@ The new rule reached the threshold in 25 of 29 failed runs. It has no authority 
 | ASRock | 2 | boundary-find | messages | 901 | 0 | 4 | 0 | 4 | 4 | 0 | 13 |
 | Windows-PowerShell | 3 | boundary-find | messages | 901 | 4 | 58 | 1 | 28 | 34 | 0 | 6, 23, 44, 63, 80, 103, 124, 149 |
 | Windows-PowerShell | 3 | range-find | messages | 901 | 0 | 2 | 0 | 39 | 14 | 0 | — |
+| Windows-PowerShell | 3 | last_line-find | messages | 901 | 4 | 12 | 0 | 40 | 13 | 1 | 14, 66 |
 | Debian-CUDA | 4ccc8401 | carriage-find | messages | 901 | 5 | 1 | 0 | 0 | 3 | 0 | 8 |
 | Debian-CUDA | 4ccc8401 | boundary-find | messages | 901 | 2 | 15 | 1 | 2 | 10 | 0 | 6, 31 |
 | Debian-CUDA | 4ccc8401 | range-find | messages | 901 | 2 | 3 | 0 | 5 | 7 | 0 | 19 |
@@ -406,6 +410,14 @@ The table excludes interruptions, reduced profiles and repairs that passed the n
 - smaller · 14, 21
 - B · 8, 10, 11, 12, 15, 16, 17, 20, 22, 23, 24, 25, 26, 27, 28, 29, 32, 35, 37, 38, 40, 41, 43, 44, 48, 49, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62, 63, 64
 - C · 1, 2, 4, 5, 6, 7, 13, 18, 31, 33, 34, 36, 42, 45
+
+**Windows-PowerShell · 3 · last_line-find · messages 901**
+
+- exact · 14, 18, 26, 34
+- smaller · 8, 10, 13, 15, 16, 49, 57, 65, 73, 81, 89, 97
+- B · 12, 19, 20, 25, 36, 38, 40, 41, 46, 48, 52, 53, 54, 55, 56, 60, 61, 62, 63, 64, 68, 69, 70, 71, 72, 76, 77, 78, 79, 80, 84, 85, 86, 87, 88, 92, 93, 94, 95, 96
+- C · 1, 3, 4, 6, 7, 11, 23, 27, 31, 35, 44, 45, 47
+- unknown · 98
 
 **Debian-CUDA · 4ccc8401 · carriage-find · messages 901**
 
