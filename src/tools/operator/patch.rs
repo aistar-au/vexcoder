@@ -224,6 +224,24 @@ fn check_change(hunks: &[Hunk], patch: &str) -> Result<()> {
     Ok(())
 }
 
+/// A model may copy indented source verbatim without adding the context
+/// prefix. Check the original bytes before interpreting that space as syntax.
+fn copied_source(patch: &str, visible: &str) -> bool {
+    let body: Vec<_> = patch
+        .lines()
+        .skip_while(|line| !line.starts_with("@@"))
+        .skip(1)
+        .collect();
+    body.len() >= 3
+        && body.iter().all(|line| line.starts_with(' '))
+        && visible
+            .lines()
+            .take(512)
+            .collect::<Vec<_>>()
+            .windows(body.len())
+            .any(|part| part == body)
+}
+
 /// Recover missing addition markers only for a single declared insertion.
 /// Header positions never select the target. Every context line must match,
 /// and the normal patch operator still requires one match in the whole file.
@@ -242,7 +260,10 @@ pub(crate) fn marked_insertion(path: &str, patch: &str, visible: &str) -> Option
         len.parse::<usize>().ok()
     };
     let added = count(plus)?.checked_sub(count(minus)?)?;
-    if !(1..=3).contains(&added) || !body.lines().all(|s| s.starts_with(' ')) {
+    if !(1..=3).contains(&added)
+        || copied_source(patch, visible)
+        || !body.lines().all(|s| s.starts_with(' '))
+    {
         return None;
     }
     let hunks = parse(path, patch).ok()?;
@@ -307,7 +328,7 @@ pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<S
     if proposed.len() < 3 {
         return None;
     }
-    if old.windows(proposed.len()).any(|lines| lines == proposed) {
+    if copied_source(patch, visible) || old.windows(proposed.len()).any(|lines| lines == proposed) {
         return Some("The hunk only copied lines from the read. For an insertion, keep one unchanged line prefixed with a space and put + before each new line.".into());
     }
     // Require a unique location between unchanged lines. Avoid suggesting
@@ -358,6 +379,23 @@ pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<S
 #[cfg(test)]
 mod feedback_tests {
     use super::*;
+
+    #[test]
+    fn no_op_patch_recognizes_unmarked_source_indent() {
+        // Debian boundary Messages 902 on bcda5f23, task-edit/1/tx_3_0001.
+        let visible = "before\n    first();\n    second();\n    third();\nafter\n";
+        let patch = "@@ -1,3 +1,3 @@\n    first();\n    second();\n    third();";
+        assert!(check_patch("x", patch).is_err());
+        assert!(marked_insertion("x", patch, visible).is_none());
+        assert!(
+            patch_feedback("x", patch, visible)
+                .unwrap()
+                .contains("only copied")
+        );
+        assert!(patch_feedback("x", patch, "unrelated").is_none());
+        let changed = patch.replace("second", "changed");
+        assert!(patch_feedback("x", &changed, visible).is_none());
+    }
 
     #[test]
     fn no_op_patch_uses_only_unambiguous_read_text() {
