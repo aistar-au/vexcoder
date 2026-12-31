@@ -287,6 +287,100 @@ See [individual failures and original manifests](wattle.md). Cloud 2 reported a 
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-31 22:25 AEDT
+
+**Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 14 | 61 | 5 | 100 | 60 |
+| Debian #510 | 0 | 10 | 9 | 61 | 0 |
+| ASRock (current queue) | 0 | 0 | 0 | 16 | 0 |
+| Colab (current queue) | 52 | 7 | 0 | 597 | 0 |
+| 4096 cold candidate R1 | 4 | 14 | 2 | 0 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 cold control R1 | 0 | 11 | 2 | 7 | 0 |
+| 4096 cold control R2 | 0 | 7 | 0 | 13 | 0 |
+| 4096 warm candidate R1 | 4 | 9 | 7 | 0 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 2 | 18 | 0 | 0 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 4 | 12 | 3 | 1 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-31T11:36:17Z — 176.21 units last observed at 22:36 Sydney.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| Windows | 461f4742 | boundary | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.31 | 4 | no <!-- run 20c859e9ff12e8f968a888f9 --> |
+| Windows | 461f4742 | boundary | Messages | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.61 | 4 | no <!-- run bd6a87ed842a1b3cf8782563 --> |
+| Windows | 461f4742 | boundary | Chat | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.37 | 4 | no <!-- run b03ee1351cf709abc18263ec --> |
+| Windows | 461f4742 | boundary | Chat | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.54 | 4 | no <!-- run cbd05fb7ff5b5cb73d567c68 --> |
+| Windows | 461f4742 | range | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_22_0001 | 5.03 | 22 | no <!-- run 798d9f9dd6ba1f79362c6fee --> |
+| Windows | 461f4742 | range | Messages | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_9_0001 | 2.61 | 9 | no <!-- run b2640aea3fd30e3b38746468 --> |
+| Windows | 461f4742 | range | Chat | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_22_0001 | 5.01 | 22 | no <!-- run 5bd45fc5b7327cd150b7723e --> |
+| Windows | 461f4742 | boundary R2 | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.36 | 4 | no <!-- run 011f5ff4882f2e00e18581b8 --> |
+| Windows | 461f4742 | boundary R2 | Messages | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.49 | 4 | no <!-- run fd76d00bcc47c6c3e5e875b0 --> |
+| Windows | 461f4742 | boundary R2 | Chat | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.35 | 4 | no <!-- run 02267e3e63d843498f32c023 --> |
+| Windows | 461f4742 | boundary R2 | Chat | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_4_0001 | 1.58 | 4 | no <!-- run 1292fb438aac607344e1c965 --> |
+| Windows | 461f4742 | range R2 | Messages | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_22_0001 | 5.16 | 22 | no <!-- run 5b75c2750a0b00f904689e2c --> |
+| Windows | 461f4742 | range R2 | Messages | 902 | 4096 | cold | failed | edit refused · task-edit/1/tx_9_0001 | 2.73 | 9 | no <!-- run eb1fe586507c06509e5dbabf --> |
+| Windows | 461f4742 | range R2 | Chat | 901 | 4096 | cold | failed | edit refused · task-edit/1/tx_22_0001 | 5.17 | 22 | no <!-- run d51a16f60dc13f6272d96daf --> |
+| Debian | f7a950b5 | last_line | Messages | 901 | 8192 | warm | failed | edit refused (stream error) · task-edit/1/tx_6_0001 | 15.11 | 13 | no <!-- run d3c928d2210eaca80b88ff3b --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 recovery 1800s | Chat | 704 | 4096 | warm | not graded | Pulse time limit | 30.05 | 25 | — <!-- run ea9ac919484050bfed1a48db --> |
+| ASRock | 5a1d30a9 | guided R2 readers 2 recovery 1800s | Chat | 704 | 4096 | cold | not graded | Pulse time limit | 30.14 | 25 | — <!-- run dfcb623c2ef6d25284d46d42 --> |
+| ASRock | 5a1d30a9 | guided R2 readers 2 recovery 1800s | Chat | 704 | 4096 | warm | not graded | Pulse time limit | 30.24 | 25 | — <!-- run 1c53d71bae181bf57447b0eb --> |
+| ASRock | 5a1d30a9 | guided R2 readers 1 recovery 1800s | Messages | 704 | 4096 | warm | not graded | Pulse time limit | 30.10 | 24 | — <!-- run 3db4e3f67c8cfcf09703fed7 --> |
+| ASRock | 5a1d30a9 | guided R2 readers 2 recovery 1800s | Messages | 704 | 4096 | cold | not graded | Pulse time limit | 30.16 | 24 | — <!-- run 82f6a5395bdaae7c60f3313a --> |
+| ASRock | 5a1d30a9 | guided R2 readers 2 recovery 1800s | Messages | 704 | 4096 | warm | not graded | Pulse time limit | 30.25 | 24 | — <!-- run 0b78ca024008c6ca50927e81 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9102 | 4096 | cold | failed | 13 calls, 0 without a result · verification_failed | — | 12 | no <!-- run b5f57bb16dff9bd95d553446 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9104 | 4096 | cold | failed | 11 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 9f2e2cb0a8c3718d3f35bd07 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9106 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run de59d894008da6e9baf73e98 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9108 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run 8df62c69ce2b680bdb398c6e --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9110 | 4096 | cold | failed | 13 calls, 0 without a result · verification_failed | — | 12 | no <!-- run 094676b4dabd470e4e882105 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9112 | 4096 | cold | failed | 22 calls, 0 without a result · does_not_compile | — | 23 | no <!-- run 5489651acf1595f0dee6cbd0 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Chat | 9114 | 4096 | cold | failed | 13 calls, 0 without a result · verification_failed | — | 12 | no <!-- run 437be2301e2cd7c0cff1c859 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9101 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run 7d848e8f3c4565e16e771f28 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9103 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 14 | no <!-- run 59b489b7f5185662adc46606 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9105 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run f6896d0074c658399ea70ae9 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9107 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run e438fafb178c5320ed00cc46 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9109 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 47dff689e609389e1bbf7edd --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9111 | 4096 | cold | failed | 17 calls, 0 without a result · verification_failed | — | 19 | no <!-- run 26460428ee86503f6124ba99 --> |
+| M4 smoke, not in the score | 7ac82a36 | One rename | Messages | 9113 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 8 | no <!-- run 71de667ceb4bd2408475eebd --> |
+| ASRock | b36c2be9 | carriage-given | Messages | 5101 | 4096 | cold | test passes, not exact | test passes, not exact | 5.0 | 5 | no <!-- run 387e4cef3dbe90f0347c0422 --> |
+| Debian P1 | b36c2be9 | carriage-find | Messages | 2901 | 4096 | cold | failed | file unchanged | 20.8 | 39 | no <!-- run 4d7f8e8940a0ecfb516037af --> |
+| Colab T4 GPU P1 | b36c2be9 | last_line-find | Chat | 3902 | 4096 | cold | test passes, not exact | See verified record | 2.1 | 42 | no <!-- run 6e5f844575d465765062d1be --> |
+| Colab T4 GPU P1 | b36c2be9 | range-find | Messages | 3901 | 4096 | cold | failed | wrong change · task-edit/1/tx_49_0001 | 2.2 | 55 | no <!-- run 72c549dc42da83d3226ab650 --> |
+| Windows | 7ac82a36 | Six renames | Chat | 8102 | 4096 | cold | passed | — | 3.5 | 22 | no <!-- run 8e83e0cbeeae32677077ed9b --> |
+| Windows | 7ac82a36 | Six renames | Messages | 8101 | 4096 | cold | passed | — | 3.3 | 21 | no <!-- run 49c02eee64f41b82fbcaa5f4 --> |
+| Windows | 7ac82a36 | carriage-given | Messages | 8105 | 4096 | cold | test passes, not exact | See verified record | 1.4 | 4 | no <!-- run 58b2419cc11d679e79725106 --> |
+| Windows | 7ac82a36 | boundary-given | Messages | 8103 | 4096 | cold | failed | file unchanged · task-edit/1/tx_3_0001 | 1.4 | 3 | no <!-- run 0bc2f3cc7356e9df1ab923d6 --> |
+| Windows | 7ac82a36 | range-given | Chat | 8104 | 4096 | cold | passed | See verified record | 1.5 | 5 | no <!-- run b24cb750fd5377b680764dc5 --> |
+| Windows | 7ac82a36 | range-find | Messages | 8107 | 4096 | cold | test passes, not exact | See verified record | 10.7 | 56 | no <!-- run a66dc4b8aa3a84799af83f54 --> |
+| Windows | 7ac82a36 | last_line-given | Chat | 8106 | 4096 | cold | passed | See verified record | 1.3 | 3 | no <!-- run 1ae682346d985d9170fa59de --> |
+
 ## 2026-12-31 20:25 AEDT
 
 **Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40
