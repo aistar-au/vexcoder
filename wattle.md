@@ -435,3 +435,19 @@ The table excludes interruptions, reduced profiles and repairs that passed the n
 - C · 1, 2, 9, 10, 12, 33, 34, 38
 
 </details>
+
+## Passing controls for the visible reread reminder
+
+Offline replay of saved requests and replies through 11:23 AEDT, 31 December. Each request number starts at one. A read counts only if earlier deliveries of the same file version still cover its range in the next request. The third such read since an edit triggers a single reminder. The projection preserves the recorded replies, so it measures timing only.
+
+| Control | Recordings | Would receive a reminder | Requests before the accepted edit |
+| --- | ---: | ---: | --- |
+| Exact six renames | 72 | 0 | — |
+| Verified long sample | 14 | 0 | — |
+| Given repair | 29 | 2 | 0 for both |
+| Windows carriage-find Messages 901 | 1 | 1 | 15 |
+| T4 range-find Messages 901 | 1 | 0 | — |
+
+Both given repairs were ASRock last_line Messages 901. Each would receive the reminder and make the edit on request 5. Windows carriage-find would receive it on request 8 and edit on request 23. Request 8 held lines 243–292. The later read of 240–259 included three lines absent from request 8. All six later reads of absent ranges revisited previously delivered text. The trace leaves open whether the model needed that context. Both find repairs in the table passed the named test and differed from the target file.
+
+Duet carriage-find Chat 904 also passed the named test with a different file. Its request sequence is unavailable for replay. Three partial reference exports lack files needed for verification and are excluded. Windows range-find Messages 901 remains below the threshold.
