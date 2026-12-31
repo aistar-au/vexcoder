@@ -22,7 +22,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 31424a41 · 4 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 2 | 4 |
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
-| 02e25379 · 2 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 0 | 6 |
+| 02e25379 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 1 | 2 | 0 | 0 | 5 |
 | 02e25379 · 2 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 2 | 0 | 0 | 6 |
 | 02e25379 · 2 corrected profile | ASRock | 0/49 | 0 | 0 | 2 | 0 | 0 | 6 |
 | 02e25379 · 8 corrected profile | Colab-T4 | 49/49 | 0 | 1 | 7 | 0 | 0 | 0 |
@@ -129,6 +129,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
+- Windows-PowerShell, `WATTLE-80a1.carriage-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `823f6bb3b9e9e7876197325d748140c2921e6316503a4db9dcd461c572d17033`.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
@@ -204,6 +206,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | 31424a41 | range-find | chat | 902 | not graded | — |
 | ASRock | 31424a41 | carriage-find | chat | 902 | failed | 0 |
 | Colab-T4 | 31424a41 | carriage-find | messages | 901 | failed | 1 |
+| Windows-PowerShell | 02e25379 | carriage-find | messages | 901 | test passes, not exact | 2 |
 | Windows-PowerShell | 02e25379 | range-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 02e25379 | range-find | chat | 902 | failed | 0 |
 | Debian-CUDA | 02e25379 | range-find | messages | 901 | failed | 0 |
@@ -250,6 +253,7 @@ Count each forwarded request containing the instruction, including retained hist
 
 | Host | Assignment | Requests with reminder | Request → next tool |
 |---|---|---|---|
+| Windows-PowerShell 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Windows-PowerShell 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Windows-PowerShell 02e25379 | WATTLE-8a3d.range-find.both.chat.902 | 10 | 70 → 70 apply_patch (edit), 71 → 71 read_file (read or search), 72 → 72 read_file (read or search), 88 → 88 apply_patch (edit), 89 → 89 edit_file (edit), 90 → 90 read_file (read or search), 91 → 92 search_files (read or search), 92 → 92 search_files (read or search), 93 → 93 read_file (read or search), 188 → 188 read_file (read or search) |
 | Debian-CUDA 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 5 | 20 → 20 read_file (read or search), 21 → 21 read_file (read or search), 22 → 22 read_file (read or search), 23 → 23 read_file (read or search), 24 → 24 search_files (read or search) |
@@ -288,6 +292,7 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 | Debian-CUDA | range-find | messages | 901 | 02e25379 | 25 | 9 | different | pending |
 | Windows-PowerShell | boundary-find | chat | 902 | 31424a41 | 7 | 6 | unchanged | pending |
 | Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
+| Windows-PowerShell | carriage-find | messages | 901 | 02e25379 | 7 | 7 | different | pending |
 | Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | match |
 | Windows-PowerShell | range-find | chat | 902 | 02e25379 | 15 | 2 | different | match |
 | Windows-PowerShell | range-find | chat | 902 | f2b62b6f | 15 | 2 | different | match |

@@ -22,7 +22,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 31424a41 · 4 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 2 | 4 |
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
-| 02e25379 · 2 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 0 | 6 |
+| 02e25379 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 1 | 2 | 0 | 0 | 5 |
 | 02e25379 · 2 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 2 | 0 | 0 | 6 |
 | 02e25379 · 2 corrected profile | ASRock | 0/49 | 0 | 0 | 2 | 0 | 0 | 6 |
 | 02e25379 · 8 corrected profile | Colab-T4 | 49/49 | 0 | 1 | 7 | 0 | 0 | 0 |
