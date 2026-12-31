@@ -257,3 +257,44 @@ async fn visible_reads_leave_questions_unchanged() {
         assert!(!requests[4].contains("answer now"));
     }
 }
+
+// Duet carriage-find Messages 901 on f2b62b6f received the early reminder
+// but the loop guard ended the attempt without its usual warning.
+async fn check_warning_after_visible_reads(api: ModelProtocol) {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let input = declared_rename(root);
+    let mut replies: Vec<_> = [4, 3, 2, 1, 1, 1]
+        .into_iter()
+        .enumerate()
+        .map(|(i, limit)| {
+            tool_reply(
+                api,
+                &format!("read-{i}"),
+                "read_file",
+                json!({"path":"a.rs","offset":1,"limit":limit}),
+            )
+        })
+        .collect();
+    replies.push(tool_reply(
+        api,
+        "finish",
+        "edit_file",
+        json!({"path":"a.rs","old_str":"fn f(){let a=0;use_it(a);}","new_str":EXACT.trim_end()}),
+    ));
+    let (requests, frames) = run(root, api, input, replies).await;
+    let prompts: Vec<_> = requests.iter().map(Value::to_string).collect();
+    assert_eq!(visible_nudges(&prompts), [5, 7]);
+    assert_eq!(std::fs::read_to_string(root.join("a.rs")).unwrap(), EXACT);
+    assert_eq!(frames.last().unwrap()["status"], "completed");
+}
+
+#[tokio::test]
+async fn visible_reads_keep_the_loop_warning_on_chat() {
+    check_warning_after_visible_reads(ModelProtocol::ChatCompat).await;
+}
+
+#[tokio::test]
+async fn visible_reads_keep_the_loop_warning_on_messages() {
+    check_warning_after_visible_reads(ModelProtocol::MessagesV1).await;
+}

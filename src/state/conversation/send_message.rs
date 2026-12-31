@@ -1152,11 +1152,10 @@ impl ConversationManager {
                 } else {
                     rounds_without_progress += 1;
                     if rounds_without_progress == 2 {
-                        if !count_reads || self.ledger.visible_rereads < REMIND_AT {
-                            self.push_user_message(repeat_instruction.into(), None);
-                            if count_reads {
-                                self.ledger.visible_rereads = REMIND_AT;
-                            }
+                        // The loop warning still precedes the final round after an earlier reminder.
+                        self.push_user_message(repeat_instruction.into(), None);
+                        if count_reads {
+                            self.ledger.visible_rereads = REMIND_AT;
                         }
                     } else if rounds_without_progress > 2 {
                         let message =
