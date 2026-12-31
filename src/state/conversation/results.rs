@@ -342,6 +342,9 @@ impl ConversationManager {
             result = Ok(text);
         }
         if let Some(text) = &rename_notice {
+            if !is_part {
+                self.save_result(&id, &name, &input, text);
+            }
             round.notice(id.clone(), &name, text, result.is_err());
         }
         let has_notice = rename_notice.is_some();
@@ -367,6 +370,18 @@ impl ConversationManager {
         read
     }
 
+    fn save_result(&mut self, id: &str, name: &str, input: &Value, text: &str) {
+        let Some(doc) = &self.task_doc else { return };
+        let state = crate::runtime::TaskState::state_dir_from(self.tool_operator.working_dir());
+        if self
+            .results
+            .save(&state, &doc.info.id, id, name, input, text)
+            .is_err()
+        {
+            self.results.degraded = true;
+        }
+    }
+
     /// Gives the text without the words before it that the text protocol has.
     pub(super) fn add_result(
         &mut self,
@@ -380,6 +395,11 @@ impl ConversationManager {
         let is_error = result.is_err();
         let prefix = round.prefix(name, is_error);
         let room = round.limit.saturating_sub(prefix.chars().count());
+        let source = page.as_deref().map(|page| {
+            serde_json::json!({
+                "path": page.path, "offset": page.lines().map(|(first, _)| first).unwrap_or(1)
+            })
+        });
         let (body, text) = match (result, page) {
             (Ok(_), Some(page)) => self.page_of_read(&id, input, *page, room),
             (Ok(_), None) if name == COMPARE => {
@@ -388,6 +408,12 @@ impl ConversationManager {
             }
             _ => self.excerpt(name, input, result, room),
         };
+        let input = source.as_ref().unwrap_or(input);
+        match result {
+            Ok(full) if !full.is_empty() => self.save_result(&id, name, input, full),
+            Ok(_) => self.save_result(&id, name, input, &text),
+            Err(error) => self.save_result(&id, name, input, &error.to_string()),
+        }
         round.items.push(RoundResult {
             id,
             name: name.into(),

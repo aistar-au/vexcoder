@@ -107,6 +107,7 @@ pub struct ConversationManager {
     /// holds file_results while waiting for this turn's bounded result.
     pub(super) file_tools: Arc<tokio::sync::RwLock<()>>,
     pub(super) file_results: Arc<tokio::sync::RwLock<()>>,
+    pub(super) results: crate::runtime::task_state::evidence::ResultStore,
     pub(super) read_pages: super::results::HeldPages,
     pub(super) comparisons: super::comparisons::Comparisons,
     pub(super) round: super::results::RoundResults,
@@ -169,6 +170,7 @@ impl ConversationManager {
             cancel: Default::default(),
             file_tools: Default::default(),
             file_results: Default::default(),
+            results: Default::default(),
             read_pages: Default::default(),
             comparisons: Default::default(),
             round: Default::default(),
@@ -297,6 +299,7 @@ impl ConversationManager {
         self.prompt_log = Default::default();
         self.forget_pages();
         self.effects = Default::default();
+        self.results = Default::default();
         self.task_doc = None;
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
@@ -371,6 +374,9 @@ impl ConversationManager {
     }
 
     pub(crate) fn bind_task(&mut self, id: &str, record: Option<TaskDocument>) {
+        if self.task_doc().is_some_and(|d| d.info.id != id) {
+            self.results = Default::default();
+        }
         if let Some(mut doc) = record {
             doc.info.active_grants.clear();
             self.task_doc = Some(doc);

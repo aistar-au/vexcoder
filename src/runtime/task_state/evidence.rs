@@ -1,0 +1,169 @@
+//! A task owns the index and the private bytes behind each result number.
+use anyhow::{Result, ensure};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::VecDeque,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+use tempfile::NamedTempFile;
+
+const ONE: usize = 1024 * 1024;
+const MEMORY: usize = 4 * ONE;
+const DISK: usize = 16 * ONE;
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct ResultRef {
+    pub number: u64,
+    pub call_id: String,
+    pub tool: String,
+    pub bytes: usize,
+    pub lines: usize,
+    pub sha256: String,
+    pub kept: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<u64>,
+}
+
+fn folder(state: &Path, task: &str) -> Result<PathBuf> {
+    ensure!(
+        crate::agents::is_filesystem_safe(task),
+        "Invalid task identifier"
+    );
+    let dir = state.join(format!("{task}.run")).join("evidence");
+    crate::tools::operator::policy::assert_durable_access(&dir)?;
+    for parent in dir.ancestors().take(4) {
+        match parent.symlink_metadata() {
+            Ok(m) => ensure!(m.is_dir(), "Invalid task storage directory"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(dir)
+}
+
+pub(super) fn load(state: &Path, task: &str) -> Result<Vec<ResultRef>> {
+    let index = folder(state, task)?.join("index");
+    match index.symlink_metadata() {
+        Ok(m) => ensure!(m.is_file(), "Invalid result index"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(e.into()),
+    }
+    let refs: Vec<ResultRef> = serde_json::from_reader(fs::File::open(index)?)?;
+    for (i, entry) in refs.iter().enumerate() {
+        ensure!(entry.number == i as u64 + 1, "Invalid result number");
+    }
+    Ok(refs)
+}
+
+fn retained(text: &str) -> Box<str> {
+    if text.len() <= ONE {
+        return text.into();
+    }
+    let note = "\n[Output omitted at the result storage limit]\n";
+    let first = text.floor_char_boundary((ONE - note.len()) / 4);
+    let last = text.ceil_char_boundary(text.len() - (ONE - first - note.len()));
+    format!("{}{note}{}", &text[..first], &text[last..]).into_boxed_str()
+}
+
+#[derive(Default)]
+pub(crate) struct ResultStore {
+    resident: VecDeque<(u64, Box<str>)>,
+    pub(crate) degraded: bool,
+}
+
+impl ResultStore {
+    pub(crate) fn save(
+        &mut self,
+        state: &Path,
+        task: &str,
+        id: &str,
+        tool: &str,
+        input: &serde_json::Value,
+        text: &str,
+    ) -> Result<()> {
+        let dir = folder(state, task)?;
+        fs::create_dir_all(&dir)?;
+        let lock_path = dir.join("lock");
+        if let Ok(metadata) = lock_path.symlink_metadata() {
+            ensure!(metadata.is_file(), "Invalid result lock");
+        }
+        let lock = fs::File::options()
+            .write(true)
+            .read(true)
+            .create(true)
+            .truncate(false)
+            .open(lock_path)?;
+        fs2::FileExt::try_lock_exclusive(&lock)?;
+        let mut refs = load(state, task)?;
+        let number = refs.len() as u64 + 1;
+        let read = tool == "read_file";
+        let body = (!read).then(|| retained(text));
+        let mut stored = 0;
+        for item in fs::read_dir(&dir)? {
+            let item = item?;
+            if item.file_name().to_string_lossy().parse::<u64>().is_ok() {
+                ensure!(item.file_type()?.is_file(), "Invalid result file");
+                stored += item.metadata()?.len();
+            }
+        }
+        let path = dir.join(number.to_string());
+        if let Some(bytes) = &body {
+            ensure!(
+                stored + bytes.len() as u64 <= DISK as u64,
+                "Result storage is full"
+            );
+            let mut tmp = NamedTempFile::new_in(&dir)?;
+            tmp.write_all(bytes.as_bytes())?;
+            tmp.as_file().sync_all()?;
+            tmp.persist_noclobber(&path)?;
+        }
+        refs.push(ResultRef {
+            number,
+            call_id: id.into(),
+            tool: tool.into(),
+            bytes: text.len(),
+            lines: text.lines().count(),
+            sha256: format!("{:x}", Sha256::digest(text)),
+            kept: !read,
+            path: read
+                .then(|| input["path"].as_str().map(str::to_owned))
+                .flatten(),
+            offset: read.then(|| input["offset"].as_u64().unwrap_or(1)),
+        });
+        let commit = || -> Result<()> {
+            let mut tmp = NamedTempFile::new_in(&dir)?;
+            serde_json::to_writer(&mut tmp, &refs)?;
+            tmp.as_file().sync_all()?;
+            tmp.persist(dir.join("index"))?;
+            Ok(())
+        };
+        if let Err(error) = commit() {
+            if body.is_some() {
+                let _ = fs::remove_file(path);
+            }
+            return Err(error);
+        }
+        if let Some(bytes) = body {
+            let mut size = bytes.len() + self.resident.iter().map(|(_, s)| s.len()).sum::<usize>();
+            while size > MEMORY {
+                size -= self
+                    .resident
+                    .pop_front()
+                    .expect("one result fits in memory")
+                    .1
+                    .len();
+            }
+            self.resident.push_back((number, bytes));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;
