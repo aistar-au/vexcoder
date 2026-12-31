@@ -250,200 +250,207 @@ impl ConversationManager {
             .await?;
 
         let mut confirmed_read = false;
-        let tool_result = if produced.compared.is_some() {
-            Ok(String::new())
-        } else if name == "run_command" {
-            execute_run_command_tool(
-                &self.tool_operator,
-                &self.sandbox,
-                input,
-                tool_timeout,
-                &self.cancel,
-                stream_delta_tx,
-            )
-            .await
-        } else if name == "codebase_search" {
-            execute_codebase_search_tool(&self.tool_operator, &self.search_config, input).await
-        } else if name.starts_with("mcp.") {
-            let mut record =
-                execute_mcp_tool(self.mcp_registry.as_ref(), name, input, tool_timeout).await;
-            let result = record.as_result();
-            record.full_text = None;
-            produced.evidence = Some(Box::new(record));
-            result
-        } else {
-            let task_name = tool_name.clone();
-            let task_input = input.clone();
-            let task_search_config = self.search_config.clone();
-            let limits = resolve_history_limits(self.client.is_local_endpoint());
-            let most = limits.max_tool_result_history_chars;
-            // A read that nobody waits for any more stops at its next piece.
-            let stop = self.cancel.child_token();
-            let _stop_with_the_call = stop.clone().drop_guard();
-            let admitted = self.admit(name, tool_timeout).await?;
-            let mut task_executor = self.tool_operator.until(move || stop.is_cancelled());
-            let write_claim = matches!(
-                name,
-                "edit_file" | "write_file" | "apply_patch" | "rename_file"
-            )
-            .then(|| Arc::new(std::sync::atomic::AtomicBool::new(false)));
-            let keys = write_claim
-                .as_ref()
-                .map(|_| Arc::new(std::sync::OnceLock::new()));
-            let worker_keys = keys.clone();
-            task_executor.write_claim = write_claim.clone();
-            task_executor.approved = writes;
-            task_executor.approved_writes = proposal;
-            #[cfg(test)]
-            let task_mock_responses = self.mock_tool_operator_responses.clone();
-
-            // The caller holds the turn through delivery. On timeout the worker still holds
-            // it until its buffers and permit are released, including on early return.
-            let turn = self.alone_or_with_readers(name, tool_timeout).await?;
-            // Register only after acquiring the workspace. A queued call can
-            // stop immediately even when an earlier write still holds it.
-            let result_guard = self.file_results.read().await;
-            let running = Arc::clone(&turn);
-            let mut task = tokio::task::spawn_blocking(move || {
-                // Locals drop in reverse order. Release admission before waking a writer.
-                let (_running, admitted) = (running, admitted);
-                task_executor.go_on()?;
-                task_executor.recheck_approval()?;
-                if let Some(keys) = worker_keys {
-                    let files = task_executor.write_keys(&task_input)?;
-                    keys.get_or_init(|| files);
-                }
+        let mut delivery = None;
+        let request = async {
+            if produced.compared.is_some() {
+                Ok(String::new())
+            } else if name == "run_command" {
+                execute_run_command_tool(
+                    &self.tool_operator,
+                    &self.sandbox,
+                    input,
+                    tool_timeout,
+                    &self.cancel,
+                    stream_delta_tx,
+                )
+                .await
+            } else if name == "codebase_search" {
+                execute_codebase_search_tool(&self.tool_operator, &self.search_config, input).await
+            } else if name.starts_with("mcp.") {
+                let mut record =
+                    execute_mcp_tool(self.mcp_registry.as_ref(), name, input, tool_timeout).await;
+                let result = record.as_result();
+                record.full_text = None;
+                produced.evidence = Some(Box::new(record));
+                result
+            } else {
+                let task_name = tool_name.clone();
+                let task_input = input.clone();
+                let task_search_config = self.search_config.clone();
+                let limits = resolve_history_limits(self.client.is_local_endpoint());
+                let most = limits.max_tool_result_history_chars;
+                // A read that nobody waits for any more stops at its next piece.
+                let stop = self.cancel.child_token();
+                let _stop_with_the_call = stop.clone().drop_guard();
+                let admitted = self.admit(name, tool_timeout).await?;
+                let mut task_executor = self.tool_operator.until(move || stop.is_cancelled());
+                let write_claim = matches!(
+                    name,
+                    "edit_file" | "write_file" | "apply_patch" | "rename_file"
+                )
+                .then(|| Arc::new(std::sync::atomic::AtomicBool::new(false)));
+                let keys = write_claim
+                    .as_ref()
+                    .map(|_| Arc::new(std::sync::OnceLock::new()));
+                let worker_keys = keys.clone();
+                task_executor.write_claim = write_claim.clone();
+                task_executor.approved = writes;
+                task_executor.approved_writes = proposal;
                 #[cfg(test)]
-                if task_mock_responses.is_some() && task_name == "read_file" {
-                    let text = call_tool_blocking_with_operator(
+                let task_mock_responses = self.mock_tool_operator_responses.clone();
+
+                // The caller holds the turn through delivery. On timeout the worker still holds
+                // it until its buffers and permit are released, including on early return.
+                let turn = self.alone_or_with_readers(name, tool_timeout).await?;
+                // Register only after acquiring the workspace. A queued call can
+                // stop immediately even when an earlier write still holds it.
+                delivery = Some(self.file_results.read().await);
+                let running = Arc::clone(&turn);
+                let mut task = tokio::task::spawn_blocking(move || {
+                    // Locals drop in reverse order. Release admission before waking a writer.
+                    let (_running, admitted) = (running, admitted);
+                    task_executor.go_on()?;
+                    task_executor.recheck_approval()?;
+                    if let Some(keys) = worker_keys {
+                        let files = task_executor.write_keys(&task_input)?;
+                        keys.get_or_init(|| files);
+                    }
+                    #[cfg(test)]
+                    if task_mock_responses.is_some() && task_name == "read_file" {
+                        let text = call_tool_blocking_with_operator(
+                            &task_executor,
+                            &task_name,
+                            &task_input,
+                            &task_search_config,
+                            task_mock_responses,
+                        )?;
+                        return Ok(Done {
+                            text,
+                            ..Done::default()
+                        });
+                    }
+
+                    if let Some((path, start)) = place {
+                        let page = task_executor.read_page(&path, &start, most)?;
+                        return Ok(Done {
+                            confirmed_read: page.empty_file(),
+                            page: Some(Box::new(page)),
+                            ..Done::default()
+                        });
+                    }
+                    if task_name == "read_file" {
+                        let (text, confirmed_read) =
+                            routing::read_range(&task_executor, &task_input)?;
+                        return Ok(Done {
+                            room: admitted.map(|reader| reader.keep(text.capacity())),
+                            text,
+                            confirmed_read,
+                            ..Done::default()
+                        });
+                    }
+                    if task_name == "list_files" {
+                        let (text, confirmed_read) = task_executor.list_entries(
+                            first_tool_string(&task_input, &["path", "dir", "directory", "root"]),
+                            first_tool_usize(&task_input, &["max_entries", "max_results", "limit"])
+                                .unwrap_or(100),
+                        )?;
+                        return Ok(Done {
+                            room: admitted.map(|reader| reader.keep(text.capacity())),
+                            text,
+                            confirmed_read,
+                            ..Done::default()
+                        });
+                    }
+                    if let Some(inputs) = &inputs {
+                        let key = task_input["key"].as_str().unwrap_or_default();
+                        let found = compare(&task_executor, inputs, key)?;
+                        return Ok(Done {
+                            compared: Some(Compared::New(Box::new(found))),
+                            ..Done::default()
+                        });
+                    }
+                    let result = call_tool_routing_with_config(
                         &task_executor,
                         &task_name,
                         &task_input,
                         &task_search_config,
-                        task_mock_responses,
-                    )?;
-                    return Ok(Done {
-                        text,
-                        ..Done::default()
-                    });
-                }
-
-                if let Some((path, start)) = place {
-                    let page = task_executor.read_page(&path, &start, most)?;
-                    return Ok(Done {
-                        confirmed_read: page.empty_file(),
-                        page: Some(Box::new(page)),
-                        ..Done::default()
-                    });
-                }
-                if task_name == "read_file" {
-                    let (text, confirmed_read) = routing::read_range(&task_executor, &task_input)?;
-                    return Ok(Done {
-                        room: admitted.map(|reader| reader.keep(text.capacity())),
-                        text,
-                        confirmed_read,
-                        ..Done::default()
-                    });
-                }
-                if task_name == "list_files" {
-                    let (text, confirmed_read) = task_executor.list_entries(
-                        first_tool_string(&task_input, &["path", "dir", "directory", "root"]),
-                        first_tool_usize(&task_input, &["max_entries", "max_results", "limit"])
-                            .unwrap_or(100),
-                    )?;
-                    return Ok(Done {
-                        room: admitted.map(|reader| reader.keep(text.capacity())),
-                        text,
-                        confirmed_read,
-                        ..Done::default()
-                    });
-                }
-                if let Some(inputs) = &inputs {
-                    let key = task_input["key"].as_str().unwrap_or_default();
-                    let found = compare(&task_executor, inputs, key)?;
-                    return Ok(Done {
-                        compared: Some(Compared::New(Box::new(found))),
-                        ..Done::default()
-                    });
-                }
-                let result = call_tool_routing_with_config(
-                    &task_executor,
-                    &task_name,
-                    &task_input,
-                    &task_search_config,
-                );
-                result.map(|text| {
-                    let room = admitted.map(|reader| reader.keep(text.capacity()));
-                    Done {
-                        text,
-                        room,
-                        ..Done::default()
-                    }
-                })
-            });
-
-            let waiting = task.abort_handle();
-            let deadline = tokio::time::Instant::now() + tool_timeout;
-            let first = tokio::select! {
-                biased;
-                result = tokio::time::timeout_at(deadline, &mut task) => Some(result),
-                _ = self.cancel.cancelled() => {
-                    waiting.abort();
-                    if write_claim.as_ref().is_some_and(|c| c.load(Ordering::Acquire)) {
-                        None
-                    } else {
-                        Some(tokio::time::timeout_at(deadline, &mut task).await)
-                    }
-                }
-            };
-            // A deadline before the claim prevents the write. After the claim
-            // the worker keeps its turn even if this second wait ends first.
-            let ended = match first {
-                Some(Ok(joined)) => Ok(joined),
-                Some(Err(limit))
-                    if !write_claim.is_some_and(|c| c.swap(true, Ordering::AcqRel)) =>
-                {
-                    Err(limit)
-                }
-                _ => match tokio::time::timeout(tool_timeout, task).await {
-                    Ok(joined) => Ok(joined),
-                    Err(_) => {
-                        if let Some(files) = keys.as_ref().and_then(|keys| keys.get()) {
-                            self.tool_operator.mark_uncertain(files);
+                    );
+                    result.map(|text| {
+                        let room = admitted.map(|reader| reader.keep(text.capacity()));
+                        Done {
+                            text,
+                            room,
+                            ..Done::default()
                         }
-                        return Err(UnknownWrite.into());
+                    })
+                });
+
+                let waiting = task.abort_handle();
+                let deadline = tokio::time::Instant::now() + tool_timeout;
+                let first = tokio::select! {
+                    biased;
+                    result = tokio::time::timeout_at(deadline, &mut task) => Some(result),
+                    _ = self.cancel.cancelled() => {
+                        waiting.abort();
+                        if write_claim.as_ref().is_some_and(|c| c.load(Ordering::Acquire)) {
+                            None
+                        } else {
+                            Some(tokio::time::timeout_at(deadline, &mut task).await)
+                        }
                     }
-                },
-            };
-            drop(result_guard);
-            match ended {
-                Ok(join_result) => match join_result {
-                    Ok(result) => result.map(|done| {
-                        confirmed_read = done.confirmed_read;
-                        produced.room = done.room;
-                        produced.compared = done.compared;
-                        produced.page = done.page;
-                        done.text
-                    }),
-                    Err(join_error) if join_error.is_cancelled() => {
-                        // It never ran, and the cancel waits for the turn.
-                        drop(turn);
-                        self.unless_cancelled().await;
-                        bail!("Tool execution task failed for {tool_name}: {join_error}")
+                };
+                // A deadline before the claim prevents the write. After the claim
+                // the worker keeps its turn even if this second wait ends first.
+                let ended = match first {
+                    Some(Ok(joined)) => Ok(joined),
+                    Some(Err(limit))
+                        if !write_claim.is_some_and(|c| c.swap(true, Ordering::AcqRel)) =>
+                    {
+                        Err(limit)
                     }
-                    Err(join_error) => Err(anyhow::anyhow!(
-                        "Tool execution task failed for {tool_name}: {join_error}"
-                    )),
-                },
-                Err(_) => {
-                    waiting.abort();
-                    Err(anyhow::anyhow!(
-                        "Tool execution timed out after {}s for {tool_name}",
-                        tool_timeout.as_secs()
-                    ))
+                    _ => match tokio::time::timeout(tool_timeout, task).await {
+                        Ok(joined) => Ok(joined),
+                        Err(_) => {
+                            if let Some(files) = keys.as_ref().and_then(|keys| keys.get()) {
+                                self.tool_operator.mark_uncertain(files);
+                            }
+                            return Err(UnknownWrite.into());
+                        }
+                    },
+                };
+                match ended {
+                    Ok(join_result) => match join_result {
+                        Ok(result) => result.map(|done| {
+                            confirmed_read = done.confirmed_read;
+                            produced.room = done.room;
+                            produced.compared = done.compared;
+                            produced.page = done.page;
+                            done.text
+                        }),
+                        Err(join_error) if join_error.is_cancelled() => {
+                            // It never ran, and the cancel waits for the turn.
+                            drop(turn);
+                            drop(delivery.take());
+                            self.unless_cancelled().await;
+                            bail!("Tool execution task failed for {tool_name}: {join_error}")
+                        }
+                        Err(join_error) => Err(anyhow::anyhow!(
+                            "Tool execution task failed for {tool_name}: {join_error}"
+                        )),
+                    },
+                    Err(_) => {
+                        waiting.abort();
+                        Err(anyhow::anyhow!(
+                            "Tool execution timed out after {}s for {tool_name}",
+                            tool_timeout.as_secs()
+                        ))
+                    }
                 }
             }
         };
+        let tool_result = self.with_receipt(call, request, tool_timeout).await;
+        // Preserve the completed file result across journal publication on cancel.
+        drop(delivery);
 
         if let Ok(output) = &tool_result
             && !self.cancel.is_cancelled()
@@ -912,6 +919,7 @@ fn render_command_session_command(program: &str, args: &[String]) -> String {
 }
 
 mod arguments;
+pub(super) mod effects;
 mod grant;
 pub(super) use arguments::CheckedCall;
 use grant::Grant;
