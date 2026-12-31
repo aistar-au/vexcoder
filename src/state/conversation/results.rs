@@ -87,6 +87,21 @@ pub(super) struct HeldPages {
 }
 
 impl HeldPages {
+    pub(super) fn patch_feedback(&self, input: &Value, task: Option<&String>) -> Option<String> {
+        let path = input["path"].as_str()?;
+        let patch = input["patch"].as_str()?;
+        let (id, held) = self.order.iter().rev().find_map(|id| {
+            let held = self.pages.get(id)?;
+            (held.page.path == path && held.task.as_ref() == task).then_some((id, held))
+        })?;
+        if !held.in_prompt {
+            return None;
+        }
+        let shown = held.shown(id)?;
+        let (_, visible) = shown.text.split_once('\n')?;
+        crate::tools::operator::patch_feedback(path, patch, visible)
+    }
+
     /// The last read of a file that a call names as it did then, or by the name in a cursor.
     pub(super) fn file_named(
         &self,
