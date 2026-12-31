@@ -88,12 +88,18 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | 38c697a0 | last_line-given | Messages | 910 | 4096 | cold | failed | 6 calls, 0 without a result · server parsing · compile_error | — | 6 | no <!-- run 1f194bde94e711a1ce48ab2b --> |
 | M4 smoke, not in the score | 38c697a0 | range-given | Chat | 911 | 4096 | cold | failed | 13 calls, 0 without a result · server parsing · runtime_error | — | 15 | no <!-- run 7a9a2d46118298189b8e1a33 --> |
 | M4 smoke, not in the score | 38c697a0 | range-given | Messages | 910 | 4096 | cold | failed | 9 calls, 0 without a result · server parsing · runtime_error | — | 9 | no <!-- run 6fd6902a8443d679cbe04387 --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Chat | 4102 | 4096 | cold | failed | 10 calls, 0 without a result · verification_failed | — | 10 | no <!-- run e1b8a4f71e4fed0ab02616e1 --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Chat | 4104 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 6eb4fec3516803b2eba004fd --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Messages | 4101 | 4096 | cold | failed | 12 calls, 0 without a result · verification_failed | — | 11 | no <!-- run 1577f27ec063dbbe7fecc8fd --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Messages | 4103 | 4096 | cold | failed | 15 calls, 0 without a result · verification_failed | — | 13 | no <!-- run ffb45720ff1e7822133d7bcf --> |
+| M4 smoke, not in the score | b36c2be9 | One rename | Messages | 4105 | 4096 | cold | failed | 10 calls, 0 without a result · verification_failed | — | 10 | no <!-- run ef9781f4367f544b2be7616c --> |
 | M4 smoke, not in the score | 3ea221de | One rename | Chat | 911 | 4096 | cold | failed | 15 calls, 0 without a result · server parsing · verification_failed | — | 13 | no <!-- run c44d80d3721b633e3e0ef436 --> |
 | M4 smoke, not in the score | 3ea221de | One rename | Messages | 912 | 4096 | cold | failed | 16 calls, 0 without a result · server parsing · verification_failed | — | 14 | no <!-- run 71e6656fcd0a44c18242c63d --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 918 | 4096 | cold | failed | 4 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run cc8c92ac8a198cd08cea7b43 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 918 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run 8e65d50bbb91dc07651030ca --> |
 | M4 smoke, not in the score | b36c2be9 | last_line-given | Chat | 918 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 8 | no <!-- run 91270219aef355b6ea03c092 --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Chat | 918 | 4096 | cold | failed | 4 calls, 0 without a result · verification_failed | — | 8 | no <!-- run ce07ccf9e68629b945fb6562 --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Chat | 6101 | 4096 | cold | failed | 12 calls, 0 without a result · runtime_error | — | 14 | no <!-- run affaf04d3b0c9f2bb17d193c --> |
 | M4 smoke, not in the score | 3ea221de | cut-call | Chat | 914 | 4096 | warm server | failed | cut_tool_call · 0 calls, 0 results | — | 2 | no |
 | M4 smoke, not in the score | 3ea221de | cut-call | Messages | 914 | 4096 | warm server | failed | cut_tool_call · 0 calls, 0 results | — | 2 | no |
 | M4 smoke, not in the score | 3ea221de | cut-text | Chat | 913 | 4096 | warm server | failed | incomplete_response · 0 calls, 0 results | — | 1 | no |
