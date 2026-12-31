@@ -111,6 +111,7 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6180 | 4096 | cold | completed | 5 calls, 0 without a result · test passes, not exact | — | 7 | no <!-- run cd7bce0a6e9eeb75f702c076 --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6188 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run d90be4b1ca386c4cc12d2ee0 --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6196 | 4096 | cold | failed | 19 calls, 0 without a result · does_not_compile | — | 21 | no <!-- run 40f7e265b7d465557c0842cf --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Chat | 6204 | 4096 | cold | failed | 21 calls, 0 without a result · runtime_error | — | 21 | no <!-- run ed8baa65ae0ac478016f0f77 --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6104 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run e229575f202f02999253ceab --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6112 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 9bc077a56891c8336a196670 --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6120 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 29d67a6670588f03eadb70bc --> |
