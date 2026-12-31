@@ -69,18 +69,10 @@ impl TuiMode {
         }
     }
 
-    pub(super) fn write_working_set_sidecar(&mut self) -> Option<WorkingSetRecord> {
+    pub(super) fn write_working_set_sidecar(&self) -> anyhow::Result<WorkingSetRecord> {
         let dir = TaskState::state_dir_from(&self.working_dir);
-        match self
-            .task_doc_condenser
+        self.task_doc_condenser
             .write_working_set(&self.task_doc, &dir)
-        {
-            Ok(record) => Some(record),
-            Err(error) => {
-                eprintln!("[state] working-set save failed: {error}");
-                None
-            }
-        }
     }
 
     pub(super) fn reset_turn_capture(&mut self) {
@@ -279,7 +271,13 @@ impl TuiMode {
         );
 
         self.persist_task_document();
-        let _ = self.write_working_set_sidecar();
+        if self.write_working_set_sidecar().is_err() {
+            self.push_document_notice(
+                "The working set could not be saved. A resumed session may use earlier context."
+                    .into(),
+                crate::runtime::NoticeSeverity::Warning,
+            );
+        }
         self.transcript_scroll_offset = 0;
         self.inspector_scroll_offset = 0;
         self.reset_turn_capture();

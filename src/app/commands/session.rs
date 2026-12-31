@@ -296,7 +296,7 @@ impl TuiMode {
     pub(crate) fn handle_compact_command(&mut self, ctx: &mut RuntimeContext) {
         use crate::runtime::{ContextCompactionRecord, NoticeSeverity};
 
-        let Some(record) = self.write_working_set_sidecar() else {
+        let Ok(record) = self.write_working_set_sidecar() else {
             self.push_document_notice(
                 "[compact] working-set save failed. Session history was preserved.".to_string(),
                 NoticeSeverity::Warning,
