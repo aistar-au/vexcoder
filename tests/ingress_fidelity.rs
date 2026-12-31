@@ -174,7 +174,7 @@ fn malformed_provider_data_cannot_become_a_chat_or_tool_event() {
     );
     let invalid = parse(
         &mut StreamParser::new(),
-        json!({"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":"conflicting"}}),
+        json!({"type":"message_delta","delta":{"stop_reason":"max_tokens","stop_sequence":"conflicting"}}),
     );
     assert_eq!(
         invalid.last().unwrap()["signal"]["code"],

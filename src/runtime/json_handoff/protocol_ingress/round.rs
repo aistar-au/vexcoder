@@ -8,8 +8,22 @@ impl super::super::CallRecovery {
         }
     }
 
+    pub(crate) fn take_retry(
+        &self,
+        turn: &mut std::collections::HashSet<std::mem::Discriminant<Self>>,
+        edit_retry: impl FnOnce() -> bool,
+    ) -> bool {
+        match self {
+            Self::TextLimit => edit_retry(),
+            Self::BrokenWritten | Self::Cut { .. } => turn.insert(std::mem::discriminant(self)),
+        }
+    }
+
     pub(crate) fn prompt(self) -> &'static str {
         match self {
+            Self::TextLimit => {
+                "The reply was cut at the output limit. No edit was made. Make the edit now with edit_file or apply_patch. Omit the explanation."
+            }
             Self::BrokenWritten => {
                 "That tool call was incomplete or not valid, so it did not run. Send it again."
             }
@@ -21,6 +35,7 @@ impl super::super::CallRecovery {
 
     pub(crate) fn explain(self, failure: &mut crate::state::StreamFailure) {
         failure.message = match self {
+            Self::TextLimit => return,
             Self::BrokenWritten => "The written tool call was invalid again. Check the server's chat template for this model.",
             Self::Cut { .. } => {
                 failure.code = "incomplete_tool_call".into();
@@ -37,6 +52,9 @@ impl RoundFacts {
         }
         if self.calls.has_candidates() && self.unsupported_choice {
             return Err(Fault::Index);
+        }
+        if self.calls.has_repeated_start() && !self.tool_stop {
+            return Err(Fault::Incomplete);
         }
         if self.calls.has_candidates() && !self.answer_ended {
             return Err(Fault::Incomplete);
@@ -55,6 +73,7 @@ impl RoundFacts {
 
     pub(super) fn stop(&mut self, reason: &str, protocol: ModelProtocol) {
         self.answer_ended = true;
+        self.tool_stop = reason == "tool_use";
         let fault = match (protocol, reason) {
             (ModelProtocol::MessagesV1, "tool_use" | "end_turn" | "stop_sequence")
             | (ModelProtocol::ChatCompat, "tool_calls" | "stop") => return,
@@ -62,6 +81,9 @@ impl RoundFacts {
                 if self.calls.has_native() =>
             {
                 Fault::Cut
+            }
+            (ModelProtocol::MessagesV1, "max_tokens") | (ModelProtocol::ChatCompat, "length") => {
+                Fault::TextLimit
             }
             _ => Fault::Incomplete,
         };
