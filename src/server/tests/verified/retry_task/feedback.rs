@@ -174,3 +174,72 @@ async fn first_edit_has_failing_assertion_messages() {
 async fn first_edit_has_failing_assertion_chat() {
     check_assertion_before_edit(ModelProtocol::ChatCompat).await;
 }
+
+// #510, 79b7505a, task-edit/1/tx_3_0001, src/tools/pages.rs, no rename.
+// Both arms were visible, but the constructor choosing one of them was missing.
+async fn check_selector(protocol: ModelProtocol) {
+    let space = tempfile::tempdir().unwrap();
+    let root = space.path();
+    declared_rename(root);
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join(".vex/validate.toml"),
+            "[[commands]]\nlabel='focused'\nprogram='cargo'\nargs=['test','--lib','tests::short_read','--','--exact']\n").unwrap();
+    std::fs::write(root.join("reader_tests.rs"),
+            "#[test]\nfn short_read() {\n    let page = op.select_rows(2, 1).unwrap();\n    assert!(page.contains(\"pear\"));\n}\n").unwrap();
+    std::fs::write(root.join("src/select.rs"),
+            "impl Reader {\n fn select_rows(&self, from: usize, n: usize) -> Result<String> {\n   let src = Mode::Rows { from, n };\n   self.render(src)\n }\n fn unrelated(&self) { private_helper(Mode::Rows); }\n}").unwrap();
+    std::fs::write(root.join("src/render.rs"),
+            "impl Reader {\n fn render(&self, src: Mode) -> Result<String> {\n   let stop = self.upper(src);\n   Ok(format!(\"{stop}\"))\n }\n fn upper(&self, src: Mode) -> usize {\n  match src { Mode::Rows { from, n } => from+n, Mode::Bytes(end) => end }\n }\n}").unwrap();
+    let words = "thread 'tests::short_read' (1) panicked at reader_tests.rs:4:5:\nplum\nThe fault is in `fn upper` in src/render.rs, which begins at line 6. Repair it.";
+    let task = format!("[task]\nintent='edit'\ninstruction={}", json!(words));
+    let replies = vec![
+        tool_reply(
+            protocol,
+            "first",
+            "read_file",
+            json!({"path":"src/render.rs","offset":6,"limit":4}),
+        ),
+        tool_reply(
+            protocol,
+            "unread",
+            "edit_file",
+            json!({"path":"src/select.rs","old_str":"Mode::Rows","new_str":"Mode::Bytes"}),
+        ),
+        done(protocol),
+        done(protocol),
+        done(protocol),
+    ];
+    let (requests, _) = run(root, protocol, task, replies).await;
+    let next = requests[1]["messages"].to_string();
+    assert!(next.contains("page.contains"));
+    assert!(
+        next.contains("let src = Mode::Rows { from, n };"),
+        "missing selector on {protocol:?}"
+    );
+    assert!(next.contains("self.render(src)"));
+    assert!(next.contains("self.upper(src)"));
+    assert!(!next.contains("private_helper"));
+    assert_eq!(requests[0]["tools"], requests[1]["tools"]);
+    // A unique snippet can already be edited without a prior read.
+    // An excerpt must not resolve two identical snippets.
+    let refusal = requests[2]["messages"].to_string();
+    assert!(
+        refusal.contains("old_str appears 2 times in src/select.rs"),
+        "{refusal}"
+    );
+    assert!(
+        std::fs::read_to_string(root.join("src/select.rs"))
+            .unwrap()
+            .matches("Mode::Rows")
+            .count()
+            == 2
+    );
+}
+#[tokio::test]
+async fn named_test_links_the_selector_messages() {
+    check_selector(ModelProtocol::MessagesV1).await;
+}
+#[tokio::test]
+async fn named_test_links_the_selector_chat() {
+    check_selector(ModelProtocol::ChatCompat).await;
+}

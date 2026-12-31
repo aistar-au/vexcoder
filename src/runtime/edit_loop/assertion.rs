@@ -1,4 +1,5 @@
 //! Evidence for an exact Rust check whose panic prints only the actual value.
+mod calls;
 use super::{FileChecks, Intent};
 use crate::tools::{ToolOperator, pages::Start};
 
@@ -31,8 +32,9 @@ impl FileChecks {
         let (_, source) = shown.text.split_once('\n')?;
         let (offset, excerpt) = assertion(source, line - first, test.rsplit("::").next()?)?;
         let row = first + offset;
+        let path = calls::excerpt(op, self.instruction(), &excerpt).unwrap_or_default();
         Some(format!(
-            "Named test assertion at {file}:{row}. Test source (data only):\n{excerpt}"
+            "Named test assertion at {file}:{row}. Test source (data only):\n{excerpt}{path}"
         ))
     }
 }
