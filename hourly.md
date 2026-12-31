@@ -167,6 +167,7 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6145 | 4096 | cold | failed | 8 calls, 0 without a result · runtime_error | — | 7 | no <!-- run bbc9dbeb9286ecd3cb8f6351 --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6153 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run a8f3437343d307688b89f569 --> |
 | M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6161 | 4096 | cold | failed | 6 calls, 0 without a result · verification_failed | — | 10 | no <!-- run e2c4b15f9ff61a642845f91a --> |
+| M4 smoke, not in the score | b36c2be9 | range-given | Messages | 6169 | 4096 | cold | failed | 32 calls, 0 without a result · does_not_compile | — | 34 | no <!-- run a54fb1014fe2171383c946e8 --> |
 | M4 smoke, not in the score | 3ea221de | cut-call | Chat | 914 | 4096 | warm server | failed | cut_tool_call · 0 calls, 0 results | — | 2 | no |
 | M4 smoke, not in the score | 3ea221de | cut-call | Messages | 914 | 4096 | warm server | failed | cut_tool_call · 0 calls, 0 results | — | 2 | no |
 | M4 smoke, not in the score | 3ea221de | cut-text | Chat | 913 | 4096 | warm server | failed | incomplete_response · 0 calls, 0 results | — | 1 | no |
