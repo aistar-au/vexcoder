@@ -33,6 +33,10 @@ pub(super) async fn recovery_parity() {
     let b = "\"path\":\"b\"}";
     let complete = Some("tool_use");
     let finish = Some("tool_calls");
+    let inside_frame = |mut stream: String| {
+        assert_eq!(stream.pop(), Some('\n'));
+        stream
+    };
     let cases = [
         (
             "same open identity",
@@ -87,7 +91,15 @@ pub(super) async fn recovery_parity() {
             Some(CallRecovery::TextLimit),
         ),
         (
-            "stream ends inside a call",
+            "transport ends inside the argument frame",
+            inside_frame(message(vec![open(0, "a"), part(0, "{")], None)),
+            inside_frame(chat(vec![json!({"tool_calls":[start(0,"a")]})], None)),
+            vec![],
+            Some("incomplete_sse_frame"),
+            None,
+        ),
+        (
+            "transport ends after a whole argument frame without a final reply",
             message(vec![open(0, "a"), part(0, "{")], None),
             chat(vec![json!({"tool_calls":[start(0,"a")]})], None),
             vec![],
@@ -123,7 +135,7 @@ pub(super) async fn recovery_parity() {
     ];
     for (case, messages, chat, paths, code, recovery) in cases {
         for (api, wire) in [(MessagesV1, messages), (ChatCompat, chat)] {
-            let frames = capture(api, wire, false, false).await;
+            let (frames, error) = capture_stream(api, wire, false, false).await;
             let calls: Vec<_> = frames
                 .iter()
                 .filter_map(|frame| match &frame.signal {
@@ -139,14 +151,26 @@ pub(super) async fn recovery_parity() {
                 })
                 .collect();
             assert_eq!(calls, paths, "{case} {api:?}");
-            let end = frames.last().unwrap();
-            let actual = match &end.signal {
-                RuntimeSignal::PulseEnd { .. } => None,
-                RuntimeSignal::Error { code, .. } => Some(code.as_str()),
-                other => panic!("{case} {api:?}: {other:?}"),
+            let actual = if let Some(error) = &error {
+                assert!(frames.iter().all(|f| !matches!(
+                    f.signal,
+                    RuntimeSignal::PulseEnd { .. } | RuntimeSignal::Error { .. }
+                )));
+                Some(error.as_str())
+            } else {
+                match &frames.last().unwrap().signal {
+                    RuntimeSignal::PulseEnd { .. } => None,
+                    RuntimeSignal::Error { code, .. } => Some(code.as_str()),
+                    other => panic!("{case} {api:?}: {other:?}"),
+                }
             };
             assert_eq!(actual, code, "{case} {api:?}");
-            assert_eq!(end.recovery, recovery, "{case} {api:?}");
+            let chosen: Vec<_> = frames.iter().filter_map(|f| f.recovery.as_ref()).collect();
+            assert_eq!(
+                chosen,
+                recovery.iter().collect::<Vec<_>>(),
+                "{case} {api:?}"
+            );
         }
     }
 }

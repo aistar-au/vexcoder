@@ -17,6 +17,17 @@ async fn capture(
     fallback: bool,
     remote: bool,
 ) -> Vec<RuntimeEnvelope> {
+    let (frames, error) = capture_stream(protocol, reply, fallback, remote).await;
+    assert!(error.is_none(), "{error:?}");
+    frames
+}
+
+async fn capture_stream(
+    protocol: ModelProtocol,
+    reply: String,
+    fallback: bool,
+    remote: bool,
+) -> (Vec<RuntimeEnvelope>, Option<String>) {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let count = seen.clone();
     let app = Router::new().route(
@@ -57,10 +68,18 @@ async fn capture(
         json!({"stream":true,"max_tokens":512}),
     )
     .unwrap();
-    let stream = super::super::open_signal_stream(http, request, protocol, "probe")
-        .await
-        .unwrap();
-    let frames: Vec<RuntimeEnvelope> = stream.try_collect().await.unwrap();
+    // The first frame can fail when opening the stream. Keep any earlier
+    // dispatches visible when a later frame fails.
+    let mut frames = Vec::new();
+    let outcome = async {
+        let mut stream = super::super::open_signal_stream(http, request, protocol, "probe").await?;
+        while let Some(frame) = stream.try_next().await? {
+            frames.push(frame);
+        }
+        Ok::<_, anyhow::Error>(())
+    }
+    .await;
+    let error = outcome.err().map(|e| e.to_string());
     for (index, frame) in frames.iter().enumerate() {
         assert_eq!(frame.emitted_at, "2026-05-12T00:00:00.000Z");
         assert_eq!(frame.task_id, "api_stream_41");
@@ -73,7 +92,7 @@ async fn capture(
     for (n, b) in bodies.iter().enumerate() {
         assert_eq!(*b, json!({"stream":n==0,"max_tokens":512}));
     }
-    frames
+    (frames, error)
 }
 
 fn extract(frames: &[RuntimeEnvelope]) -> Vec<(String, Value)> {
