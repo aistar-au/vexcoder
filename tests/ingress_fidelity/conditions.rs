@@ -69,3 +69,70 @@ fn model_only_chunk_does_not_invent_an_id() {
     assert_eq!(signal(&events, "model"), "small");
     assert_eq!(signal(&events, "response_id"), Value::Null);
 }
+
+#[test]
+fn balanced_profile_keeps_edits_after_quoted_code() {
+    let profile =
+        vexcoder::types::ModelProfile::load(std::path::Path::new("models/local-balanced.toml"))
+            .unwrap();
+    let quote = "```rust\nlet a = 1;\n```\n";
+    let args = json!({"path":"a.rs","old_str":"let a = 1;","new_str":"let a = 2;"});
+    for messages in [true, false] {
+        assert!(
+            profile.stop_sequences.iter().all(|s| !quote.contains(s)),
+            "profile ends the reply inside the code quotation"
+        );
+        let stream = if messages {
+            vec![
+                json!({"type":"message_start","message":{"id":"m","model":"small","role":"assistant"}}),
+                json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
+                json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":quote}}),
+                json!({"type":"content_block_stop","index":0}),
+                json!({"type":"content_block_start","index":1,"content_block":{"type":"tool_use","name":"edit_file","id":"c","input":args}}),
+                json!({"type":"content_block_stop","index":1}),
+                json!({"type":"message_delta","delta":{"stop_reason":"tool_use"}}),
+                json!({"type":"message_stop"}),
+            ]
+        } else {
+            vec![
+                json!({"choices":[{"index":0,"delta":{"content":quote}}]}),
+                json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c","type":"function","function":{"name":"edit_file","arguments":args.to_string()}}]}}]}),
+                json!({"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}),
+            ]
+        };
+        let mut parser = StreamParser::new();
+        let mut frames = Vec::new();
+        for item in stream {
+            frames.extend(parse(&mut parser, item));
+        }
+        frames.extend(
+            parser
+                .finish()
+                .unwrap()
+                .into_iter()
+                .map(|event| serde_json::to_value(event).unwrap()),
+        );
+        let calls: Vec<_> = frames
+            .iter()
+            .filter(|v| v["signal"]["type"] == "tool_call_started")
+            .collect();
+        assert_eq!(calls.len(), 1, "{frames:?}");
+        assert_eq!(calls[0]["signal"]["tool_name"], "edit_file");
+        assert_eq!(calls[0]["signal"]["arguments"], args);
+    }
+}
+
+#[test]
+fn messages_preserves_stop_sequence_with_end_turn() {
+    let frames = parse(
+        &mut StreamParser::new(),
+        json!({"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":"\n```\n"}}),
+    );
+    assert_eq!(signal(&frames, "stop_reason"), "end_turn");
+    assert_eq!(signal(&frames, "stop_sequence"), "\n```\n");
+    assert!(
+        frames
+            .iter()
+            .all(|frame| frame["signal"]["type"] != "error")
+    );
+}

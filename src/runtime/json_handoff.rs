@@ -67,6 +67,7 @@ pub struct RuntimeEnvelope {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum CallRecovery {
     BrokenWritten,
+    TextLimit,
     Cut {
         edit: bool,
         rename: Option<(String, String)>,
