@@ -209,10 +209,22 @@ impl ConversationManager {
         if won < surplus {
             // Preserve the complete suffix that already fits the low-water target.
             // Otherwise pruning can discard an accepted read to keep older calls.
+            // A protected exchange is already in `kept`. It is not counted again, and it
+            // stays wherever it stands.
+            let held = |exchange: &&[ApiMessage]| {
+                matches!(&exchange[0].content, Content::Blocks(blocks) if blocks.iter().any(
+                    |block| matches!(block, ContentBlock::ToolUse { id, .. } if read.contains(id))
+                ))
+            };
             let suffix = |history: &[ApiMessage], mut size: usize| {
                 let mut start = history.len();
+                let protected: Vec<bool> = exchanges(history)
+                    .flat_map(|exchange| std::iter::repeat_n(held(&exchange), exchange.len()))
+                    .collect();
                 for (at, message) in history.iter().enumerate().rev() {
-                    size += counted_message(message);
+                    if !protected[at] {
+                        size += counted_message(message);
+                    }
                     if size > target {
                         break;
                     }
@@ -233,9 +245,22 @@ impl ConversationManager {
             }
             // Apply whole-exchange removal to the pruned copy. Reverting to the
             // original prefix here can lose a fitting edit behind a large read.
-            let finished = suffix(&part, kept + count(intact));
-            removed.extend(part.drain(..finished));
-            part.extend_from_slice(intact);
+            let added = exchanges(intact)
+                .filter(|e| !held(e))
+                .map(count)
+                .sum::<usize>();
+            let finished = suffix(&part, kept + added);
+            let mut left = Vec::new();
+            for exchange in exchanges(&part[..finished]) {
+                if held(&exchange) {
+                    left.extend_from_slice(exchange);
+                } else {
+                    removed.extend_from_slice(exchange);
+                }
+            }
+            left.extend_from_slice(&part[finished..]);
+            left.extend_from_slice(intact);
+            part = left;
         }
 
         let mut entries = removed_entries_except(
