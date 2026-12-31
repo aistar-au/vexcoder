@@ -411,6 +411,15 @@ impl LocalApiMode {
                 frames
             }
         };
+        if _frames
+            .last()
+            .is_some_and(|frame| matches!(frame.signal, RuntimeSignal::PulseEnd { .. }))
+            && std::env::var("VEX_READ_METRICS").as_deref() == Ok("1")
+        {
+            use std::io::Write;
+            let peak = crate::tools::memory::Memory::default().peak();
+            let _ = writeln!(std::io::stderr().lock(), "VEX_RETAINED_PEAK {peak}");
+        }
         #[cfg(test)]
         if let Some(examples) = shared.examples.as_mut() {
             for frame in _frames {
