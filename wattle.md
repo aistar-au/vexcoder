@@ -20,6 +20,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 4 | 0 | 0 | 0 |
 | 4ccc8401 · 3 corrected profile | ASRock | 0/49 | 1 | 0 | 2 | 0 | 0 | 2 |
 | 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 2 | 5 |
+| 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 
 ## Exceptions
 
@@ -27,6 +28,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 |---|---|---|---|---|---|---|---|
 | ASRock R2 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `6ace11ef18c8140e49e642d45da4130d54d4363d814f2c90eaddf8195ed998c6` |
 | ASRock R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
+| ASRock R31424a41 · corrected profile | carriage-find | chat | 902 | failed · file unchanged · failed | — | No recorded write | `4b453fd55f39fdb9b56f883fa634b55f23a19dc38cd10b02b2b79fd271a7c311` |
 | ASRock R4ccc8401 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `1adb057fe85fe99652feb758b8f86bf58c762e2e0c05eda2692585b478cda59a` |
 | ASRock R4ccc8401 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `62fbc8c0c0da92bc1e5c0fc80001cdcf3854763f8e2b96f22ea740b294c59bae` |
 | Colab R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
@@ -95,6 +97,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
+- ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
 
 ## Find cases
@@ -131,6 +135,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | 31424a41 | boundary-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 31424a41 | range-find | messages | 901 | not graded | — |
 | Windows-PowerShell | 31424a41 | range-find | chat | 902 | not graded | — |
+| ASRock | 31424a41 | carriage-find | chat | 902 | failed | 0 |
 
 ## Output checks
 
@@ -162,6 +167,7 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 
 | Host | Task | API | Value | Revision | Earlier requests | Repeats | File | Pair inputs |
 |---|---|---|---|---|---|---|---|---|
+| ASRock | carriage-find | chat | 902 | 31424a41 | none in 13 | 4 | unchanged | pending |
 | Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
 | Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | pending |
 | Windows-PowerShell | range-find | messages | 901 | 31424a41 | none in 27 | 4 | unverified | pending |
