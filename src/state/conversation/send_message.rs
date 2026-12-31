@@ -144,6 +144,8 @@ impl ConversationManager {
         let mut previous_round_signature: Option<Vec<String>> = None;
         let mut seen_read_only_signatures: HashSet<Vec<String>> = HashSet::new();
         let mut rounds_without_progress = 0;
+        let mut count_reads = false;
+        const REMIND_AT: u8 = 3;
         let mut repeated_read_only_rounds = 0usize;
         let mut repeated_mutating_rounds = 0usize;
         let mut repeated_round_nudge_used = false;
@@ -232,13 +234,30 @@ impl ConversationManager {
 
             let mut counted = 0;
             let mut prompt = None;
+            let mut reminder = None;
+            let mut rereads = self.ledger.visible_rereads;
             if admitted_history {
                 if !retrying && checks.is_some() {
                     self.edit_instruction = Some(turn_user_anchor_index);
                 }
-                let admitted = self
-                    .admit_request(turn_user_anchor_index, 0)
-                    .map_err(|error| self.fail(error, turn_tokens))?;
+                // Budget the reminder with this request only. Recheck coverage
+                // after pruning and commit the count once the request succeeds.
+                let reserve =
+                    count_reads && rereads < REMIND_AT && self.visible_rereads() >= REMIND_AT;
+                if reserve {
+                    self.push_user_message(repeat_instruction.into(), None);
+                }
+                let admission = self.admit_request(turn_user_anchor_index, 0);
+                if reserve {
+                    reminder = self.api_messages.pop();
+                }
+                let admitted = admission.map_err(|error| self.fail(error, turn_tokens))?;
+                if count_reads {
+                    rereads = self.visible_rereads();
+                    if rereads < REMIND_AT {
+                        reminder = None;
+                    }
+                }
                 turn_user_anchor_index = admitted.question;
                 counted = admitted.counted;
                 prompt = Some(admitted.prompt);
@@ -248,11 +267,9 @@ impl ConversationManager {
                 let rewrites = self.rewrites_before_sending();
                 tracing::debug!(counted, prompt = admitted.prompt, cut=?admitted.cut, rewrites=?rewrites, "history admission");
             }
-            let mut stream = match self
-                .client
-                .stream_with_budget(&self.request_messages(), prompt)
-                .await
-            {
+            let mut request = self.request_messages();
+            request.extend(reminder);
+            let mut stream = match self.client.stream_with_budget(&request, prompt).await {
                 Ok(s) => {
                     overflow_retry_count = 0;
                     s
@@ -317,6 +334,9 @@ impl ConversationManager {
                     return Err(e);
                 }
             };
+            drop(request);
+            self.ledger.visible_rereads = rereads;
+            count_reads = false;
             let mut assistant_text = String::new();
             let mut tool_use_blocks = Vec::new();
             let mut calls = RoundCalls::default();
@@ -1120,12 +1140,24 @@ impl ConversationManager {
                 return Ok(String::new());
             }
             if admitted_history {
+                count_reads = matches!(
+                    turn_tool_policy,
+                    PulseToolPolicy::EditLoop { read_only: false }
+                );
+                if count_reads && self.round.has_edit_call() {
+                    self.ledger.visible_rereads = 0;
+                }
                 if self.round_made_progress() {
                     rounds_without_progress = 0;
                 } else {
                     rounds_without_progress += 1;
                     if rounds_without_progress == 2 {
-                        self.push_user_message(repeat_instruction.into(), None);
+                        if !count_reads || self.ledger.visible_rereads < REMIND_AT {
+                            self.push_user_message(repeat_instruction.into(), None);
+                            if count_reads {
+                                self.ledger.visible_rereads = REMIND_AT;
+                            }
+                        }
                     } else if rounds_without_progress > 2 {
                         let message =
                             render_repeated_tool_guard_message(&last_assistant_text_for_history);
