@@ -100,10 +100,7 @@ async fn three_cut_off_edits_stop_with_the_reason() {
         assert_eq!(signals.last().unwrap()["status"], "failed");
         let error = &signals[signals.len() - 2];
         assert_eq!(error["code"], "verification_failed");
-        assert_eq!(
-            error["message"],
-            format!("Check failed 3 times. {CUT_NOTICE}")
-        );
+        assert_eq!(error["message"], "The edit was cut off 3 times.");
         assert_eq!(
             std::fs::read_to_string(root.join("a.rs")).unwrap(),
             "fn f(){let a=0;use_it(a);}\n"
