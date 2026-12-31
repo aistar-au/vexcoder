@@ -95,7 +95,10 @@ impl<Source> FrameBuilder<Source> {
                     frames.extend(self.usage(usage)?);
                 }
                 if delta.stop_sequence.is_some()
-                    && delta.stop_reason.as_deref() != Some("stop_sequence")
+                    && !matches!(
+                        delta.stop_reason.as_deref(),
+                        Some("stop_sequence" | "end_turn")
+                    )
                 {
                     frames.push(self.emit_protocol_ingress_error(
                         "invalid_stop_sequence".into(),
