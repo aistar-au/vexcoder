@@ -2,7 +2,7 @@
 //! runner. Task operations require an exact approval and an admitted sandbox.
 use crate::runtime::{
     block_on_context_task,
-    command::{collect_output_after_exit, kill_process_group},
+    command::{kill_process_group, supervise},
 };
 use anyhow::{Context, Result, ensure};
 use std::ffi::{OsStr, OsString};
@@ -91,12 +91,21 @@ async fn collect(child: Child, limit: Duration) -> Result<Output> {
     let mut running = Running(child, pid);
     let stdout = running.0.stdout.take().context("Git stdout unavailable")?;
     let stderr = running.0.stderr.take().context("Git stderr unavailable")?;
-    let wait = async { Ok(running.0.wait().await?) };
     let pipes = async { tokio::try_join!(bounded(stdout), bounded(stderr)) };
-    let (status, (stdout, stderr)) =
-        tokio::time::timeout(limit, collect_output_after_exit(wait, pipes))
-            .await
-            .map_err(|_| std::io::Error::from(std::io::ErrorKind::TimedOut))??;
+    let (stop, cancel) = tokio::sync::oneshot::channel();
+    let (status, (stdout, stderr)) = {
+        let capture = supervise(&mut running.0, cancel, pipes);
+        tokio::pin!(capture);
+        match tokio::time::timeout(limit, &mut capture).await {
+            Ok(result) => result?,
+            Err(_) => {
+                // Keep draining both streams while the command handles the stop.
+                drop(stop);
+                let _ = capture.await;
+                return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
+            }
+        }
+    };
     running.1 = None;
     Ok(Output {
         stdout,
