@@ -293,6 +293,9 @@ impl ConversationManager {
     pub(super) fn request_messages(&self) -> Vec<crate::types::ApiMessage> {
         let mut messages = self.api_messages.clone();
         for message in &mut messages {
+            if message.role == Self::FEEDBACK_ROLE {
+                message.role = "user".into();
+            }
             message.cache_hint = None;
             let crate::types::Content::Blocks(blocks) = &mut message.content else {
                 continue;

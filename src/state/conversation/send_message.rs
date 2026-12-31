@@ -1159,7 +1159,7 @@ impl ConversationManager {
                     .validation_feedback(self.tool_operator.working_dir(), &self.ledger)
                     .await?
             {
-                self.push_user_message(notice, None);
+                self.push_feedback(notice);
             }
             if rounds == 1
                 && admitted_history
@@ -1168,7 +1168,7 @@ impl ConversationManager {
                 && let Some(state) = checks.as_ref()
                 && let Some(notice) = state.assertion_notice(&self.tool_operator)
             {
-                self.push_user_message(notice, None);
+                self.push_feedback(notice);
             }
             // Settle the whole response, including any later refusal, before
             // handing this revision to the loop for validation.

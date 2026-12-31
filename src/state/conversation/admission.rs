@@ -370,6 +370,9 @@ fn removed_entries_except(
     let mut entries = Vec::new();
     let mut calls: Vec<(&str, &str, Option<&serde_json::Value>)> = Vec::new();
     for (index, message) in messages.iter().enumerate() {
+        if message.role == ConversationManager::FEEDBACK_ROLE {
+            continue;
+        }
         let active = current_task || retained.is_some_and(|at| index >= at);
         match &message.content {
             Content::Text(text) if message.role == "assistant" => {
