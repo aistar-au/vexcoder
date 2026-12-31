@@ -9,7 +9,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 1 · 1 old profile | Debian | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
 | 1 · 1 old profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
 | 2 · 7 old profile | Windows-PowerShell | 16/49 | 3 | 0 | 3 | 1 | 0 | 1 |
-| 2 · 6 old profile, 1 corrected profile | Debian-CUDA | 14/49 | 3 | 0 | 3 | 0 | 1 | 1 |
+| 2 · 6 old profile, 2 corrected profile | Debian-CUDA | 14/49 | 3 | 0 | 4 | 0 | 1 | 0 |
 | 2 · 5 old profile, 2 corrected profile | ASRock | 0/49 | 4 | 0 | 2 | 0 | 1 | 1 |
 | 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
 | 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 0 | 5 |
@@ -58,6 +58,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Colab-T4 R31424a41 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `8edab6ff2326062e724141d6040da7c81f815b32704d259e133c44775b56a5b8` |
 | Debian-CUDA R02e25379 · corrected profile | range-find | chat | 902 | failed · wrong change · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_52_0001, task-edit/1/tx_58_0001, task-edit/1/tx_60_0001, task-edit/1/tx_61_0001 | `a8f939dcb940d524d3fae05f78e4b47178b56fe92b469a2319f263c9cf9f9646` |
 | Debian-CUDA R02e25379 · corrected profile | range-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Nothing was changed. apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. | task-edit/1/tx_26_0001, task-edit/1/tx_52_0001, task-edit/1/tx_54_0001, task-edit/1/tx_55_0001 | `5185417a24c74f7333730927c0a7936dc8800ec820a019f5cd437db82fa81d14` |
+| Debian-CUDA R2 · corrected profile | last_line-find | messages | 901 | failed · file unchanged · failed | Read src/tools/pages.rs with read_file before editing. | task-edit/1/tx_28_0001, task-edit/1/tx_34_0001, task-edit/1/tx_36_0001, task-edit/1/tx_41_0001, task-edit/1/tx_43_0001 | `62a3982516b41c63a3d25c58e9be94d6bcb5e15eb5b0691273505299836c8ebc` |
 | Debian-CUDA R2 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `48729398ef8677cfbb55f86d0a86d54f3b80e572514429ec62fb287e54a658c7` |
 | Debian-CUDA R2 · old profile | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
 | Debian-CUDA R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `a2216e3a0384b174d9bd4ad6c1d3abb8cc25f0644570081730764c9d6fb983d3` |
@@ -110,6 +111,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Round 2, Windows-PowerShell, `WATTLE-b321.boundary-find.edit.messages.901`, `8465a05126f3f658e87a0fe1e017139b48c451656b7ed07e1cfefb71d4024eaf` · reduced tools, not evidence.
 - Round 2, Debian-CUDA, `WATTLE-0022.carriage-given.edit.messages.901`, `17bed4a69ea5222013e0b8e0a42dbf90af399ed8a865e96449d29791da9a14b1` · reduced tools, not evidence.
 - Round 2, Debian-CUDA, `WATTLE-73fd.boundary-given.edit.messages.901`, `6751ec575709d7d131419030821a40329ae6bcead26c2a2126f02843aac508f7` · reduced tools, not evidence.
+- Debian-CUDA, `WATTLE-6b8e.last_line-find.both.messages.901`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `6f1e8ff8ed3a58f67f16c479858a5d8b13e167c588d6f5c77f56208a745049c6`.
 - Round 2, ASRock, `WATTLE-0022.carriage-given.edit.messages.901`, `c7065055c71e48dc5336874e9a4b0102b5a50736adae8950bc7e8f31de7ceb39` · reduced tools, not evidence.
 - Round 2, ASRock, `WATTLE-73fd.boundary-given.edit.messages.901`, `fc750d847d50a3076ae8c43d204ceb96a860cd3847f4c66e006fc5d6d6290ec7` · reduced tools, not evidence.
 - Round 2, ASRock, `WATTLE-7480.range-given.edit.messages.901`, `cbdf906dde9e142a3d48c19f757d330f17e6a39a9b13f88512629dde0381dcb4` · reduced tools, not evidence.
@@ -218,6 +220,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Debian-CUDA | 2 | carriage-find | messages | 901 | failed | 0 |
 | Debian-CUDA | 2 | boundary-find | messages | 901 | not graded | — |
 | Debian-CUDA | 2 | range-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 2 | last_line-find | messages | 901 | failed | 1 |
 | ASRock | 2 | carriage-find | messages | 901 | not graded | — |
 | ASRock | 2 | boundary-find | messages | 901 | failed | 0 |
 | ASRock | 2 | range-find | messages | 901 | failed | 0 |
@@ -389,23 +392,23 @@ The following local records contain an explicit edit task, a client validation r
 
 ## Read visibility in failed find runs
 
-1639 reads across 38 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
+1674 reads across 39 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
 
 A means every returned byte was still visible. B means the full range had been shown before and some or all of it had left the prompt. C means at least one byte was new for that file version. The comparison combines adjacent and overlapping read_file pages. Search previews and unversioned quotations do not establish page coverage.
 
-Of 656 reads in B, 538 prompts contained a removal notice. In 412 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 562 reads in A, 213 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
+Of 664 reads in B, 543 prompts contained a removal notice. In 414 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 577 reads in A, 219 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
 
 The first 18 failures contained 655 reads. Of 227 visible reads, 45 matched a page exactly, 178 were proper subsets and four needed overlapping pages. Later arrivals are included below.
 
 The offline projection counts only reads whose earlier sources survive in the next saved prompt. Intervening calls and history cuts preserve the count. Each edit call starts a new count. The third qualifying read predicts one reminder on the next request. These are fixed transcripts, so later requests are conditional. This projection measures the additional rule independently of the existing consecutive-round guard.
 
-The new rule reached the threshold in 33 of 38 failed runs. It has no authority to end a task.
+The new rule reached the threshold in 34 of 39 failed runs. It has no authority to end a task.
 
 | Task | Same | Smaller | Combined | B | C | Visible in next request | Runs reaching three |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | boundary-find | 25 | 262 | 9 | 131 | 117 | 254 | 9/9 |
 | carriage-find | 62 | 55 | 3 | 87 | 78 | 98 | 12/12 |
-| last_line-find | 7 | 35 | 0 | 138 | 54 | 33 | 5/5 |
+| last_line-find | 11 | 45 | 1 | 146 | 66 | 44 | 6/6 |
 | range-find | 21 | 81 | 2 | 300 | 166 | 93 | 7/12 |
 
 | Host | Series | Task | API | Value | Same | Smaller | Combined | B | C | Unknown | Predicted request numbers |
@@ -415,6 +418,7 @@ The new rule reached the threshold in 33 of 38 failed runs. It has no authority 
 | Windows-PowerShell | 2 | range-find | messages | 901 | 0 | 2 | 0 | 39 | 14 | 0 | — |
 | Debian-CUDA | 2 | carriage-find | messages | 901 | 5 | 1 | 0 | 0 | 3 | 0 | 8 |
 | Debian-CUDA | 2 | range-find | messages | 901 | 2 | 3 | 0 | 5 | 7 | 0 | 19 |
+| Debian-CUDA | 2 | last_line-find | messages | 901 | 4 | 10 | 1 | 8 | 12 | 0 | 18 |
 | ASRock | 2 | boundary-find | messages | 901 | 0 | 4 | 0 | 4 | 4 | 0 | 13 |
 | ASRock | 2 | range-find | messages | 901 | 0 | 1 | 0 | 10 | 8 | 0 | — |
 | Windows-PowerShell | 3 | boundary-find | messages | 901 | 4 | 58 | 1 | 28 | 34 | 0 | 6, 23, 44, 63, 80, 103, 124, 149 |
@@ -483,6 +487,14 @@ The table excludes interruptions, reduced profiles and repairs that passed the n
 - smaller · 15, 16, 18
 - B · 6, 9, 10, 13, 14
 - C · 1, 2, 3, 5, 7, 8, 12
+
+**Debian-CUDA · 2 · last_line-find · messages 901**
+
+- exact · 20, 46, 50, 51
+- smaller · 14, 16, 17, 18, 25, 26, 27, 28, 33, 40
+- combined · 42
+- B · 12, 15, 19, 22, 23, 32, 38, 49
+- C · 1, 3, 4, 6, 7, 8, 9, 10, 13, 30, 35, 44
 
 **ASRock · 2 · boundary-find · messages 901**
 
