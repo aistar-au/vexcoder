@@ -30,6 +30,20 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | f2b62b6f · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | c3bfc342 · 8 corrected profile | Windows-PowerShell | 16/49 | 6 | 1 | 1 | 0 | 0 | 0 |
 
+## M4 smoke, not in the score
+
+The client used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 dispatched calls had results. Granite sent written calls through the text-only server setting. In range-given Messages 907 replies 5 and 9 the outer JSON decoded, but the argument strings held literal line breaks. Both arguments failed independent JSON decoding. The client rejected both. The server supplied no native call there. Last_line Messages stopped in a written patch at the output limit. This group contributes no acceptance scores.
+
+| Host | Commit | Case | API | Value | Window | Cache | End | Client observation | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| M4 smoke, not in the score | 38c697a0 | carriage-given | Chat | 908 | 4096 | cold | failed | 3 calls, 0 without a result · runtime_error | — | 5 | no <!-- run 91e2a9c38d15d489c9926ff7 --> |
+| M4 smoke, not in the score | 38c697a0 | carriage-given | Messages | 907 | 4096 | cold | failed | 2 calls, 0 without a result · runtime_error | — | 4 | no <!-- run 2dfad048992fc74052bcfcf4 --> |
+| M4 smoke, not in the score | 38c697a0 | last_line-given | Chat | 908 | 4096 | cold | failed | 12 calls, 0 without a result · runtime_error | — | 12 | no <!-- run ea28981610b005b490d24d73 --> |
+| M4 smoke, not in the score | 38c697a0 | last_line-given | Messages | 907 | 4096 | cold | failed | 1 calls, 0 without a result · runtime_error | — | 2 | no <!-- run 79d45f2cf345539c89473a07 --> |
+| M4 smoke, not in the score | 38c697a0 | One rename | Messages | 909 | 4096 | cold | completed | 12 calls, 0 without a result | — | 12 | no <!-- run da920f22205a58ccabf41ce5 --> |
+| M4 smoke, not in the score | 38c697a0 | range-given | Chat | 908 | 4096 | cold | failed | 10 calls, 0 without a result · compile_error | — | 10 | no <!-- run 5d2b8a6a5a00e31d51ee7f94 --> |
+| M4 smoke, not in the score | 38c697a0 | range-given | Messages | 907 | 4096 | cold | failed | 7 calls, 0 without a result · runtime_error | — | 9 | no <!-- run b946af7bbdb9c616c5b97d0f --> |
+
 
 
 See [individual failures and original manifests](wattle.md). Cloud 2 reported a wrong completion on boundary-find, Messages 901, `4ccc8401`. Count it as failed. The comparison client `461f4742` has a separate earlier wrong completion.

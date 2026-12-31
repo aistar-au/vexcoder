@@ -30,6 +30,20 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | f2b62b6f · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | c3bfc342 · 8 corrected profile | Windows-PowerShell | 16/49 | 6 | 1 | 1 | 0 | 0 | 0 |
 
+## M4 smoke, not in the score
+
+The client used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 dispatched calls had results. Granite sent written calls through the text-only server setting. In range-given Messages 907 replies 5 and 9 the outer JSON decoded, but the argument strings held literal line breaks. Both arguments failed independent JSON decoding. The client rejected both. The server supplied no native call there. Last_line Messages stopped in a written patch at the output limit. This group contributes no acceptance scores.
+
+| Host | Commit | Case | API | Value | Window | Cache | End | Client observation | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| M4 smoke, not in the score | 38c697a0 | carriage-given | Chat | 908 | 4096 | cold | failed | 3 calls, 0 without a result · runtime_error | — | 5 | no <!-- run 91e2a9c38d15d489c9926ff7 --> |
+| M4 smoke, not in the score | 38c697a0 | carriage-given | Messages | 907 | 4096 | cold | failed | 2 calls, 0 without a result · runtime_error | — | 4 | no <!-- run 2dfad048992fc74052bcfcf4 --> |
+| M4 smoke, not in the score | 38c697a0 | last_line-given | Chat | 908 | 4096 | cold | failed | 12 calls, 0 without a result · runtime_error | — | 12 | no <!-- run ea28981610b005b490d24d73 --> |
+| M4 smoke, not in the score | 38c697a0 | last_line-given | Messages | 907 | 4096 | cold | failed | 1 calls, 0 without a result · runtime_error | — | 2 | no <!-- run 79d45f2cf345539c89473a07 --> |
+| M4 smoke, not in the score | 38c697a0 | One rename | Messages | 909 | 4096 | cold | completed | 12 calls, 0 without a result | — | 12 | no <!-- run da920f22205a58ccabf41ce5 --> |
+| M4 smoke, not in the score | 38c697a0 | range-given | Chat | 908 | 4096 | cold | failed | 10 calls, 0 without a result · compile_error | — | 10 | no <!-- run 5d2b8a6a5a00e31d51ee7f94 --> |
+| M4 smoke, not in the score | 38c697a0 | range-given | Messages | 907 | 4096 | cold | failed | 7 calls, 0 without a result · runtime_error | — | 9 | no <!-- run b946af7bbdb9c616c5b97d0f --> |
+
 ## Exceptions
 
 | Host and round | Test | API | Value | Outcome | Client words | Edit IDs | Original manifest SHA-256 |
@@ -747,3 +761,8 @@ Offline replay of saved requests and replies through 11:23 AEDT, 31 December. Ea
 Both given repairs were ASRock last_line Messages 901. Each would receive the reminder and make the edit on request 5. Windows carriage-find would receive it on request 8 and edit on request 23. Request 8 held lines 243–292. The later read of 240–259 included three lines absent from request 8. All six later reads of absent ranges revisited previously delivered text. The trace leaves open whether the model needed that context. Both find repairs in the table passed the named test and differed from the target file.
 
 Duet supplied a separate replay of carriage-find Chat 904 on 31424a41. Rereads at requests 5, 6 and 8 would trigger the reminder on request 8, six requests before the patch on request 14. Every later read stayed within lines 243–292, visible since request 7. The named test passed with a different file. The local counts exclude this external replay. Three partial reference exports lack files needed for verification and are excluded. Windows range-find Messages 901 remains below the threshold.
+
+
+The repeated start in #553 comes from the Messages server stream in `to_json_anthropic_stream`. Chat has no such event and no saved Chat stream showed one.
+
+The offline audit found a literal expected line without a leading plus in 46 of 527 refused patches with recorded bodies. Six of 421 came from boundary-given. The remaining 40 were among 106 refusals in the separate #500 sample. Hunk mismatches were more frequent.
