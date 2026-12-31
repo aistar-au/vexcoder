@@ -224,6 +224,69 @@ fn check_change(hunks: &[Hunk], patch: &str) -> Result<()> {
     Ok(())
 }
 
+/// Recover missing addition markers only for a single declared insertion.
+/// Header positions never select the target. Every context line must match,
+/// and the normal patch operator still requires one match in the whole file.
+pub(crate) fn marked_insertion(path: &str, patch: &str, visible: &str) -> Option<String> {
+    if patch.len() > 8192 {
+        return None;
+    }
+    let (header, body) = patch.split_once('\n')?;
+    let (minus, plus) = header
+        .strip_prefix("@@ -")?
+        .strip_suffix(" @@")?
+        .split_once(" +")?;
+    let count = |part: &str| {
+        let (offset, len) = part.split_once(',')?;
+        offset.parse::<usize>().ok()?;
+        len.parse::<usize>().ok()
+    };
+    let added = count(plus)?.checked_sub(count(minus)?)?;
+    if !(1..=3).contains(&added) || !body.lines().all(|s| s.starts_with(' ')) {
+        return None;
+    }
+    let hunks = parse(path, patch).ok()?;
+    let [hunk] = hunks.as_slice() else {
+        return None;
+    };
+    let lines: Vec<_> = hunk.lines.iter().map(|(_, text)| text.as_str()).collect();
+    let old: Vec<_> = visible.lines().take(512).collect();
+    if lines.len() < added + 4 || old.windows(lines.len()).any(|part| part == lines) {
+        return None;
+    }
+    let mut place = None;
+    for part in old.windows(lines.len() - added) {
+        let i = part.iter().zip(&lines).take_while(|(a, b)| a == b).count();
+        if part[i..] != lines[i + added..] {
+            continue;
+        }
+        // A repeated adjacent line makes more than one placement possible.
+        if (i > 0 && part[i - 1] == lines[i + added - 1]) || place.replace(i).is_some() {
+            return None;
+        }
+    }
+    let at = place?;
+    if at < 2
+        || at + added + 2 > lines.len()
+        || lines[at - 1].trim().is_empty()
+        || lines[at + added].trim().is_empty()
+        || lines[at..at + added].iter().all(|s| s.trim().is_empty())
+    {
+        return None;
+    }
+    let mut result = String::from("@@\n");
+    for (i, line) in lines.iter().enumerate() {
+        result.push(if (at..at + added).contains(&i) {
+            '+'
+        } else {
+            ' '
+        });
+        result.push_str(line);
+        result.push('\n');
+    }
+    Some(result)
+}
+
 /// Explain a refused patch using only text in the last visible read. The
 /// comparison is feedback. A new call still needs every check and approval.
 pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<String> {
@@ -328,5 +391,37 @@ mod feedback_tests {
             patched("a", Some(file), diff).unwrap(),
             file.replace("max(0)", "max(1)")
         );
+    }
+}
+
+#[cfg(test)]
+mod insertion_tests {
+    use super::*;
+
+    #[test]
+    fn no_op_patch_requires_unique_insertion_and_complete_context() {
+        let file = "a\nb\nc\nd\n";
+        let patch = "@@ -9,6 +9,7 @@\n a\n b\n new\n c\n d";
+        let marked = marked_insertion("x", patch, file).unwrap();
+        assert_eq!(
+            patched("x", Some(file), &marked).unwrap(),
+            "a\nb\nnew\nc\nd\n"
+        );
+        for old in [
+            "a\nb\nc\nd\na\nb\nc\nd\n",
+            "a\nb\nnew\nc\nd\n",
+            "a\nb\nold\nc\nd\n",
+            "b\nc\nd\n",
+        ] {
+            assert!(marked_insertion("x", patch, old).is_none());
+        }
+        for bad in [
+            patch.replace("9,7", "9,6"),
+            patch.replace(" new", " b"),
+            patch.replace(" new", "+new"),
+            format!("{patch}\n@@\n d"),
+        ] {
+            assert!(marked_insertion("x", &bad, file).is_none());
+        }
     }
 }

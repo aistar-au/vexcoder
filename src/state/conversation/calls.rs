@@ -14,11 +14,14 @@ use std::collections::{HashMap, HashSet};
 #[derive(Default)]
 pub(super) struct CorrectionBudget {
     refused: HashSet<String>,
+    insertion: Option<serde_json::Value>,
     admitted: Vec<(String, serde_json::Value)>,
 }
 
 #[derive(Default)]
 pub(super) struct RoundCalls {
+    retry: Option<serde_json::Value>,
+    offered: Option<serde_json::Value>,
     native_ids: HashMap<String, String>,
     ingress_ids: HashMap<String, String>,
     provider_ids: HashSet<String>,
@@ -28,6 +31,14 @@ pub(super) struct RoundCalls {
 }
 
 impl RoundCalls {
+    pub(super) fn begin(previous: &mut CorrectionBudget, edit: bool) -> Self {
+        let retry = previous.insertion.take().filter(|_| edit);
+        Self {
+            retry,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn bind(
         &mut self,
         signal: &mut RuntimeSignal,
@@ -102,6 +113,19 @@ impl RoundCalls {
                 .insert(id.clone(), format!("{name} is not in the selected tools"));
             return Ok(());
         }
+        // Only a native resubmission immediately after the refused proposal.
+        // Bind the marked hunk before schema, policy, approval and dispatch.
+        if name == "apply_patch"
+            && self.native_ids.contains_key(id)
+            && self.retry.take().as_ref() == Some(input)
+            && let Some(marked) = manager.read_pages.compare_patch(
+                input,
+                manager.task_id(),
+                crate::tools::operator::marked_insertion,
+            )
+        {
+            input["patch"] = marked.into();
+        }
         match CheckedCall::new(
             id,
             name,
@@ -124,8 +148,17 @@ impl RoundCalls {
                 };
                 if name == "apply_patch"
                     && input.get("content").is_none()
-                    && let Some(hint) = manager.read_pages.patch_feedback(input, manager.task_id())
+                    && let Some(hint) = manager.read_pages.compare_patch(
+                        input,
+                        manager.task_id(),
+                        crate::tools::operator::patch_feedback,
+                    )
                 {
+                    if self.native_ids.contains_key(id)
+                        && input.as_object().is_some_and(|o| o.len() == 2)
+                    {
+                        self.offered = Some(input.clone());
+                    }
                     reason.push('\n');
                     reason.push_str(&hint);
                 }
@@ -205,6 +238,9 @@ impl RoundCalls {
                     "Not run. The same call was already answered.".into(),
                 );
             }
+        }
+        if calls.len() == 1 {
+            previous.insertion = self.offered.take();
         }
         if refused.is_empty() {
             previous.refused.clear();

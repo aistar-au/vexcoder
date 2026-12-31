@@ -340,7 +340,13 @@ impl ConversationManager {
             count_reads = false;
             let mut assistant_text = String::new();
             let mut tool_use_blocks = Vec::new();
-            let mut calls = RoundCalls::default();
+            let mut calls = RoundCalls::begin(
+                &mut correction_budget,
+                matches!(
+                    turn_tool_policy,
+                    PulseToolPolicy::EditLoop { read_only: false }
+                ),
+            );
             let mut pending_tool_block_indices = VecDeque::new();
             let mut visible_blocks = HashSet::new();
             let mut block_tool_call_ids: HashMap<usize, String> = HashMap::new();

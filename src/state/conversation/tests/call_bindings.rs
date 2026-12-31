@@ -340,3 +340,53 @@ async fn no_op_patch_shows_the_unmarked_change_before_approval() -> Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn no_op_patch_repeated_insertion_goes_through_approval() -> Result<()> {
+    // #510 Windows Messages 1108, b7b9cecf, task-edit/1/tx_2_0001.
+    let original = "fn value() {\n    open();\n    close();\n}\n";
+    let patch = "@@ -1,4 +1,5 @@\n fn value() {\n     open();\n     write();\n     close();\n }";
+    for allow in [true, false] {
+        let dir = TempDir::new()?;
+        let file = dir.path().join("a.rs");
+        std::fs::write(&file, original)?;
+        let args = json!({"path":"a.rs","patch":patch}).to_string();
+        let replies = vec![
+            chat(&[("r", "read_file", r#"{"path":"a.rs"}"#)], "tool_calls"),
+            chat(&[("first", "apply_patch", &args)], "tool_calls"),
+            chat(&[("again", "apply_patch", &args)], "tool_calls"),
+            plain_text_round("end", "done"),
+        ];
+        let mut manager = ConversationManager::new(
+            ApiClient::new_mock(Arc::new(MockApiClient::new(replies))).with_read_profile(
+                crate::config::ReadProfile {
+                    targeted: true,
+                    ..Default::default()
+                },
+            ),
+            ToolOperator::new(dir.path().to_owned()),
+        );
+        let (tx, rx) = mpsc::unbounded_channel();
+        let decisions = super::hooks::approval_responder(rx, allow);
+        let result = manager
+            .send_message_with_policy(
+                "Insert write() before close() in a.rs.".into(),
+                Some(&tx),
+                PulseToolPolicy::EditLoop { read_only: false },
+                None,
+            )
+            .await;
+        drop(tx);
+        assert_eq!(decisions.await??, vec!["apply_patch"], "{result:?}");
+        let expected = if allow {
+            original.replace("    close", "    write();\n    close")
+        } else {
+            original.into()
+        };
+        assert_eq!(std::fs::read_to_string(&file)?, expected);
+        if allow {
+            assert_eq!(result?, "done");
+        }
+    }
+    Ok(())
+}
