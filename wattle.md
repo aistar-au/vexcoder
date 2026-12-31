@@ -18,7 +18,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 4 | 0 | 0 | 0 |
-| 4ccc8401 · 2 corrected profile | ASRock | 0/49 | 1 | 0 | 1 | 0 | 0 | 3 |
+| 4ccc8401 · 3 corrected profile | ASRock | 0/49 | 1 | 0 | 2 | 0 | 0 | 2 |
 | 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 2 | 5 |
 
 ## Exceptions
@@ -27,6 +27,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 |---|---|---|---|---|---|---|---|
 | ASRock R2 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `6ace11ef18c8140e49e642d45da4130d54d4363d814f2c90eaddf8195ed998c6` |
 | ASRock R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
+| ASRock R4ccc8401 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `1adb057fe85fe99652feb758b8f86bf58c762e2e0c05eda2692585b478cda59a` |
 | ASRock R4ccc8401 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `62fbc8c0c0da92bc1e5c0fc80001cdcf3854763f8e2b96f22ea740b294c59bae` |
 | Colab R1 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `cc78da51fa2148384b9e22cdd630bb5000fa73f128cce633611a41b480fe603d` |
 | Colab R1 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11` |
@@ -88,6 +89,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Round 2, Windows-GPU, `WATTLE-73fd.boundary-given.edit.messages.901`, `a61ac60c431db48416e9762c5ac1196bef061c8ca79ac0d17ecc7ae701b54233` · reduced tools, not evidence.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - Debian-CUDA, `WATTLE-6b8e.last_line-find.both.messages.901`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `6f1e8ff8ed3a58f67f16c479858a5d8b13e167c588d6f5c77f56208a745049c6`.
+- ASRock, `WATTLE-b321.boundary-find.both.messages.901`, validation file verified for `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so`, SHA-256 `466267ecf8a34690775231887a5f54c36670480ade2bd23b5ed6a8c92179a377`.
 - Windows-PowerShell, `WATTLE-b321.boundary-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
@@ -125,6 +127,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Debian-CUDA | 4ccc8401 | range-find | messages | 901 | failed | 0 |
 | Debian-CUDA | 4ccc8401 | last_line-find | messages | 901 | failed | 1 |
 | ASRock | 4ccc8401 | carriage-find | messages | 901 | failed | 2 |
+| ASRock | 4ccc8401 | boundary-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 31424a41 | boundary-find | messages | 901 | failed | 0 |
 | Windows-PowerShell | 31424a41 | range-find | messages | 901 | not graded | — |
 | Windows-PowerShell | 31424a41 | range-find | chat | 902 | not graded | — |
