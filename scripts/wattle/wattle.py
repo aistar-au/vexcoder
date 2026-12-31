@@ -203,8 +203,10 @@ def result(folder):
     others = all(after[p] == SOURCES[p] for p in SOURCES if p != path) and state["before"] == state["after"]
     passed = [c["test"] for c in checks] == [failing(test)] and checks[0]["exit"] == 0 and checks[0]["count"] == 1
     exact = after[path] == goal
-    good = passed and others and (exact or test.endswith("-find"))
+    good = passed and others
     grade = "PASSED" if good else "failed"
+    if good and not exact and test.endswith("-given"):
+        grade = "test passes, not exact"
     how = ("the known repair" if exact else "another repair, test passes") if good else (
         "file unchanged" if after[path] == start else "changed something else" if not others else "wrong change")
     return dict(grade=grade, how=how, tool=", ".join(done) or "none", empty=sum(map(empty, calls.values())),
@@ -253,7 +255,7 @@ def table(rows, texts):
         cells = []
         for arm in ("both", "edit"):
             counted = [r for r in rows if r["id"].split(".")[1:3] and r["id"].split(".")[1].endswith(kind)
-                       and r["id"].split(".")[2] == arm and r["grade"] in ("PASSED", "failed")]
+                       and r["id"].split(".")[2] == arm and r["grade"] in ("PASSED", "test passes, not exact", "failed")]
             cells.append(f"{sum(r['grade'] == 'PASSED' for r in counted)} of {len(counted)}")
         out.append(f"| {kind} | " + " | ".join(cells) + " |")
     out += ["", f"Wrong edits reported as done: {sum(bool(r.get('false')) for r in rows)}"]
@@ -391,8 +393,12 @@ def selftest(repo):
         folder = made_up(repo, root / "given", given)
         (folder / "after" / PAGES).write_bytes((folder / "after" / PAGES).read_bytes() + b"\n")
         row, = [r for r in check(root / "given")[0] if r["id"] == given]
-        need(row["grade"] == "failed", "a given change has to be exact")
-    print(f"Self-test passed: 32 right records accepted, {len(planted)} planted faults caught, 3 grading cases right, packed records read the same.")
+        need(row["grade"] == "test passes, not exact" and not row["false"],
+             "a passing alternative in a given task was reported as a wrong completion")
+        (folder / "after" / SCAN).write_bytes((folder / "after" / SCAN).read_bytes() + b"\n")
+        row = result(folder)
+        need(row["false"] and row["grade"] == "failed", "another file changed on completion")
+    print(f"Self-test passed: 32 right records accepted, {len(planted)} planted faults caught, 4 grading cases right, packed records read the same.")
 
 
 def main():

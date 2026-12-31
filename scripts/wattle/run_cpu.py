@@ -42,7 +42,7 @@ def main():
     for name in ("repo","client","server","model","out"):
         parser.add_argument(name, type=lambda s: Path(s).resolve())
     a = parser.parse_args()
-    if sha(HERE/"wattle.py") != "1dcfa8484943d52a7d8880421335f47b253d0b45a10e3df4b2dfa2941fedca39":
+    if sha(HERE/"wattle.py") != "7ebc0ad8d0385e3b8d7add9f990cd61a8c7df9f55faabe34185eab5bcde58916":
         raise ValueError("Wattle digest differs")
     if sha(a.model) != pilot.MODEL or pilot.SERVER not in subprocess.check_output([a.server,"--version"],stderr=subprocess.STDOUT,text=True):
         raise ValueError("Check model and server revisions")

@@ -44,7 +44,7 @@ def sha(path):
 def read(path):return json.loads(path.read_bytes())
 def put(path,data):path.write_bytes(json.dumps(data,sort_keys=True,indent=1).encode())
 fx=R/'fixture'
-assert sha(R/'wattle.py')=='1dcfa8484943d52a7d8880421335f47b253d0b45a10e3df4b2dfa2941fedca39'
+assert sha(R/'wattle.py')=='7ebc0ad8d0385e3b8d7add9f990cd61a8c7df9f55faabe34185eab5bcde58916'
 profile=R/'wattle-local-balanced.toml'
 assert sha(profile)=='3ba95244fa54c57dd3503036a9bb88572e5c7896472e5c4294c737609e3759ca'
 def exe(arm):
