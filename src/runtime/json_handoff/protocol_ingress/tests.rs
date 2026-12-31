@@ -297,3 +297,4 @@ fn repeated_usage_snapshots_preserve_v1_counters_and_whole_input() {
 }
 
 mod chat;
+mod repeated;

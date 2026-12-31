@@ -492,7 +492,14 @@ impl ConversationManager {
                             }
                             if tool_use_blocks.is_empty()
                                 && !final_answer_attempted
-                                && corrections.insert(std::mem::discriminant(&kind))
+                                && kind.take_retry(&mut corrections, || {
+                                    matches!(
+                                        turn_tool_policy,
+                                        PulseToolPolicy::EditLoop { read_only: false }
+                                    ) && checks
+                                        .as_deref_mut()
+                                        .is_some_and(|state| state.take_text_retry())
+                                })
                             {
                                 recovery = Some(kind.prompt());
                                 break;

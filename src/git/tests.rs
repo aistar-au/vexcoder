@@ -253,3 +253,38 @@ async fn plan_12_cleanup_git_reports_an_open_pipe_after_exit() {
     assert!(start.elapsed() >= Duration::from_secs(5));
     assert!(result.unwrap_err().to_string().contains("pipe stayed open"));
 }
+
+/// Let Git finish its cleanup before the caller handles the deadline.
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_git_waits_for_the_stop_handler() {
+    use tokio::time::{sleep, timeout};
+
+    let tmp = tempdir().unwrap();
+    let cwd = tmp.path();
+    let mut process = Command::new("sh");
+    process
+        .current_dir(cwd)
+        .args(["-c", "trap 'sleep 0.05; echo finished > receipt; exit 0' TERM; touch ready; while :; do sleep 1; done"])
+        .process_group(0)
+        .kill_on_drop(true)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let child = process.spawn().unwrap();
+    timeout(Duration::from_secs(5), async {
+        while !cwd.join("ready").exists() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let err = collect(child, Duration::from_millis(50)).await.unwrap_err();
+    assert_eq!(
+        err.downcast_ref::<std::io::Error>().unwrap().kind(),
+        std::io::ErrorKind::TimedOut
+    );
+    assert_eq!(
+        std::fs::read_to_string(cwd.join("receipt")).unwrap(),
+        "finished\n"
+    );
+}
