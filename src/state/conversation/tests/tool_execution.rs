@@ -203,3 +203,90 @@ async fn plan_12_run_command_cancels_and_waits_after_its_pipes_close() -> Result
     approval.abort();
     Ok(())
 }
+
+pub(super) fn effect_session(root: &Path) -> ConversationManager {
+    let mut task = ConversationManager::new(
+        ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
+        ToolOperator::new(root.to_owned()),
+    );
+    task.bind_task("receipt", None);
+    task.begin_turn_doc("Update a".into(), PulseToolPolicy::Default);
+    task
+}
+
+#[tokio::test]
+async fn plan_12_cleanup_refuses_dispatch_when_effects_cannot_be_saved() -> Result<()> {
+    let temp = TempDir::new()?;
+    let task = effect_session(temp.path());
+    let state = crate::runtime::TaskState::state_dir_from(temp.path());
+    std::fs::create_dir_all(state.join("receipt.run/effects"))?;
+    let result = task
+        .execute_tool_with_timeout_with_updates(
+            "write_file",
+            &json!({"path":"a","content":"one"}),
+            Duration::from_secs(5),
+            None,
+        )
+        .await;
+    assert!(
+        !temp.path().join("a").exists(),
+        "write ran without a dispatch receipt"
+    );
+    assert!(result.unwrap_err().to_string().contains("effect"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn plan_12_cleanup_records_each_mutation_without_argument_text() -> Result<()> {
+    let temp = TempDir::new()?;
+    let task = effect_session(temp.path());
+    let path = crate::runtime::TaskState::state_dir_from(temp.path()).join("receipt.run/effects");
+    std::fs::write(temp.path().join("source"), "one")?;
+    let read = checked_read("read", "read_file", json!({"path":"source"}))?;
+    let write = checked_read(
+        "change",
+        "write_file",
+        json!({"path":"a","content":"sensitive marker"}),
+    )?;
+    let miss = checked_read(
+        "miss",
+        "edit_file",
+        json!({"path":"a","old_str":"absent","new_str":"replacement"}),
+    )?;
+    for call in [&read, &write, &miss] {
+        let result = task
+            .execute_with_evidence(&mut Default::default(), call, Duration::from_secs(5), None)
+            .await;
+        assert_eq!(result.is_ok(), call.id() != "miss", "{result:?}");
+    }
+    assert_eq!(
+        std::fs::read_to_string(temp.path().join("a"))?,
+        "sensitive marker"
+    );
+    drop(task);
+    let data = std::fs::read_to_string(path)?;
+    assert!(!data.contains("sensitive marker") && !data.contains("replacement"));
+    let rows = data
+        .lines()
+        .map(serde_json::from_str::<serde_json::Value>)
+        .collect::<Result<Vec<_>, _>>()?;
+    assert_eq!(rows.len(), 5);
+    assert_eq!(rows[0], json!({"open":1}));
+    for (pair, id, tool, state) in [
+        (&rows[1..3], "change", "write_file", "succeeded"),
+        (&rows[3..], "miss", "edit_file", "failed"),
+    ] {
+        assert_eq!(pair[0]["state"], "dispatched");
+        assert_eq!(pair[1]["state"], state);
+        assert_eq!(pair[0]["call"], id);
+        assert_eq!(pair[0]["tool"], tool);
+        assert!(
+            pair[0]["digest"]
+                .as_str()
+                .is_some_and(|digest| !digest.is_empty())
+        );
+        assert_eq!(pair[1]["call"], id);
+        assert_eq!(pair[1]["digest"], pair[0]["digest"]);
+    }
+    Ok(())
+}
