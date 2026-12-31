@@ -82,7 +82,8 @@ async fn empty_suite_is_not_run() {
     use crate::runtime::{ConfiguredSandbox, command::DefaultCommandRunner};
     let root = tempfile::tempdir().unwrap();
     let runner = DefaultCommandRunner::new();
-    let suite = ValidationSuite::for_task(root.path()).unwrap();
+    let (suite, explicit) = ValidationSuite::for_task(root.path()).unwrap();
+    assert!(!explicit);
     let plain = suite.run_in_dir(&runner, Some(root.path())).await.unwrap();
     let sandboxed = suite
         .run_in_dir_with_sandbox(&runner, &ConfiguredSandbox::default(), Some(root.path()))

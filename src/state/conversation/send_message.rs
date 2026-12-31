@@ -1115,6 +1115,15 @@ impl ConversationManager {
                 self.finish_turn_doc(PulseOutcome::Failed { message }, turn_tokens);
                 return Ok(String::new());
             }
+            // A cancelled turn records the settled write before it stops. Validation is new work.
+            self.unless_cancelled().await;
+            if let Some(state) = checks.as_deref_mut()
+                && let Some(notice) = state
+                    .validation_feedback(self.tool_operator.working_dir(), &self.ledger)
+                    .await?
+            {
+                self.push_user_message(notice, None);
+            }
             // Settle the whole response, including any later refusal, before
             // handing this revision to the loop for validation.
             if checks.as_ref().is_some_and(|state| state.ready()) {
