@@ -61,3 +61,24 @@ fn retry_prefers_the_first_actionable_diagnostic() {
         ]
     );
 }
+
+#[test]
+fn warning_suggestions_leave_the_first_failure_visible() {
+    let warning = "warning: unused import\n  --> a.rs:99:1\nhelp: remove this import\n99 - use old;\n99 + use new;\n";
+    let error = "error[E0425]: missing name";
+    let failed = "thread 'case' panicked at a.rs:3";
+    let first = |stderr: &str, stdout: &str| output("check", 1, stderr, stdout).first_diagnostic;
+    assert_eq!(
+        first(&format!("{warning}{error}"), "").as_deref(),
+        Some(error)
+    );
+    assert_eq!(first(warning, failed).as_deref(), Some(failed));
+    assert_eq!(
+        first("99 - missing records", "").as_deref(),
+        Some("99 - missing records")
+    );
+    assert_eq!(
+        first("warning: unused\n+ unexpected", "").as_deref(),
+        Some("+ unexpected")
+    );
+}
