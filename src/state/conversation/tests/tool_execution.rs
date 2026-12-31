@@ -204,7 +204,7 @@ async fn plan_12_run_command_cancels_and_waits_after_its_pipes_close() -> Result
     Ok(())
 }
 
-fn effect_session(root: &Path) -> ConversationManager {
+pub(super) fn effect_session(root: &Path) -> ConversationManager {
     let mut task = ConversationManager::new(
         ApiClient::new_mock(Arc::new(MockApiClient::new(vec![]))),
         ToolOperator::new(root.to_owned()),
@@ -263,6 +263,7 @@ async fn plan_12_cleanup_records_each_mutation_without_argument_text() -> Result
         std::fs::read_to_string(temp.path().join("a"))?,
         "sensitive marker"
     );
+    drop(task);
     let data = std::fs::read_to_string(path)?;
     assert!(!data.contains("sensitive marker") && !data.contains("replacement"));
     let rows = data

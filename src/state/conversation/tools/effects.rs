@@ -33,7 +33,7 @@ fn append(mut file: &File, mut bytes: Vec<u8>) -> Result<()> {
     Ok(())
 }
 
-fn open(root: &Path, task: &str, pulse: usize) -> Result<Arc<File>> {
+fn open_path(root: &Path, task: &str) -> Result<File> {
     ensure!(
         crate::agents::is_filesystem_safe(task),
         "Invalid task identifier"
@@ -59,15 +59,29 @@ fn open(root: &Path, task: &str, pulse: usize) -> Result<Arc<File>> {
             ensure!(metadata.nlink() == 1, "Shared effects file");
         }
     }
+    Ok(journal_file(&path)?)
+}
+
+fn journal_file(path: &Path) -> std::io::Result<File> {
     let mut options = File::options();
-    options.create(true).append(true);
+    // Windows needs read access to lock an append handle.
+    options.read(true).create(true).append(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let file = options.open(path)?;
-    fs2::FileExt::try_lock_exclusive(&file)?;
+    options.open(path)
+}
+
+fn open(root: &Path, task: &str, pulse: usize) -> Result<Arc<File>> {
+    let file = open_path(root, task).context("Cannot open the task effects journal")?;
+    if let Err(error) = fs2::FileExt::try_lock_exclusive(&file) {
+        if error.raw_os_error() == fs2::lock_contended_error().raw_os_error() {
+            anyhow::bail!("Task effects journal is in use. Wait for the current turn to finish.");
+        }
+        return Err(error).context("Cannot lock the task effects journal");
+    }
     append(
         &file,
         serde_json::to_vec(&serde_json::json!({"open":pulse}))?,
@@ -115,8 +129,7 @@ impl ConversationManager {
                     let number = pulse.turn_index + 1;
                     tokio::task::spawn_blocking(move || open(&root, &id, number)).await?
                 })
-                .await
-                .context("Cannot open the task effects journal")?;
+                .await?;
             save(file, &entry)
                 .await
                 .context("Cannot record the effect before the tool starts")?;
@@ -148,4 +161,29 @@ async fn save(file: &Arc<File>, record: &Record<'_>) -> Result<()> {
     let bytes = serde_json::to_vec(record)?;
     let file = Arc::clone(file);
     tokio::task::spawn_blocking(move || append(&file, bytes)).await?
+}
+
+#[cfg(windows)]
+#[test]
+fn plan_12_cleanup_journal_can_lock_and_append_twice_on_windows() -> Result<()> {
+    let temp = tempfile::TempDir::new()?;
+    let path = temp.path().join("effects");
+    for _ in 0..2 {
+        let file = journal_file(&path)?;
+        fs2::FileExt::try_lock_exclusive(&file)?;
+        append(&file, b"dispatch".to_vec())?;
+        append(&file, b"outcome".to_vec())?;
+        let other = journal_file(&path)?;
+        assert_eq!(
+            fs2::FileExt::try_lock_exclusive(&other)
+                .unwrap_err()
+                .raw_os_error(),
+            fs2::lock_contended_error().raw_os_error()
+        );
+    }
+    assert_eq!(
+        std::fs::read_to_string(path)?,
+        "dispatch\noutcome\ndispatch\noutcome\n"
+    );
+    Ok(())
 }
