@@ -288,3 +288,6 @@ async fn plan_12_cleanup_git_waits_for_the_stop_handler() {
         "finished\n"
     );
 }
+
+#[cfg(unix)]
+mod drain;

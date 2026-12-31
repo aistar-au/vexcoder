@@ -93,25 +93,25 @@ async fn collect(child: Child, limit: Duration) -> Result<Output> {
     let stderr = running.0.stderr.take().context("Git stderr unavailable")?;
     let pipes = async { tokio::try_join!(bounded(stdout), bounded(stderr)) };
     let (stop, cancel) = tokio::sync::oneshot::channel();
-    let (status, (stdout, stderr)) = {
-        let capture = supervise(&mut running.0, cancel, pipes);
-        tokio::pin!(capture);
-        match tokio::time::timeout(limit, &mut capture).await {
-            Ok(result) => result?,
-            Err(_) => {
-                // Keep draining both streams while the command handles the stop.
-                drop(stop);
-                let _ = capture.await;
-                return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
-            }
+    // Dropping the caller closes the stop channel. The supervisor still owns
+    // the process and both readers until cleanup finishes.
+    let mut capture = tokio::spawn(async move {
+        let (status, (stdout, stderr)) = supervise(&mut running.0, cancel, pipes).await?;
+        running.1.take();
+        Ok(Output {
+            stdout,
+            stderr,
+            status,
+        })
+    });
+    match tokio::time::timeout(limit, &mut capture).await {
+        Ok(result) => result?,
+        Err(_) => {
+            drop(stop);
+            let _ = capture.await;
+            Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into())
         }
-    };
-    running.1 = None;
-    Ok(Output {
-        stdout,
-        stderr,
-        status,
-    })
+    }
 }
 
 pub(crate) async fn capture(
