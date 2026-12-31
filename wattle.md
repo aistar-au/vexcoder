@@ -23,6 +23,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | 02e25379 · 1 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 0 | 1 |
+| 02e25379 · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 1 |
 | 02e25379 · 2 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 2 | 0 | 0 | 6 |
 
 ## Exceptions
@@ -41,6 +42,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Colab-T4 R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
 | Colab-T4 R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `fcebdc2e466f352a477d4b733e5fc97c291639533436e053c4334822dc25b486` |
 | Colab-T4 R31424a41 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `8edab6ff2326062e724141d6040da7c81f815b32704d259e133c44775b56a5b8` |
+| Debian-CUDA R02e25379 · corrected profile | range-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Nothing was changed. apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. | task-edit/1/tx_26_0001, task-edit/1/tx_52_0001, task-edit/1/tx_54_0001, task-edit/1/tx_55_0001 | `5185417a24c74f7333730927c0a7936dc8800ec820a019f5cd437db82fa81d14` |
 | Debian-CUDA R2 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `48729398ef8677cfbb55f86d0a86d54f3b80e572514429ec62fb287e54a658c7` |
 | Debian-CUDA R2 · old profile | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
 | Debian-CUDA R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `a2216e3a0384b174d9bd4ad6c1d3abb8cc25f0644570081730764c9d6fb983d3` |
@@ -110,6 +112,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
+- Debian-CUDA, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Debian-CUDA, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.chat.902`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
@@ -153,6 +157,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | ASRock | 31424a41 | carriage-find | chat | 902 | failed | 0 |
 | Colab-T4 | 31424a41 | carriage-find | messages | 901 | failed | 1 |
 | Windows-PowerShell | 02e25379 | range-find | messages | 901 | failed | 0 |
+| Debian-CUDA | 02e25379 | range-find | messages | 901 | failed | 0 |
 | Colab-T4 | 02e25379 | carriage-find | messages | 901 | failed | 1 |
 | Colab-T4 | 02e25379 | carriage-find | chat | 902 | failed, does not compile | 3 |
 
@@ -180,6 +185,7 @@ Count each forwarded request containing the instruction, including retained hist
 | Host | Assignment | Requests with reminder | Request → next tool |
 |---|---|---|---|
 | Windows-PowerShell | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
+| Debian-CUDA | WATTLE-8a3d.range-find.both.messages.901 | 5 | 20 → 20 read_file (read or search), 21 → 21 read_file (read or search), 22 → 22 read_file (read or search), 23 → 23 read_file (read or search), 24 → 24 search_files (read or search) |
 | Colab-T4 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Colab-T4 | WATTLE-80a1.carriage-find.both.chat.902 | 0 | Never sent. No evidence of reminder effect. |
 
@@ -193,6 +199,7 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 | Colab-T4 | carriage-find | chat | 902 | 02e25379 | 31 | 11 | different | pending |
 | Colab-T4 | carriage-find | messages | 901 | 31424a41 | 64 | 31 | unchanged | incomplete |
 | Colab-T4 | carriage-find | messages | 901 | 02e25379 | 64 | 31 | unchanged | incomplete |
+| Debian-CUDA | range-find | messages | 901 | 02e25379 | 25 | 9 | different | pending |
 | Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
 | Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | pending |
 | Windows-PowerShell | range-find | messages | 901 | 31424a41 | none in 27 | 4 | unverified | match |
