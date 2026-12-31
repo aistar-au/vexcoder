@@ -167,3 +167,44 @@ pub(super) fn next_cursor(text: &str) -> Option<String> {
     let (_, next) = head.split_once(", next cursor ")?;
     Some(next.strip_suffix(')')?.into())
 }
+
+#[test]
+fn plan_08_budget_numbered_evidence_survives_the_prompt_excerpt() {
+    use crate::runtime::task_state::{StateEnvelope, TaskState};
+    let mut reader = Reader::new("a.rs", "private source\n");
+    let task = "evidence-test";
+    let dir = TaskState::state_dir_from(reader.dir.path());
+    TaskState::new(task.into()).save(&dir).unwrap();
+    let state = || serde_json::to_value(StateEnvelope::load_for_task(&dir, task).unwrap()).unwrap();
+    assert!(state().get("results").is_none());
+    reader.manager.bind_task(task, None);
+    let body = "abc";
+    reader.manager.add_result(
+        "search".into(),
+        "search_files",
+        &serde_json::json!({}),
+        &Ok(body.into()),
+        None,
+        &mut RoundResults::new(true, 2),
+    );
+    reader.call(serde_json::json!({"path":"a.rs"})).unwrap();
+    let checkpoint = state();
+    let results = &checkpoint["results"];
+    assert_eq!(results[0]["number"], 1);
+    assert_eq!(results[0]["tool"], "search_files");
+    assert_eq!(results[0]["call_id"], "search");
+    assert_eq!(results[0]["bytes"], 3);
+    assert_eq!(results[0]["lines"], 1);
+    assert_eq!(
+        results[0]["sha256"],
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(results[0]["kept"], true);
+    assert_eq!(results[1]["number"], 2);
+    assert_eq!(results[1]["kept"], false);
+    assert_eq!(results[1]["path"], "a.rs");
+    assert!(!checkpoint.to_string().contains("private source"));
+    let folder = dir.join("evidence-test.run/evidence");
+    assert_eq!(fs::read_to_string(folder.join("1")).unwrap(), body);
+    assert!(!folder.join("2").exists());
+}
