@@ -10,7 +10,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 1 · 1 old profile | ASRock | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
 | 2 · 7 old profile | Windows-PowerShell | 16/49 | 3 | 0 | 3 | 1 | 0 | 1 |
 | 2 · 6 old profile, 1 corrected profile | Debian-CUDA | 14/49 | 3 | 0 | 3 | 0 | 1 | 1 |
-| 2 · 5 old profile, 1 corrected profile | ASRock | 0/49 | 4 | 0 | 1 | 0 | 1 | 2 |
+| 2 · 5 old profile, 2 corrected profile | ASRock | 0/49 | 4 | 0 | 2 | 0 | 1 | 1 |
 | 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
 | 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 0 | 5 |
 | 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
