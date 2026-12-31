@@ -24,7 +24,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | 02e25379 · 1 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 0 | 1 |
 | 02e25379 · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 1 |
-| 02e25379 · 2 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 2 | 0 | 0 | 6 |
+| 02e25379 · 3 corrected profile | Colab-T4 | 49/49 | 0 | 1 | 2 | 0 | 0 | 5 |
 
 ## Exceptions
 
@@ -116,6 +116,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Debian-CUDA, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
+- Colab-T4, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Colab-T4, `WATTLE-8a3d.range-find.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.chat.902`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.chat.902`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
@@ -159,6 +161,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | 02e25379 | range-find | messages | 901 | failed | 0 |
 | Debian-CUDA | 02e25379 | range-find | messages | 901 | failed | 0 |
 | Colab-T4 | 02e25379 | carriage-find | messages | 901 | failed | 1 |
+| Colab-T4 | 02e25379 | range-find | messages | 901 | test passes, not exact | 0 |
 | Colab-T4 | 02e25379 | carriage-find | chat | 902 | failed, does not compile | 3 |
 
 ## Output checks
@@ -187,6 +190,7 @@ Count each forwarded request containing the instruction, including retained hist
 | Windows-PowerShell | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Debian-CUDA | WATTLE-8a3d.range-find.both.messages.901 | 5 | 20 → 20 read_file (read or search), 21 → 21 read_file (read or search), 22 → 22 read_file (read or search), 23 → 23 read_file (read or search), 24 → 24 search_files (read or search) |
 | Colab-T4 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
+| Colab-T4 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Colab-T4 | WATTLE-80a1.carriage-find.both.chat.902 | 0 | Never sent. No evidence of reminder effect. |
 
 ## Repeated reads before the first proposed edit
@@ -199,6 +203,7 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 | Colab-T4 | carriage-find | chat | 902 | 02e25379 | 31 | 11 | different | pending |
 | Colab-T4 | carriage-find | messages | 901 | 31424a41 | 64 | 31 | unchanged | incomplete |
 | Colab-T4 | carriage-find | messages | 901 | 02e25379 | 64 | 31 | unchanged | incomplete |
+| Colab-T4 | range-find | messages | 901 | 02e25379 | 12 | 2 | different | pending |
 | Debian-CUDA | range-find | messages | 901 | 02e25379 | 25 | 9 | different | pending |
 | Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
 | Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | pending |
