@@ -1161,6 +1161,15 @@ impl ConversationManager {
             {
                 self.push_user_message(notice, None);
             }
+            if rounds == 1
+                && admitted_history
+                && !retrying
+                && !self.round.has_edit_call()
+                && let Some(state) = checks.as_ref()
+                && let Some(notice) = state.assertion_notice(&self.tool_operator)
+            {
+                self.push_user_message(notice, None);
+            }
             // Settle the whole response, including any later refusal, before
             // handing this revision to the loop for validation.
             if checks.as_ref().is_some_and(|state| state.ready()) {

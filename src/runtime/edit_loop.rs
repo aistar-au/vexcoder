@@ -1,4 +1,5 @@
 mod admission;
+mod assertion;
 mod native;
 mod notice;
 mod proposal;

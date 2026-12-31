@@ -121,3 +121,56 @@ async fn failed_named_check_counts_only_when_the_model_stops() {
         );
     }
 }
+
+// #510, b48f13c8, task-edit/1/tx_4_0001 and task-edit/1/tx_5_0001.
+// src/tools/pages.rs, no rename.
+// A panic printed actual output without the condition that rejected it.
+async fn check_assertion_before_edit(protocol: ModelProtocol) {
+    let space = tempfile::tempdir().unwrap();
+    let root = space.path();
+    declared_rename(root);
+    std::fs::write(root.join(".vex/validate.toml"),
+        "[[commands]]\nlabel='focused'\nprogram='cargo'\nargs=['test','--lib','tests::short_read','--','--exact']\n").unwrap();
+    std::fs::write(root.join("reader_tests.rs"),
+        "#[test]\nfn short_read() {\n    let page = read(2, 1);\n    assert!(\n        page.contains(\"pear\") && !page.contains(\"plum\"),\n        \"{page}\"\n    );\n}\n// unrelated source\n").unwrap();
+    let words = "The Rust test tests::short_read fails:\nthread 'tests::short_read' (7) panicked at reader_tests.rs:3:5:\npear\nplum\nRepair the reader in a.rs.";
+    let task = format!("[task]\nintent='edit'\ninstruction={}", json!(words));
+    let replies = vec![
+        tool_reply(protocol, "first", "read_file", json!({"path":"a.rs"})),
+        tool_reply(
+            protocol,
+            "second",
+            "read_file",
+            json!({"path":"a.rs","limit":1}),
+        ),
+        done(protocol),
+        done(protocol),
+        done(protocol),
+    ];
+    let (requests, _) = run(root, protocol, task, replies).await;
+    assert!(requests.len() >= 3);
+    assert!(!requests[0].to_string().contains("!page.contains"));
+    for request in &requests[1..3] {
+        let wire = request["messages"].to_string();
+        assert!(wire.contains("!page.contains"), "missing failing assertion");
+        assert_eq!(wire.matches("!page.contains").count(), 1);
+        assert!(wire.contains("read(2, 1)"));
+        assert!(wire.contains("reader_tests.rs:4."));
+        assert!(!wire.contains("unrelated source"));
+        assert_eq!(request["tools"], requests[0]["tools"]);
+    }
+    assert_eq!(
+        requests[0]["messages"].as_array().unwrap().last().unwrap()["content"],
+        words
+    );
+}
+
+#[tokio::test]
+async fn first_edit_has_failing_assertion_messages() {
+    check_assertion_before_edit(ModelProtocol::MessagesV1).await;
+}
+
+#[tokio::test]
+async fn first_edit_has_failing_assertion_chat() {
+    check_assertion_before_edit(ModelProtocol::ChatCompat).await;
+}

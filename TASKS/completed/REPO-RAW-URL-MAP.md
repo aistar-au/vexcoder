@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 676
+- Total tracked files: 677
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -647,6 +647,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/server/tests/schema/projections.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/projections.rs> |
 | `src/server/tests/approval/dispatch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch.rs> |
 | `src/server/tests/verified/compact.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/compact.rs> |
+| `src/runtime/edit_loop/assertion.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/assertion.rs> |
 | `src/runtime/edit_loop/notice.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/notice.rs> |
 | `src/runtime/edit_loop/proposal.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/proposal.rs> |
 | `src/runtime/edit_loop/separated.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/separated.rs> |
