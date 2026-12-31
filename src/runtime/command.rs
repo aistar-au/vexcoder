@@ -316,11 +316,17 @@ async fn drain(
         tail.extend(bytes.iter().copied());
         if let Some(sender) = &tx {
             preview.extend_from_slice(&buf[..n]);
-            // Carry a partial character into the next display update.
-            let end = match std::str::from_utf8(&preview) {
-                Err(err) if err.error_len().is_none() => err.valid_up_to(),
-                _ => preview.len(),
-            };
+            // An invalid byte can precede a partial character in the same read.
+            let mut end = preview.len();
+            let mut rest = preview.as_slice();
+            while let Err(error) = std::str::from_utf8(rest) {
+                rest = &rest[error.valid_up_to()..];
+                let Some(len) = error.error_len() else {
+                    end -= rest.len();
+                    break;
+                };
+                rest = &rest[len..];
+            }
             if end > 0 {
                 if let Ok(slot) = sender.try_reserve() {
                     slot.send(OutputChunk {
@@ -331,6 +337,14 @@ async fn drain(
                 preview.drain(..end);
             }
         }
+    }
+    if !preview.is_empty()
+        && let Some(sender) = tx
+    {
+        let _ = sender.try_send(OutputChunk {
+            stream,
+            text: String::from_utf8_lossy(&preview).into_owned(),
+        });
     }
     Ok((
         String::from_utf8_lossy(tail.make_contiguous()).into_owned(),
