@@ -107,6 +107,7 @@ async fn plan_04_protocol_parity() {
 }
 
 async fn compare_transports() {
+    recovery::recovery_parity().await;
     use ModelProtocol::{ChatCompat, MessagesV1};
     let args = |p: &str| json!({"path":p});
     let call = |p: &str| json!({"id":p,"type":"function","function":{"name":"read_file","arguments":args(p).to_string()}});
@@ -282,3 +283,6 @@ async fn compare_server_results() {
     assert_eq!(results[1].provider_id.as_deref(), Some("remote"));
     assert_eq!(results[1].projection(), "response");
 }
+
+#[path = "recovery.rs"]
+mod recovery;
