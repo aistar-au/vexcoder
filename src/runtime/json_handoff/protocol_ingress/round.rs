@@ -53,6 +53,9 @@ impl RoundFacts {
         if self.calls.has_candidates() && self.unsupported_choice {
             return Err(Fault::Index);
         }
+        if !self.answer_ended && self.calls.interrupted_arguments() {
+            return Err(Fault::Arguments);
+        }
         if self.calls.has_repeated_start() && !self.tool_stop {
             return Err(Fault::Incomplete);
         }
@@ -114,15 +117,10 @@ impl<Source> FrameBuilder<Source> {
         for (index, block) in std::mem::take(&mut self.protocol_ingress.blocks) {
             if let Block::Text(mut normaliser) = block {
                 envelopes.extend(self.close_text(index, &mut normaliser)?);
-            } else if matches!(block, Block::Tool) {
-                // EOF without a final answer is a broken response on either API.
-                // A completed answer still requires a close for each tool block.
-                let cause = if self.protocol_ingress.answer_ended {
-                    Fault::Arguments
-                } else {
-                    Fault::Incomplete
-                };
-                self.protocol_ingress.failure.get_or_insert(cause);
+            } else if matches!(block, Block::Tool) && self.protocol_ingress.answer_ended {
+                self.protocol_ingress
+                    .failure
+                    .get_or_insert(Fault::Arguments);
             }
         }
 

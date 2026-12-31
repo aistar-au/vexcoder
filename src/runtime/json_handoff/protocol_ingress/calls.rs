@@ -265,6 +265,17 @@ impl Calls {
         self.native.values_mut().try_for_each(Native::close)
     }
 
+    // Inspect unfinished fragments only at EOF. Nothing on this path can run.
+    pub(super) fn interrupted_arguments(&mut self) -> bool {
+        self.native.values_mut().any(|call| match call.arguments {
+            Assembly::Fragments(_) => {
+                call.close().is_err() || matches!(call.arguments, Assembly::Rejected(_))
+            }
+            Assembly::Initial(InitialInput::Missing) => true,
+            _ => false,
+        })
+    }
+
     pub(super) fn has_repeated_start(&self) -> bool {
         self.native.values().any(|call| call.repeated)
     }
