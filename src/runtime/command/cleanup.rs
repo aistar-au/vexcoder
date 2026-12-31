@@ -161,3 +161,35 @@ async fn plan_12_cleanup_group_survives_its_leader_until_force() {
         .expect("group shutdown exceeded the deadline")
         .expect("group member retained its pipe");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn plan_12_cleanup_stops_a_pipe_holder_before_reporting_incomplete_output() {
+    let cwd = tempfile::tempdir().unwrap();
+    let req = CommandRequest {
+        program: "sh".into(),
+        args: vec![
+            "-c".into(),
+            "(sleep 6; printf late > late) & echo ready".into(),
+        ],
+        working_dir: Some(cwd.path().to_owned()),
+    };
+    let result = timeout(
+        Duration::from_secs(8),
+        DefaultCommandRunner::new().run_one_shot(req),
+    )
+    .await
+    .expect("the output deadline must be bounded");
+    assert!(
+        result
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("output is incomplete")
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(
+        !cwd.path().join("late").exists(),
+        "a process wrote after the command ended"
+    );
+}
