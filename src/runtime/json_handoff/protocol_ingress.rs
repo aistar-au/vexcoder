@@ -31,6 +31,7 @@ pub(super) struct RoundFacts {
     usage: Option<TokenUsageEnvelope>,
     message_started: bool,
     answer_ended: bool,
+    tool_stop: bool,
     unsupported_choice: bool,
     terminated: bool,
     failure: Option<Fault>,
