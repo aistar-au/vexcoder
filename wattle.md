@@ -28,6 +28,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 02e25379 · 8 corrected profile | Colab-T4 | 49/49 | 0 | 1 | 7 | 0 | 0 | 0 |
 | f2b62b6f · 1 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | f2b62b6f · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 0 |
+| c3bfc342 · 7 corrected profile | Windows-PowerShell | 16/49 | 5 | 1 | 1 | 0 | 0 | 1 |
 
 ## Exceptions
 
@@ -83,6 +84,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Windows-PowerShell R31424a41 · corrected profile | boundary-find | messages | 901 | failed · wrong change · failed | Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 115. Line 118 is `let left = self.room - self.chars;`, but the hunk has `let fits = line` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 106. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. Hunk 1 does not fit src/tools/pages.rs: its old lines are not there one after the other. Its first line is at line 105. Line 111 is `let end_byte = part.chars().take(skipped).collect::<String>().len();`, but the hunk has `self.pass(&part[..skipped]);` there. Nothing was changed. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". Tool round limit reached (64). No call ran. | task-edit/1/tx_14_0001, task-edit/1/tx_31_0001, task-edit/1/tx_33_0001, task-edit/1/tx_47_0001, task-edit/1/tx_67_0001, task-edit/1/tx_69_0001, task-edit/1/tx_88_0001, task-edit/1/tx_103_0001, task-edit/1/tx_106_0001, task-edit/1/tx_108_0001, task-edit/1/tx_111_0001, task-edit/1/tx_128_0001, task-edit/1/tx_134_0001, task-edit/1/tx_136_0001, task-edit/1/tx_138_0001, task-edit/1/tx_153_0001 | `1c4a1bf14f726e9bff90eb376a76a0ff06bf8883030d4f3910dc24c3cdb5d7e2` |
 | Windows-PowerShell R31424a41 · corrected profile | range-find | chat | 902 | stopped, old reminder | — | No recorded write | `bbf31fe7fcc97ddfff9b5637b3ec17fe5367f01558d5aa9d76686ddd433c6c5b` |
 | Windows-PowerShell R31424a41 · corrected profile | range-find | messages | 901 | stopped, old reminder | — | No recorded write | `d1e361062fde81fb24bf053fdaad0cacab7b026da41d10b9053de2aa4ab89643` |
+| Windows-PowerShell Rc3bfc342 · corrected profile | boundary-given | chat | 902 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_2_0001, task-edit/1/tx_3_0001 | `2e033585cbba898c7797e90e8e7e8a2933e6f461068005e2cf9ec7a132af9f91` |
 | Windows-PowerShell Rf2b62b6f · corrected profile | range-find | chat | 902 | failed · wrong change · failed | apply_patch did not run: The patch has no line with "-" or "+", so it changes nothing. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_67_0001, task-edit/1/tx_69_0001, task-edit/1/tx_70_0001, task-edit/1/tx_80_0001, task-edit/1/tx_81_0001 | `a47cc18963edb286e6b7f368d5233544671b0f34ee12e3f8ce78efff6cacb414` |
 
 ## Launch details and excluded profiles
@@ -173,6 +175,20 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - Debian-CUDA, `WATTLE-80a1.carriage-find.both.messages.901`, `f2b62b6f6e551f1f3503e6bbfa13de4f44731bed`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Debian-CUDA, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
+- Windows-PowerShell, `WATTLE-0022.carriage-given.both.messages.901`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-0022.carriage-given.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `823f6bb3b9e9e7876197325d748140c2921e6316503a4db9dcd461c572d17033`.
+- Windows-PowerShell, `WATTLE-73fd.boundary-given.both.messages.901`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-73fd.boundary-given.both.messages.901`, validation file verified for `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so`, SHA-256 `2be32a5aa0c435518e9a9eab8d2b8c14bfcf9dfa7ac7c6568a4b659da8f30e69`.
+- Windows-PowerShell, `WATTLE-7480.range-given.both.messages.901`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-7480.range-given.both.messages.901`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
+- Windows-PowerShell, `WATTLE-aebd.last_line-given.both.messages.901`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-aebd.last_line-given.both.messages.901`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `21703f28cfc057e383fcfc9e19ccadd4a3e619d85ac8c89035fc68816f4187e4`.
+- Windows-PowerShell, `WATTLE-0022.carriage-given.both.chat.902`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-0022.carriage-given.both.chat.902`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `823f6bb3b9e9e7876197325d748140c2921e6316503a4db9dcd461c572d17033`.
+- Windows-PowerShell, `WATTLE-73fd.boundary-given.both.chat.902`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-73fd.boundary-given.both.chat.902`, validation file verified for `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so`, SHA-256 `2be32a5aa0c435518e9a9eab8d2b8c14bfcf9dfa7ac7c6568a4b659da8f30e69`.
+- Windows-PowerShell, `WATTLE-7480.range-given.both.chat.902`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-7480.range-given.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
 
 ## Find cases
@@ -238,6 +254,12 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | f2b62b6f | range-find | chat | 902 | failed | 0 |
 | Debian-CUDA | f2b62b6f | carriage-find | messages | 901 | failed | 1 |
 
+## Given repairs
+
+Windows carriage-given Chat 902 on `c3bfc342` passed the named test with a different file. The three lines came before the UTF-8 adjustment. At a real line ending the adjustment leaves the index unchanged. At a mid-line cut the inserted condition is false. Keep this result separate from exact passes. The original alarm remains in the record. Edit `task-edit/1/tx_3_0001`, manifest SHA-256 `e9afaaf48b39007aa4b694fc37f90fba699839af319d1368d25475e0f6a2556e`.
+
+Duet reports that boundary-given Chat 902 on `c3bfc342` ended after three requests with “Wrong tool arguments twice”. The file stayed unchanged. Duet reports the same sequence on `02e25379`. The separate Q3 carriage-find Chat 902 run on `02e25379` passed the named test with a different file after 27 requests, 74,393 tokens and 15 minutes. The reported memory peak was 13.2 GB.
+
 ## Output checks
 
 A recorded compiler error in the edited source after a finished pulse counts as failed. Interrupted attempts retain their original grade. The source recordings remain unchanged.
@@ -255,6 +277,7 @@ A recorded compiler error in the edited source after a finished pulse counts as 
 | Windows-PowerShell | 31424a41 | WATTLE-8a3d.range-find.both.chat.902 | not graded | not graded | `bbf31fe7fcc97ddfff9b5637b3ec17fe5367f01558d5aa9d76686ddd433c6c5b` |
 | ASRock | 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | not graded | failed, does not compile | `f87ecbea19488bf49da41c49ac9927c71eeef027b36f82c3ae9cd556b2b5f240` |
 | Colab-T4 | 02e25379 | WATTLE-80a1.carriage-find.both.chat.902 | not graded | failed, does not compile | `a2e8987ee725ac41d9afadc52e5b715257d959e7c43d955745e494c3042c82cb` |
+| Windows-PowerShell | c3bfc342 | WATTLE-0022.carriage-given.both.chat.902 | failed | test passes, not exact | `e9afaaf48b39007aa4b694fc37f90fba699839af319d1368d25475e0f6a2556e` |
 
 ## Reminder delivery by build
 
