@@ -180,3 +180,52 @@ async fn ordinary_turn_keeps_one_correction_for_a_cut_off_edit() {
         assert!(!root.join("a.rs").exists());
     }
 }
+
+// The two captured calls stopped before dispatch. Neither has a local edit ID.
+// Messages 918, round 24, provider m5K5rIIVuSJCUsFXTdItS8Qd2d4EuPOL.
+// Messages 902, round 15, provider l1ha5leB4GjEXWH87KNhlIMfbqaEmrrL.
+#[tokio::test]
+async fn repeated_start_runs_one_edit_after_two_recorded_output_limits() {
+    let protocol = ModelProtocol::MessagesV1;
+    let space = tempfile::tempdir().unwrap();
+    let root = space.path();
+    let input = declared_rename(root);
+    let args = json!({"path":"a.rs","old_str":"let a=0;use_it(a);","new_str":"let b=0;use_it(b);"});
+    let raw = args.to_string();
+    let (prefix, last) = raw.split_at(raw.len() - 1);
+    let header = json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"e","name":"edit_file"}});
+    let part = |s: &str| json!({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":s}});
+    let complete=[
+        json!({"type":"message_start","message":{"id":"m","model":"m","role":"assistant","content":[]}}),
+        header.clone(),part(prefix),header,part(last),
+        json!({"type":"content_block_stop","index":0}),
+        json!({"type":"message_delta","delta":{"stop_reason":"tool_use"}}),
+        json!({"type":"message_stop"})
+    ].into_iter().map(|e|format!("data: {e}\n\n")).collect();
+    let replies = vec![
+        include_str!("../../../../../tests/fixtures/runtime_contract/messages-repeated-edit.sse")
+            .to_owned(),
+        include_str!("../../../../../tests/fixtures/runtime_contract/messages-repeated-start.sse")
+            .to_owned(),
+        tool_reply(protocol, "read", "read_file", json!({"path":"a.rs"})),
+        complete,
+    ];
+    let (requests, signals) = run(root, protocol, input, replies).await;
+    assert_eq!(requests.len(), 4);
+    for n in [1, 2] {
+        assert!(user_text(&requests[n]).contains(CUT_NOTICE));
+    }
+    let calls: Vec<_> = signals
+        .iter()
+        .filter(|e| e["type"] == "tool_call_started")
+        .collect();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0]["tool_name"], "read_file");
+    assert_eq!(calls[1]["tool_name"], "edit_file");
+    assert_eq!(calls[1]["arguments"], args);
+    assert_eq!(signals.last().unwrap()["status"], "completed");
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.rs")).unwrap(),
+        "fn f(){let b=0;use_it(b);}\n"
+    );
+}

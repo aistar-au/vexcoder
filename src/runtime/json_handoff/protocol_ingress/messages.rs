@@ -139,10 +139,7 @@ impl<Source> FrameBuilder<Source> {
     }
 
     fn start_block(&mut self, index: usize, value: Value) -> Frames {
-        if index > MAX_TOOL_CALL_INDEX
-            || self.protocol_ingress.answer_ended
-            || !self.protocol_ingress.seen.insert(index)
-        {
+        if index > MAX_TOOL_CALL_INDEX || self.protocol_ingress.answer_ended {
             return Ok(vec![self.provider_fault(Fault::Index)?]);
         }
         let Ok(block) = serde_json::from_value::<ProviderContentBlock>(value) else {
@@ -152,6 +149,34 @@ impl<Source> FrameBuilder<Source> {
             )?]);
         };
 
+        // The final Messages chunk can repeat an open header before its
+        // last delta. Keep the original buffer and append that delta once.
+        if !self.protocol_ingress.seen.insert(index) {
+            let status = match (self.protocol_ingress.blocks.get(&index), block) {
+                (Some(Block::Text(_)), ProviderContentBlock::Text { .. }) => Ok(()),
+                (
+                    Some(Block::Tool),
+                    ProviderContentBlock::ToolUse {
+                        id,
+                        name,
+                        input,
+                        metadata: None,
+                    },
+                ) if match &input {
+                    InitialInput::Missing => true,
+                    InitialInput::Object(map) => map.is_empty(),
+                } =>
+                {
+                    self.protocol_ingress.calls.repeat(index, &id, &name)
+                }
+                (Some(Block::Tool), _) => Err(Fault::Identity),
+                _ => Err(Fault::Index),
+            };
+            if let Err(fault) = status {
+                return Ok(vec![self.provider_fault(fault)?]);
+            }
+            return Ok(Vec::new());
+        }
         let mut frames = Vec::new();
         let kind = match block {
             ProviderContentBlock::Text { text, citations } => {

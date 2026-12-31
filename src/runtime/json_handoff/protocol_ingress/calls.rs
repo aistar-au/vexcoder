@@ -86,6 +86,7 @@ struct Native {
     id: String,
     name: String,
     arguments: Assembly,
+    repeated: bool,
 }
 
 impl Native {
@@ -125,6 +126,9 @@ impl Native {
                 let raw = std::mem::take(buffer);
                 match strict_json::parse(&raw) {
                     Ok(input @ Value::Object(_)) => Assembly::Complete(input),
+                    // For a repeated header the final stop decides whether the
+                    // incomplete call was cut or malformed. Neither can run.
+                    Err(_) if self.repeated => Assembly::Rejected(raw),
                     // A duplicate member is an ambiguous binding, not a correction.
                     Err(error) if error.is_data() => return Err(Fault::Arguments),
                     _ => Assembly::Rejected(raw),
@@ -194,8 +198,24 @@ impl Calls {
                 id,
                 name,
                 arguments: Assembly::Initial(input),
+                repeated: false,
             },
         );
+        Ok(())
+    }
+
+    pub(super) fn repeat(&mut self, index: usize, id: &str, name: &str) -> Result<(), Fault> {
+        let call = self.native.get_mut(&index).ok_or(Fault::Index)?;
+        if call.id != id || call.name != name {
+            return Err(Fault::Identity);
+        }
+        let Assembly::Fragments(raw) = &call.arguments else {
+            return Err(Fault::Index);
+        };
+        if raw.is_empty() {
+            return Err(Fault::Index);
+        }
+        call.repeated = true;
         Ok(())
     }
 
@@ -243,6 +263,10 @@ impl Calls {
 
     pub(super) fn close_chat(&mut self) -> Result<(), Fault> {
         self.native.values_mut().try_for_each(Native::close)
+    }
+
+    pub(super) fn has_repeated_start(&self) -> bool {
+        self.native.values().any(|call| call.repeated)
     }
 
     pub(super) fn has_native(&self) -> bool {
@@ -295,6 +319,9 @@ impl Calls {
                     Assembly::Complete(input) => (input, CallOrigin::Native { id: call.id }),
                     // The worker must pair this diagnostic with the original ID.
                     // It can never construct a checked call from this provenance.
+                    Assembly::Rejected(_) if call.repeated => {
+                        return Err(Fault::Arguments);
+                    }
                     Assembly::Rejected(_) => (
                         Value::Object(Map::new()),
                         CallOrigin::RejectedNative { id: call.id },
