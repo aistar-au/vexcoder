@@ -24,13 +24,14 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | 02e25379 · 2 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 0 | 0 |
 | 02e25379 · 2 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 2 | 0 | 0 | 0 |
-| 02e25379 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 1 |
+| 02e25379 · 2 corrected profile | ASRock | 0/49 | 0 | 0 | 2 | 0 | 0 | 0 |
 | 02e25379 · 6 corrected profile | Colab-T4 | 49/49 | 0 | 1 | 5 | 0 | 0 | 2 |
 
 ## Exceptions
 
 | Host and round | Test | API | Value | Outcome | Client words | Edit IDs | Original manifest SHA-256 |
 |---|---|---|---|---|---|---|---|
+| ASRock R02e25379 · corrected profile | carriage-find | chat | 902 | failed · file unchanged · failed | — | No recorded write | `41845794a836c632db570415d16dd630345d497a5c71b9b1c3c8a52ffa02733c` |
 | ASRock R02e25379 · corrected profile | carriage-find | messages | 901 | failed, does not compile | Hunk 1 does not fit src/tools/scan.rs: its old lines are not there one after the other. Its first line is at line 263. Line 266 is `let text = std::str::from_utf8(&bytes[first..end]).map_err(\|_\| Error::BadUtf8)?;`, but the hunk has `let text = std::str::from_utf8(&bytes[first..end])?;` there. Nothing was changed. apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_15_0001, task-edit/1/tx_17_0001, task-edit/1/tx_19_0001, task-edit/1/tx_20_0001 | `f87ecbea19488bf49da41c49ac9927c71eeef027b36f82c3ae9cd556b2b5f240` |
 | ASRock R2 · corrected profile | boundary-find | messages | 901 | failed · file unchanged · failed | apply_patch did not run: The patch changes nothing: its "+" lines are the same as its "-" lines. Write the old line with "-" and the new one with "+". | task-edit/1/tx_16_0001, task-edit/1/tx_17_0001 | `6ace11ef18c8140e49e642d45da4130d54d4363d814f2c90eaddf8195ed998c6` |
 | ASRock R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `48b391e45d4ed6888ed7094549698f1aaa8a0f52d981e53b7fbcdb5c808d5a1c` |
@@ -134,6 +135,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Debian-CUDA, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `b57a48b6a25b544c856816cad1ab6107d11e9a3b6d1cf9ffd01a4fc7a00df60a`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
+- ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - Colab-T4, `WATTLE-8a3d.range-find.both.messages.901`, `02e25379c4719ffeaca750a91a47aa94dc23c530`, override absent, matching Cloud 2 replacement no, wrong completion no.
@@ -196,6 +199,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Debian-CUDA | 02e25379 | range-find | messages | 901 | failed | 0 |
 | Debian-CUDA | 02e25379 | range-find | chat | 902 | failed | 0 |
 | ASRock | 02e25379 | carriage-find | messages | 901 | failed, does not compile | 2 |
+| ASRock | 02e25379 | carriage-find | chat | 902 | failed | 0 |
 | Colab-T4 | 02e25379 | carriage-find | messages | 901 | failed | 1 |
 | Colab-T4 | 02e25379 | range-find | messages | 901 | test passes, not exact | 0 |
 | Colab-T4 | 02e25379 | last_line-find | messages | 901 | failed | 0 |
@@ -238,6 +242,7 @@ Count each forwarded request containing the instruction, including retained hist
 | Debian-CUDA 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 5 | 20 → 20 read_file (read or search), 21 → 21 read_file (read or search), 22 → 22 read_file (read or search), 23 → 23 read_file (read or search), 24 → 24 search_files (read or search) |
 | Debian-CUDA 02e25379 | WATTLE-8a3d.range-find.both.chat.902 | 0 | Never sent. No evidence of reminder effect. |
 | ASRock 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
+| ASRock 02e25379 | WATTLE-80a1.carriage-find.both.chat.902 | 1 | 13 → 13 read_file (read or search) |
 | Colab-T4 02e25379 | WATTLE-80a1.carriage-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Colab-T4 02e25379 | WATTLE-8a3d.range-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
 | Colab-T4 02e25379 | WATTLE-6b8e.last_line-find.both.messages.901 | 0 | Never sent. No evidence of reminder effect. |
@@ -251,7 +256,8 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 
 | Host | Task | API | Value | Revision | Earlier requests | Repeats | File | Pair inputs |
 |---|---|---|---|---|---|---|---|---|
-| ASRock | carriage-find | chat | 902 | 31424a41 | none in 13 | 4 | unchanged | pending |
+| ASRock | carriage-find | chat | 902 | 31424a41 | none in 13 | 4 | unchanged | match |
+| ASRock | carriage-find | chat | 902 | 02e25379 | none in 13 | 4 | unchanged | match |
 | ASRock | carriage-find | messages | 901 | 02e25379 | 6 | 4 | different | pending |
 | Colab-T4 | carriage-find | chat | 902 | 02e25379 | 31 | 11 | different | pending |
 | Colab-T4 | carriage-find | messages | 901 | 31424a41 | 64 | 31 | unchanged | incomplete |
@@ -304,22 +310,22 @@ The following local records contain an explicit edit task, a client validation r
 
 ## Read visibility in failed find runs
 
-1233 reads across 30 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
+1242 reads across 31 distinct recordings. The comparison uses the forwarded request that elicited each read. Request numbers start at one. The archive includes one line per call in `read-visibility.csv`.
 
 A means every returned byte was still visible. B means the full range had been shown before and some or all of it had left the prompt. C means at least one byte was new for that file version. The comparison combines adjacent and overlapping read_file pages. Search previews and unversioned quotations do not establish page coverage.
 
-Of 509 reads in B, 426 prompts contained a removal notice. In 322 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 394 reads in A, 149 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
+Of 510 reads in B, 427 prompts contained a removal notice. In 323 cases a removed tool result could be matched by call ID to an overlapping page of the same version. A missing page alone does not identify the cause. Of 398 reads in A, 149 used arguments absent from earlier reads in that recording. These counts alone cannot predict the effect of changing the window.
 
 The first 18 failures contained 655 reads. Of 227 visible reads, 45 matched a page exactly, 178 were proper subsets and four needed overlapping pages. Later arrivals are included below.
 
 The offline projection counts only reads whose earlier sources survive in the next saved prompt. Intervening calls and history cuts preserve the count. Each edit call starts a new count. The third qualifying read predicts one reminder on the next request. These are fixed transcripts, so later requests are conditional. This projection measures the additional rule independently of the existing consecutive-round guard.
 
-The new rule reached the threshold in 26 of 30 failed runs. It has no authority to end a task.
+The new rule reached the threshold in 27 of 31 failed runs. It has no authority to end a task.
 
 | Task | Same | Smaller | Combined | B | C | Visible in next request | Runs reaching three |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | boundary-find | 14 | 174 | 4 | 75 | 92 | 166 | 7/7 |
-| carriage-find | 41 | 29 | 3 | 52 | 48 | 59 | 9/9 |
+| carriage-find | 45 | 29 | 3 | 53 | 52 | 62 | 10/10 |
 | last_line-find | 7 | 31 | 0 | 127 | 46 | 30 | 4/4 |
 | range-find | 20 | 69 | 2 | 255 | 140 | 82 | 6/10 |
 
@@ -350,6 +356,7 @@ The new rule reached the threshold in 26 of 30 failed runs. It has no authority 
 | Debian-CUDA | 02e25379 | range-find | messages | 901 | 1 | 6 | 0 | 19 | 15 | 0 | 19 |
 | Debian-CUDA | 02e25379 | range-find | chat | 902 | 0 | 9 | 0 | 27 | 13 | 0 | 37 |
 | ASRock | 02e25379 | carriage-find | messages | 901 | 3 | 4 | 0 | 2 | 6 | 0 | 7 |
+| ASRock | 02e25379 | carriage-find | chat | 902 | 4 | 0 | 0 | 1 | 4 | 0 | 13 |
 | Colab-T4 | 02e25379 | carriage-find | messages | 901 | 8 | 6 | 1 | 19 | 9 | 0 | 14 |
 | Colab-T4 | 02e25379 | last_line-find | messages | 901 | 1 | 5 | 0 | 37 | 10 | 1 | 56 |
 | Colab-T4 | 02e25379 | carriage-find | chat | 902 | 4 | 5 | 1 | 11 | 8 | 0 | 21 |
@@ -529,6 +536,12 @@ The table excludes interruptions, reduced profiles and repairs that passed the n
 - smaller · 4, 5, 6, 9
 - B · 14, 15
 - C · 1, 2, 3, 16, 18, 20
+
+**ASRock · 02e25379 · carriage-find · chat 902**
+
+- exact · 10, 11, 12, 13
+- B · 9
+- C · 1, 2, 7, 8
 
 **Colab-T4 · 02e25379 · carriage-find · messages 901**
 
