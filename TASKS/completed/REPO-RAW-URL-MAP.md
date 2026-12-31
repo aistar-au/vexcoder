@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 673
+- Total tracked files: 674
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -682,3 +682,4 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/state/conversation/tools/effects.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/effects.rs> |
 | `src/api/stream_ingress/tests/capture.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/capture.rs> |
 | `src/api/stream_ingress/tests/recovery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/api/stream_ingress/tests/recovery.rs> |
+| `src/app/tests/session/working_set.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/working_set.rs> |
