@@ -28,7 +28,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 02e25379 · 8 corrected profile | Colab-T4 | 49/49 | 0 | 1 | 7 | 0 | 0 | 0 |
 | f2b62b6f · 1 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 | f2b62b6f · 1 corrected profile | Debian-CUDA | 14/49 | 0 | 0 | 1 | 0 | 0 | 0 |
-| c3bfc342 · 7 corrected profile | Windows-PowerShell | 16/49 | 5 | 1 | 1 | 0 | 0 | 1 |
+| c3bfc342 · 8 corrected profile | Windows-PowerShell | 16/49 | 6 | 1 | 1 | 0 | 0 | 0 |
 
 ## Exceptions
 
@@ -189,6 +189,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Windows-PowerShell, `WATTLE-73fd.boundary-given.both.chat.902`, validation file verified for `tools::pages::tests::a_cursor_of_a_file_that_was_replaced_says_so`, SHA-256 `2be32a5aa0c435518e9a9eab8d2b8c14bfcf9dfa7ac7c6568a4b659da8f30e69`.
 - Windows-PowerShell, `WATTLE-7480.range-given.both.chat.902`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - Windows-PowerShell, `WATTLE-7480.range-given.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
+- Windows-PowerShell, `WATTLE-aebd.last_line-given.both.chat.902`, `c3bfc34282eda21f575963125aab7923fa828759`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Windows-PowerShell, `WATTLE-aebd.last_line-given.both.chat.902`, validation file verified for `tools::pages::tests::a_range_ends_where_it_was_asked_to_also_after_a_cursor`, SHA-256 `21703f28cfc057e383fcfc9e19ccadd4a3e619d85ac8c89035fc68816f4187e4`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
 
 ## Find cases
