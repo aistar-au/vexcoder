@@ -61,3 +61,61 @@ async fn loop_guard_records_each_result_before_the_next_call() {
         }
     }
 }
+
+async fn after_repeated_reads(api: ModelProtocol, edit: bool) -> String {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    std::fs::write(root.join("a.rs"), "fn f() {}\n").unwrap();
+    let input = if edit {
+        "[task]\nintent=\"edit\"\ninstruction=\"Repair the function in a.rs.\"".to_owned()
+    } else {
+        "Show the function in a.rs.".to_owned()
+    };
+    let mut replies: Vec<_> = (0..3)
+        .map(|i| {
+            tool_reply(
+                api,
+                &format!("read-{i}"),
+                "read_file",
+                json!({"path":"a.rs"}),
+            )
+        })
+        .collect();
+    if edit {
+        replies.push(tool_reply(
+            api,
+            "change",
+            "edit_file",
+            json!({"path":"a.rs","old_str":"fn f() {}","new_str":"fn f() { return; }"}),
+        ));
+    }
+    replies.push(done(api));
+    let (requests, _) = run(root, api, input, replies).await;
+    requests[3].to_string()
+}
+
+#[tokio::test]
+async fn repeated_reads_in_an_edit_request_the_change() {
+    for api in APIS {
+        let text = after_repeated_reads(api, true).await;
+        assert!(
+            text.contains(
+                "The text is already in view. Make the edit now with edit_file or apply_patch."
+            ),
+            "{api:?} {text}"
+        );
+        assert!(!text.contains("answer now"));
+    }
+}
+
+#[tokio::test]
+async fn repeated_reads_in_a_question_request_the_answer() {
+    for api in APIS {
+        let text = after_repeated_reads(api, false).await;
+        assert!(
+            text.contains("Use existing tool results to answer now."),
+            "{api:?} {text}"
+        );
+        assert!(!text.contains("Make the edit now"));
+    }
+}
