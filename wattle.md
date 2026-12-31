@@ -21,6 +21,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 4ccc8401 · 3 corrected profile | ASRock | 0/49 | 1 | 0 | 2 | 0 | 0 | 2 |
 | 31424a41 · 3 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 1 | 0 | 2 | 5 |
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
+| 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
 
 ## Exceptions
 
@@ -35,6 +36,7 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | Colab R1 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `39da2e5a2ff59f2e160c6d1798684ddb7dd43ca188a927a5d923d6fe23f83d11` |
 | Colab-T4 R2 · old profile | carriage-find | messages | 901 | not graded | — | No recorded write | `a064754b14be49b4a906d8edb294b55fc5fa564d6bf6b6c239c9f0c4b95b1239` |
 | Colab-T4 R2 · old profile | last_line-given | messages | 901 | refused by the client · file unchanged · failed | invalid_stop_sequence before the edit | task-edit/1/tx_3_0001, task-edit/1/tx_5_0001 | `fcebdc2e466f352a477d4b733e5fc97c291639533436e053c4334822dc25b486` |
+| Colab-T4 R31424a41 · corrected profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `8edab6ff2326062e724141d6040da7c81f815b32704d259e133c44775b56a5b8` |
 | Debian-CUDA R2 · corrected profile | range-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `48729398ef8677cfbb55f86d0a86d54f3b80e572514429ec62fb287e54a658c7` |
 | Debian-CUDA R2 · old profile | boundary-find | messages | 901 | not graded | — | No recorded write | `f6cfba69e80f51f9f993d8b532a23ebffaba7a5eea44e4fe6c3afba9a960aa85` |
 | Debian-CUDA R2 · old profile | carriage-find | messages | 901 | failed · file unchanged · failed | — | No recorded write | `a2216e3a0384b174d9bd4ad6c1d3abb8cc25f0644570081730764c9d6fb983d3` |
@@ -99,6 +101,8 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 - Windows-PowerShell, `WATTLE-8a3d.range-find.both.chat.902`, validation file verified for `state::conversation::tools::arguments::tests::schema_domain_regression`, SHA-256 `64573c9b3dda3b6c66fa47a98efff3aaefd88e142c53d07d89c1b6a2d33d9208`.
 - ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
 - ASRock, `WATTLE-80a1.carriage-find.both.chat.902`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
+- Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, `31424a41fd2ccac66397e60210df50bcd270eaf4`, override absent, matching Cloud 2 replacement no, wrong completion no.
+- Colab-T4, `WATTLE-80a1.carriage-find.both.messages.901`, validation file verified for `tools::scan::tests::a_part_at_the_end_of_a_line_has_no_carriage_return`, SHA-256 `ff65748653f68ab65fffd77f8a34dbf40316e0db2ea349683885d7cb7636169e`.
 - ASRock, `WATTLE-80a1.carriage-find.both.messages.901`, stopped, old reminder. The final stream changed after sealing. Ungraded, preserved separately. Archive SHA-256 `50c0b6c95005ba35abec9c0e4434b50f9a36792a8a6d74ea951498e5287679ea`.
 
 ## Find cases
@@ -136,6 +140,7 @@ At the 31 December comparison checkpoint, no exact find pass had been verified. 
 | Windows-PowerShell | 31424a41 | range-find | messages | 901 | not graded | — |
 | Windows-PowerShell | 31424a41 | range-find | chat | 902 | not graded | — |
 | ASRock | 31424a41 | carriage-find | chat | 902 | failed | 0 |
+| Colab-T4 | 31424a41 | carriage-find | messages | 901 | failed | 1 |
 
 ## Output checks
 
@@ -168,6 +173,7 @@ Windows Chat 902 on 31424a41 began streaming apply_patch in request 16 before in
 | Host | Task | API | Value | Revision | Earlier requests | Repeats | File | Pair inputs |
 |---|---|---|---|---|---|---|---|---|
 | ASRock | carriage-find | chat | 902 | 31424a41 | none in 13 | 4 | unchanged | pending |
+| Colab-T4 | carriage-find | messages | 901 | 31424a41 | 64 | 31 | unchanged | pending |
 | Windows-PowerShell | boundary-find | messages | 901 | 31424a41 | 13 | 5 | different | pending |
 | Windows-PowerShell | range-find | chat | 902 | 31424a41 | 15 | 2 | unverified | pending |
 | Windows-PowerShell | range-find | messages | 901 | 31424a41 | none in 27 | 4 | unverified | pending |
