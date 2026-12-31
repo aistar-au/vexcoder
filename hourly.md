@@ -133,6 +133,7 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6216 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run cd5250bab6d61b7ffce0532c --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6224 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run ff7fc22abff7304eb067476c --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6232 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run cd2b5029b8e9fe7131b2eb0f --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6240 | 4096 | cold | completed | 7 calls, 0 without a result · test passes, not exact | — | 10 | no <!-- run d773f7178b5fa82a2c28595f --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6103 | 4096 | cold | failed | 23 calls, 0 without a result · does_not_compile | — | 23 | no <!-- run 4d5f1556d2c5cd1348d1a204 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6111 | 4096 | cold | failed | 31 calls, 0 without a result · does_not_compile | — | 34 | no <!-- run 4aea6b5b4565730544865029 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6119 | 4096 | cold | failed | 7 calls, 0 without a result · does_not_compile | — | 7 | no <!-- run 51ad85420e3d54a906424513 --> |
@@ -150,6 +151,7 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6215 | 4096 | cold | failed | 6 calls, 0 without a result · runtime_error | — | 5 | no <!-- run 0bfc993a861907ffb14b7160 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6223 | 4096 | cold | failed | 6 calls, 0 without a result · does_not_compile | — | 10 | no <!-- run a8f1f0a34d4694aef20bc6d0 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6231 | 4096 | cold | failed | 9 calls, 0 without a result · does_not_compile | — | 13 | no <!-- run f4a09130020b38b84f7660f2 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6239 | 4096 | cold | failed | 8 calls, 0 without a result · does_not_compile | — | 8 | no <!-- run cb6f8e38b9f6fc4f29843a88 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6107 | 4096 | cold | failed | 17 calls, 0 without a result · runtime_error | — | 17 | no <!-- run a4b5cc9dcf7cd9691ed23bc6 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6115 | 4096 | cold | failed | 12 calls, 0 without a result · does_not_compile | — | 16 | no <!-- run 387ba8f9f81797ddb90cf68d --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6123 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run eeec003993e5865c48b4618e --> |
