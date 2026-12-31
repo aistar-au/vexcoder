@@ -176,7 +176,20 @@ pub(super) struct RoundResults {
     items: Vec<RoundResult>,
 }
 
+impl RoundResult {
+    fn is_edit_call(&self) -> bool {
+        matches!(
+            self.name.as_str(),
+            "edit_file" | "apply_patch" | "write_file" | "rename_file"
+        )
+    }
+}
+
 impl RoundResults {
+    pub(super) fn has_edit_call(&self) -> bool {
+        self.items.iter().any(RoundResult::is_edit_call)
+    }
+
     pub(super) fn new(native: bool, limit: usize) -> Self {
         Self {
             native,
@@ -562,6 +575,32 @@ impl ConversationManager {
             shown: held.page.span(shown.end),
         });
         Some(shown.text)
+    }
+
+    /// Preview the current round against the retained source pages. Admission
+    /// can remove a source, in which case its reference becomes a fresh page.
+    pub(super) fn visible_rereads(&self) -> u8 {
+        let mut count = self.ledger.visible_rereads;
+        let reads = self.tool_operator.reads();
+        for item in &self.round.items {
+            match item.name.as_str() {
+                _ if item.is_edit_call() => count = 0,
+                "read_file" if !item.is_error => {
+                    let id = cursor::id_of(&item.id);
+                    if self
+                        .read_pages
+                        .known
+                        .iter()
+                        .any(|r| !r.answered && r.id == id)
+                        || reads.repeats_visible_bytes(&id)
+                    {
+                        count = count.saturating_add(1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        count
     }
 
     /// A finished read whose result is not in the history yet.

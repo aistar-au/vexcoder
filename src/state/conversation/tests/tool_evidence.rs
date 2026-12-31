@@ -87,3 +87,62 @@ async fn plan_02_single_result() {
         assert_eq!(mock.remaining(), 0);
     }
 }
+
+// Native dispatch on 38c697a0, task-edit/1/tx_2_0001.
+#[tokio::test]
+async fn plan_12_cleanup_journal_excludes_another_writer_until_the_turn_ends() -> Result<()> {
+    let temp = TempDir::new()?;
+    let root = temp.path();
+    let mut owner = super::tool_execution::effect_session(root);
+    let other = super::tool_execution::effect_session(root);
+    let write =
+        |id: &str, text: &str| checked_read(id, "write_file", json!({"path":id,"content":text}));
+    let limit = Duration::from_secs(5);
+    for text in ["one", "two"] {
+        owner
+            .execute_with_evidence(&mut Default::default(), &write(text, text)?, limit, None)
+            .await?;
+    }
+    let error = other
+        .execute_with_evidence(
+            &mut Default::default(),
+            &write("other", "wrong")?,
+            limit,
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("journal is in use"), "{error:#}");
+    assert!(!root.join("other").exists());
+    for file in ["one", "two"] {
+        assert_eq!(std::fs::read_to_string(root.join(file))?, file);
+    }
+    owner.finish_turn_doc(crate::runtime::PulseOutcome::Completed, Default::default());
+    owner.begin_turn_doc("Write the third file".into(), PulseToolPolicy::Default);
+    owner
+        .execute_with_evidence(
+            &mut Default::default(),
+            &write("three", "three")?,
+            limit,
+            None,
+        )
+        .await?;
+    owner.finish_turn_doc(crate::runtime::PulseOutcome::Completed, Default::default());
+    assert_eq!(std::fs::read_to_string(root.join("three"))?, "three");
+    let path = crate::runtime::TaskState::state_dir_from(root).join("receipt.run/effects");
+    let data = std::fs::read_to_string(path)?;
+    let rows = data
+        .lines()
+        .map(serde_json::from_str::<serde_json::Value>)
+        .collect::<Result<Vec<_>, _>>()?;
+    assert_eq!(rows.len(), 8);
+    assert_eq!(rows[0], json!({"open":1}));
+    assert_eq!(rows[5], json!({"open":2}));
+    for (i, id) in [(1, "one"), (3, "two"), (6, "three")] {
+        assert_eq!(rows[i]["call"], id);
+        assert_eq!(rows[i]["state"], "dispatched");
+        assert_eq!(rows[i + 1]["call"], id);
+        assert_eq!(rows[i + 1]["state"], "succeeded");
+    }
+    Ok(())
+}

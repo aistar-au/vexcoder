@@ -125,6 +125,7 @@ pub struct ConversationManager {
     pub(super) http_hooks: Vec<HttpHookConfig>,
     pub(super) search_config: SearchConfig,
     pub(super) api_messages: Vec<ApiMessage>,
+    pub(super) effects: super::tools::effects::Journal,
     pub(super) task_doc: Option<TaskDocument>,
     pub(super) condenser: TaskDocumentCondenser,
     pub(super) tool_call_started_at: HashMap<String, UtcTimestamp>,
@@ -183,6 +184,7 @@ impl ConversationManager {
             http_hooks,
             search_config: SearchConfig::default(),
             api_messages: Vec::new(),
+            effects: Default::default(),
             task_doc: None,
             condenser: TaskDocumentCondenser::new(),
             tool_call_started_at: HashMap::new(),
@@ -294,6 +296,7 @@ impl ConversationManager {
         self.token_ratio = Default::default();
         self.prompt_log = Default::default();
         self.forget_pages();
+        self.effects = Default::default();
         self.task_doc = None;
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
@@ -406,6 +409,7 @@ impl ConversationManager {
             let now = now_millis();
             self.condenser.begin_turn(doc, input, now, tool_policy);
         }
+        self.effects = Default::default();
         self.progress_start = 0;
         self.current_round_entry_start = 0;
         self.tool_call_started_at.clear();
@@ -416,6 +420,7 @@ impl ConversationManager {
             let now = now_millis();
             self.condenser.finish_turn(doc, outcome, tokens, now);
         }
+        self.effects = Default::default();
         self.tool_operator.reads().drop_offered();
         self.follow_history();
         self.tool_call_started_at.clear();

@@ -108,6 +108,8 @@ pub(crate) struct PulseLedger {
     writes: BTreeMap<String, Receipt>,
     turn_reads: BTreeMap<PathBuf, DeliveredRead>,
     retrying: bool,
+    /// Visible rereads since the last edit call, across attempts of this task.
+    pub(crate) visible_rereads: u8,
     pub(crate) denied_call: Option<String>,
     pub(crate) round_limit: Option<u32>,
     // When the next refusal supplies a newer list, keep the successful edit receipt.
@@ -251,6 +253,37 @@ impl PulseLedger {
             }
         };
         reads.map(located).collect()
+    }
+
+    /// A reminder can refer to overlapping pages. Edit authority still requires
+    /// the original delivery. The offered page cannot establish its own coverage.
+    pub(crate) fn repeats_visible_bytes(&self, call: &str) -> bool {
+        let Some(page) = self
+            .entries
+            .iter()
+            .find(|e| e.state == State::Offered && e.delivery.call == call)
+        else {
+            return false;
+        };
+        let page = &page.delivery;
+        let mut at = page.shown.start;
+        while at < page.shown.end {
+            let Some(end) = self
+                .entries
+                .iter()
+                .filter(|e| e.state == State::Accepted(self.pulse))
+                .map(|e| &e.delivery)
+                .filter(|d| {
+                    d.path == page.path && d.version == page.version && d.shown.contains(&at)
+                })
+                .map(|d| d.shown.end)
+                .max()
+            else {
+                return false;
+            };
+            at = end;
+        }
+        !page.shown.is_empty()
     }
 
     /// This pulse was given these bytes already, in one piece, and they are in the prompt. What an
@@ -837,6 +870,23 @@ mod tests {
         let now = Version::of(&path, op.memory(), &|| Ok(())).unwrap();
         assert!(ledger.reads(&path, &now).is_empty());
         assert!(ledger.changed(&path, &now));
+    }
+
+    #[test]
+    fn reminder_combines_only_retained_pages_of_the_same_version() {
+        let mut ledger = PulseLedger::default();
+        ledger.offer(part("first", "a", "alpha", 0..3));
+        ledger.offer(part("second", "a", "alpha", 2..5));
+        ledger.accept();
+        ledger.offer(part("again", "a", "alpha", 0..5));
+        assert!(ledger.repeats_visible_bytes("again"));
+        assert!(!ledger.has(Path::new("a"), &version("alpha"), &(0..5)));
+        ledger.revoke("first");
+        ledger.offer(part("other", "b", "alpha", 0..3));
+        ledger.offer(part("changed", "a", "bravo", 0..3));
+        ledger.accept();
+        ledger.offer(part("again", "a", "alpha", 0..5));
+        assert!(!ledger.repeats_visible_bytes("again"));
     }
 
     #[test]
