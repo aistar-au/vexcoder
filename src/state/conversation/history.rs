@@ -32,6 +32,9 @@ pub(super) struct HistoryLimits {
 impl ConversationManager {
     #[cfg(test)]
     pub(super) fn prune_message_history(&mut self, max_api_messages: usize) {
+        if self.results.degraded {
+            return;
+        }
         if self.api_messages.len() <= max_api_messages {
             return;
         }
@@ -66,6 +69,9 @@ impl ConversationManager {
         rounds: usize,
         instruction: &str,
     ) -> usize {
+        if self.results.degraded {
+            return notice;
+        }
         if self.api_messages.len() <= limit {
             return notice;
         }
@@ -117,6 +123,9 @@ impl ConversationManager {
         max_api_messages: usize,
         preserve_index: usize,
     ) -> usize {
+        if self.results.degraded {
+            return preserve_index;
+        }
         if self.api_messages.is_empty() {
             return 0;
         }
@@ -181,6 +190,9 @@ impl ConversationManager {
         keep_messages: usize,
         preserve_index: Option<usize>,
     ) -> usize {
+        if self.results.degraded {
+            return preserve_index.unwrap_or(0);
+        }
         if self.api_messages.is_empty() {
             return 0;
         }
@@ -315,6 +327,9 @@ impl ConversationManager {
         keep_recent_turns: usize,
         summary_text: &str,
     ) -> usize {
+        if self.results.degraded {
+            return 0;
+        }
         let len = self.api_messages.len();
         if len == 0 {
             return 0;
@@ -381,6 +396,9 @@ impl ConversationManager {
     }
 
     pub(super) fn condense_old_tool_results(&mut self, keep_turns: usize) {
+        if self.results.degraded {
+            return;
+        }
         let len = self.api_messages.len();
         if len == 0 {
             return;
@@ -453,6 +471,12 @@ impl ConversationManager {
         };
 
         if name == "read_file" {
+            if input["path"]
+                .as_str()
+                .is_some_and(|p| p.starts_with("result:"))
+            {
+                return output.clone();
+            }
             let path = read_file_path(input).unwrap_or_else(|| "<missing>".to_string());
             let summary = self.read_file_history_cache.summarize(&path, output);
             return self.format_read_file_result_for_model_context(&path, output, summary);

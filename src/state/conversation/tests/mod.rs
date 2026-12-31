@@ -23,6 +23,7 @@ mod read_evidence;
 mod read_pages;
 mod read_pressure;
 mod reading;
+mod result_restart;
 mod two_readers;
 mod two_workspaces;
 

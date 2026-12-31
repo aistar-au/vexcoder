@@ -5,6 +5,7 @@ mod compact;
 mod fork;
 mod permissions;
 mod runtime;
+mod working_set;
 
 #[test]
 fn new_command_saves_state_resets_transcript_and_creates_fresh_id() {

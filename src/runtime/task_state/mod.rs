@@ -8,6 +8,8 @@ use crate::runtime::session_task::{SessionTask, SessionTaskStatus, now_millis};
 use crate::runtime::{ApprovalScope, Capability};
 
 pub(crate) mod envelope;
+pub(crate) mod evidence;
+pub use evidence::ResultRef;
 pub(crate) mod header_cache;
 pub(crate) mod join_index;
 #[cfg(test)]
