@@ -468,7 +468,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | 457 | `tests/ingress_fidelity/conditions.rs` | 138 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity/conditions.rs> |
 | 458 | `src/git.rs` | 215 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git.rs> |
 | 459 | `src/git/sandbox.rs` | 58 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/sandbox.rs> |
-| 460 | `src/git/tests.rs` | 290 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests.rs> |
+| 460 | `src/git/tests.rs` | 327 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests.rs> |
 | 461 | `src/runtime/git_rollup/tests/native_git.rs` | 101 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup/tests/native_git.rs> |
 | 462 | `src/runtime/timestamp.rs` | 112 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/timestamp.rs> |
 | 463 | `.config/nextest.toml` | 12 | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.config/nextest.toml> |
