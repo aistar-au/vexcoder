@@ -28,6 +28,8 @@ The queue is late when hosts test a build that main or an approved pull request 
 
 ## Resource limits
 
+The earlier limit counted per failed edit across all hosts and stopped whole queues. #550 removed it. This limit counts per run, so it can't stop a queue.
+
 Limit each live test run to 200,000 tokens. Count the input of every request, cached input included, and all output. At the limit, end the run, save it as failed with `token_limit` and start the next test. The limit never stops the queue. A study that has already started keeps the limits in its plan.
 
 Limit the diagnosis of one failed edit to 60 minutes of machine time and 200,000 tokens, unless the maintainer sets another limit. Count offline replays and live runs across all hosts and sessions. Stop when the question is answered or either limit is reached. Test queues continue.
