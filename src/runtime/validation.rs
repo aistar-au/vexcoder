@@ -43,7 +43,13 @@ fn first_diagnostic<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
                 .any(|prefix| line.starts_with(prefix))
                 || line
                     .trim_start_matches(|c: char| c.is_ascii_digit() || c.is_whitespace())
-                    .starts_with('|'))
+                    .starts_with('|')
+                || line
+                    .split_once(char::is_whitespace)
+                    .is_some_and(|(number, rest)| {
+                        number.bytes().all(|c| c.is_ascii_digit())
+                            && matches!(rest.split_whitespace().next(), Some("-" | "+"))
+                    }))
         {
             continue;
         }
