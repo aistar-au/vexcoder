@@ -14,11 +14,11 @@ Only the complete four-tool profile contributes to the table. Each row covers th
 | 2 · 5 old profile | Colab-T4 | 49/49 | 3 | 0 | 0 | 1 | 1 | 11 |
 | 2 · 3 old profile | Windows-GPU | 16/49 | 3 | 0 | 0 | 0 | 0 | 5 |
 | 2 · 1 old profile | Windows-CPU | 0/49 | 1 | 0 | 0 | 0 | 0 | 7 |
-| 3 · 5 corrected profile | Windows-PowerShell | 16/49 | 1 | 1 | 3 | 0 | 0 | 3 |
+| 3 · 6 corrected profile | Windows-PowerShell | 16/49 | 2 | 1 | 3 | 0 | 0 | 2 |
 | d6c71185 · 1 corrected profile | Windows-PowerShell | 16/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | d6c71185 · 1 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 0 | 0 | 0 | 0 |
 | 4ccc8401 · 5 corrected profile | Debian-CUDA | 14/49 | 1 | 0 | 4 | 0 | 0 | 0 |
-| 4ccc8401 · 4 corrected profile | ASRock | 0/49 | 1 | 0 | 3 | 0 | 0 | 1 |
+| 4ccc8401 · 5 corrected profile | ASRock | 0/49 | 1 | 0 | 4 | 0 | 0 | 0 |
 | 31424a41 · 4 corrected profile | Windows-PowerShell | 16/49 | 0 | 0 | 2 | 0 | 2 | 4 |
 | 31424a41 · 1 corrected profile | ASRock | 0/49 | 0 | 0 | 1 | 0 | 0 | 7 |
 | 31424a41 · 1 corrected profile | Colab-T4 | 49/49 | 0 | 0 | 1 | 0 | 0 | 0 |
