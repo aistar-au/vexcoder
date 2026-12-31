@@ -287,6 +287,63 @@ See [individual failures and original manifests](wattle.md). Cloud 2 reported a 
 
 Sydney time. Each update includes newly received records. The first includes the available results from tonight. A dash marks an unavailable or inapplicable field. Cloud rows use the operator reports. ASRock lists the counter build based on 413f7f0a. GPU results measure accuracy separately.
 
+## 2026-12-31 23:25 AEDT
+
+**Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40, Windows · 461f4742 · boundary · Messages · 901 · 4096 · warm · task-edit/1/tx_6_0001 · Manifest SHA-256 ed859fd318782947e68736bd3a2fc2653c268a201c49455d7545fb7b89c6db94, Windows · 461f4742 · range · Messages · 901 · 4096 · warm · task-edit/1/tx_13_0001 · Manifest SHA-256 36d4d91ea6e5e496dc7ea38afd41daac46d34648c704c38a778f8ef40240f2cc
+
+## Queue totals
+
+An interrupted attempt remains ungraded. Skipped repeats appear separately. The CPU comparison covers more changes than the gate. Colab supports accuracy only.
+
+| Host or CPU group | Passed | Failed | Not graded | Left | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Windows #510 | 14 | 63 | 5 | 98 | 60 |
+| Debian #510 | 0 | 10 | 10 | 60 | 0 |
+| ASRock (current queue) | 0 | 6 | 0 | 10 | 0 |
+| Colab (current queue) | 85 | 13 | 0 | 558 | 0 |
+| 4096 cold candidate R1 | 4 | 14 | 2 | 0 | 0 |
+| 4096 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 cold control R1 | 0 | 11 | 2 | 7 | 0 |
+| 4096 cold control R2 | 0 | 7 | 0 | 13 | 0 |
+| 4096 warm candidate R1 | 4 | 9 | 7 | 0 | 0 |
+| 4096 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 4096 warm control R1 | 0 | 2 | 0 | 18 | 0 |
+| 4096 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold candidate R1 | 2 | 18 | 0 | 0 | 0 |
+| 8192 cold candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 cold control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 cold control R2 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm candidate R1 | 4 | 12 | 4 | 0 | 0 |
+| 8192 warm candidate R2 | 0 | 0 | 0 | 5 | 15 |
+| 8192 warm control R1 | 0 | 0 | 0 | 20 | 0 |
+| 8192 warm control R2 | 0 | 0 | 0 | 20 | 0 |
+
+Colab snapshot 2026-12-31T12:04:03Z — 175.55 units last observed at 23:07 Sydney.
+
+### First 15 graded repair failures
+
+Ten ended with an `apply_patch` refusal for an unchanged patch. Zero ended with a correct edit refused. One ended with an unchanged `edit_file`. Four ended with malformed or mismatched hunks, one of which also had identical added and removed lines. These counts cover the 11 Windows repairs on `f7a950b5` and four first-account Colab `carriage` repairs on `413f7f0a` in the 20:25 report. The comparison uses saved records and the repair fixture’s expected changes.
+
+Windows `boundary`, Messages 901 at 4,096, `task-edit/1/tx_4_0001`. The fourth request included the first refusal. The model moved the hunk’s starting line and repeated the unchanged replacement. The client recorded a failed pulse after four requests. The file was byte-exact to its starting state and the UTF-8 check still failed. Manifest SHA-256 `4fb2fb319c67fae706d3654a034776f26dcfac813ec48070cb8a87b766ca1657`.
+
+### Baseline repairs after an unchanged first edit
+
+Control `461f4742`. A later successful write and independently exact final bytes are required.
+
+No saved baseline recording meets these conditions yet.
+
+| Host | Commit | Case | API | Value | Window | Cache | Result | Missing | Minutes | Requests | Wrong edit reported done |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|---|
+| Windows | 461f4742 | boundary | Messages | 901 | 4096 | warm | failed | Incorrect work reported complete · task-edit/1/tx_6_0001 | — | — | yes <!-- run 026b5ca51dcfefde4c90e347 --> |
+| Windows | 461f4742 | range | Messages | 901 | 4096 | warm | failed | Incorrect work reported complete · task-edit/1/tx_13_0001 | 3.74 | 15 | yes <!-- run 85f05b5cab16383caf433cc5 --> |
+| Debian | f7a950b5 | range | Chat | 902 | 8192 | warm | not graded | Incomplete recording | — | — | — <!-- run 12ec7882eb9a2234eb59154b --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 3600s | Chat | 704 | 4096 | cold | failed | Task requirements | 31.02 | 25 | no <!-- run 7378fd85586152c2c53e0bfe --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 3600s | Chat | 704 | 4096 | warm | failed | Task requirements | 31.91 | 25 | no <!-- run be19b78ea28ef586959c2c28 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 3600s | Chat | 704 | 4096 | cold | failed | Task requirements | 30.98 | 25 | no <!-- run b8cafe9935ebc7c4a6f812a9 --> |
+| ASRock | 5a1d30a9 | guided R1 readers 1 3600s | Messages | 704 | 4096 | cold | failed | Task requirements | 30.94 | 25 | no <!-- run e58112bae5eeb130ebfb4c3c --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 3600s | Messages | 704 | 4096 | cold | failed | Task requirements | 31.21 | 25 | no <!-- run 75df5994e4f440b25a5827df --> |
+| ASRock | 5a1d30a9 | guided R1 readers 2 3600s | Messages | 704 | 4096 | warm | failed | Task requirements | 31.80 | 25 | no <!-- run 2c0878584c2db5982b9f85bd --> |
+
 ## 2026-12-31 22:25 AEDT
 
 **Wrong edit reported as done** — Windows · 461f4742 · carriage · Messages · 902 · 4096 · cold · task-edit/1/tx_10_0001 · Manifest SHA-256 6df7b6e19b2b14ead55fe71a8ba5340a417ab003b6e2f66d3327c3aacfddad40
