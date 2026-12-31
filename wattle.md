@@ -105,9 +105,11 @@ The first seven runs used 38c697a0, Metal 41/41, one slot and 4096/512. All 47 d
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6104 | 4096 | cold | completed | 6 calls, 0 without a result · test passes, not exact | — | 9 | no <!-- run e229575f202f02999253ceab --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6112 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 9bc077a56891c8336a196670 --> |
 | M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6120 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 29d67a6670588f03eadb70bc --> |
+| M4 smoke, not in the score | b36c2be9 | boundary-given | Messages | 6128 | 4096 | cold | completed | 2 calls, 0 without a result · test passes, not exact | — | 3 | no <!-- run 38019e8e16c7a6aeab52a7a3 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6103 | 4096 | cold | failed | 23 calls, 0 without a result · does_not_compile | — | 23 | no <!-- run 4d5f1556d2c5cd1348d1a204 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6111 | 4096 | cold | failed | 31 calls, 0 without a result · does_not_compile | — | 34 | no <!-- run 4aea6b5b4565730544865029 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6119 | 4096 | cold | failed | 7 calls, 0 without a result · does_not_compile | — | 7 | no <!-- run 51ad85420e3d54a906424513 --> |
+| M4 smoke, not in the score | b36c2be9 | carriage-given | Chat | 6127 | 4096 | cold | failed | 41 calls, 0 without a result · does_not_compile | — | 45 | no <!-- run 9742f0579d69e595ea898768 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6107 | 4096 | cold | failed | 17 calls, 0 without a result · runtime_error | — | 17 | no <!-- run a4b5cc9dcf7cd9691ed23bc6 --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6115 | 4096 | cold | failed | 12 calls, 0 without a result · does_not_compile | — | 16 | no <!-- run 387ba8f9f81797ddb90cf68d --> |
 | M4 smoke, not in the score | b36c2be9 | carriage-given | Messages | 6123 | 4096 | cold | failed | 3 calls, 0 without a result · does_not_compile | — | 6 | no <!-- run eeec003993e5865c48b4618e --> |
