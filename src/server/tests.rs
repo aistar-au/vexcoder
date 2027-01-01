@@ -21,6 +21,7 @@ mod phase_e;
 mod repairs;
 mod schema;
 mod teams;
+mod verification;
 mod watch;
 
 mod fixtures;

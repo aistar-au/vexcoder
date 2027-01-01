@@ -182,6 +182,14 @@ Use one typed decision containing task, pulse, attempt, checked revision of the 
 
 **Check after each edit.** When the task declares checks, run the readback and the scoped invariant after every recorded write. These checks start no subprocess. If a check still fails, keep the pulse open and let the model continue. An unfinished edit adds nothing to the repeat counter. When every declared check passes for every binding, run the project validation once for that file revision. If it passes, record the verdict and end the pulse before another model request. If it fails, append its notice under the retry rules below. A task without declared checks waits for the normal model stop.
 
+**Ordered verification reads.** A task can set `readback = "between_steps"` to require the model to read the changed lines of each declared binding before editing the next one. Use `readback = "each_step"` to require the final model read too. Both policies follow declaration order. For tasks without this field, the between-step policy applies when the instruction names `read_file` and lists two or more bindings individually in declaration order. Each numbered line must name the file and both identifiers. Other tasks retain their existing checks.
+
+Count only post-edit `read_file` results for the current workspace file and revision. The model must answer a request carrying the changed lines. Consecutive or overlapping pages selected with `offset` and `limit` can supply the full range together. A gap, a pre-edit read, a different file or a read requested alongside the next edit cannot satisfy the check. A retained tool result supplies no workspace read.
+
+Keep a partial rename on its current binding. When it is complete, direct the next read to that revision. Refuse edits that skip ahead or combine steps. The last binding under `between_steps` still requires native file readback and validation before success.
+
+**Regression controls.** Return to an earlier file after editing a second file. Without the required post-edit reads, the ordered task must stop before the second write and skip validation. The same edits in an ordinary unordered task must still pass without extra reads. Exercise both protocols, a split page and a missing line. Replay allowances belong only to tests. Keep the production round and retry limits unchanged.
+
 **Failed edit calls.** Return an unmatched `edit_file` text or a missing path to the model as an ordinary tool error. The pulse and task stay open. Existing repeat limits still apply.
 
 **Changes made by approved commands.** Compare the task files before and after each approved command. Record a change under that command's call and invalidate earlier check results, then run the checks again. A change found at any other time remains an external overwrite and fails the readback.

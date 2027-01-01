@@ -2,6 +2,7 @@ mod admission;
 mod assertion;
 mod native;
 mod notice;
+mod ordered;
 mod proposal;
 mod separated;
 use admission::Admission;
@@ -30,6 +31,10 @@ enum FailureKey {
     // The task, declared bindings and original bytes stay fixed for this run.
     Missing,
     CutOff,
+    Ordered {
+        step: usize,
+        revision: u128,
+    },
     Native {
         binding: usize,
         reason: native::Reason,
@@ -111,6 +116,7 @@ pub(crate) struct FileChecks {
     task: std::sync::Arc<Admission>,
     failure: Option<native::Failure>,
     last_rename: Option<usize>,
+    order: Option<ordered::Order>,
     pub(crate) task_recoveries: super::json_handoff::UsedRecoveries,
     suite: ValidationSuite,
     sandbox: ConfiguredSandbox,
@@ -131,6 +137,11 @@ impl FileChecks {
         root: &Path,
         ledger: &crate::tools::pulse_ledger::PulseLedger,
     ) -> Result<Option<String>> {
+        if let Some(order) = self.order.as_mut()
+            && order.take_reminder()
+        {
+            return Ok(self.verification_notice());
+        }
         if !std::mem::take(&mut self.pending) {
             return Ok(None);
         }
@@ -205,8 +216,11 @@ impl EditLoop {
         {
             checks.runs += 1;
         }
+        if let Some(order) = &mut checks.order {
+            order.advance_write(task, ledger)?;
+        }
         checks.failure = task.native_failure(ledger);
-        checks.ready = changed && checks.failure.is_none();
+        checks.ready = changed && checks.failure.is_none() && checks.order_complete();
         Ok(())
     }
 
@@ -303,11 +317,13 @@ impl EditLoop {
         };
 
         let mut ledger = crate::tools::pulse_ledger::PulseLedger::default();
+        ledger.verification_reads = task.readback.is_some();
         self.last_validation_result = None;
         let mut checks = FileChecks {
             task: task.clone(),
             failure: None,
             last_rename: None,
+            order: task.readback.map(|_| ordered::Order::default()),
             task_recoveries: Default::default(),
             suite,
             sandbox: self.sandbox.clone(),
@@ -355,9 +371,9 @@ impl EditLoop {
                 return Ok(EditLoopOutcome::MaxTurnsReached {
                     limit: EditLimit::ToolRounds(limit),
                     last_error: checks
-                        .failure
-                        .as_ref()
-                        .map(|failure| super::validation::bounded_notice(&failure.notice(&task)))
+                        .ordered_notice()
+                        .or_else(|| checks.failure.as_ref().map(|failure| failure.notice(&task)))
+                        .map(|text| super::validation::bounded_notice(&text))
                         .or(last_error),
                 });
             }
@@ -380,6 +396,16 @@ impl EditLoop {
                 (
                     FailureKey::Missing,
                     "The workspace is unchanged. The task is incomplete.".into(),
+                )
+            } else if let Some(order) = &checks.order
+                && let Some(notice) = checks.ordered_notice()
+            {
+                (
+                    FailureKey::Ordered {
+                        step: order.index,
+                        revision: ledger.revision(),
+                    },
+                    notice,
                 )
             } else if let Some(failure) = &checks.failure {
                 let path = &task.bindings[failure.binding].file;

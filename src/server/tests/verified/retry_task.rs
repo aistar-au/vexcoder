@@ -1,37 +1,10 @@
+use super::super::verification::{done, run, scripted, user_text};
 use super::*;
 use std::path::Path;
 
 mod cut;
 mod feedback;
 mod remaining;
-
-fn done(protocol: ModelProtocol) -> String {
-    if protocol == ModelProtocol::ChatCompat {
-        return "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"DONE\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".into();
-    }
-    [
-        json!({"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"m","content":[]}}),
-        json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"DONE"}}),
-        json!({"type":"content_block_stop","index":0}),
-        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}),
-        json!({"type":"message_stop"})
-    ].into_iter().map(|frame|format!("data: {frame}\n\n")).collect()
-}
-
-async fn run(
-    root: &Path,
-    protocol: ModelProtocol,
-    input: String,
-    replies: Vec<String>,
-) -> (Vec<Value>, Vec<Value>) {
-    let mut config = Config::default_for_tui();
-    config.working_dir = root.into();
-    config.api_client.read_profile.context_tokens = Some(4096);
-    config.api_client.read_profile.targeted = true;
-    config.model_profile.max_tokens = 512;
-    scripted(config, protocol, input, replies).await
-}
 
 fn six(root: &Path) -> (String, String) {
     let mut policy = declared_rename(root);
@@ -51,21 +24,6 @@ fn six(root: &Path) -> (String, String) {
     }
     let input = policy.replace("'Rename a to b in a.rs.'", &format!("{instruction:?}"));
     (input, instruction)
-}
-
-fn user_text(request: &Value) -> String {
-    request["messages"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|m| m["role"] == "user")
-        .filter_map(|m| {
-            m["content"]
-                .as_str()
-                .or_else(|| m["content"][0]["text"].as_str())
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 #[tokio::test]
@@ -177,22 +135,6 @@ async fn cleared_edits_stay_distinct_in_a_4096_token_window() {
             "fn f(){\nlet b=0;\nuse_it(b);\n}\n"
         );
     }
-}
-
-async fn scripted(
-    config: Config,
-    protocol: ModelProtocol,
-    input: String,
-    replies: Vec<String>,
-) -> (Vec<Value>, Vec<Value>) {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let expected = replies.len();
-    let (requests, frames) =
-        super::scripted_config(config, protocol, input, replies, expected, listener).await;
-    (
-        requests,
-        frames.into_iter().map(|mut f| f["signal"].take()).collect(),
-    )
 }
 
 mod guard_receipt;

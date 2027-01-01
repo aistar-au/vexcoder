@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 709
+- Total tracked files: 715
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -312,7 +312,9 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/runtime/context_cache.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/context_cache.rs> |
 | `src/runtime/delta_accumulator.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/delta_accumulator.rs> |
 | `src/runtime/edit_loop.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop.rs> |
+| `src/runtime/edit_loop/ordered.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/ordered.rs> |
 | `src/runtime/edit_loop/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests.rs> |
+| `src/runtime/edit_loop/tests/ordered.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/ordered.rs> |
 | `src/runtime/frontend.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/frontend.rs> |
 | `src/runtime/git_parse.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_parse.rs> |
 | `src/runtime/git_rollup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup.rs> |
@@ -363,6 +365,9 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/server/tests/graph.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/graph.rs> |
 | `src/server/tests/phase_e.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/phase_e.rs> |
 | `src/server/tests/teams.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/teams.rs> |
+| `src/server/tests/verification.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verification.rs> |
+| `src/server/tests/verification/ordered.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verification/ordered.rs> |
+| `src/server/tests/verification/ordered/sequence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verification/ordered/sequence.rs> |
 | `src/server/tests/watch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/watch.rs> |
 | `src/server/util.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/util.rs> |
 | `src/session_notes.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/session_notes.rs> |
@@ -446,6 +451,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `tests/agents_config_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/agents_config_tests.rs> |
 | `tests/dependency_direction_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/dependency_direction_tests.rs> |
 | `tests/disk_policy_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/disk_policy_tests.rs> |
+| `tests/fixtures/runtime_contract/ordered-readbacks.json` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/ordered-readbacks.json> |
 | `tests/integration_test.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/integration_test.rs> |
 | `tests/layout_underflow_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/layout_underflow_tests.rs> |
 | `tests/live_server_test.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/live_server_test.rs> |
