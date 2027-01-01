@@ -446,6 +446,12 @@ impl ConversationManager {
                     preview_tool_output(&error)
                 );
             }
+            // A refused continuation says what to do. It is sent as a refused call is, with no
+            // other advice after it.
+            let continued = error.starts_with("cursor_") || error.starts_with("file_changed: ");
+            if continued && matches!(name, "read_file" | "compare_records") {
+                return format!("{name} did not run: {error}");
+            }
             return format_tool_error_for_model_context(name, input, &error);
         };
 

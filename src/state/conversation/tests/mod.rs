@@ -22,6 +22,7 @@ mod read_cursor;
 mod read_evidence;
 mod read_pages;
 mod read_pressure;
+mod read_refusals;
 mod read_unpaged;
 mod reading;
 mod two_readers;
