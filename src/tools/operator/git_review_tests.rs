@@ -90,3 +90,14 @@ fn a_name_with_outer_spaces_is_staged_alone() {
 
     assert_eq!(staged(root.path()), [" lead", "trail "]);
 }
+
+/// Only `.` itself names the whole folder.
+#[cfg(unix)]
+#[test]
+fn a_name_of_a_dot_and_a_space_is_not_the_whole_folder() {
+    let root = repository(&[(". ", "1\n"), ("other", "2\n")]);
+
+    approved(root.path(), ". ").reviewed_add(". ").unwrap();
+
+    assert_eq!(staged(root.path()), [". "]);
+}

@@ -79,7 +79,7 @@ impl ToolOperator {
     }
 
     pub(super) fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {
-        if path.trim() == "." {
+        if path == "." {
             return Ok(".".to_string());
         }
         let resolved = self.resolve_path(path)?;
