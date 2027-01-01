@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 688
+- Total tracked files: 689
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -679,6 +679,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/server/tests/verified/retry_task/text_limit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/text_limit.rs> |
 | `tests/fixtures/runtime_contract/messages-repeated-edit.sse` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-repeated-edit.sse> |
 | `tests/fixtures/runtime_contract/messages-repeated-start.sse` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/fixtures/runtime_contract/messages-repeated-start.sse> |
+| `tests/forbidden_names_test.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/forbidden_names_test.rs> |
 | `src/server/tests/verified/retry_task/feedback.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/feedback.rs> |
 | `src/git/tests/drain.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests/drain.rs> |
 | `src/state/conversation/tools/effects.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tools/effects.rs> |

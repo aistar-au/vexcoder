@@ -18,7 +18,8 @@ if [[ "$RG_BIN" == *"/"* || "$RG_BIN" == *"\\"* ]]; then
     exit 1
   fi
 elif ! command -v "$RG_BIN" >/dev/null 2>&1; then
-  if command -v rg.exe >/dev/null 2>&1; then
+  # A named ripgrep that is missing goes to the fallback and not to another ripgrep.
+  if [[ -z "${VEX_RG_BIN:-}" ]] && command -v rg.exe >/dev/null 2>&1; then
     RG_BIN="rg.exe"
   elif [[ ${#PYTHON_BIN[@]} -gt 0 ]]; then
     SCAN_BACKEND="python"
@@ -27,6 +28,56 @@ elif ! command -v "$RG_BIN" >/dev/null 2>&1; then
     exit 1
   fi
 fi
+
+# The fallback exits successfully only for a completed scan with no matches.
+# Map its match code to the search command convention. Exceptions fail the check.
+scan_python() {
+  local codes
+  {
+    cat <<'PY' || exit 2
+from pathlib import Path
+import re
+import stat
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+def files(root):
+    # Let traversal errors reach the caller. A recursive glob can suppress them.
+    if stat.S_ISREG(root.stat().st_mode):
+        yield root
+        return
+    for path in root.iterdir():
+        mode = path.stat().st_mode
+        if stat.S_ISREG(mode):
+            yield path
+        elif stat.S_ISDIR(mode) and not path.is_symlink():
+            yield from files(path)
+
+PY
+    cat
+  } | "${PYTHON_BIN[@]}" - "$@"
+  codes=("${PIPESTATUS[@]}")
+  if [[ ${codes[0]} -ne 0 ]]; then return 2; fi
+  case "${codes[1]}" in
+    0) return 1 ;;
+    10) return 0 ;;
+    *) return 2 ;;
+  esac
+}
+
+run_scan() {
+  local status
+  if "$@"; then
+    failed=1
+  else
+    status=$?
+    if [[ $status -ne 1 ]]; then
+      echo "FAIL: $1 could not complete" >&2
+      exit 2
+    fi
+  fi
+}
 
 scan_targets() {
   local pattern="$1"
@@ -42,23 +93,18 @@ scan_targets() {
       --glob '!scripts/check_forbidden_names.sh' \
       --glob '!TASKS/completed/REPO-RAW-URL-MAP.md' \
       "$pattern" "$@" | sed 's#\\#/#g'
-    return
+    local codes=("${PIPESTATUS[@]}")
+    if [[ ${codes[1]} -ne 0 ]]; then return 2; fi
+    return "${codes[0]}"
   fi
 
-  "${PYTHON_BIN[@]}" - "$pattern" "$@" <<'PY'
-from pathlib import Path
-import re
-import sys
-
+  scan_python "$pattern" "$@" <<'PY'
 pattern = re.compile(sys.argv[1], re.IGNORECASE)
 roots = [Path(arg) for arg in sys.argv[2:]]
 matched = False
 
 for root in roots:
-    if not root.exists():
-        continue
-    paths = [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file()]
-    for path in paths:
+    for path in files(root):
         rel = path.as_posix()
         if rel == "scripts/check_forbidden_names.sh":
             continue
@@ -75,7 +121,11 @@ for root in roots:
         if rel.startswith(".git/") or rel.startswith(".github/workflows/"):
             continue
         try:
-            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            # As ripgrep: a file found in a folder that holds a NUL is binary and is skipped.
+            data = path.read_bytes()
+            if path != root and b"\0" in data:
+                continue
+            lines = data.decode("utf-8", errors="replace").splitlines()
         except OSError as exc:
             print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
             sys.exit(2)
@@ -84,31 +134,31 @@ for root in roots:
                 print(f"{rel}:{line_number}:{line}")
                 matched = True
 
-sys.exit(0 if matched else 1)
+sys.exit(10 if matched else 0)
 PY
 }
 
 scan_workflows() {
   if [[ "$SCAN_BACKEND" == "rg" ]]; then
     "$RG_BIN" -n --hidden -i --glob '!.git' "$BRAND_PATTERN" .github/workflows/ | sed 's#\\#/#g'
-    return
+    local codes=("${PIPESTATUS[@]}")
+    if [[ ${codes[1]} -ne 0 ]]; then return 2; fi
+    return "${codes[0]}"
   fi
 
-  "${PYTHON_BIN[@]}" - "$BRAND_PATTERN" <<'PY'
-from pathlib import Path
-import re
-import sys
-
+  scan_python "$BRAND_PATTERN" <<'PY'
 pattern = re.compile(sys.argv[1], re.IGNORECASE)
 root = Path(".github/workflows")
 matched = False
 
-for path in root.rglob("*"):
-    if not path.is_file():
-        continue
+for path in files(root):
     rel = path.as_posix()
     try:
-        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        # As ripgrep: a file found in a folder that holds a NUL is binary and is skipped.
+        data = path.read_bytes()
+        if b"\0" in data:
+            continue
+        lines = data.decode("utf-8", errors="replace").splitlines()
     except OSError as exc:
         print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
         sys.exit(2)
@@ -117,7 +167,7 @@ for path in root.rglob("*"):
             print(f"{rel}:{line_number}:{line}")
             matched = True
 
-sys.exit(0 if matched else 1)
+sys.exit(10 if matched else 0)
 PY
 }
 
@@ -125,26 +175,19 @@ scan_path_names() {
   local pattern="$1"
   shift
   if [[ ${#PYTHON_BIN[@]} -gt 0 ]]; then
-    "${PYTHON_BIN[@]}" - "$pattern" "$@" <<'PY'
-from pathlib import Path
-import re
-import sys
-
+    scan_python "$pattern" "$@" <<'PY'
 pattern = re.compile(sys.argv[1], re.IGNORECASE)
 roots = [Path(arg) for arg in sys.argv[2:]]
 matched = False
 
 for root in roots:
-    if not root.exists():
-        continue
-    paths = [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file()]
-    for path in paths:
+    for path in files(root):
         rel = path.as_posix()
         if pattern.search(rel):
             print(rel)
             matched = True
 
-sys.exit(0 if matched else 1)
+sys.exit(10 if matched else 0)
 PY
     return
   fi
@@ -157,6 +200,9 @@ PY
     fi
     if find "$path_root" -type f -print | "$RG_BIN" -n -i "$pattern" | sed 's#\\#/#g'; then
       matched=0
+    else
+      local codes=("${PIPESTATUS[@]}")
+      if [[ ${codes[0]} -ne 0 || ${codes[1]} -ne 1 || ${codes[2]} -ne 0 ]]; then return 2; fi
     fi
   done
   return "$matched"
@@ -244,9 +290,7 @@ fi
 failed=0
 
 # Pass 1: full pattern — .github/workflows/** excluded (.github non-workflow files still scanned)
-if scan_targets "$PATTERN" "${TARGETS[@]}"; then
-  failed=1
-fi
+run_scan scan_targets "$PATTERN" "${TARGETS[@]}"
 
 # Pass 1b: catch the banned Rust suppression attribute explicitly so
 # test-only helpers stay on cfg gates rather than allow-attribute escapes.
@@ -264,20 +308,17 @@ RUST_SUPPRESSION_TARGETS=(
   Makefile
 )
 
-if scan_targets "$RUST_SUPPRESSION_PATTERN" "${RUST_SUPPRESSION_TARGETS[@]}"; then
-  failed=1
-fi
+run_scan scan_targets "$RUST_SUPPRESSION_PATTERN" "${RUST_SUPPRESSION_TARGETS[@]}"
 
 # Pass 2: brand names only — also covers .github/workflows/ (no AI brand names in CI YAML)
-if [[ -d .github/workflows ]] && \
-   scan_workflows; then
-  failed=1
+if [[ -d .github/workflows ]]; then
+  run_scan scan_workflows
 fi
 
 # Pass 3: filenames in src/prompts/ and models/ must also stay generic.
-if scan_path_names "$BRAND_PATTERN" src/prompts models; then
-  failed=1
-fi
+path_targets=(src/prompts)
+if [[ -d models ]]; then path_targets+=(models); fi
+run_scan scan_path_names "$BRAND_PATTERN" "${path_targets[@]}"
 
 # ── Pass 4: non-neutral tone words ──────────────────────────────────
 # These words are not brand names but carry non-neutral connotations that
@@ -331,14 +372,12 @@ scan_tone_targets() {
       --glob '!adr/completed/ADR-019-adr-018-follow-up-correctness-cutover-cleanup.md' \
       --glob '!adr/completed/ADR-020-looping-architecture-enriched-response-correctness.md' \
       "$pattern" "$@" | sed 's#\\#/#g'
-    return
+    local codes=("${PIPESTATUS[@]}")
+    if [[ ${codes[1]} -ne 0 ]]; then return 2; fi
+    return "${codes[0]}"
   fi
 
-  "${PYTHON_BIN[@]}" - "$pattern" "$@" <<'PY'
-from pathlib import Path
-import re
-import sys
-
+  scan_python "$pattern" "$@" <<'PY'
 _TONE_EXCLUDES = {
     "scripts/check_forbidden_names.sh",
     "TASKS/completed/REPO-RAW-URL-MAP.md",
@@ -356,15 +395,16 @@ roots = [Path(arg) for arg in sys.argv[2:]]
 matched = False
 
 for root in roots:
-    if not root.exists():
-        continue
-    paths = [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file()]
-    for path in paths:
+    for path in files(root):
         rel = path.as_posix()
         if rel in _TONE_EXCLUDES or rel.startswith(".git/") or rel.startswith(".github/workflows/"):
             continue
         try:
-            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            # As ripgrep: a file found in a folder that holds a NUL is binary and is skipped.
+            data = path.read_bytes()
+            if path != root and b"\0" in data:
+                continue
+            lines = data.decode("utf-8", errors="replace").splitlines()
         except OSError as exc:
             print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
             sys.exit(2)
@@ -373,13 +413,11 @@ for root in roots:
                 print(f"{rel}:{line_number}:{line}")
                 matched = True
 
-sys.exit(0 if matched else 1)
+sys.exit(10 if matched else 0)
 PY
 }
 
-if scan_tone_targets "$TONE_PATTERN" "${DOC_TARGETS[@]}"; then
-  failed=1
-fi
+run_scan scan_tone_targets "$TONE_PATTERN" "${DOC_TARGETS[@]}"
 
 # ── Pass 5: banned attribute identifiers in Rust source ─────────────────────
 # unused-code suppression: the lint-allow attribute for never-called code is
@@ -388,9 +426,7 @@ fi
 UNUSED_CODE_LINT_NAME="de"'ad_code'
 RUST_ATTR_PATTERN="#\[\s*allow\s*\(\s*${UNUSED_CODE_LINT_NAME}\s*\)\s*\]"
 RUST_TARGETS=(src tests)
-if scan_targets "$RUST_ATTR_PATTERN" "${RUST_TARGETS[@]}"; then
-  failed=1
-fi
+run_scan scan_targets "$RUST_ATTR_PATTERN" "${RUST_TARGETS[@]}"
 
 if [[ $failed -ne 0 ]]; then
   echo "FAIL: forbidden names found in scanned targets"
