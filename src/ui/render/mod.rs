@@ -529,7 +529,7 @@ fn modal_content(
                 format!("Tool: {tool_name}"),
                 Style::new().add_modifier(Modifier::BOLD),
             ));
-            let once = tool_name == crate::state::ToolApprovalRequest::REPOSITORY;
+            let once = crate::state::ToolApprovalRequest::one_use(tool_name);
             let auto_approve_enabled = auto_approve_enabled && !once;
             if auto_approve_enabled {
                 body.push(Line::styled(

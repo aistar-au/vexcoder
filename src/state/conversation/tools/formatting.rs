@@ -152,7 +152,10 @@ pub(crate) fn tool_round_signature(blocks: &[ContentBlock]) -> Vec<String> {
     signature
 }
 
-pub(crate) fn builtin_supported_git_tools_response(input: &str) -> Option<String> {
+pub(crate) fn builtin_supported_git_tools_response(
+    input: &str,
+    offered: &[String],
+) -> Option<String> {
     let normalized = input.to_ascii_lowercase();
     let asks_git_capabilities = (normalized.contains("git tool")
         || normalized.contains("git tools")
@@ -166,8 +169,14 @@ pub(crate) fn builtin_supported_git_tools_response(input: &str) -> Option<String
         return None;
     }
 
-    Some(
-        "Built-in git tools available here: git_status, git_diff, git_log, git_show, git_add, git_commit."
-            .to_string(),
-    )
+    let git: Vec<&str> = offered
+        .iter()
+        .map(String::as_str)
+        .filter(|name| name.starts_with("git_"))
+        .collect();
+    Some(if git.is_empty() {
+        "No built-in git tools are available in this session.".to_string()
+    } else {
+        format!("Built-in git tools available here: {}.", git.join(", "))
+    })
 }

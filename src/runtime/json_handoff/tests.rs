@@ -232,6 +232,7 @@ fn same_name_approvals_follow_the_bound_id_even_in_reverse_order() {
         tool_name: Some("write_file".into()),
         capability: "write-file".into(),
         scope: "once".into(),
+        review: None,
     };
     assert_eq!(
         w.approval(signal(), "r".into(), Some("missing")),

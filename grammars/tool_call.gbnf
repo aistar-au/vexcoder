@@ -13,6 +13,12 @@ tool_name ::= "\"read_file\""
             | "\"search_files\""
             | "\"list_dir\""
             | "\"glob_files\""
+            | "\"git_status\""
+            | "\"git_diff\""
+            | "\"git_log\""
+            | "\"git_show\""
+            | "\"git_add\""
+            | "\"git_commit\""
             | mcp_tool
 
 mcp_tool ::= "\"mcp." server_name "." tool_segment "\""

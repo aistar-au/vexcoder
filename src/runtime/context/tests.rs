@@ -99,6 +99,7 @@ async fn plan_10_delivery_keeps_one_decision_for_a_large_preview() {
         call_id: Some("tx_1_0001".into()),
         tool_name: "write_file".into(),
         input_preview: preview.clone(),
+        review: None,
         response_tx,
     };
     let sender =

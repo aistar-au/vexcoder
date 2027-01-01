@@ -93,12 +93,15 @@ impl TuiMode {
                     .overlay_state
                     .pending_approval
                     .as_ref()
-                    .is_some_and(|p| {
-                        p.tool_name == crate::state::ToolApprovalRequest::REPOSITORY
-                    }) =>
+                    .is_some_and(|p| crate::state::ToolApprovalRequest::one_use(&p.tool_name)) =>
             {
+                let repository = context.starts_with(crate::state::ToolApprovalRequest::REPOSITORY);
                 self.push_document_notice(
-                    "[repository access requires one-time approval]".into(),
+                    if repository {
+                        "[repository access requires one-time approval]".into()
+                    } else {
+                        format!("[denied: this call is approved one at a time: {context}]")
+                    },
                     crate::runtime::NoticeSeverity::Info,
                 );
                 self.resolve_pending_approval(false, ctx);

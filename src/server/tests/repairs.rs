@@ -198,6 +198,7 @@ async fn replay(
                         scope,
                         tool_name,
                         capability,
+                        ..
                     } => {
                         let (turn, tool, action) = decisions.next().expect("extra approval");
                         assert_eq!(scope, "once");

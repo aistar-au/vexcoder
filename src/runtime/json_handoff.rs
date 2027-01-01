@@ -216,6 +216,10 @@ pub enum RuntimeSignal {
         scope: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tool_name: Option<String>,
+        /// For `git_add` and `git_commit`. Published v1 has no such field, so only
+        /// the v2 projection sends it.
+        #[serde(skip)]
+        review: Option<Box<GitReviewEnvelope>>,
     },
     ApprovalResolved {
         #[schemars(extend("minLength" = 1))]
@@ -302,6 +306,21 @@ impl RuntimeRequest {
             | RuntimeRequest::DenyCapability { request_id, .. } => request_id,
         }
     }
+}
+
+/// What one decision about a Git change covers. The tool refuses anything else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GitReviewEnvelope {
+    /// The first paths, relative to the workspace. `path_count` has the number of all.
+    pub paths: Vec<String>,
+    pub path_count: usize,
+    /// The tree that a commit records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tree: Option<String>,
+    /// The message that a commit records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]

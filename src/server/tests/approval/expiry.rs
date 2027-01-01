@@ -35,6 +35,7 @@ async fn plan_11_approval_expires_even_without_a_reply() {
             call_id: None,
             tool_name: "run_command".into(),
             input_preview: "{}".into(),
+            review: None,
             response_tx,
         },
     );

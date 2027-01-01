@@ -10,7 +10,7 @@ impl ToolOperator {
         if short {
             args.push("--short".to_string());
         }
-        if let Some(pathspec) = path.and_then(non_empty_trimmed) {
+        if let Some(pathspec) = path.filter(|path| !path.trim().is_empty()) {
             args.push("--".to_string());
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
@@ -22,7 +22,7 @@ impl ToolOperator {
         if cached {
             args.push("--cached".to_string());
         }
-        if let Some(pathspec) = path.and_then(non_empty_trimmed) {
+        if let Some(pathspec) = path.filter(|path| !path.trim().is_empty()) {
             args.push("--".to_string());
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
@@ -78,10 +78,9 @@ impl ToolOperator {
         ])
     }
 
-    fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {
-        let path = non_empty_trimmed(path).context("Path cannot be empty")?;
-        if path == "." {
-            return Ok(path.to_string());
+    pub(super) fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {
+        if path.trim() == "." {
+            return Ok(".".to_string());
         }
         let resolved = self.resolve_path(path)?;
         let relative = resolved
@@ -91,12 +90,18 @@ impl ToolOperator {
     }
 
     fn run_git(&self, args: Vec<String>) -> Result<String> {
+        // A path names one file. Git would take `note[1].txt` for a pattern that matches `note1.txt`.
+        // A commit has no path here, and its hooks would inherit the option.
+        let literal = (args[0] != "commit").then(|| "--literal-pathspecs".to_string());
+        let args = literal.into_iter().chain(args);
         let output = git::run(&self.working_dir, args)?;
-        let stdout = String::from_utf8_lossy(&output).trim().to_owned();
-        if stdout.is_empty() {
+        // The first column of a status is a space when nothing is staged.
+        let stdout = String::from_utf8_lossy(&output);
+        let stdout = stdout.trim_end_matches(['\r', '\n']);
+        if stdout.trim().is_empty() {
             Ok("OK".to_string())
         } else {
-            Ok(stdout)
+            Ok(stdout.to_string())
         }
     }
 

@@ -59,8 +59,8 @@ pub(crate) use git_rollup::{
     block_on_context_task, resolve_git_timeout_ms, run_git_command_with_timeout,
 };
 pub use json_handoff::{
-    RuntimeEnvelope, RuntimeEnvelopeSource, RuntimeRequest, RuntimeSignal, TokenUsageEnvelope,
-    ValidationOutputEnvelope,
+    GitReviewEnvelope, RuntimeEnvelope, RuntimeEnvelopeSource, RuntimeRequest, RuntimeSignal,
+    TokenUsageEnvelope, ValidationOutputEnvelope,
 };
 pub use memory_candidates::{
     CandidateSource, CandidateStatus, MEMORY_CANDIDATES_SCHEMA_VERSION, MemoryCandidate,

@@ -226,7 +226,13 @@ fn validate_team_members(config: &AgentsConfig, path: &Path) -> Result<()> {
     Ok(())
 }
 
-const MUTABLE_CAPABILITIES: &[&str] = &["apply-patch", "run-command", "write-file"];
+const MUTABLE_CAPABILITIES: &[&str] = &[
+    "apply-patch",
+    "git-add",
+    "git-commit",
+    "run-command",
+    "write-file",
+];
 
 fn validate_isolation_invariants(config: &AgentsConfig, path: &Path) -> Result<()> {
     for agent in &config.agent_profiles {

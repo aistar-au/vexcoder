@@ -8,6 +8,10 @@ pub enum Capability {
     ReadFile,
     WriteFile,
     ApplyPatch,
+    /// Asked about each time. No task or session grant covers it.
+    GitAdd,
+    /// Asked about each time. No task or session grant covers it.
+    GitCommit,
     RunCommand,
     McpTool,
     Network,
@@ -20,7 +24,9 @@ pub(crate) fn capability_for_tool_name(tool_name: &str) -> Option<Capability> {
         | "search_files" | "search_content" | "find_files" | "git_status" | "git_diff"
         | "git_log" | "git_show" => Some(Capability::ReadFile),
         "write_file" | "edit_file" | "rename_file" => Some(Capability::WriteFile),
-        "apply_patch" | "git_add" | "git_commit" => Some(Capability::ApplyPatch),
+        "apply_patch" => Some(Capability::ApplyPatch),
+        "git_add" => Some(Capability::GitAdd),
+        "git_commit" => Some(Capability::GitCommit),
         "run_command" => Some(Capability::RunCommand),
         _ if tool_name.starts_with("mcp.") => Some(Capability::McpTool),
         _ => None,

@@ -1,6 +1,7 @@
 //! One approval belongs to a single checked call in the active pulse.
 use super::{CheckedCall, ConversationManager, PulseToolPolicy, tool_approval_enabled};
 use crate::api::ApiClient;
+use crate::tools::operator::git_review::GitReview;
 use std::sync::Arc;
 
 /// The checked call stays immutable across the decision. Its exact name also
@@ -11,6 +12,8 @@ pub(in crate::state::conversation) struct Grant<'a> {
     client: Arc<ApiClient>,
     confirmation: bool,
     pulse: Option<(String, usize, PulseToolPolicy)>,
+    /// What the prompt showed for a Git call. It goes to the tool when the grant is redeemed.
+    pub(super) review: Option<Arc<GitReview>>,
 }
 
 fn pulse(task: &ConversationManager) -> Option<(String, usize, PulseToolPolicy)> {
@@ -29,6 +32,7 @@ impl<'a> Grant<'a> {
             client: Arc::clone(&task.client),
             confirmation: tool_approval_enabled(task.client.is_local_endpoint()),
             pulse: pulse(task),
+            review: None,
         }
     }
 

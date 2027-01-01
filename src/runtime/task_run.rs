@@ -28,6 +28,13 @@ impl AcceptedFrame {
         if let Some(repo) = scope {
             value["signal"]["repository_scope"] = serde_json::to_value(repo).ok()?;
         }
+        if let RuntimeSignal::ApprovalRequest {
+            review: Some(review),
+            ..
+        } = &envelope.signal
+        {
+            value["signal"]["review"] = serde_json::to_value(review).ok()?;
+        }
         if !crate::wire::scoped::VALID_ENVELOPE.is_valid(&value) {
             return None;
         }

@@ -148,6 +148,8 @@ pub struct ApprovalDocument {
     pub scope: ApprovalScope,
     pub tool_name: Option<String>,
     pub input_preview: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Box<crate::runtime::GitReviewEnvelope>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -190,6 +192,8 @@ impl std::str::FromStr for Capability {
             "read_file" | "read-file" => Ok(Capability::ReadFile),
             "write_file" | "write-file" => Ok(Capability::WriteFile),
             "apply_patch" | "apply-patch" => Ok(Capability::ApplyPatch),
+            "git_add" | "git-add" => Ok(Capability::GitAdd),
+            "git_commit" | "git-commit" => Ok(Capability::GitCommit),
             "run_command" | "run-command" => Ok(Capability::RunCommand),
             "mcp_tool" | "mcp-tool" => Ok(Capability::McpTool),
             "network" => Ok(Capability::Network),

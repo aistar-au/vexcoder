@@ -107,6 +107,7 @@ impl TuiMode {
                 tool_name,
                 input_preview,
                 response_tx,
+                ..
             }) => {
                 if self
                     .task_doc
@@ -124,7 +125,7 @@ impl TuiMode {
                     return;
                 }
                 if self.overlay_state.auto_approve_session
-                    && tool_name != ToolApprovalRequest::REPOSITORY
+                    && !ToolApprovalRequest::one_use(&tool_name)
                 {
                     let step_id = self.pending_tool_step_id(&tool_name, &input_preview);
                     self.mark_tool_step_approved(step_id);
@@ -135,8 +136,9 @@ impl TuiMode {
                     );
                     return;
                 }
-                if let Some((capability, scope)) =
-                    capability_for_tool_name(&tool_name).and_then(|cap| {
+                if let Some((capability, scope)) = capability_for_tool_name(&tool_name)
+                    .filter(|_| !ToolApprovalRequest::one_use(&tool_name))
+                    .and_then(|cap| {
                         self.task_doc
                             .info
                             .active_grants

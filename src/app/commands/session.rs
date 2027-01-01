@@ -214,6 +214,13 @@ impl TuiMode {
             return;
         };
 
+        if matches!(cap, Capability::GitAdd | Capability::GitCommit) {
+            self.push_history_line(format!(
+                "[allow: {cap_str} is approved for each call and cannot be granted ahead]"
+            ));
+            return;
+        }
+
         let scope = if scope_str.is_empty() {
             ApprovalScope::Once
         } else {

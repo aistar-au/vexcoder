@@ -29,6 +29,7 @@ mod two_workspaces;
 mod approval;
 mod call_bindings;
 mod edit_location_probe;
+mod git_tools;
 mod history;
 mod hooks;
 mod read_file_guard;

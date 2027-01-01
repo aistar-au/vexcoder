@@ -1,5 +1,6 @@
-//! The v2 projection keeps v1 tags and positions. Only repository access
-//! adds a scope, which is required on the question and both decisions.
+//! The v2 projection keeps v1 tags and positions. Repository access adds a
+//! scope, which is required on the question and both decisions. A question
+//! about a Git change adds the reviewed paths, tree and message.
 use serde_json::{Value, json};
 use std::sync::LazyLock;
 
@@ -19,6 +20,17 @@ fn scope() -> Value {
                     "properties":{"server_id":name,"transport":{"const":"stdio"}}
                 }}
             }]}
+        }
+    })
+}
+
+fn review() -> Value {
+    json!({
+        "type":"object","additionalProperties":false,"required":["paths","path_count"],
+        "properties":{
+            "paths":{"type":"array","items":{"type":"string"}},
+            "path_count":{"type":"integer","minimum":0},
+            "tree":{"type":"string"},"message":{"type":"string"}
         }
     })
 }
@@ -48,6 +60,11 @@ fn extend(variants: &mut Value) {
         if question {
             entry["else"]["properties"] =
                 json!({"tool_name":{"not":{"const":"repository_preflight"}}});
+            entry["properties"]["review"] = json!({"$ref":"#/$defs/GitReview"});
+            entry["allOf"] = json!([{
+                "if":{"properties":{"capability":{"enum":["git-add","git-commit"]}}},
+                "else":{"not":{"required":["review"]}}
+            }]);
         }
     }
 }
@@ -67,6 +84,7 @@ pub(crate) static ENVELOPE: LazyLock<Value> = LazyLock::new(|| {
     env["$id"] = json!("https://vexcoder.com/schemas/runtime_envelope_v2.json");
     env["properties"]["version"]["const"] = json!(2);
     env["$defs"]["RepositoryScope"] = scope();
+    env["$defs"]["GitReview"] = review();
     extend(&mut env["$defs"]["RuntimeSignal"]["oneOf"]);
     env
 });
