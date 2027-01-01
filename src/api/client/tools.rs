@@ -57,7 +57,7 @@ pub(super) fn tool_definitions() -> &'static Value {
                             "path": { "type": "string", "description": "Non-empty file path relative to workspace root" },
                             "offset": { "type": "integer", "description": "First line (1-based), default 1. To read on, use the next offset." },
                             "limit": { "type": "integer", "description": "Maximum number of lines. Omit for a part of the default length." },
-                            "cursor": { "type": "string", "description": "The next cursor of a result, without other fields" }
+                            "cursor": { "type": "string", "description": "Opaque continuation token from a previous result. Pass it unchanged, without other fields. Do not construct a token manually." }
                         }
                     }
                 },
