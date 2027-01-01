@@ -10,7 +10,7 @@ mod working_set;
 #[test]
 fn new_command_saves_state_resets_transcript_and_creates_fresh_id() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let mut mode = TuiMode::new();
@@ -38,7 +38,7 @@ fn new_command_saves_state_resets_transcript_and_creates_fresh_id() {
 #[test]
 fn resume_restores_active_grants_and_rejects_unknown_id() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let mut state = TaskState::new("resume-test-01".to_string());
@@ -74,7 +74,7 @@ fn resume_restores_active_grants_and_rejects_unknown_id() {
 #[test]
 fn resume_restores_working_set_into_next_request() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let mut state = TaskState::new("resume-ws-01".to_string());
@@ -122,7 +122,7 @@ fn resume_restores_working_set_into_next_request() {
 #[test]
 fn resume_surfaces_corrupt_working_set_without_dropping_task() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let mut state = TaskState::new("resume-ws-corrupt".to_string());
