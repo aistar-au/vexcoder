@@ -15,6 +15,8 @@ pub(crate) enum GitReview {
     Add {
         asked: String,
         paths: Vec<String>,
+        /// One entry for each path, as `contents` read it for the decision.
+        contents: Vec<Option<String>>,
     },
     Commit {
         message: String,
@@ -46,6 +48,50 @@ impl State {
     fn holds(&self) -> Result<bool> {
         Ok(*self == Self::read(self.0.iter().map(|(path, _)| path.clone()))?)
     }
+}
+
+/// What `git add` would record for each path: a link's target, or a file's bytes and executable
+/// bit. A removed path has no entry. It starts no Git process.
+fn contents(dir: &Path, paths: &[String]) -> Result<Vec<Option<String>>> {
+    let entry = |path: &String| content(&dir.join(path)).with_context(|| format!("{path:?}"));
+    paths.iter().map(entry).collect()
+}
+
+fn content(path: &Path) -> Result<Option<String>> {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    let found = match std::fs::symlink_metadata(path) {
+        Ok(found) => found,
+        Err(error) if matches!(error.kind(), NotFound | NotADirectory) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let mut digest = Sha256::new();
+    let mode = if found.is_symlink() {
+        digest.update(std::fs::read_link(path)?.as_os_str().as_encoded_bytes());
+        "120000"
+    } else {
+        ensure!(
+            found.is_file(),
+            "A folder or nested repository cannot be bound to a decision."
+        );
+        std::io::copy(&mut std::fs::File::open(path)?, &mut digest)?;
+        if executable(&found) {
+            "100755"
+        } else {
+            "100644"
+        }
+    };
+    Ok(Some(format!("{mode} {:x}", digest.finalize())))
+}
+
+#[cfg(unix)]
+fn executable(found: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    found.permissions().mode() & 0o100 != 0
+}
+
+#[cfg(not(unix))]
+fn executable(_found: &std::fs::Metadata) -> bool {
+    false
 }
 
 fn names(output: &[u8]) -> Result<Vec<String>> {
@@ -149,9 +195,11 @@ impl ToolOperator {
             "{asked} has {} changed paths. Stage at most {MOST_PATHS} at a time.",
             paths.len()
         );
+        let contents = contents(self.working_dir(), &paths)?;
         Ok(GitReview::Add {
             asked: asked.into(),
             paths,
+            contents,
         })
     }
 
@@ -187,12 +235,21 @@ impl ToolOperator {
         })
     }
 
-    /// Stages the reviewed paths. A file that appeared later in a folder is left out.
+    /// Stages the reviewed paths, or starts no Git process when one of them changed. A file that
+    /// appeared later in a folder is left out.
     pub(crate) fn reviewed_add(&self, asked: &str) -> Result<String> {
-        let paths = match self.git_review.as_deref() {
-            Some(GitReview::Add { asked: seen, paths }) if seen == asked => paths,
+        let (paths, reviewed) = match self.git_review.as_deref() {
+            Some(GitReview::Add {
+                asked: seen,
+                paths,
+                contents,
+            }) if seen == asked => (paths, contents),
             _ => bail!(MISSING),
         };
+        ensure!(
+            contents(self.working_dir(), paths)? == *reviewed,
+            "The files to stage changed after approval. Request a new decision."
+        );
         let args = ["--literal-pathspecs", "add", "--"].into_iter();
         git::run(
             self.working_dir(),
@@ -218,3 +275,7 @@ impl ToolOperator {
         self.git_commit(message)
     }
 }
+
+#[cfg(test)]
+#[path = "git_review_tests.rs"]
+mod tests;
