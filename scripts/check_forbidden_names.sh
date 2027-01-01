@@ -80,7 +80,7 @@ for root in roots:
             data = path.read_bytes()
             if path != root and b"\0" in data:
                 continue
-            lines = data.decode("utf-8", errors="ignore").splitlines()
+            lines = data.decode("utf-8", errors="replace").splitlines()
         except OSError as exc:
             print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
             sys.exit(2)
@@ -117,7 +117,7 @@ for path in root.rglob("*"):
         data = path.read_bytes()
         if b"\0" in data:
             continue
-        lines = data.decode("utf-8", errors="ignore").splitlines()
+        lines = data.decode("utf-8", errors="replace").splitlines()
     except OSError as exc:
         print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
         sys.exit(2)
@@ -377,7 +377,7 @@ for root in roots:
             data = path.read_bytes()
             if path != root and b"\0" in data:
                 continue
-            lines = data.decode("utf-8", errors="ignore").splitlines()
+            lines = data.decode("utf-8", errors="replace").splitlines()
         except OSError as exc:
             print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
             sys.exit(2)

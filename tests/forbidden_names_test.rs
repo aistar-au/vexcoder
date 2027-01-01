@@ -204,10 +204,12 @@ fn forbidden_names_fallback_reads_binary_files_as_ripgrep_does() {
     let mut binary = b"PK\x03\x04\x14\x00".to_vec();
     binary.extend_from_slice(&broken);
     std::fs::write(temp.path().join("tests/fixture.zip"), binary).unwrap();
+    std::fs::write(temp.path().join("tests/malformed.txt"), broken).unwrap();
     let out = run_forbidden_names_fallback(temp.path());
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(!text.contains("used-rg.exe"), "{text}");
     assert!(!text.contains("tests/fixture.zip"), "{text}");
+    assert!(!text.contains("tests/malformed.txt"), "{text}");
     assert!(out.status.success(), "{text}");
 
     // A text file is still read, also with a byte in it that is not text.
