@@ -48,6 +48,8 @@ pub struct SessionTask {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree_path: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) original_lease: Option<crate::runtime::WorktreeLease>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_at: Option<u64>,
     #[serde(default)]
     pub updated_at: u64,
@@ -86,12 +88,18 @@ impl SessionTask {
             prompt: prompt.into(),
             lifecycle_state: SessionTaskStatus::Pending,
             worktree_path,
+            original_lease: None,
             started_at: None,
             updated_at: now,
             last_heartbeat: None,
             handoff_summary: None,
             supersedes: Vec::new(),
         }
+    }
+
+    pub(crate) fn bind_lease(&mut self, lease: crate::runtime::WorktreeLease) {
+        self.worktree_path = Some(lease.path.clone());
+        self.original_lease = Some(lease);
     }
 
     /// Record which earlier session-task ids this task replaces at join.

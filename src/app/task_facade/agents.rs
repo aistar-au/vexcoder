@@ -107,7 +107,7 @@ pub fn facade_delegate_session_task(
                 agent_id,
                 &lease_manager.base_oid()?,
             )?;
-            session_task.worktree_path = Some(lease.path);
+            session_task.bind_lease(lease);
         }
 
         parent_state.add_session_task(session_task);
@@ -196,6 +196,10 @@ pub fn facade_release_session_task(working_dir: &Path, session_task_id: &str) ->
 
 pub(super) fn verify_worktree_disposition(working_dir: &Path, task: &SessionTask) -> Result<()> {
     if let Some(path) = &task.worktree_path {
+        anyhow::ensure!(
+            task.lifecycle_state != SessionTaskStatus::Running,
+            "Task still running"
+        );
         let manager =
             WorktreeLeaseManager::new(working_dir, TaskState::state_dir_from(working_dir));
         let lease = manager.load(&task.id)?;
@@ -205,6 +209,9 @@ pub(super) fn verify_worktree_disposition(working_dir: &Path, task: &SessionTask
                 && lease.parent_task_id.as_deref() == Some(task.parent_task_id.as_str()),
             "task worktree ownership mismatch"
         );
+        if lease.lifecycle == crate::runtime::worktree_lease::LeaseLifecycle::Active {
+            super::launch::verify(working_dir, task)?;
+        }
         manager.release(&task.id)?;
     }
     Ok(())

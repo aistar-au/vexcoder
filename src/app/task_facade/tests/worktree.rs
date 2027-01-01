@@ -25,6 +25,93 @@ impl Fixture {
     }
 }
 
+#[test]
+fn replacing_an_active_lease_never_authorizes_a_session_transition() {
+    let _guard = crate::test_support::ENV_LOCK.blocking_lock();
+    let f = Fixture::new();
+    let id = delegate(&f);
+    let path = f.metadata_path(&id);
+    let mut lease = f.manager.load(&id).unwrap();
+    lease.acquired_at += 1;
+    std::fs::write(path, serde_json::to_vec(&lease).unwrap()).unwrap();
+    assert_eq!(f.manager.load(&id).unwrap(), lease);
+    assert!(facade_update_session_task_status(f.repo.path(), &id, "running").is_err());
+    assert!(facade_release_session_task(f.repo.path(), &id).is_err());
+    assert!(lease.path.exists());
+}
+
+#[test]
+fn two_pending_tasks_keep_distinct_folders_and_cannot_be_claimed_twice() {
+    let _guard = crate::test_support::ENV_LOCK.blocking_lock();
+    let f = Fixture::new();
+    let root = f.repo.path();
+    let ids = [delegate(&f), delegate(&f)];
+    let tasks = ids.map(|id| {
+        let task = crate::app::task_facade::launch::claim(root, &id).unwrap();
+        assert_eq!(task.worktree_path, Some(f.manager.load(&id).unwrap().path));
+        assert!(crate::app::task_facade::launch::claim(root, &id).is_err());
+        task
+    });
+    assert_ne!(tasks[0].worktree_path, tasks[1].worktree_path);
+}
+
+#[tokio::test]
+async fn two_tasks_load_instructions_only_from_their_leased_folders() {
+    use crate::test_support::{RequestLog, spawn_axum_server};
+    use axum::{Json, Router, routing::post};
+    use serde_json::{Value, json};
+
+    let _guard = crate::test_support::ENV_LOCK.lock().await;
+    let f = Fixture::new();
+    let requests = RequestLog::default();
+    let log = requests.clone();
+    let route = post(move |Json(body): Json<Value>| {
+        log.lock().unwrap().push(body);
+        async {
+            let frames = [
+                json!({"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":null}]}),
+                json!({"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}),
+            ];
+            let data = format!("data: {}\n\ndata: {}\n\n", frames[0], frames[1]);
+            ([("content-type", "text/event-stream")], data)
+        }
+    });
+    let (server, addr) =
+        spawn_axum_server(Router::new().route("/v1/chat/completions", route)).await;
+    let mut cfg = crate::config::Config::default_for_tui();
+    cfg.working_dir = f.repo.path().to_owned();
+    cfg.model_protocol = crate::runtime::ModelProtocol::ChatCompat;
+    cfg.model_url = format!("http://{addr}/v1/chat/completions");
+    let read = || {
+        assign(
+            &f,
+            "[task]\nintent='read_only'\ninstruction='Inspect the workspace.'",
+        )
+    };
+    let ids = [read(), read()];
+    for (i, id) in ids.iter().enumerate() {
+        let lease = f.manager.load(id).unwrap();
+        let marker = format!("Use the task glossary {i}.");
+        std::fs::write(lease.path.join("AGENTS.md"), &marker).unwrap();
+        let run = crate::app::run_delegated_task(&cfg, id).await.unwrap();
+        assert_eq!(run.task_id, *id);
+        assert_eq!(
+            run.status,
+            crate::runtime::TaskStatus::FinishedUnverified,
+            "{:?}",
+            run.output_lines
+        );
+        let body = requests.lock().unwrap().last().unwrap().to_string();
+        assert!(body.contains(&marker));
+        assert!(!body.contains(&format!("Use the task glossary {}.", 1 - i)));
+        assert!(!cfg.working_dir.join("AGENTS.md").exists());
+        assert!(crate::app::run_delegated_task(&cfg, id).await.is_err());
+        assert!(facade_release_session_task(&cfg.working_dir, id).is_err());
+        assert!(lease.path.exists());
+    }
+    server.abort();
+}
+
 fn session(
     f: &Fixture,
 ) -> (
@@ -111,20 +198,19 @@ fn delegated_undo_does_not_consume_or_apply_a_checkpoint() {
 }
 
 fn delegate(f: &Fixture) -> String {
+    assign(f, "inspect workspace")
+}
+
+fn assign(f: &Fixture, prompt: &str) -> String {
     std::fs::create_dir_all(f.repo.path().join(".vex")).unwrap();
     std::fs::write(
         f.repo.path().join(".vex/agents.toml"),
         "[[agents]]\nname = \"worker\"\nisolation = \"worktree\"\nmax_parallel_tasks = 2\n",
     )
     .unwrap();
-    facade_delegate_session_task(
-        f.repo.path(),
-        Some("parent".into()),
-        "worker",
-        "inspect workspace",
-    )
-    .unwrap()
-    .session_task_id
+    facade_delegate_session_task(f.repo.path(), Some("parent".into()), "worker", prompt)
+        .unwrap()
+        .session_task_id
 }
 
 #[rstest::rstest]

@@ -93,7 +93,7 @@ impl SubtaskOrchestrator {
                     member_name,
                     &lease_manager.base_oid()?,
                 )?;
-                session_task.worktree_path = Some(lease.path);
+                session_task.bind_lease(lease);
             }
 
             session_task_ids.push(task_id);
@@ -205,7 +205,7 @@ impl SubtaskOrchestrator {
                 member_name,
                 &lease_manager.base_oid()?,
             )?;
-            session_task.worktree_path = Some(lease.path);
+            session_task.bind_lease(lease);
         }
 
         parent_state.add_session_task(session_task);

@@ -120,7 +120,14 @@ pub(super) enum SkillsCommands {
 pub(super) enum TaskCommands {
     List,
 
-    Watch { id: String },
+    /// Run a pending task in its original leased worktree.
+    Run {
+        id: String,
+    },
+
+    Watch {
+        id: String,
+    },
 
     ExportGraph,
 

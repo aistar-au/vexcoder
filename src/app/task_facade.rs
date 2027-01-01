@@ -13,6 +13,8 @@ pub(super) use crate::runtime::task_state::peer_channel;
 
 mod agents;
 mod envelope;
+mod launch;
+pub use launch::run_delegated_task;
 mod peer;
 pub mod projection;
 mod query;

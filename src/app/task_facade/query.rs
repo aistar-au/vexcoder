@@ -80,6 +80,9 @@ pub fn facade_update_session_task_status(
             return Err(SessionTaskStatusError::TransitionNotAllowed);
         }
 
+        if new_status == SessionTaskStatus::Running && existing.worktree_path.is_some() {
+            super::launch::verify(working_dir, &existing)?;
+        }
         if new_status == SessionTaskStatus::Completed {
             super::agents::verify_worktree_disposition(working_dir, &existing)?;
         }
