@@ -2,7 +2,7 @@
 //! through the configured sandbox.
 use super::*;
 use crate::runtime::sandbox::MacosSandboxExec;
-use crate::runtime::{CommandRequest, CommandRunner, ConfiguredSandbox, DefaultCommandRunner};
+use crate::runtime::{CommandRequest, ConfiguredSandbox};
 use crate::runtime::{PassthroughSandbox, SandboxDriver};
 
 fn macos() -> ConfiguredSandbox {
@@ -20,6 +20,8 @@ fn shell(script: &str, folder: &Path) -> CommandRequest {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn a_delegated_command_writes_only_in_its_own_worktree() {
+    use crate::runtime::{CommandRunner, DefaultCommandRunner};
+
     let delegation = delegation();
     let repo = dunce::canonicalize(delegation.repo.path()).unwrap();
     let leases = repo.join(".vex/state/worktree-leases");

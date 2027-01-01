@@ -127,3 +127,58 @@ async fn a_delegated_call_uses_the_sandbox_that_the_session_configured() -> Resu
     assert!(refused.contains("No command ran"), "{refused}");
     Ok(())
 }
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hook_starts_nothing_after_the_lease_was_replaced() -> Result<()> {
+    use crate::config::{HookConfig, HookOnFail, HookTrigger};
+    let repo = TempDir::new()?;
+    crate::test_support::git::init_repo(repo.path());
+    let state = repo.path().join(".vex/state");
+    let leases = crate::runtime::WorktreeLeaseManager::new(repo.path(), &state);
+    let lease = leases.lease_for_task("task", None, "worker", &leases.base_oid()?)?;
+    let hook = HookConfig {
+        trigger: HookTrigger::PreTool,
+        tool: "read_file".into(),
+        command: "sh".into(),
+        args: vec!["-c".into(), "echo ran > from-hook".into()],
+        on_fail: HookOnFail::Abort,
+    };
+    let driver = crate::runtime::sandbox::MacosSandboxExec::new(None);
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+    let session = ConversationManager::new_with_hooks(
+        client,
+        ToolOperator::new(lease.path.clone()),
+        vec![hook],
+    )
+    .with_sandbox(ConfiguredSandbox::MacosExec(driver));
+    let marker = lease.path.join("from-hook");
+    let read = || async {
+        let (updates, asked) = tokio::sync::mpsc::unbounded_channel();
+        let _answers = super::hooks::approval_responder(asked, true);
+        let input = serde_json::json!({"path":"tracked.txt"});
+        let limit = std::time::Duration::from_secs(20);
+        let call = session.execute_tool_with_timeout_with_updates(
+            "read_file",
+            &input,
+            limit,
+            Some(&updates),
+        );
+        call.await
+    };
+    #[cfg(target_os = "macos")]
+    {
+        read().await?;
+        std::fs::remove_file(&marker).expect("the hook of the session's lease ran");
+    }
+
+    // Still active and for this folder, but not the lease that the session began with.
+    let record = state.join("worktree-leases/task.json");
+    let replaced = "00000000-0000-4000-8000-000000000000";
+    let saved = std::fs::read_to_string(&record)?;
+    std::fs::write(&record, saved.replace(&lease.lease_id, replaced))?;
+    let error = read().await.expect_err("another lease").to_string();
+    assert!(error.contains("lease"), "{error}");
+    assert!(!marker.exists(), "the hook ran");
+    Ok(())
+}

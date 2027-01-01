@@ -607,6 +607,8 @@ impl ConversationManager {
                 continue;
             }
 
+            // The lease that the session began with, not one that has replaced it.
+            self.tool_operator.check_lease()?;
             let wrapped_req = sandbox.wrap(CommandRequest {
                 program: hook.command.clone(),
                 args,

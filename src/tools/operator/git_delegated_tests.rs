@@ -1,7 +1,9 @@
 //! Git in a session whose folder is a leased worktree, beside an ordinary session.
 use super::*;
 use crate::git::{GitRequest, GitSandbox};
-use crate::runtime::{SandboxKind, WorktreeLease, WorktreeLeaseManager};
+#[cfg(target_os = "macos")]
+use crate::runtime::SandboxKind;
+use crate::runtime::{WorktreeLease, WorktreeLeaseManager};
 use crate::test_support::git::{init_repo, run as fixture};
 use serde_json::{Value, json};
 use std::path::Path;

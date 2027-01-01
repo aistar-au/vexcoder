@@ -72,11 +72,12 @@ impl Delegated {
         sandbox: SandboxKind,
         request: CommandRequest,
     ) -> Result<CommandRequest> {
+        // The lease comes first, so that a bad one is told as such on every system.
+        let (_, lease) = self.lease()?;
         ensure!(
             sandbox == SandboxKind::MacosExec && cfg!(target_os = "macos"),
             "A delegated task runs commands only with the `macos-exec` sandbox. No command ran."
         );
-        let (_, lease) = self.lease()?;
         let profile = super::os_sandbox::command_profile(&lease, &self.state_dir)?;
         let mut args = vec!["-p".into(), profile, request.program];
         args.extend(request.args);
