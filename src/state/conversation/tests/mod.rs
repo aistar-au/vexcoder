@@ -23,6 +23,12 @@ mod read_evidence;
 mod read_pages;
 mod read_pressure;
 mod reading;
+mod result_pages;
+mod result_provenance;
+mod result_receipts;
+mod result_retry;
+mod result_rewrites;
+mod result_storage;
 mod two_readers;
 mod two_workspaces;
 

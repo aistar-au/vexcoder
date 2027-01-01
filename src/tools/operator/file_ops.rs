@@ -132,7 +132,29 @@ impl ToolOperator {
         self.ensure_path_is_within_workspace(&resolved)?;
         #[cfg(test)]
         crate::test_support::reads::observe(&resolved);
-        pages::read(path, &resolved, start, room, &self.memory, &|| {
+        self.paged(path, &resolved, start, room)
+    }
+
+    /// A part of the kept output of a result. The file is the task's own, outside the reads of
+    /// the workspace.
+    pub(crate) fn read_stored_page(
+        &self,
+        name: &str,
+        file: &std::path::Path,
+        start: &Start,
+        room: usize,
+    ) -> Result<FilePage> {
+        self.paged(name, file, start, room)
+    }
+
+    fn paged(
+        &self,
+        path: &str,
+        resolved: &std::path::Path,
+        start: &Start,
+        room: usize,
+    ) -> Result<FilePage> {
+        pages::read(path, resolved, start, room, &self.memory, &|| {
             #[cfg(test)]
             if let Some(before_piece) = &self.before_piece {
                 before_piece(path);

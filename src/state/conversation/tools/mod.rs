@@ -6,6 +6,7 @@ use crate::api::client::is_readonly_tool;
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::command::CommandStop;
+use crate::runtime::task_state::evidence;
 use crate::runtime::{
     CommandRequest, CommandRunner, ConfiguredSandbox, DefaultCommandRunner, SandboxDriver,
     ToolPolicy, format_command_session_cancelled, format_command_session_exit,
@@ -239,7 +240,7 @@ impl ConversationManager {
         // A cursor stands for a file and a place. Hooks and rules get the file.
         let mut place = None;
         let mut named = None;
-        if name == "read_file" && self.client.targeted_reads() {
+        if name == "read_file" && (self.client.targeted_reads() || self.asks_for_stored(input)) {
             let (path, start) = self.start_of_read(input, config::read_file_max_lines())?;
             if !input["cursor"].is_null() {
                 let mut with_path = input.clone();
@@ -339,6 +340,7 @@ impl ConversationManager {
                 // stop immediately even when an earlier write still holds it.
                 delivery = Some(self.file_results.read().await);
                 let running = Arc::clone(&turn);
+                let task_id = self.task_id().cloned();
                 let mut task = tokio::task::spawn_blocking(move || {
                     // Locals drop in reverse order. Release admission before waking a writer.
                     let (_running, admitted) = (running, admitted);
@@ -364,7 +366,18 @@ impl ConversationManager {
                     }
 
                     if let Some((path, start)) = place {
-                        let page = task_executor.read_page(&path, &start, most)?;
+                        let page = match evidence::stored_number(&path) {
+                            Some(number) => {
+                                let folder = task_executor.working_dir();
+                                let state = crate::runtime::TaskState::state_dir_from(folder);
+                                let task = task_id.as_deref().ok_or_else(|| {
+                                    anyhow::anyhow!("result_unknown: there is no task.")
+                                })?;
+                                let file = evidence::stored_file(&state, task, number)?;
+                                task_executor.read_stored_page(&path, &file, &start, most)?
+                            }
+                            None => task_executor.read_page(&path, &start, most)?,
+                        };
                         return Ok(Done {
                             confirmed_read: page.empty_file(),
                             page: Some(Box::new(page)),

@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -83,6 +83,10 @@ fn retained(text: &str) -> Box<str> {
 pub(crate) struct ResultStore {
     resident: VecDeque<(u64, Box<str>)>,
     pub(crate) degraded: bool,
+    /// The output of a call could not be stored. Requests stop, and history stays as it is.
+    pub(crate) lost_output: bool,
+    /// Numbers that the history names. Their text is not removed to make room.
+    pub(crate) held: HashSet<u64>,
     pub(crate) current_request: Option<String>,
     pub(crate) numbers: HashMap<String, u64>,
     /// Receipts that wait for the task to have storage, or for a failed save.
@@ -141,6 +145,23 @@ impl ResultStore {
         }
         let path = dir.join(number.to_string());
         if let Some(bytes) = &body {
+            // The oldest text goes first.
+            for old in &mut refs {
+                if stored + bytes.len() as u64 <= DISK as u64 {
+                    break;
+                }
+                if !old.kept || self.held.contains(&old.number) {
+                    continue;
+                }
+                let file = dir.join(old.number.to_string());
+                if let Ok(metadata) = file.symlink_metadata() {
+                    ensure!(metadata.is_file(), "Invalid result file");
+                    fs::remove_file(file)?;
+                    stored -= metadata.len();
+                }
+                old.kept = false;
+                self.resident.retain(|(number, _)| *number != old.number);
+            }
             ensure!(
                 stored + bytes.len() as u64 <= DISK as u64,
                 "Result storage is full"
@@ -207,8 +228,48 @@ fn lock_index(dir: &Path) -> Result<fs::File> {
         .create(true)
         .truncate(false)
         .open(lock_path)?;
+    // A subprocess that starts on another thread has a copy of an open file for a moment. One
+    // refusal does not show that somebody holds the lock.
+    for _ in 0..50 {
+        if fs2::FileExt::try_lock_exclusive(&lock).is_ok() {
+            return Ok(lock);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
     fs2::FileExt::try_lock_exclusive(&lock)?;
     Ok(lock)
+}
+
+/// The number in a path that names the kept output of a result.
+pub(crate) fn stored_number(path: &str) -> Option<u64> {
+    let number = path.trim().strip_prefix("result:")?;
+    number.parse().ok().filter(|number| *number > 0)
+}
+
+/// The file that holds the output of a result, after it was checked against its record.
+pub(crate) fn stored_file(state: &Path, task: &str, number: u64) -> Result<PathBuf> {
+    let refs = load(state, task)?;
+    let item = refs.iter().find(|r| r.number == number);
+    let item =
+        item.ok_or_else(|| anyhow::anyhow!("result_unknown: this task has no result:{number}."))?;
+    ensure!(
+        item.tool != "read_file",
+        "result_not_kept: result:{number} was a read. Read the file again."
+    );
+    let expired = || anyhow::anyhow!("result_expired: result:{number} is not stored any more.");
+    let file = folder(state, task)?.join(number.to_string());
+    let stored = file
+        .symlink_metadata()
+        .is_ok_and(|m| m.is_file() && m.len() <= ONE as u64);
+    if !item.kept || !stored {
+        return Err(expired());
+    }
+    let text = fs::read_to_string(&file).map_err(|_| expired())?;
+    let expected = item.retained_sha256.as_ref().unwrap_or(&item.sha256);
+    if &digest(&text) != expected {
+        return Err(expired());
+    }
+    Ok(file)
 }
 
 pub(crate) fn digest(text: &str) -> String {
@@ -231,6 +292,25 @@ pub struct Delivery {
     /// Earlier requests whose receipts were never saved.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub missed_before: u64,
+    /// The changes of the history since the request before this one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rewrites: Vec<RewriteRecord>,
+    /// Changes older than those in `rewrites` that this receipt does not name.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub omitted_rewrites: u64,
+}
+
+/// Why the history changed, which results are gone or shorter, and the digest of all messages
+/// before and after. The text of each source is in the index, under its number.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct RewriteRecord {
+    pub cause: String,
+    pub sources: Vec<u64>,
+    /// Results that are gone or shorter and have no number.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub unnumbered_sources: u64,
+    pub before: String,
+    pub after: String,
 }
 
 fn is_zero(count: &u64) -> bool {

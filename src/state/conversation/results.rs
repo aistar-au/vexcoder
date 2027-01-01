@@ -7,9 +7,11 @@ use super::admission::is_result_text;
 use super::comparisons::{COMPARE, Comparisons};
 use super::core::CompletedToolCall;
 use super::excerpt::Excerpt;
+use super::history::is_previewed;
 use super::old_reads::CLEARED;
 use super::prompt_log::RewriteCause;
 use crate::runtime::task_document::PulseEntry;
+use crate::runtime::task_state::evidence;
 use crate::state::stream_block::{StreamBlock, ToolStatus};
 use crate::tools::FilePage;
 use crate::tools::cursor::{self, Cursor};
@@ -19,7 +21,7 @@ use crate::tools::source::Version;
 use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 use tokio::sync::mpsc;
 
@@ -362,9 +364,12 @@ impl ConversationManager {
         if let (Some(compared), Ok(_)) = (compared, &result) {
             self.keep_comparison(&id, compared);
         }
+        let stored_page = page
+            .as_ref()
+            .is_some_and(|page| evidence::stored_number(&page.path).is_some());
         let mut read = page
             .as_ref()
-            .filter(|p| is_part && p.lines().is_some())
+            .filter(|p| is_part && !stored_page && p.lines().is_some())
             .map(|p| p.file.clone());
         let too_small = page.as_ref().map(|page| no_room(&page.path));
         if is_part {
@@ -376,13 +381,15 @@ impl ConversationManager {
         }
         if let Some(text) = &rename_notice {
             if !is_part {
-                self.save_result(&id, &name, &input, text);
+                self.save_result(&id, &name, &input, text, round);
             }
             round.notice(id.clone(), &name, text, result.is_err());
         }
         let has_notice = rename_notice.is_some();
+        // A part of kept output is for the model. It was shown when the call that made it ended.
+        let shown = rename_notice.or_else(|| stored_page.then(|| "Read retained output.".into()));
         let block = StreamBlock::ToolResult {
-            output: rename_notice.unwrap_or_else(|| {
+            output: shown.unwrap_or_else(|| {
                 evidence.as_ref().map_or_else(
                     || {
                         result
@@ -403,17 +410,80 @@ impl ConversationManager {
         read
     }
 
-    fn save_result(&mut self, id: &str, name: &str, input: &Value, text: &str) {
-        let Some(doc) = &self.task_doc else { return };
+    /// A call that did not run has a result too, and it is numbered like one that did.
+    pub(super) fn refuse_call(
+        &mut self,
+        round: &mut RoundResults,
+        id: String,
+        name: &str,
+        input: &Value,
+        reason: &str,
+    ) {
+        self.save_result(&id, name, input, reason, round);
+        round.refuse(id, name, reason);
+    }
+
+    /// Gives the number under which the output is kept.
+    fn save_result(
+        &mut self,
+        id: &str,
+        name: &str,
+        input: &Value,
+        text: &str,
+        round: &RoundResults,
+    ) -> Option<u64> {
+        self.results.held = self.named_results(round);
+        let doc = self.task_doc.as_ref()?;
         let state = crate::runtime::TaskState::state_dir_from(self.tool_operator.working_dir());
-        if self
+        let saved = self
             .results
-            .save(&state, &doc.info.id, id, name, input, text)
-            .and_then(|()| self.results.flush(&state, &doc.info.id))
-            .is_err()
-        {
+            .save(&state, &doc.info.id, id, name, input, text);
+        if saved.is_err() {
+            self.results.degraded = true;
+            self.results.lost_output = true;
+            return None;
+        }
+        if self.results.flush(&state, &doc.info.id).is_err() {
             self.results.degraded = true;
         }
+        self.results.numbers.get(id).copied()
+    }
+
+    /// The results that the history names, or that wait to be added to it.
+    fn named_results(&self, round: &RoundResults) -> HashSet<u64> {
+        let number = |id: &str| self.results.numbers.get(id).copied();
+        let mut named: HashSet<u64> = round.items.iter().filter_map(|i| number(&i.id)).collect();
+        for message in &self.api_messages {
+            match &message.content {
+                Content::Text(text) => numbers_in(text, &mut named),
+                Content::Blocks(blocks) => {
+                    for block in blocks {
+                        match block {
+                            ContentBlock::ToolResult {
+                                tool_use_id,
+                                content,
+                                ..
+                            } => {
+                                named.extend(number(tool_use_id));
+                                numbers_in(content, &mut named);
+                            }
+                            ContentBlock::Text { text, .. } => numbers_in(text, &mut named),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        named
+    }
+
+    /// A request is only made while all the output that it builds on is there.
+    pub(super) fn all_output_kept(&self) -> Result<()> {
+        anyhow::ensure!(
+            !self.results.lost_output,
+            "storage_degraded: Could not preserve required tool output. History is unchanged."
+        );
+        Ok(())
     }
 
     /// Gives the text without the words before it that the text protocol has.
@@ -434,7 +504,7 @@ impl ConversationManager {
                 "path": page.path, "offset": page.lines().map(|(first, _)| first).unwrap_or(1)
             })
         });
-        let (body, text) = match (result, page) {
+        let (mut body, mut text) = match (result, page) {
             (Ok(_), Some(page)) => self.page_of_read(&id, input, *page, room),
             (Ok(_), None) if name == COMPARE => {
                 let text = self.show_comparison(&id, room).unwrap_or_default();
@@ -443,10 +513,20 @@ impl ConversationManager {
             _ => self.excerpt(name, input, result, room),
         };
         let input = source.as_ref().unwrap_or(input);
-        match result {
-            Ok(full) if !full.is_empty() => self.save_result(&id, name, input, full),
-            Ok(_) => self.save_result(&id, name, input, &text),
-            Err(error) => self.save_result(&id, name, input, &error.to_string()),
+        let number = match result {
+            Ok(full) if !full.is_empty() => self.save_result(&id, name, input, full, round),
+            Ok(_) => self.save_result(&id, name, input, &text, round),
+            Err(error) => self.save_result(&id, name, input, &error.to_string(), round),
+        };
+        let previewed = matches!(result, Ok(full) if is_previewed(name, full));
+        if let (Some(number), Body::Text(excerpt)) = (number, &mut body)
+            && name != "read_file"
+            && (previewed || excerpt.is_cut(room))
+        {
+            excerpt.follow(&format!(
+                "\n[read_file path \"result:{number}\" shows the retained output]"
+            ));
+            text = excerpt.shown(room);
         }
         round.items.push(RoundResult {
             id,
@@ -614,13 +694,16 @@ impl ConversationManager {
             (Next::Inside, Some(start)) => Reading::Offered(shown.end, start),
             _ => Reading::Closed,
         };
-        self.tool_operator.reads().offer(Delivery {
-            call: id.into(),
-            path: held.page.file.clone(),
-            version: held.page.version.clone(),
-            lines: held.page.lines()?,
-            shown: held.page.span(shown.end),
-        });
+        // Kept output of a tool is not a file of the workspace and gives no read of one.
+        if evidence::stored_number(&held.page.path).is_none() {
+            self.tool_operator.reads().offer(Delivery {
+                call: id.into(),
+                path: held.page.file.clone(),
+                version: held.page.version.clone(),
+                lines: held.page.lines()?,
+                shown: held.page.span(shown.end),
+            });
+        }
         Some(shown.text)
     }
 
@@ -803,6 +886,15 @@ impl ConversationManager {
     }
 
     /// The file and the place that a call of `read_file` means. Only memory is looked at.
+    /// A call for the kept output of a result, by its path or by a cursor of such a part.
+    pub(super) fn asks_for_stored(&self, input: &Value) -> bool {
+        let path = input["path"].as_str().or_else(|| {
+            let cursor = Cursor::parse(input["cursor"].as_str()?)?;
+            Some(&self.read_pages.pages.get(&cursor.id)?.page.path)
+        });
+        path.and_then(evidence::stored_number).is_some()
+    }
+
     pub(super) fn start_of_read(&self, input: &Value, most: usize) -> Result<(String, Start)> {
         let number = |name: &str| {
             let number = input[name].as_u64();
@@ -871,6 +963,14 @@ impl ConversationManager {
 
 fn no_room(path: &str) -> String {
     format!("page_too_small: there was no room for any of {path}. Ask for it alone.")
+}
+
+/// The numbers in `path "result:N"`, as a shortened result writes it.
+fn numbers_in(text: &str, named: &mut HashSet<u64>) {
+    for part in text.split("path \"result:").skip(1) {
+        let digits = part.split(|c: char| !c.is_ascii_digit()).next();
+        named.extend(digits.and_then(|digits| digits.parse::<u64>().ok()));
+    }
 }
 
 /// Compares results of `read_file`. The name in a cursor is another one for every call.

@@ -32,7 +32,7 @@ pub(super) struct HistoryLimits {
 impl ConversationManager {
     #[cfg(test)]
     pub(super) fn prune_message_history(&mut self, max_api_messages: usize) {
-        if self.api_messages.len() <= max_api_messages {
+        if self.results.lost_output || self.api_messages.len() <= max_api_messages {
             return;
         }
 
@@ -66,7 +66,7 @@ impl ConversationManager {
         rounds: usize,
         instruction: &str,
     ) -> usize {
-        if self.api_messages.len() <= limit {
+        if self.results.lost_output || self.api_messages.len() <= limit {
             return notice;
         }
         let messages = &mut self.api_messages;
@@ -117,6 +117,9 @@ impl ConversationManager {
         max_api_messages: usize,
         preserve_index: usize,
     ) -> usize {
+        if self.results.lost_output {
+            return preserve_index;
+        }
         if self.api_messages.is_empty() {
             return 0;
         }
@@ -181,6 +184,9 @@ impl ConversationManager {
         keep_messages: usize,
         preserve_index: Option<usize>,
     ) -> usize {
+        if self.results.lost_output {
+            return preserve_index.unwrap_or(0);
+        }
         if self.api_messages.is_empty() {
             return 0;
         }
@@ -316,7 +322,7 @@ impl ConversationManager {
         summary_text: &str,
     ) -> usize {
         let len = self.api_messages.len();
-        if len == 0 {
+        if len == 0 || self.results.lost_output {
             return 0;
         }
 
@@ -382,7 +388,7 @@ impl ConversationManager {
 
     pub(super) fn condense_old_tool_results(&mut self, keep_turns: usize) {
         let len = self.api_messages.len();
-        if len == 0 {
+        if len == 0 || self.results.lost_output {
             return;
         }
 
@@ -433,6 +439,10 @@ impl ConversationManager {
                 .as_ref()
                 .err()
                 .map_or_else(|| "Unknown tool error".to_string(), ToString::to_string);
+            // Says itself what to do. The words below are for a path in the workspace.
+            if name == "read_file" && error.starts_with("result_") {
+                return format!("read_file did not run: {error}");
+            }
             if self.client.targeted_reads() && name == "edit_file" {
                 // The normal excerpt keeps both the location and the advice at the end.
                 let reminder = if error.contains("read_file") {
@@ -453,6 +463,13 @@ impl ConversationManager {
         };
 
         if name == "read_file" {
+            // A part of kept output is not a file that a later summary could stand for.
+            if input["path"]
+                .as_str()
+                .is_some_and(|p| p.starts_with("result:"))
+            {
+                return output.clone();
+            }
             let path = read_file_path(input).unwrap_or_else(|| "<missing>".to_string());
             let summary = self.read_file_history_cache.summarize(&path, output);
             return self.format_read_file_result_for_model_context(&path, output, summary);
@@ -697,6 +714,12 @@ fn condense_text_protocol_tool_results(text: &str) -> String {
         out.remove(0);
     }
     out
+}
+
+/// Whether the form of a result for the model leaves some of the output out.
+pub(super) fn is_previewed(name: &str, output: &str) -> bool {
+    should_enrich_tool_result(name, output)
+        && preview_tool_output(output).trim_end() != output.trim_end()
 }
 
 fn should_enrich_tool_result(name: &str, output: &str) -> bool {

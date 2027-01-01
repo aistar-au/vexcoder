@@ -38,6 +38,16 @@ impl Excerpt {
         }
     }
 
+    /// Whether a form of at most `room` letters leaves something out.
+    pub(super) fn is_cut(&self, room: usize) -> bool {
+        self.start.chars().count() + self.between + self.end.chars().count() > room
+    }
+
+    /// Words after the text. A shorter form keeps both ends, so they stay.
+    pub(super) fn follow(&mut self, words: &str) {
+        self.end.push_str(words);
+    }
+
     pub(super) fn held(&self) -> usize {
         self.start.capacity() + self.end.capacity()
     }
