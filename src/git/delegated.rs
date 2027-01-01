@@ -8,6 +8,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+const NOT_COPIED: &str = "New Git objects of this worktree were not copied to the repository.";
+
 #[derive(Debug)]
 pub(crate) struct Delegated {
     state_dir: PathBuf,
@@ -83,7 +85,20 @@ impl Delegated {
                 cwd: &cwd,
                 argv: &argv,
             };
-            invoke(&manager, request, Some(approval), sandbox.as_ref()).await
+            // Nothing is copied for a sandbox that cannot run, so a refused call starts no Git.
+            let store = match sandbox.supports_process_tree(&request) {
+                true => super::os_sandbox::Store::of(&lease).ok(),
+                false => None,
+            };
+            // What an earlier call left is copied first, so this one sees what the branch names.
+            if let Some(store) = &store {
+                super::objects::promote(store).await.context(NOT_COPIED)?;
+            }
+            let output = invoke(&manager, request, Some(approval), sandbox.as_ref()).await;
+            if let Some(store) = &store {
+                super::objects::promote(store).await.context(NOT_COPIED)?;
+            }
+            output
         })
     }
 }

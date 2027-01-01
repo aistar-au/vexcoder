@@ -75,3 +75,67 @@ fn a_commit_hook_writes_only_inside_its_own_worktree() {
     assert!(!admin.join("config.worktree").exists());
     assert!(operator.git_log(1).unwrap().contains("Change"));
 }
+
+/// Every file of the shared object store with its bytes.
+fn stored(objects: &Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    let mut files = std::collections::BTreeMap::new();
+    let mut folders = vec![objects.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap().map(Result::unwrap) {
+            match entry.path() {
+                path if path.is_dir() => folders.push(path),
+                path => drop(files.insert(path.clone(), std::fs::read(path).unwrap())),
+            }
+        }
+    }
+    files
+}
+
+#[test]
+fn a_commit_hook_removes_and_adds_no_shared_object() {
+    let delegation = delegation();
+    let repo = dunce::canonicalize(delegation.repo.path()).unwrap();
+    let objects = repo.join(".git/objects");
+    // Nothing points to this object, so a prune would take it.
+    std::fs::write(repo.join("unreachable"), "kept\n").unwrap();
+    fixture(&repo, &["hash-object", "-w", "unreachable"]);
+    let before = stored(&objects);
+    let victim = before.keys().next().unwrap().display();
+    let planted = objects.join("00/00000000000000000000000000000000000000");
+    let shared = objects.display();
+    let script = format!(
+        "#!/bin/sh\necho ran > from-hook\nchmod u+w '{victim}'\necho junk > '{victim}'\n\
+         git prune --expire=now\n\
+         GIT_OBJECT_DIRECTORY='{shared}' git prune --expire=now\n\
+         echo new | GIT_OBJECT_DIRECTORY='{shared}' git hash-object -w --stdin\n\
+         rm -f '{victim}'\nmkdir -p '{shared}/00'\necho junk > junk\n\
+         ln junk '{planted}' || cp junk '{planted}'\nrm junk\n\
+         echo x > '{shared}/info/alternates'\nexit 0\n",
+        planted = planted.display()
+    );
+    let hook = repo.join(".git/hooks/pre-commit");
+    std::fs::write(&hook, script).unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut operator = ToolOperator::new(delegation.own.path.clone());
+    operator.git_sandbox = Arc::new(crate::git::OsSandbox(SandboxKind::MacosExec));
+
+    approve(&mut operator, "git_add", json!({"path":"tracked.txt"}));
+    operator.reviewed_add("tracked.txt").unwrap();
+    approve(&mut operator, "git_commit", json!({"message":"Change"}));
+    operator.reviewed_commit("Change").unwrap();
+
+    assert!(
+        delegation.own.path.join("from-hook").exists(),
+        "the hook did not run"
+    );
+    let after = stored(&objects);
+    for (file, bytes) in &before {
+        assert_eq!(after.get(file), Some(bytes), "changed: {}", file.display());
+    }
+    assert!(!planted.exists());
+    assert!(!objects.join("info/alternates").exists());
+    // The commit is complete without the sandbox's own folders.
+    fixture(&delegation.own.path, &["fsck", "--connectivity-only"]);
+    let title = git::run(&delegation.own.path, ["log", "-1", "--format=%s"]).unwrap();
+    assert_eq!(title, b"Change\n");
+}

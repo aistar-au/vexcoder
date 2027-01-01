@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 694
+- Total tracked files: 695
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -477,6 +477,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `.config/nextest.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.config/nextest.toml> |
 | `src/git/admission.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission.rs> |
 | `src/git/delegated.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/delegated.rs> |
+| `src/git/objects.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/objects.rs> |
 | `src/git/os_sandbox.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/os_sandbox.rs> |
 | `src/git/admission/scope.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/scope.rs> |
 | `src/git/admission/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests.rs> |

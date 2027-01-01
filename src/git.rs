@@ -14,6 +14,7 @@ use tokio::process::{Child, Command};
 
 pub mod admission;
 mod delegated;
+mod objects;
 mod os_sandbox;
 mod sandbox;
 mod tool;

@@ -1,6 +1,7 @@
 //! The operating-system sandbox of a Git call in a leased worktree. Git and the hooks, filters and
 //! helpers that it starts may write only what a commit in this worktree needs, and have no network.
-//! Reads are not confined.
+//! Reads are not confined. The shared object store is read-only: new objects go to a folder of this
+//! worktree, and the caller copies them to the store after the call.
 use super::{GitRequest, GitSandbox};
 use crate::runtime::{SandboxKind, WorktreeLease};
 use anyhow::{Context, Result, bail, ensure};
@@ -26,7 +27,41 @@ impl GitSandbox for OsSandbox {
         args.push(command.as_std().get_program().to_owned());
         args.extend(command.as_std().get_args().map(ToOwned::to_owned));
         let exe = Path::new("/usr/bin/sandbox-exec");
-        Ok(super::process(exe, request.cwd, &args).spawn()?)
+        let mut command = super::process(exe, request.cwd, &args);
+        let store = Store::of(request.lease)?;
+        command.env("GIT_OBJECT_DIRECTORY", &store.private);
+        command.env("GIT_ALTERNATE_OBJECT_DIRECTORIES", &store.shared);
+        Ok(command.spawn()?)
+    }
+}
+
+/// The two object folders of a leased worktree.
+pub(super) struct Store {
+    /// Where a call in the sandbox writes. It is in the worktree's admin folder.
+    pub(super) private: PathBuf,
+    /// The store that all worktrees of the repository read.
+    pub(super) shared: PathBuf,
+    pub(super) common: PathBuf,
+}
+
+impl Store {
+    pub(super) fn of(lease: &WorktreeLease) -> Result<Self> {
+        let common = dunce::canonicalize(&lease.common_dir)?;
+        let private = admin_dir(lease, &common)?.join("vex-objects");
+        match std::fs::create_dir(&private) {
+            Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => Err(error)?,
+            _ => {}
+        }
+        // A link here could lead the caller to read or empty another folder.
+        ensure!(
+            std::fs::symlink_metadata(&private)?.is_dir(),
+            "the object folder of the worktree is not a folder"
+        );
+        Ok(Self {
+            private,
+            shared: common.join("objects"),
+            common,
+        })
     }
 }
 
@@ -62,7 +97,6 @@ fn profile(lease: &WorktreeLease) -> Result<String> {
     let objects = common.join("objects");
     let mut writes = vec![
         format!("(subpath {})", quoted(&work)?),
-        format!("(subpath {})", quoted(&objects)?),
         format!("(subpath {})", quoted(&admin)?),
         "(literal \"/dev/null\")".into(),
     ];
@@ -87,14 +121,13 @@ fn profile(lease: &WorktreeLease) -> Result<String> {
         admin.join("commondir"),
         admin.join("gitdir"),
         admin.join("config.worktree"),
+        admin.join("vex-objects"),
         objects.clone(),
     ] {
         fixed.push(format!("(literal {})", quoted(&path)?));
     }
-    // Packed history is never written by these calls.
-    for path in [objects.join("info"), objects.join("pack")] {
-        fixed.push(format!("(subpath {})", quoted(&path)?));
-    }
+    // The store can be in the worktree only by a strange layout. It stays read-only there too.
+    fixed.push(format!("(subpath {})", quoted(&objects)?));
     Ok(format!(
         "(version 1)\n(deny default)\n(allow process*)\n(allow signal (target same-sandbox))\n\
          (allow file-read*)\n(allow sysctl-read)\n\
