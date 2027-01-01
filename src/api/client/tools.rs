@@ -226,6 +226,17 @@ pub(super) fn tool_definitions() -> &'static Value {
                     }
                 },
                 {
+                    "name": "git_output",
+                    "description": "Read the next page of a saved Git result in this task without running Git again.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "cursor": { "type": "string", "description": "Copy the next cursor from the Git result exactly. Send it alone." }
+                        },
+                        "required": ["cursor"]
+                    }
+                },
+                {
                     "name": "git_add",
                     "description": "Stage a file or directory for commit.",
                     "input_schema": {

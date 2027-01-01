@@ -69,7 +69,7 @@ pub(super) fn load(state: &Path, task: &str) -> Result<Vec<ResultRef>> {
     Ok(refs)
 }
 
-fn retained(text: &str) -> Box<str> {
+pub(crate) fn retained(text: &str) -> Box<str> {
     if text.len() <= ONE {
         return text.into();
     }
@@ -248,6 +248,14 @@ pub(crate) fn stored_number(path: &str) -> Option<u64> {
 
 /// The file that holds the output of a result, after it was checked against its record.
 pub(crate) fn stored_file(state: &Path, task: &str, number: u64) -> Result<PathBuf> {
+    stored(state, task, number).map(|(file, _, _)| file)
+}
+
+pub(crate) fn stored(
+    state: &Path,
+    task: &str,
+    number: u64,
+) -> Result<(PathBuf, String, ResultRef)> {
     let refs = load(state, task)?;
     let item = refs.iter().find(|r| r.number == number);
     let item =
@@ -269,7 +277,7 @@ pub(crate) fn stored_file(state: &Path, task: &str, number: u64) -> Result<PathB
     if &digest(&text) != expected {
         return Err(expired());
     }
-    Ok(file)
+    Ok((file, text, item.clone()))
 }
 
 pub(crate) fn digest(text: &str) -> String {

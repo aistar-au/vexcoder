@@ -79,6 +79,7 @@ pub(crate) fn call_tool_routing_with_config(
 
     if let Some(tool) = GitTool::from_name(name) {
         return match tool {
+            GitTool::Output => bail!("git_output requires a saved result in this task"),
             GitTool::Status => tool_operator.git_status(
                 get_bool("short", true),
                 input.get("path").and_then(|v| v.as_str()),

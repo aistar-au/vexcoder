@@ -7,9 +7,11 @@ use super::admission::is_result_text;
 use super::comparisons::{COMPARE, Comparisons};
 use super::core::CompletedToolCall;
 use super::excerpt::Excerpt;
+use super::git_output::{Cursors, Page};
 use super::history::is_previewed;
 use super::old_reads::CLEARED;
 use super::prompt_log::RewriteCause;
+use crate::git::GitTool;
 use crate::runtime::task_document::PulseEntry;
 use crate::runtime::task_state::evidence;
 use crate::state::stream_block::{StreamBlock, ToolStatus};
@@ -81,6 +83,7 @@ struct KnownRead {
 /// By the name that a cursor has.
 #[derive(Debug, Default)]
 pub(super) struct HeldPages {
+    pub(super) git: Cursors,
     pages: HashMap<String, HeldPage>,
     known: Vec<KnownRead>,
     #[cfg(test)]
@@ -177,6 +180,7 @@ impl HeldPages {
 #[derive(Debug)]
 enum Body {
     Text(Excerpt),
+    Git(Box<Page>),
     File,
     Comparison,
 }
@@ -251,6 +255,7 @@ impl RoundResults {
         let of = |item: &RoundResult| {
             let body = match &item.body {
                 Body::Text(excerpt) => excerpt.held(),
+                Body::Git(page) => page.held(),
                 Body::File | Body::Comparison => 0,
             };
             item.text.capacity() + body
@@ -453,6 +458,11 @@ impl ConversationManager {
     fn named_results(&self, round: &RoundResults) -> HashSet<u64> {
         let number = |id: &str| self.results.numbers.get(id).copied();
         let mut named: HashSet<u64> = round.items.iter().filter_map(|i| number(&i.id)).collect();
+        for item in &round.items {
+            if let Body::Git(page) = &item.body {
+                named.insert(page.number());
+            }
+        }
         for message in &self.api_messages {
             match &message.content {
                 Content::Text(text) => numbers_in(text, &mut named),
@@ -518,6 +528,22 @@ impl ConversationManager {
             Ok(_) => self.save_result(&id, name, input, &text, round),
             Err(error) => self.save_result(&id, name, input, &error.to_string(), round),
         };
+        if let (Some(number), Some(task), Ok(full), Some(tool)) =
+            (number, self.task_id(), result, GitTool::from_name(name))
+        {
+            let page = if tool == GitTool::Output {
+                input["cursor"].as_str().and_then(|token| {
+                    let pos = self.read_pages.git.lookup(token, Some(task)).ok()?;
+                    Some(Page::new(pos, Some(token.into()), full, room))
+                })
+            } else {
+                Page::first(task, &id, number, full, room)
+            };
+            if let Some(mut page) = page {
+                text = page.show(room);
+                body = Body::Git(Box::new(page));
+            }
+        }
         let previewed = matches!(result, Ok(full) if is_previewed(name, full));
         if let (Some(number), Body::Text(excerpt)) = (number, &mut body)
             && name != "read_file"
@@ -757,7 +783,8 @@ impl ConversationManager {
                 let prefix = round.prefix(&round.items[at].name, round.items[at].is_error);
                 let item = &mut round.items[at];
                 let room = chars.saturating_sub(prefix.chars().count());
-                let text = match &item.body {
+                let text = match &mut item.body {
+                    Body::Git(page) => page.show(room),
                     Body::Text(excerpt) => excerpt.shown(room),
                     Body::Comparison => self.show_comparison(&item.id, room).unwrap_or_default(),
                     Body::File => self
@@ -848,6 +875,25 @@ impl ConversationManager {
     pub(super) fn accept_results(&mut self) {
         if self.cancel.is_cancelled() {
             return;
+        }
+        for item in &mut self.round.items {
+            if let Body::Git(page) = &mut item.body
+                && page.delivered
+                && self
+                    .api_messages
+                    .iter()
+                    .any(|message| match &message.content {
+                        Content::Text(text) => message.role == "user" && text.contains(&item.text),
+                        Content::Blocks(blocks) => blocks.iter().any(|block| {
+                            matches!(block,
+                        ContentBlock::ToolResult { tool_use_id, content, .. }
+                        if tool_use_id == &item.id && content == &item.text)
+                        }),
+                    })
+            {
+                self.read_pages.git.accept(page);
+                page.delivered = false;
+            }
         }
         self.tool_operator.reads().accept();
         self.comparisons.accept();

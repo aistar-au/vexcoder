@@ -212,6 +212,13 @@ fn write_whole_numbers(input: &mut Value) {
 /// would be in every prompt, and a model server may not know the pattern.
 fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String> {
     match tool {
+        "git_output"
+            if !super::super::git_output::valid_cursor(
+                input["cursor"].as_str().unwrap_or_default(),
+            ) =>
+        {
+            return Err("cursor_malformed: copy the next Git cursor exactly as returned".into());
+        }
         "read_file" | "compare_records" => {
             if let Some(cursor) = input["cursor"].as_str() {
                 if crate::tools::cursor::Cursor::parse(cursor).is_none() {

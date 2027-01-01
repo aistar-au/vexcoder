@@ -170,7 +170,10 @@ impl ToolOperator {
                 let message = input["message"].as_str().context("Missing message")?;
                 self.review_commit(message.trim()).map(Some)
             }
-            Some(GitTool::Status | GitTool::Diff | GitTool::Log | GitTool::Show) | None => Ok(None),
+            Some(
+                GitTool::Status | GitTool::Diff | GitTool::Log | GitTool::Show | GitTool::Output,
+            )
+            | None => Ok(None),
         }
     }
 

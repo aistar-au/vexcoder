@@ -27,6 +27,18 @@ async fn told(policy: ToolPolicy) -> Result<String> {
 async fn the_git_answer_names_the_tools_of_the_session() -> Result<()> {
     for policy in [ToolPolicy::Full, ToolPolicy::Plan, ToolPolicy::Chat] {
         let answer = told(policy).await?;
+        let count = git_tools()
+            .iter()
+            .filter(|tool| answer.contains(tool.as_str()))
+            .count();
+        assert_eq!(
+            count,
+            match policy {
+                ToolPolicy::Full => 7,
+                ToolPolicy::Plan => 5,
+                ToolPolicy::Chat => 0,
+            }
+        );
         for tool in git_tools() {
             let offered = match policy {
                 ToolPolicy::Full => true,

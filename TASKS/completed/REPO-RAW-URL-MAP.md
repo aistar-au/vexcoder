@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 702
+- Total tracked files: 704
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -371,12 +371,14 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/state/conversation.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation.rs> |
 | `src/state/conversation/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core.rs> |
 | `src/state/conversation/core_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core_tests.rs> |
+| `src/state/conversation/git_output.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/git_output.rs> |
 | `src/state/conversation/history.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/history.rs> |
 | `src/state/conversation/send_message.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/send_message.rs> |
 | `src/state/conversation/state.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/state.rs> |
 | `src/state/conversation/streaming.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/streaming.rs> |
 | `src/state/conversation/tests/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/approval.rs> |
 | `src/state/conversation/tests/edit_location_probe.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/edit_location_probe.rs> |
+| `src/state/conversation/tests/git_output.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/git_output.rs> |
 | `src/state/conversation/tests/history.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history.rs> |
 | `src/state/conversation/tests/hooks.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/hooks.rs> |
 | `src/state/conversation/tests/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/mod.rs> |

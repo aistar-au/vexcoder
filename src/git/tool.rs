@@ -38,6 +38,7 @@ git_tools! {
     Diff => "git_diff", "git diff", ReadFile;
     Log => "git_log", "git log", ReadFile;
     Show => "git_show", "git show", ReadFile;
+    Output => "git_output", "git_output", ReadFile;
     Add => "git_add", "git add", GitAdd;
     Commit => "git_commit", "git commit", GitCommit;
 }

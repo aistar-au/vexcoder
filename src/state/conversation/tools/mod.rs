@@ -238,6 +238,15 @@ impl ConversationManager {
         }
 
         // A cursor stands for a file and a place. Hooks and rules get the file.
+        let git_page = if name == "git_output" {
+            Some(
+                self.read_pages
+                    .git
+                    .lookup(input["cursor"].as_str().unwrap_or_default(), self.task_id())?,
+            )
+        } else {
+            None
+        };
         let mut place = None;
         let mut named = None;
         if name == "read_file" && (self.client.targeted_reads() || self.asks_for_stored(input)) {
@@ -365,6 +374,14 @@ impl ConversationManager {
                         });
                     }
 
+                    if let Some(position) = git_page {
+                        let state =
+                            crate::runtime::TaskState::state_dir_from(task_executor.working_dir());
+                        return Ok(Done {
+                            text: position.read(&state, most)?,
+                            ..Done::default()
+                        });
+                    }
                     if let Some((path, start)) = place {
                         let page = match evidence::stored_number(&path) {
                             Some(number) => {

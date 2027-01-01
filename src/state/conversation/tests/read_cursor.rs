@@ -122,7 +122,7 @@ fn git_output_takes_no_cursor_of_a_file() {
     reader.answered();
     let input = json!({ "cursor": cursor });
     let error = checked_read("test", "git_output", input).unwrap_err();
-    assert!(error.to_string().contains("unknown tool"), "{error}");
+    assert!(error.to_string().contains("cursor_malformed"), "{error}");
     assert!(checked_read("test", "git_show", json!({"cursor":cursor})).is_err());
 }
 
