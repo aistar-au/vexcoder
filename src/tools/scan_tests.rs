@@ -145,3 +145,21 @@ fn there_is_more_only_when_there_is_more() {
         assert_eq!((hits.len(), cut), (count, more), "{most}");
     }
 }
+
+#[test]
+fn a_carriage_return_inside_a_long_line_stays() {
+    for at in 0..1_010 {
+        let text = format!(
+            "{}needle{}\r{}\n",
+            "x".repeat(9_000),
+            "y".repeat(at),
+            "z".repeat(2_000)
+        );
+        let hit = &hits(&text, "needle")[0].1;
+        let (shown, place) = hit.rsplit_once(" [bytes ").unwrap();
+        let (from, to) = place.split_once('-').unwrap();
+        let to = to.split(' ').next().unwrap();
+        let (from, to): (usize, usize) = (from.parse().unwrap(), to.parse().unwrap());
+        assert_eq!(shown.as_bytes(), &text.as_bytes()[from..to], "at {at}");
+    }
+}
