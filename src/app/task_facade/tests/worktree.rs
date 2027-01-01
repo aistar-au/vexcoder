@@ -25,6 +25,42 @@ impl Fixture {
     }
 }
 
+fn session(
+    f: &Fixture,
+) -> (
+    crate::app::TuiMode,
+    crate::runtime::WorktreeLease,
+    crate::runtime::WorktreeLease,
+) {
+    let own = f.manager.load(&delegate(f)).unwrap();
+    let other = f.manager.load(&delegate(f)).unwrap();
+    let mut config = crate::config::Config::default_for_tui();
+    config.working_dir = own.path.clone();
+    (
+        crate::app::TuiMode::new_with_config(None, config),
+        own,
+        other,
+    )
+}
+
+#[test]
+fn validation_keeps_the_lease_that_started_the_session() {
+    let _guard = crate::test_support::ENV_LOCK.blocking_lock();
+    let f = Fixture::new();
+    let (mut mode, mut own, _) = session(&f);
+    let before = crate::git::started(&own.path);
+    own.acquired_at += 1;
+    std::fs::write(
+        f.metadata_path(&own.task_id),
+        serde_json::to_vec(&own).unwrap(),
+    )
+    .unwrap();
+    mode.handle_run_command("git status");
+    let history = mode.history_lines().join("\n");
+    assert!(history.contains("lease"), "{history}");
+    assert_eq!(crate::git::started(&own.path), before);
+}
+
 fn delegate(f: &Fixture) -> String {
     std::fs::create_dir_all(f.repo.path().join(".vex")).unwrap();
     std::fs::write(

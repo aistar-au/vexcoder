@@ -67,6 +67,7 @@ impl TuiMode {
                     let mut edit_loop = self.active_edit_loop.clone().unwrap_or_else(|| {
                         EditLoop::new(self.task_doc.info.id.clone())
                             .with_working_dir(self.working_dir.clone())
+                            .with_sandbox(self.sandbox.clone())
                             .with_profile(self.model_profile.clone())
                     });
                     edit_loop.set_last_validation_result(result.clone());
