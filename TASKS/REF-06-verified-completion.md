@@ -182,6 +182,10 @@ Use one typed decision containing task, pulse, attempt, checked revision of the 
 
 **Check after each edit.** When the task declares checks, run the readback and the scoped invariant after every recorded write. These checks start no subprocess. If a check still fails, keep the pulse open and let the model continue. An unfinished edit adds nothing to the repeat counter. When every declared check passes for every binding, run the project validation once for that file revision. If it passes, record the verdict and end the pulse before another model request. If it fails, append its notice under the retry rules below. A task without declared checks waits for the normal model stop.
 
+**Ordered verification reads.** A task can set `readback = "between_steps"` to require the model to read the changed lines of each declared binding before editing the next one. Use `readback = "each_step"` to require the final model read too. Both policies follow declaration order. An existing task whose numbered instructions list the bindings individually in order uses the between-step policy by default. Unnumbered tasks without this policy retain their existing checks.
+
+Only workspace bytes delivered in an accepted request count. A pre-edit read, a different file, a partial range or a read requested alongside the next edit cannot clear the requirement. Keep a partial rename on its current binding. When a binding is complete, direct the next read to the changed lines of that revision. Refuse edits that skip ahead, including edits that combine steps. The last binding in the between-step policy still requires native file readback and validation before success.
+
 **Failed edit calls.** Return an unmatched `edit_file` text or a missing path to the model as an ordinary tool error. The pulse and task stay open. Existing repeat limits still apply.
 
 **Changes made by approved commands.** Compare the task files before and after each approved command. Record a change under that command's call and invalidate earlier check results, then run the checks again. A change found at any other time remains an external overwrite and fails the readback.
