@@ -246,6 +246,13 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
             .map_err(|error| error.to_string())?,
             (None, Some("")) => return Err("apply_patch requires non-empty content".into()),
             (None, Some(_)) => {}
+            (None, None)
+                if input["path"]
+                    .as_str()
+                    .is_some_and(|path| path.contains('\n')) =>
+            {
+                return Err("path must be one line with only the file path. Send the diff in the separate patch argument.".into());
+            }
             _ => return Err("supply exactly one of patch or content".into()),
         },
         // Nobody should be asked to allow it.
