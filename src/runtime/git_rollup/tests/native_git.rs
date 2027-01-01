@@ -101,6 +101,17 @@ fn unresolved_conflicts_are_not_staged_changes() {
 }
 
 #[test]
+fn a_status_keeps_both_columns_of_its_first_line() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    init_repo(root);
+    std::fs::write(root.join("tracked.txt"), "changed\n").unwrap();
+    let op = ToolOperator::new(root.into());
+    // " M" is changed and not staged. "M" in the first column would mean staged.
+    assert_eq!(op.git_status(true, None).unwrap(), " M tracked.txt");
+}
+
+#[test]
 fn a_path_with_brackets_names_only_itself() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();

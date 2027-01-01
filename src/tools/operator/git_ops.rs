@@ -96,11 +96,13 @@ impl ToolOperator {
         let literal = (args[0] != "commit").then(|| "--literal-pathspecs".to_string());
         let args = literal.into_iter().chain(args);
         let output = git::run(&self.working_dir, args)?;
-        let stdout = String::from_utf8_lossy(&output).trim().to_owned();
-        if stdout.is_empty() {
+        // The first column of a status is a space when nothing is staged.
+        let stdout = String::from_utf8_lossy(&output);
+        let stdout = stdout.trim_end_matches(['\r', '\n']);
+        if stdout.trim().is_empty() {
             Ok("OK".to_string())
         } else {
-            Ok(stdout)
+            Ok(stdout.to_string())
         }
     }
 
