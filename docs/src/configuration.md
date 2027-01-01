@@ -420,6 +420,17 @@ Selects the command sandbox driver. Accepted values: `passthrough`,
   signals so common development tools continue to work. Use a custom profile if
   you need stricter containment than process wrapping plus policy hooks.
 
+A delegated task, one whose folder is a leased worktree, is confined
+differently:
+
+- Its commands and Git calls run only with `macos-exec`, where it is supported. With any other
+  setting they are refused and nothing starts.
+- The sandbox has its own profiles, so `VEX_SANDBOX_PROFILE` does not apply.
+- A command can write in the worktree and the temporary folder, and has no
+  network. The repository, its history and the leases are read-only to it.
+- Commits go through the reviewed Git tools. New objects are copied into the
+  shared store after the call.
+
 ### `VEX_SANDBOX_PROFILE`
 
 Optional sandbox driver parameter.

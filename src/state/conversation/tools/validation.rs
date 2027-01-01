@@ -153,7 +153,7 @@ pub(crate) fn mutating_tool_read_only_conflict_prompt(
     }
 
     Some(format!(
-        "Blocked mutating tool call `{tool_name}` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`) and answer from those results. No file changes were made."
+        "Blocked mutating tool call `{tool_name}` because this request appears read-only. Use read-only tools (`read_file`, `search_files`, `list_files`, `list_dir`, `glob_files`, `git_status`, `git_diff`, `git_log`, `git_show`, `git_output`) and answer from those results. No file changes were made."
     ))
 }
 

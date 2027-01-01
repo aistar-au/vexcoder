@@ -17,6 +17,7 @@ tool_name ::= "\"read_file\""
             | "\"git_diff\""
             | "\"git_log\""
             | "\"git_show\""
+            | "\"git_output\""
             | "\"git_add\""
             | "\"git_commit\""
             | mcp_tool

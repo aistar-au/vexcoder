@@ -6,6 +6,7 @@ use crate::api::client::is_readonly_tool;
 use crate::config::{HookOnFail, HookTrigger, SearchConfig};
 use crate::mcp::McpRegistry;
 use crate::runtime::command::CommandStop;
+use crate::runtime::task_state::evidence;
 use crate::runtime::{
     CommandRequest, CommandRunner, ConfiguredSandbox, DefaultCommandRunner, SandboxDriver,
     ToolPolicy, format_command_session_cancelled, format_command_session_exit,
@@ -94,15 +95,21 @@ impl ConversationManager {
         .then_some(grant)
     }
 
+    /// The sandbox of a leased worktree's Git calls, from the session's own setting.
+    fn git_sandbox(&self) -> Arc<dyn crate::git::GitSandbox> {
+        Arc::new(crate::git::OsSandbox(self.sandbox.kind()))
+    }
+
     /// The Git state that the user is about to decide on.
     pub(super) async fn review_git(
         &self,
         call: &CheckedCall,
     ) -> Result<Option<Arc<crate::tools::operator::git_review::GitReview>>> {
-        if !matches!(call.name(), "git_add" | "git_commit") {
+        if !crate::git::GitTool::changes_repository(call.name()) {
             return Ok(None);
         }
-        let operator = self.tool_operator.clone();
+        let mut operator = self.tool_operator.clone();
+        operator.git_sandbox = self.git_sandbox();
         let (name, input) = (call.name().to_owned(), call.input().clone());
         let review = tokio::task::spawn_blocking(move || operator.review_git(&name, &input));
         Ok(review.await??.map(Arc::new))
@@ -231,9 +238,18 @@ impl ConversationManager {
         }
 
         // A cursor stands for a file and a place. Hooks and rules get the file.
+        let git_page = if name == "git_output" {
+            Some(
+                self.read_pages
+                    .git
+                    .lookup(input["cursor"].as_str().unwrap_or_default(), self.task_id())?,
+            )
+        } else {
+            None
+        };
         let mut place = None;
         let mut named = None;
-        if name == "read_file" && self.client.targeted_reads() {
+        if name == "read_file" && (self.client.targeted_reads() || self.asks_for_stored(input)) {
             let (path, start) = self.start_of_read(input, config::read_file_max_lines())?;
             if !input["cursor"].is_null() {
                 let mut with_path = input.clone();
@@ -322,6 +338,7 @@ impl ConversationManager {
                 task_executor.approved = writes;
                 task_executor.approved_writes = proposal;
                 task_executor.git_review = review;
+                task_executor.git_sandbox = self.git_sandbox();
                 #[cfg(test)]
                 let task_mock_responses = self.mock_tool_operator_responses.clone();
 
@@ -332,6 +349,7 @@ impl ConversationManager {
                 // stop immediately even when an earlier write still holds it.
                 delivery = Some(self.file_results.read().await);
                 let running = Arc::clone(&turn);
+                let task_id = self.task_id().cloned();
                 let mut task = tokio::task::spawn_blocking(move || {
                     // Locals drop in reverse order. Release admission before waking a writer.
                     let (_running, admitted) = (running, admitted);
@@ -356,8 +374,27 @@ impl ConversationManager {
                         });
                     }
 
+                    if let Some(position) = git_page {
+                        let state =
+                            crate::runtime::TaskState::state_dir_from(task_executor.working_dir());
+                        return Ok(Done {
+                            text: position.read(&state, most)?,
+                            ..Done::default()
+                        });
+                    }
                     if let Some((path, start)) = place {
-                        let page = task_executor.read_page(&path, &start, most)?;
+                        let page = match evidence::stored_number(&path) {
+                            Some(number) => {
+                                let folder = task_executor.working_dir();
+                                let state = crate::runtime::TaskState::state_dir_from(folder);
+                                let task = task_id.as_deref().ok_or_else(|| {
+                                    anyhow::anyhow!("result_unknown: there is no task.")
+                                })?;
+                                let file = evidence::stored_file(&state, task, number)?;
+                                task_executor.read_stored_page(&path, &file, &start, most)?
+                            }
+                            None => task_executor.read_page(&path, &start, most)?,
+                        };
                         return Ok(Done {
                             confirmed_read: page.empty_file(),
                             page: Some(Box::new(page)),
@@ -600,10 +637,15 @@ impl ConversationManager {
                 continue;
             }
 
+            // The lease that the session began with, not one that has replaced it.
+            self.tool_operator.check_lease()?;
             let wrapped_req = sandbox.wrap(CommandRequest {
                 program: hook.command.clone(),
                 args,
-                working_dir: None,
+                working_dir: self
+                    .tool_operator
+                    .leased_folder()
+                    .map(std::path::Path::to_path_buf),
             })?;
             if self.cancel.is_cancelled() {
                 bail!("Hook cancelled");
@@ -835,6 +877,8 @@ async fn execute_run_command_tool(
         });
     }
 
+    // The lease that the session began with, not one that has replaced it.
+    tool_operator.check_lease()?;
     let request = sandbox.wrap(CommandRequest {
         program: program.to_string(),
         args,

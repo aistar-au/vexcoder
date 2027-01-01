@@ -105,12 +105,9 @@ fn repeated_text_header_preserves_the_open_text() {
 #[test]
 fn stream_break_and_missing_block_close_have_distinct_causes() {
     let call = start(0, json!({"type":"tool_use","name":"read_file","id":"a"}));
-    for (bytes, code) in [
-        ("{", "incomplete_tool_arguments"),
-        (r#"{"path":"a"}"#, "incomplete_response"),
-    ] {
+    for bytes in ["{", r#"{"path":"a"}"#] {
         let input = fragment(0, bytes);
-        rejected(&[call.clone(), input.clone()], code);
+        rejected(&[call.clone(), input.clone()], "incomplete_response");
         rejected(&[call.clone(), input, end()], "incomplete_tool_arguments");
     }
 }

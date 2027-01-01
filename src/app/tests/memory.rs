@@ -18,7 +18,7 @@ fn memory_command_renders_empty_notes_without_pulse() {
 #[test]
 fn memory_add_appends_to_file_and_rejects_clear_without_confirmation() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     let notes_path = temp.path().join("memory.md");
     let state_dir = temp.path().join("state");
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", state_dir.as_os_str());
@@ -44,7 +44,7 @@ fn memory_add_appends_to_file_and_rejects_clear_without_confirmation() {
 #[test]
 fn memory_accept_promotes_pending_candidate() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     let notes_path = temp.path().join("memory.md");
     let state_dir = temp.path().join("state");
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", state_dir.as_os_str());

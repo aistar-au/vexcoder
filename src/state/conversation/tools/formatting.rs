@@ -1,4 +1,5 @@
 use crate::edit_diff::DEFAULT_EDIT_DIFF_CONTEXT_LINES;
+use crate::git::GitTool;
 use crate::tool_preview::{ToolPreviewStyle, preview_tool_input};
 use crate::types::ContentBlock;
 use crate::util::parse_bool_flag;
@@ -125,14 +126,15 @@ pub(crate) fn tool_requires_confirmation(name: &str) -> bool {
     if name.starts_with("mcp.") {
         return true;
     }
+    if GitTool::changes_repository(name) {
+        return true;
+    }
     matches!(
         name,
         "write_file"
             | "apply_patch"
             | "edit_file"
             | "rename_file"
-            | "git_add"
-            | "git_commit"
             | "run_command"
             | "run_shell_command"
             | "bash"
@@ -172,7 +174,7 @@ pub(crate) fn builtin_supported_git_tools_response(
     let git: Vec<&str> = offered
         .iter()
         .map(String::as_str)
-        .filter(|name| name.starts_with("git_"))
+        .filter(|name| GitTool::from_name(name).is_some())
         .collect();
     Some(if git.is_empty() {
         "No built-in git tools are available in this session.".to_string()

@@ -3,7 +3,7 @@ use crate::runtime::{PulseOutcome, WorkingSetRecord, task_state::working_set_pat
 
 #[test]
 fn plan_09_restart_reports_one_failed_save_without_rewriting_the_outcome() {
-    let state = tempfile::tempdir().unwrap();
+    let state = crate::test_support::lasting_dir();
     let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state.path());
     let ctx = setup_ctx();
     let mut mode = TuiMode::new();

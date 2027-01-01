@@ -12,6 +12,7 @@ async fn check(task: &str, input: Value, action: Action<'_>, after: &str) {
         let decision = match action {
             Action::Refuse(_) => None,
             Action::Deny => Some(false),
+            Action::StagedDiff => unreachable!(),
             Action::Approve | Action::ReplaceAndApprove(_) => Some(true),
         };
         let calls = data.signals("tool_call_started");

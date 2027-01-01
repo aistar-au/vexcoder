@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn state_dir_absolute_env_is_preserved() {
         let _env_lock = ENV_LOCK.blocking_lock();
-        let temp = TempDir::new().unwrap();
+        let temp = crate::test_support::lasting_dir();
         let absolute = temp.path().join("absolute-state");
         crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", absolute.as_os_str());
 
@@ -672,7 +672,7 @@ mod tests {
     fn state_files_from_with_limit_returns_newest_n() {
         use filetime::{FileTime, set_file_mtime};
         let _guard = ENV_LOCK.blocking_lock();
-        let dir = TempDir::new().unwrap();
+        let dir = crate::test_support::lasting_dir();
         let state_dir = dir.path().join(".vex/state");
         std::fs::create_dir_all(&state_dir).unwrap();
 
@@ -701,7 +701,7 @@ mod tests {
     #[test]
     fn state_files_from_with_none_limit_applies_default_cap() {
         let _guard = ENV_LOCK.blocking_lock();
-        let dir = TempDir::new().unwrap();
+        let dir = crate::test_support::lasting_dir();
         let state_dir = dir.path().join(".vex/state");
         std::fs::create_dir_all(&state_dir).unwrap();
 

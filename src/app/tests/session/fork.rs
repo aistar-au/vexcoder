@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn fork_saves_parent_and_creates_new_task_id() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let mut mode = TuiMode::new();

@@ -40,6 +40,7 @@ impl ConversationManager {
     pub(super) fn admit_request(&mut self, question: usize, wanted: usize) -> Result<Admitted> {
         #[cfg(test)]
         let observed = super::observations::before(self);
+        self.all_output_kept()?;
         let budget = self.client.budget();
         if budget.known && budget.window < 2048 {
             anyhow::bail!("context_too_small: the server window is below 2048 tokens");

@@ -488,7 +488,7 @@ pub(super) fn builtin_tool_menu_group(name: &str) -> &'static str {
         "list_files" | "list_directory" | "list_dir" | "glob_files" | "find_files" | "search"
         | "search_files" | "search_content" | "codebase_search" | "read_file" => "retrieve",
         "write_file" | "edit_file" | "apply_patch" | "rename_file" => "mutate",
-        "git_status" | "git_diff" | "git_log" | "git_show" | "git_add" | "git_commit" => "git",
+        name if crate::git::GitTool::from_name(name).is_some() => "git",
         _ => "other",
     }
 }
@@ -508,7 +508,7 @@ pub(super) fn builtin_tool_usage_hint(name: &str) -> &'static str {
         "write_file" | "edit_file" | "apply_patch" | "rename_file" => {
             "make targeted workspace mutations"
         }
-        "git_status" | "git_diff" | "git_log" | "git_show" | "git_add" | "git_commit" => {
+        name if crate::git::GitTool::from_name(name).is_some() => {
             "inspect and record repository state"
         }
         _ => "built-in tool",

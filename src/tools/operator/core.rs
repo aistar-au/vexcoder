@@ -45,13 +45,16 @@ impl ToolOperator {
     pub fn new(working_dir: PathBuf) -> Self {
         let canonical_working_dir =
             fs::canonicalize(&working_dir).unwrap_or_else(|_| working_dir.clone());
+        let delegated = crate::git::Delegated::find(&working_dir).map(Arc::new);
         Self {
+            delegated,
             write_claim: None,
             approved: Default::default(),
             working_dir,
             canonical_working_dir,
             approved_writes: None,
             git_review: None,
+            git_sandbox: Arc::new(crate::git::OsSandbox::default()),
             ignores_case: Default::default(),
             reads: Default::default(),
             memory: Memory::default(),

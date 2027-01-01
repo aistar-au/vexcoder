@@ -21,6 +21,7 @@ use self::protocol_ingress::RoundFacts;
 use self::tool_calls::{PendingToolCall, PendingToolCallContext, ResultReference};
 
 mod publication;
+pub(crate) use publication::TEXT_BYTES;
 
 #[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderError {
@@ -370,12 +371,27 @@ pub struct DerivedBatchRecords {
 
 pub type ToolCallId = String;
 
+fn tool_call_id(count: u32, pulse: u16) -> ToolCallId {
+    format!("tx_{count}_{pulse:04x}")
+}
+
+/// A saved result can only be continued under a name the runtime can issue.
+pub(crate) fn is_tool_call_id(id: &str) -> bool {
+    let Some((count, pulse)) = id.strip_prefix("tx_").and_then(|s| s.split_once('_')) else {
+        return false;
+    };
+    let (Ok(count), Ok(pulse)) = (count.parse::<u32>(), u16::from_str_radix(pulse, 16)) else {
+        return false;
+    };
+    count > 0 && tool_call_id(count, pulse) == id
+}
+
 pub fn generate_tool_call_id(counter: &AtomicU32, entropy: u16) -> Result<ToolCallId, OrderError> {
     let mut current = counter.load(Ordering::SeqCst);
     loop {
         let next = current.checked_add(1).ok_or(OrderError::Exhausted)?;
         match counter.compare_exchange_weak(current, next, Ordering::SeqCst, Ordering::SeqCst) {
-            Ok(_) => return Ok(format!("tx_{next}_{entropy:04x}")),
+            Ok(_) => return Ok(tool_call_id(next, entropy)),
             Err(observed) => current = observed,
         }
     }

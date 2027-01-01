@@ -226,6 +226,17 @@ pub(super) fn tool_definitions() -> &'static Value {
                     }
                 },
                 {
+                    "name": "git_output",
+                    "description": "Read the next page of a saved Git result in this task without running Git again.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "cursor": { "type": "string", "description": "Copy the next cursor from the Git result exactly. Send it alone." }
+                        },
+                        "required": ["cursor"]
+                    }
+                },
+                {
                     "name": "git_add",
                     "description": "Stage a file or directory for commit.",
                     "input_schema": {
@@ -334,17 +345,13 @@ const READONLY_TOOL_NAMES: &[&str] = &[
     "glob_files",
     "search_files",
     "search",
-    "git_status",
-    "git_diff",
-    "git_log",
-    "git_show",
     "search_content",
     "find_files",
     "codebase_search",
 ];
 
 pub(crate) fn is_readonly_tool(name: &str) -> bool {
-    READONLY_TOOL_NAMES.contains(&name)
+    READONLY_TOOL_NAMES.contains(&name) || crate::git::GitTool::reads_repository(name)
 }
 
 pub(super) fn tool_definitions_for_policy(policy: ToolPolicy, extra: &[Value]) -> Value {
@@ -358,7 +365,7 @@ pub(super) fn tool_definitions_for_policy(policy: ToolPolicy, extra: &[Value]) -
                 .filter(|t| {
                     t.get("name")
                         .and_then(|n| n.as_str())
-                        .map(|n| READONLY_TOOL_NAMES.contains(&n))
+                        .map(is_readonly_tool)
                         .unwrap_or(false)
                 })
                 .cloned()

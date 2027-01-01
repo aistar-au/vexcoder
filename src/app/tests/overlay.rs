@@ -39,7 +39,7 @@ async fn overlay_blocks_input_and_clears_after_decision() {
 #[test]
 fn resume_selection_overlay_routes_numeric_input_to_task() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let saved = TaskState::new("task-resume-overlay".to_string());

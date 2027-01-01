@@ -33,7 +33,7 @@ fn the_system_prompt_lists_only_the_tools_of_the_session() {
         line.split_once('.').unwrap().0.to_owned()
     };
     let plan = prompt(ToolPolicy::Plan);
-    assert!(plan.contains("git tools: git_status, git_diff, git_log, git_show.\n"));
+    assert!(plan.contains("git tools: git_status, git_diff, git_log, git_show, git_output.\n"));
     let plan = listed(plan);
     assert!(plan.split(", ").all(is_readonly_tool), "{plan}");
     assert_eq!(listed(prompt(ToolPolicy::Chat)), "none");

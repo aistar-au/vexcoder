@@ -11,10 +11,7 @@ impl GitSandbox for FixtureSandbox {
     }
     fn spawn(&self, request: &GitRequest<'_>, mut command: Command) -> Result<Child> {
         self.1.fetch_add(1, Ordering::SeqCst);
-        assert_eq!(
-            command.as_std().get_current_dir(),
-            Some(request.lease.path.as_path())
-        );
+        assert_eq!(command.as_std().get_current_dir(), Some(request.cwd));
         assert!(command.as_std().get_args().eq(request.argv.iter()));
         Ok(command.spawn()?)
     }
@@ -32,6 +29,7 @@ async fn scope_policy_and_lease_checked_before_delegating() {
     let argv = vec!["rev-parse".into(), "--show-toplevel".into()];
     let request = || GitRequest {
         lease: &lease,
+        cwd: &lease.path,
         argv: &argv,
     };
     let approval = || GitApproval {
@@ -63,6 +61,7 @@ async fn scope_policy_and_lease_checked_before_delegating() {
             &manager,
             GitRequest {
                 lease: &lease,
+                cwd: &lease.path,
                 argv: &denied
             },
             Some(unsupported),
@@ -78,6 +77,7 @@ async fn scope_policy_and_lease_checked_before_delegating() {
             &manager,
             GitRequest {
                 lease: &forged,
+                cwd: &forged.path,
                 argv: &argv
             },
             Some(approval()),
@@ -86,6 +86,13 @@ async fn scope_policy_and_lease_checked_before_delegating() {
         .await
         .is_err()
     );
+    let outside = GitRequest {
+        lease: &lease,
+        cwd: repo.path(),
+        argv: &argv,
+    };
+    let refused = invoke(&manager, outside, Some(approval()), &boundary).await;
+    assert!(refused.unwrap_err().to_string().contains("outside"));
     assert_eq!(boundary.1.load(Ordering::SeqCst), 0);
     let bytes = invoke(&manager, request(), Some(approval()), &boundary)
         .await

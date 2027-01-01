@@ -387,7 +387,13 @@ impl ConfiguredSandbox {
 }
 
 impl SandboxDriver for ConfiguredSandbox {
+    /// Every command of the app starts here. One in a leased worktree is confined to it.
     fn wrap(&self, req: CommandRequest) -> Result<CommandRequest> {
+        let folder = req.working_dir.clone();
+        let folder = folder.or_else(|| std::env::current_dir().ok());
+        if let Some(delegated) = folder.as_deref().and_then(crate::git::Delegated::find) {
+            return delegated.command(self.kind(), req);
+        }
         match self {
             Self::Passthrough(driver) => driver.wrap(req),
             Self::MacosExec(driver) => driver.wrap(req),

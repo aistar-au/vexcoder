@@ -104,15 +104,11 @@ pub fn note_changed_files_from_tool_call(
 }
 
 pub fn command_evidence_from_tool_result(name: &str, is_error: bool) -> Option<CommandEvidence> {
-    let program = match name {
-        "git_status" => Some("git status"),
-        "git_diff" => Some("git diff"),
-        "git_log" => Some("git log"),
-        "git_show" => Some("git show"),
-        "git_add" => Some("git add"),
-        "git_commit" => Some("git commit"),
-        _ => None,
-    }?;
+    let tool = crate::git::GitTool::from_name(name)?;
+    if tool == crate::git::GitTool::Output {
+        return None;
+    }
+    let program = tool.command();
 
     Some(CommandEvidence {
         program: program.to_string(),

@@ -78,6 +78,21 @@ impl Drop for EnvRestore<'_> {
     }
 }
 
+/// A state folder for a test that points `VEX_STATE_DIR` at it. Tests that run beside it in the
+/// same process read that variable too, and can still be writing there when it ends. So the
+/// folder is not removed.
+pub(crate) struct LastingDir(std::path::PathBuf);
+
+impl LastingDir {
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+pub(crate) fn lasting_dir() -> LastingDir {
+    LastingDir(tempfile::tempdir().expect("a state folder").keep())
+}
+
 /// RAII guard that acquires `ENV_LOCK`, sets one or more env vars, and restores
 /// their previous values on drop. Avoids the scattered lock + set + restore
 /// triple in tests that touch a single env region.

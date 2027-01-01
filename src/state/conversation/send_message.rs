@@ -2,6 +2,7 @@ use super::super::stream_block::{StreamBlock, ToolStatus};
 use super::calls::{CorrectionBudget, RoundCalls};
 use super::core::Produced;
 use super::core::{CompletedToolCall, emit_server_metadata_update};
+use super::prompt_log::RewriteCause;
 use super::results::RoundResults;
 use super::{
     ConversationManager, ConversationStreamUpdate, PulseToolPolicy, history::*, streaming::*,
@@ -103,6 +104,7 @@ impl ConversationManager {
         self.prompt_log.question_list = None;
         self.ledger.refused_renames.clear();
         self.tool_operator.begin_pulse();
+        self.all_output_kept()?;
         // The targeted study opts in by registry or explicit window. Preserve
         // full-profile handoff and the P03 transport bounds on other sessions.
         let admitted_history = self.client.targeted_reads();
@@ -164,7 +166,9 @@ impl ConversationManager {
             self.edit_instruction = None;
         }
         if !retrying && !admitted_history {
-            self.condense_old_tool_results(history_keep_turns);
+            self.noted_cut(RewriteCause::BudgetPrune, |this| {
+                this.condense_old_tool_results(history_keep_turns)
+            });
         }
 
         let ctx_window = self.client.context_window_tokens();
@@ -189,22 +193,28 @@ impl ConversationManager {
 
         loop {
             self.unless_cancelled().await;
+            self.all_output_kept()
+                .map_err(|error| self.fail(error, turn_tokens))?;
             self.advance_round_start();
             if retrying && !admitted_history {
                 let task = checks
                     .as_ref()
                     .ok_or_else(|| anyhow::anyhow!("Missing retry task"))?;
-                turn_user_anchor_index = self.prune_retry_history(
-                    limits.max_api_messages,
-                    turn_user_anchor_index,
-                    rounds,
-                    task.instruction(),
-                );
+                turn_user_anchor_index = self.noted_cut(RewriteCause::Retry, |this| {
+                    this.prune_retry_history(
+                        limits.max_api_messages,
+                        turn_user_anchor_index,
+                        rounds,
+                        task.instruction(),
+                    )
+                });
             } else if !admitted_history {
-                turn_user_anchor_index = self.prune_message_history_preserving(
-                    limits.max_api_messages,
-                    turn_user_anchor_index,
-                );
+                turn_user_anchor_index = self.noted_cut(RewriteCause::BudgetPrune, |this| {
+                    this.prune_message_history_preserving(
+                        limits.max_api_messages,
+                        turn_user_anchor_index,
+                    )
+                });
             }
             rounds += 1;
             if rounds > max_tool_rounds {
@@ -302,17 +312,19 @@ impl ConversationManager {
                         _ => 1,
                     };
                     let before = self.api_messages.len();
-                    if preserve_current_user_on_overflow {
-                        turn_user_anchor_index = self.compact_for_context_overflow_preserving(
-                            keep_messages,
-                            turn_user_anchor_index,
-                        );
-                    } else {
-                        let _ = self.compact_for_context_overflow_preserving(
-                            keep_messages,
-                            self.api_messages.len(),
-                        );
-                    }
+                    self.noted_cut(RewriteCause::BudgetPrune, |this| {
+                        if preserve_current_user_on_overflow {
+                            turn_user_anchor_index = this.compact_for_context_overflow_preserving(
+                                keep_messages,
+                                turn_user_anchor_index,
+                            );
+                        } else {
+                            let _ = this.compact_for_context_overflow_preserving(
+                                keep_messages,
+                                this.api_messages.len(),
+                            );
+                        }
+                    });
                     let after = self.api_messages.len();
                     overflow_retry_count += 1;
                     let summary = format!(
@@ -868,7 +880,7 @@ impl ConversationManager {
                                     stream_delta_tx,
                                 );
                                 emit_text_update(stream_delta_tx, (reason).to_string());
-                                round.refuse(id, &name, reason);
+                                self.refuse_call(&mut round, id, &name, &input, reason);
                                 continue;
                             }
                         };
@@ -906,7 +918,7 @@ impl ConversationManager {
                                 stream_delta_tx,
                             );
                             emit_text_update(stream_delta_tx, read_only_guard.to_string());
-                            round.refuse(id,&name,&read_only_guard);
+                            self.refuse_call(&mut round, id, &name, &input, &read_only_guard);
                             continue;
                         }
 
@@ -929,7 +941,7 @@ impl ConversationManager {
                                 stream_delta_tx,
                             );
                             emit_text_update(stream_delta_tx, reason.to_string());
-                            round.refuse(id,&name,&reason);
+                            self.refuse_call(&mut round, id, &name, &input, &reason);
                             continue;
                         }
 
@@ -1040,7 +1052,7 @@ impl ConversationManager {
                                 stream_delta_tx,
                             );
                             emit_text_update(stream_delta_tx, denial.to_string());
-                            round.refuse(id,&name,&denial);
+                            self.refuse_call(&mut round, id, &name, &input, &denial);
                             continue;
                         }
 

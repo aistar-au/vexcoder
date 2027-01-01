@@ -5,6 +5,7 @@ mod calls;
 mod comparisons;
 mod core;
 mod excerpt;
+mod git_output;
 mod history;
 #[cfg(test)]
 pub(crate) mod observations;

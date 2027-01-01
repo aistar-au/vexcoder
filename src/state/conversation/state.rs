@@ -76,7 +76,7 @@ impl ToolApprovalRequest {
 
     /// These need a decision for each call. No earlier or wider approval stands in for it.
     pub(crate) fn one_use(tool_name: &str) -> bool {
-        matches!(tool_name, Self::REPOSITORY | "git_add" | "git_commit")
+        tool_name == Self::REPOSITORY || crate::git::GitTool::changes_repository(tool_name)
     }
 }
 

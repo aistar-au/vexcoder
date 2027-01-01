@@ -1,6 +1,7 @@
 //! Serve deterministic recorded protocol shapes over loopback. No model process.
 use super::*;
 mod fixture;
+mod git;
 mod pairs;
 mod patch;
 use fixture::{OUTPUT, capture};
@@ -142,6 +143,8 @@ async fn plan_03_call_schemas() {
                 let assistant = messages.iter().find(|m| m["role"] == "assistant").unwrap();
                 let result = messages.last().unwrap();
                 if native {
+                    assert_eq!(starts[0]["tool_call_id"], "tx_1_0001");
+                    assert_ne!(starts[0]["tool_call_id"], ID);
                     if api == ModelProtocol::MessagesV1 {
                         let call = assistant["content"]
                             .as_array()

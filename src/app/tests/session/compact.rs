@@ -5,7 +5,7 @@ use crate::runtime::{
 
 #[test]
 fn compact_resets_transcript_with_boundary_marker() {
-    let state_dir = tempfile::tempdir().unwrap();
+    let state_dir = crate::test_support::lasting_dir();
     let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state_dir.path());
     let mut mode = TuiMode::new();
     mode.push_history_line("stale transcript".to_string());
@@ -21,7 +21,7 @@ fn compact_resets_transcript_with_boundary_marker() {
 
 #[test]
 fn compact_preserves_task_id_and_grants() {
-    let state_dir = tempfile::tempdir().unwrap();
+    let state_dir = crate::test_support::lasting_dir();
     let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state_dir.path());
     let mut mode = TuiMode::new();
     let original_id = mode.current_task_id();
@@ -77,7 +77,7 @@ pub(super) fn completed_turn(input: &str, response: &str, changed_file: &str) ->
 #[test]
 fn compact_writes_working_set_before_clearing_pulses() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let mut mode = TuiMode::new();
@@ -127,7 +127,7 @@ fn compact_writes_working_set_before_clearing_pulses() {
 #[test]
 fn compact_retains_objective_across_later_writes() {
     let _env_lock = crate::test_support::ENV_LOCK.blocking_lock();
-    let temp = tempfile::tempdir().unwrap();
+    let temp = crate::test_support::lasting_dir();
     crate::test_support::test_set_var(&_env_lock, "VEX_STATE_DIR", temp.path().as_os_str());
 
     let mut mode = TuiMode::new();
@@ -183,7 +183,7 @@ fn compact_retains_objective_across_later_writes() {
 fn compact_keeps_completed_turns_when_working_set_write_fails() {
     use crate::runtime::task_state::working_set_path;
 
-    let state_dir = tempfile::tempdir().unwrap();
+    let state_dir = crate::test_support::lasting_dir();
     let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state_dir.path());
     let mut mode = TuiMode::new();
     let mut ctx = setup_ctx();

@@ -6,7 +6,7 @@ use crate::runtime::task_state::working_set_path;
 
 #[test]
 fn compact_and_resume_keep_the_record_after_a_read_was_cleared() {
-    let state_dir = tempfile::tempdir().unwrap();
+    let state_dir = crate::test_support::lasting_dir();
     let state_dir = state_dir.path();
     let _env = crate::test_support::TempEnv::set("VEX_STATE_DIR", state_dir);
     let mut mode = TuiMode::new();

@@ -14,6 +14,8 @@ pub(super) enum RewriteCause {
     BudgetPrune,
     /// Remove a refused rename from the model's history.
     RefusedRename,
+    /// Drop the failed rounds of a task that is tried again.
+    Retry,
     /// Nobody declared it.
     Unexpected,
 }
@@ -27,6 +29,21 @@ pub(super) struct Rewrite {
     /// The calls whose results are gone or shorter.
     pub(super) calls: Vec<String>,
 }
+
+impl RewriteCause {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Compaction => "compaction",
+            Self::BudgetPrune => "budget_prune",
+            Self::RefusedRename => "refused_rename",
+            Self::Retry => "retry",
+            Self::Unexpected => "unexpected",
+        }
+    }
+}
+
+/// Changes that no receipt names yet. Only the newest are held.
+const UNRECEIPTED: usize = 64;
 
 #[derive(Debug)]
 pub(super) struct Feedback {
@@ -44,6 +61,9 @@ pub(super) struct PromptLog {
     known: Vec<u128>,
     /// Since the last request.
     rewrites: Vec<Rewrite>,
+    unreceipted: std::collections::VecDeque<Rewrite>,
+    /// Dropped from `unreceipted` since the last receipt.
+    omitted: u64,
 }
 
 fn digests(messages: &[ApiMessage]) -> Vec<u128> {
@@ -85,12 +105,22 @@ impl PromptLog {
         }
         let messages = (before.len(), after.len());
         let digests = (together(before), together(after));
-        self.rewrites.push(Rewrite {
+        let rewrite = Rewrite {
             cause,
             messages,
             digests,
             calls,
-        });
+        };
+        self.note(rewrite.clone());
+        self.rewrites.push(rewrite);
+    }
+
+    fn note(&mut self, rewrite: Rewrite) {
+        if self.unreceipted.len() == UNRECEIPTED {
+            self.unreceipted.pop_front();
+            self.omitted += 1;
+        }
+        self.unreceipted.push_back(rewrite);
     }
 
     /// False after a change that nobody declared.
@@ -143,6 +173,31 @@ impl ConversationManager {
         out
     }
 
+    /// Runs a cut that is made outside admission and names it in the next receipt. Nothing else
+    /// follows from it, so what is cut stays as it was.
+    pub(super) fn noted_cut<T>(
+        &mut self,
+        cause: RewriteCause,
+        act: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let before = digests(&self.api_messages);
+        let mut gone = results(&self.api_messages);
+        let out = act(self);
+        let after = digests(&self.api_messages);
+        if before == after {
+            return out;
+        }
+        let now = results(&self.api_messages);
+        gone.retain(|result| !now.contains(result));
+        self.prompt_log.note(Rewrite {
+            cause,
+            messages: (before.len(), after.len()),
+            digests: (together(&before), together(&after)),
+            calls: gone.into_iter().map(|(id, _)| id).collect(),
+        });
+        out
+    }
+
     /// Everything that changed since the last request. Called once for each request.
     pub(super) fn rewrites_before_sending(&mut self) -> Vec<Rewrite> {
         let now = digests(&self.api_messages);
@@ -168,7 +223,7 @@ impl ConversationManager {
     ) {
         use crate::runtime::task_state::{
             TaskState,
-            evidence::{Delivery, ShownResult, digest},
+            evidence::{Delivery, RewriteRecord, ShownResult, digest},
         };
         let Some(doc) = &self.task_doc else { return };
         self.results.current_request = Some(stamp.id.clone());
@@ -228,6 +283,24 @@ impl ConversationManager {
             })
             .map(|list| list.sources.clone())
             .unwrap_or_default();
+        let numbers = &self.results.numbers;
+        let rewrites = std::mem::take(&mut self.prompt_log.unreceipted)
+            .into_iter()
+            .map(|one| {
+                let sources: Vec<u64> = one
+                    .calls
+                    .iter()
+                    .filter_map(|id| numbers.get(id).copied())
+                    .collect();
+                RewriteRecord {
+                    cause: one.cause.name().into(),
+                    unnumbered_sources: (one.calls.len() - sources.len()) as u64,
+                    sources,
+                    before: one.digests.0,
+                    after: one.digests.1,
+                }
+            })
+            .collect();
         let delivery = Delivery {
             request_id: stamp.id,
             pulse: doc.completed_turns.len() + 1,
@@ -237,8 +310,13 @@ impl ConversationManager {
             question_sources,
             unlinked_results,
             missed_before: 0,
+            rewrites,
+            omitted_rewrites: std::mem::take(&mut self.prompt_log.omitted),
         };
         let state = TaskState::state_dir_from(self.tool_operator.working_dir());
+        // No request builds on a receipt, so none is held back for one. A receipt that cannot be
+        // written waits in memory and is counted in `missed_before` if too many wait. Those that
+        // wait when the process ends are lost, and nothing counts them.
         self.results.hold(delivery);
         if self.results.flush(&state, &doc.info.id).is_err() {
             if !self.results.degraded {

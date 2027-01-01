@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 689
+- Total tracked files: 707
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -371,16 +371,25 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/state/conversation.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation.rs> |
 | `src/state/conversation/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core.rs> |
 | `src/state/conversation/core_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/core_tests.rs> |
+| `src/state/conversation/git_output.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/git_output.rs> |
 | `src/state/conversation/history.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/history.rs> |
 | `src/state/conversation/send_message.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/send_message.rs> |
 | `src/state/conversation/state.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/state.rs> |
 | `src/state/conversation/streaming.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/streaming.rs> |
 | `src/state/conversation/tests/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/approval.rs> |
 | `src/state/conversation/tests/edit_location_probe.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/edit_location_probe.rs> |
+| `src/state/conversation/tests/git_output.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/git_output.rs> |
+| `src/state/conversation/tests/git_output_max.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/git_output_max.rs> |
 | `src/state/conversation/tests/history.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/history.rs> |
 | `src/state/conversation/tests/hooks.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/hooks.rs> |
 | `src/state/conversation/tests/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/mod.rs> |
 | `src/state/conversation/tests/read_file_guard.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_file_guard.rs> |
+| `src/state/conversation/tests/result_pages.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/result_pages.rs> |
+| `src/state/conversation/tests/result_provenance.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/result_provenance.rs> |
+| `src/state/conversation/tests/result_receipts.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/result_receipts.rs> |
+| `src/state/conversation/tests/result_retry.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/result_retry.rs> |
+| `src/state/conversation/tests/result_rewrites.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/result_rewrites.rs> |
+| `src/state/conversation/tests/result_storage.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/result_storage.rs> |
 | `src/state/conversation/tests/setup.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/setup.rs> |
 | `src/state/conversation/tests/streaming.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/streaming.rs> |
 | `src/state/conversation/tests/tool_execution.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/tool_execution.rs> |
@@ -403,6 +412,9 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/tools/index.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/index.rs> |
 | `src/tools/operator/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/core.rs> |
 | `src/tools/operator/file_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/file_ops.rs> |
+| `src/tools/operator/git_delegated_command_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_command_tests.rs> |
+| `src/tools/operator/git_delegated_hook_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_hook_tests.rs> |
+| `src/tools/operator/git_delegated_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_tests.rs> |
 | `src/tools/operator/git_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_ops.rs> |
 | `src/tools/operator/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/mod.rs> |
 | `src/tools/operator/policy.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/policy.rs> |
@@ -468,11 +480,15 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `tests/ingress_fidelity/conditions.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/tests/ingress_fidelity/conditions.rs> |
 | `src/git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git.rs> |
 | `src/git/sandbox.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/sandbox.rs> |
+| `src/git/tool.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tool.rs> |
 | `src/git/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/tests.rs> |
 | `src/runtime/git_rollup/tests/native_git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/git_rollup/tests/native_git.rs> |
 | `src/runtime/timestamp.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/timestamp.rs> |
 | `.config/nextest.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.config/nextest.toml> |
 | `src/git/admission.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission.rs> |
+| `src/git/delegated.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/delegated.rs> |
+| `src/git/objects.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/objects.rs> |
+| `src/git/os_sandbox.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/os_sandbox.rs> |
 | `src/git/admission/scope.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/scope.rs> |
 | `src/git/admission/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests.rs> |
 | `src/mcp/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence.rs> |
@@ -538,6 +554,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/server/handlers/request.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/request.rs> |
 | `src/server/tests/schema/plan_03_call_schemas.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas.rs> |
 | `src/server/tests/schema/plan_03_call_schemas/fixture.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/fixture.rs> |
+| `src/server/tests/schema/plan_03_call_schemas/git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/git.rs> |
 | `src/server/tests/schema/plan_03_call_schemas/pairs.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/pairs.rs> |
 | `src/server/tests/schema/plan_03_wire.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_wire.rs> |
 | `src/state/conversation/tests/call_bindings.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/call_bindings.rs> |
@@ -691,6 +708,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/server/tests/approval/dispatch/git_review.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch/git_review.rs> |
 | `src/state/conversation/tests/git_tools.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/git_tools.rs> |
 | `src/tools/operator/git_review.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_review.rs> |
+| `src/tools/operator/git_review_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_review_tests.rs> |
 | `src/runtime/edit_loop/tests/round/restored.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/round/restored.rs> |
 | `src/server/tests/verified/retry_task/feedback/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/feedback/evidence.rs> |
 | `src/state/conversation/admission_contract_tests/origin.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_contract_tests/origin.rs> |

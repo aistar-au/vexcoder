@@ -325,7 +325,7 @@ impl<Source> FrameBuilder<Source> {
             .load(std::sync::atomic::Ordering::SeqCst)
             .checked_add(1)
             .ok_or(OrderError::Exhausted)?;
-        Ok(format!("tx_{next}_{:04x}", self.pulse as u16))
+        Ok(super::tool_call_id(next, self.pulse as u16))
     }
 
     pub(super) fn generate_tool_call_id(&self) -> Result<ToolCallId, OrderError> {

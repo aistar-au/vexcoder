@@ -1,7 +1,7 @@
 //! What one decision about `git_add` or `git_commit` covers. It is used once. The worktree lease
 //! in `git::sandbox` is a separate permission.
 use super::ToolOperator;
-use crate::git;
+use crate::git::{self, GitTool};
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -15,6 +15,8 @@ pub(crate) enum GitReview {
     Add {
         asked: String,
         paths: Vec<String>,
+        /// One entry for each path, as `contents` read it for the decision.
+        contents: Vec<Option<String>>,
     },
     Commit {
         message: String,
@@ -46,6 +48,50 @@ impl State {
     fn holds(&self) -> Result<bool> {
         Ok(*self == Self::read(self.0.iter().map(|(path, _)| path.clone()))?)
     }
+}
+
+/// What `git add` would record for each path: a link's target, or a file's bytes and executable
+/// bit. A removed path has no entry. It starts no Git process.
+fn contents(dir: &Path, paths: &[String]) -> Result<Vec<Option<String>>> {
+    let entry = |path: &String| content(&dir.join(path)).with_context(|| format!("{path:?}"));
+    paths.iter().map(entry).collect()
+}
+
+fn content(path: &Path) -> Result<Option<String>> {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    let found = match std::fs::symlink_metadata(path) {
+        Ok(found) => found,
+        Err(error) if matches!(error.kind(), NotFound | NotADirectory) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let mut digest = Sha256::new();
+    let mode = if found.is_symlink() {
+        digest.update(std::fs::read_link(path)?.as_os_str().as_encoded_bytes());
+        "120000"
+    } else {
+        ensure!(
+            found.is_file(),
+            "A folder or nested repository cannot be bound to a decision."
+        );
+        std::io::copy(&mut std::fs::File::open(path)?, &mut digest)?;
+        if executable(&found) {
+            "100755"
+        } else {
+            "100644"
+        }
+    };
+    Ok(Some(format!("{mode} {:x}", digest.finalize())))
+}
+
+#[cfg(unix)]
+fn executable(found: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    found.permissions().mode() & 0o100 != 0
+}
+
+#[cfg(not(unix))]
+fn executable(_found: &std::fs::Metadata) -> bool {
+    false
 }
 
 fn names(output: &[u8]) -> Result<Vec<String>> {
@@ -111,35 +157,39 @@ impl ToolOperator {
         name: &str,
         input: &serde_json::Value,
     ) -> Result<Option<GitReview>> {
-        match name {
-            "git_add" => {
+        // A lease that no longer holds is the reason to give, before any path of the call.
+        if GitTool::changes_repository(name) {
+            self.check_lease()?;
+        }
+        match GitTool::from_name(name) {
+            Some(GitTool::Add) => {
                 let asked = input["path"].as_str().context("Missing path")?;
                 self.review_add(asked).map(Some)
             }
-            "git_commit" => {
+            Some(GitTool::Commit) => {
                 let message = input["message"].as_str().context("Missing message")?;
                 self.review_commit(message.trim()).map(Some)
             }
-            _ => Ok(None),
+            Some(
+                GitTool::Status | GitTool::Diff | GitTool::Log | GitTool::Show | GitTool::Output,
+            )
+            | None => Ok(None),
         }
     }
 
     fn review_add(&self, asked: &str) -> Result<GitReview> {
         let pathspec = self.sanitize_git_pathspec(asked)?;
-        let output = git::run(
-            self.working_dir(),
-            [
-                "--literal-pathspecs",
-                "ls-files",
-                "-z",
-                "--modified",
-                "--deleted",
-                "--others",
-                "--exclude-standard",
-                "--",
-                &pathspec,
-            ],
-        )?;
+        let output = self.git_bytes([
+            "--literal-pathspecs",
+            "ls-files",
+            "-z",
+            "--modified",
+            "--deleted",
+            "--others",
+            "--exclude-standard",
+            "--",
+            &pathspec,
+        ])?;
         let mut paths = names(&output)?;
         paths.sort();
         paths.dedup();
@@ -149,32 +199,28 @@ impl ToolOperator {
             "{asked} has {} changed paths. Stage at most {MOST_PATHS} at a time.",
             paths.len()
         );
+        let contents = contents(self.working_dir(), &paths)?;
         Ok(GitReview::Add {
             asked: asked.into(),
             paths,
+            contents,
         })
     }
 
     fn review_commit(&self, message: &str) -> Result<GitReview> {
-        let dir = self.working_dir();
         let files = ["index", "HEAD", "logs/HEAD"]
             .iter()
             .map(|name| {
-                git::directory(
-                    dir,
-                    &["rev-parse", "--path-format=absolute", "--git-path", name],
-                )
+                let args = ["rev-parse", "--path-format=absolute", "--git-path", name];
+                git::path_from_bytes(git::one_line(&self.git_bytes(args)?))
             })
             .collect::<Result<Vec<_>>>()?;
         // Git may save the tree in the index, so the state is read after that.
-        git::text(dir, &["write-tree"])
+        self.git_text(&["write-tree"])
             .context("The staged files do not form a tree. Resolve conflicts first.")?;
         let state = State::read(files)?;
-        let tree = git::text(dir, &["write-tree"])?;
-        let staged = git::run(
-            dir,
-            ["diff", "--cached", "--name-only", "--no-renames", "-z"],
-        )?;
+        let tree = self.git_text(&["write-tree"])?;
+        let staged = self.git_bytes(["diff", "--cached", "--name-only", "--no-renames", "-z"])?;
         ensure!(
             state.holds()?,
             "The staged files are changing. Try again when no other Git command runs."
@@ -187,17 +233,23 @@ impl ToolOperator {
         })
     }
 
-    /// Stages the reviewed paths. A file that appeared later in a folder is left out.
+    /// Stages the reviewed paths, or starts no Git process when one of them changed. A file that
+    /// appeared later in a folder is left out.
     pub(crate) fn reviewed_add(&self, asked: &str) -> Result<String> {
-        let paths = match self.git_review.as_deref() {
-            Some(GitReview::Add { asked: seen, paths }) if seen == asked => paths,
+        let (paths, reviewed) = match self.git_review.as_deref() {
+            Some(GitReview::Add {
+                asked: seen,
+                paths,
+                contents,
+            }) if seen == asked => (paths, contents),
             _ => bail!(MISSING),
         };
+        ensure!(
+            contents(self.working_dir(), paths)? == *reviewed,
+            "The files to stage changed after approval. Request a new decision."
+        );
         let args = ["--literal-pathspecs", "add", "--"].into_iter();
-        git::run(
-            self.working_dir(),
-            args.chain(paths.iter().map(String::as_str)),
-        )?;
+        self.git_bytes(args.chain(paths.iter().map(String::as_str)))?;
         let quoted: Vec<String> = paths.iter().map(|path| format!("{path:?}")).collect();
         Ok(format!("Staged {}", quoted.join(", ")))
     }
@@ -218,3 +270,7 @@ impl ToolOperator {
         self.git_commit(message)
     }
 }
+
+#[cfg(test)]
+#[path = "git_review_tests.rs"]
+mod tests;

@@ -43,6 +43,10 @@ pub struct ToolOperator {
     pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
     pub(crate) approved_writes: Option<std::sync::Arc<Vec<super::pulse_ledger::ApprovedWrite>>>,
     pub(crate) git_review: Option<Arc<git_review::GitReview>>,
+    /// Runs the Git calls of a leased worktree. An ordinary folder does not use it.
+    pub(crate) git_sandbox: Arc<dyn crate::git::GitSandbox>,
+    /// Present when the folder is a leased worktree.
+    delegated: Option<Arc<crate::git::Delegated>>,
 }
 
 pub struct PendingPatch {
