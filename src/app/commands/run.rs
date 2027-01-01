@@ -2,6 +2,10 @@ use super::super::*;
 
 impl TuiMode {
     pub(crate) fn handle_init_command(&mut self, environment: &str) {
+        if self.sandbox.is_leased() {
+            self.push_history_line("[init] unavailable in a leased worktree".into());
+            return;
+        }
         match crate::init::scaffold_workspace(&self.working_dir) {
             Ok(summary) => {
                 for line in summary {

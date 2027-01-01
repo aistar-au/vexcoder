@@ -61,6 +61,55 @@ fn validation_keeps_the_lease_that_started_the_session() {
     assert_eq!(crate::git::started(&own.path), before);
 }
 
+#[test]
+fn delegated_initialization_preserves_the_worktree_and_external_files() {
+    let _guard = crate::test_support::ENV_LOCK.blocking_lock();
+    let f = Fixture::new();
+    let (mut mode, own, other) = session(&f);
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(other.path.clone(), own.path.join(".vex")).unwrap();
+    mode.handle_init_command("");
+    assert!(!other.path.join("config.toml").exists());
+    assert!(!own.path.join("AGENTS.md").exists());
+    assert!(!own.path.join(".vex/config.toml").exists());
+}
+
+#[test]
+fn delegated_undo_does_not_consume_or_apply_a_checkpoint() {
+    use crate::api::{ApiClient, mock_client::MockApiClient};
+    use crate::state::{ConversationManager, UndoCheckpoint};
+
+    use crate::tools::ToolOperator;
+    use std::sync::Arc;
+
+    let _guard = crate::test_support::ENV_LOCK.blocking_lock();
+    let f = Fixture::new();
+    let (mut mode, own, other) = session(&f);
+    let target = other.path.join("tracked.txt");
+    let cleanup = own.path.join("tracked.txt");
+    let saved = std::fs::read(&target).unwrap();
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(Vec::new())));
+    let mut conversation = ConversationManager::new(client, ToolOperator::new(own.path.clone()))
+        .with_undo_enabled(true);
+    conversation.push_undo_checkpoint(UndoCheckpoint {
+        tool_name: "edit_file".into(),
+        path: target.clone(),
+        cleanup_path: Some(cleanup.clone()),
+        previous_content: Some(b"restored".to_vec()),
+    });
+    let (tx, _updates) = crate::runtime::inbox::channel();
+    let ctx = crate::runtime::context::RuntimeContext::new(
+        conversation,
+        tx,
+        tokio_util::sync::CancellationToken::new(),
+    );
+    assert_eq!(ctx.undo_stack_len(), 1);
+    mode.handle_undo_command(&ctx);
+    assert_eq!(ctx.undo_stack_len(), 1);
+    assert_eq!(std::fs::read(target).unwrap(), saved);
+    assert_eq!(std::fs::read(cleanup).unwrap(), saved);
+}
+
 fn delegate(f: &Fixture) -> String {
     std::fs::create_dir_all(f.repo.path().join(".vex")).unwrap();
     std::fs::write(
