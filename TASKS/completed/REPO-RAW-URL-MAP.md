@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 704
+- Total tracked files: 705
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -553,6 +553,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/server/handlers/request.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/request.rs> |
 | `src/server/tests/schema/plan_03_call_schemas.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas.rs> |
 | `src/server/tests/schema/plan_03_call_schemas/fixture.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/fixture.rs> |
+| `src/server/tests/schema/plan_03_call_schemas/git.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/git.rs> |
 | `src/server/tests/schema/plan_03_call_schemas/pairs.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/pairs.rs> |
 | `src/server/tests/schema/plan_03_wire.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_wire.rs> |
 | `src/state/conversation/tests/call_bindings.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/call_bindings.rs> |

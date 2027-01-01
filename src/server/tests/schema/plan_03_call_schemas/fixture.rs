@@ -46,6 +46,7 @@ pub(super) async fn capture(
 pub(super) enum Action<'a> {
     Refuse(&'a str),
     Deny,
+    StagedDiff,
     Approve,
     ReplaceAndApprove(&'a str),
 }
@@ -82,6 +83,11 @@ pub(super) async fn capture_change(
         }
         run(root, &["add", "--", "a.rs"]);
         run(root, &["commit", "-m", "Record the original file"]);
+        if matches!(action, Action::StagedDiff) {
+            std::fs::write(&file, "staged only\n").unwrap();
+            run(root, &["add", "--", "a.rs"]);
+            std::fs::write(&file, after).unwrap();
+        }
         (id, git_state(), mode())
     });
     let reads = crate::test_support::reads::Count::start(&file);
