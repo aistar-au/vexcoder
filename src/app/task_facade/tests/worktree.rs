@@ -50,6 +50,16 @@ fn two_pending_tasks_keep_distinct_folders_and_cannot_be_claimed_twice() {
         let task = crate::app::task_facade::launch::claim(root, &id).unwrap();
         assert_eq!(task.worktree_path, Some(f.manager.load(&id).unwrap().path));
         assert!(crate::app::task_facade::launch::claim(root, &id).is_err());
+        assert!(facade_release_session_task(root, &id).is_err());
+        assert!(facade_update_session_task_status(root, &id, "completed").is_err());
+        assert_eq!(
+            facade_get_session_task(root, &id)
+                .unwrap()
+                .unwrap()
+                .lifecycle_state,
+            SessionTaskStatus::Running.to_string()
+        );
+        assert_eq!(task.original_lease, Some(f.manager.load(&id).unwrap()));
         task
     });
     assert_ne!(tasks[0].worktree_path, tasks[1].worktree_path);
