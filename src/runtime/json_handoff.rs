@@ -73,7 +73,10 @@ enum RetryScope {
 }
 
 pub(crate) enum RecoveryDecision {
-    Retry(&'static str),
+    Retry {
+        prompt: &'static str,
+        requests_edit: bool,
+    },
     Exhausted(&'static str),
     Unavailable,
 }

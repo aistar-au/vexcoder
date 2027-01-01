@@ -29,7 +29,10 @@ impl super::super::CallRecovery {
             },
         };
         if used.insert(std::mem::discriminant(&self)) {
-            return RecoveryDecision::Retry(self.prompt());
+            return RecoveryDecision::Retry {
+                requests_edit: matches!(self, Self::TextLimit),
+                prompt: self.prompt(),
+            };
         }
         RecoveryDecision::Exhausted(match self {
             Self::TextLimit => {

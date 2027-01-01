@@ -25,6 +25,22 @@ use tokio::sync::mpsc;
 const REPEATED_CALL: &str = "Not run. The same call was already answered.";
 
 impl ConversationManager {
+    fn push_recovery(
+        &mut self,
+        checks: Option<&crate::runtime::edit_loop::FileChecks>,
+        blocked_read: Option<String>,
+        fallback: &str,
+    ) {
+        if let Some(read) = checks
+            .and_then(|state| state.recovery_read(&self.tool_operator, &self.ledger))
+            .or(blocked_read)
+        {
+            self.push_feedback(read);
+        } else {
+            self.push_user_message(fallback.into(), None);
+        }
+    }
+
     fn finish_skipped_calls(
         &mut self,
         blocks: &[ContentBlock],
@@ -160,6 +176,16 @@ impl ConversationManager {
         let mut overflow_retry_count = 0usize;
         let mut preserve_current_user_on_overflow = false;
         let retrying = self.ledger.retrying();
+        // A retry starts with no delivered reads, even if the previous
+        // attempt left a partial change in the current step.
+        if retrying
+            && self.ledger.verification_reads
+            && let Some(read) = checks
+                .as_deref()
+                .and_then(|state| state.read_for_edit(&self.tool_operator, &self.ledger))
+        {
+            self.push_feedback(read);
+        }
         let track_read = !admitted_history
             && (retrying || checks.as_ref().is_some_and(|c| !c.baseline().is_empty()));
         if !retrying {
@@ -258,7 +284,7 @@ impl ConversationManager {
                 let reserve =
                     count_reads && rereads < REMIND_AT && self.visible_rereads() >= REMIND_AT;
                 if reserve {
-                    self.push_user_message(repeat_instruction.into(), None);
+                    self.push_recovery(checks.as_deref(), None, repeat_instruction);
                 }
                 let admission = self.admit_request(turn_user_anchor_index, 0);
                 if reserve {
@@ -545,8 +571,11 @@ impl ConversationManager {
                                     })
                                     .map(|state| &mut state.task_recoveries);
                                 match kind.recover(&mut corrections, task) {
-                                    RecoveryDecision::Retry(prompt) => {
-                                        recovery = Some(prompt);
+                                    RecoveryDecision::Retry {
+                                        prompt,
+                                        requests_edit,
+                                    } => {
+                                        recovery = Some((prompt, requests_edit));
                                         break;
                                     }
                                     RecoveryDecision::Exhausted(message) => {
@@ -583,17 +612,17 @@ impl ConversationManager {
                 }
             });
 
-            if let Some(prompt) = recovery {
+            if let Some((prompt, requests_edit)) = recovery {
                 self.api_messages.push(ApiMessage {
                     role: "assistant".into(),
                     content: Content::Text(assistant_text),
                     cache_hint: None,
                 });
-                self.api_messages.push(ApiMessage {
-                    role: "user".into(),
-                    content: Content::Text(prompt.into()),
-                    cache_hint: None,
-                });
+                if requests_edit {
+                    self.push_recovery(checks.as_deref(), None, prompt);
+                } else {
+                    self.push_user_message(prompt.into(), None);
+                }
                 continue;
             }
             let limit = final_answer_attempted
@@ -777,11 +806,7 @@ impl ConversationManager {
                         cache_hint: None,
                     });
                 }
-                self.api_messages.push(ApiMessage {
-                    role: "user".to_string(),
-                    content: Content::Text(repeat_instruction.to_string()),
-                    cache_hint: None,
-                });
+                self.push_recovery(checks.as_deref(), None, repeat_instruction);
                 continue;
             }
 
@@ -818,6 +843,7 @@ impl ConversationManager {
                 return Ok(assistant_text_for_history);
             }
 
+            let mut blocked_read = None;
             let mut write_failure = None;
             let mut hook_notices = Vec::new();
             let mut unknown_write = false;
@@ -900,6 +926,7 @@ impl ConversationManager {
                             Some(format!("{name} is unavailable during a read-only task"))
                         } else if retrying {
                             self.ledger.retry_guard(&self.tool_operator, rounds, call.name(), call.input())
+                                .inspect(|reason| blocked_read = Some(reason.clone()))
                         } else if !review_edit {
                             mutating_tool_read_only_conflict_prompt(&original_user_input, &name)
                         } else {
@@ -1222,7 +1249,7 @@ impl ConversationManager {
                     rounds_without_progress += 1;
                     if rounds_without_progress == 2 {
                         // The loop warning still precedes the final round after an earlier reminder.
-                        self.push_user_message(repeat_instruction.into(), None);
+                        self.push_recovery(checks.as_deref(), blocked_read, repeat_instruction);
                         if count_reads {
                             self.ledger.visible_rereads = REMIND_AT;
                         }
