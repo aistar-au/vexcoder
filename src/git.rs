@@ -13,8 +13,12 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::{Child, Command};
 
 pub mod admission;
+mod delegated;
+mod os_sandbox;
 mod sandbox;
 mod tool;
+pub(crate) use delegated::Delegated;
+pub(crate) use os_sandbox::OsSandbox;
 pub use sandbox::{GitApproval, GitRequest, GitSandbox, invoke};
 pub(crate) use tool::GitTool;
 #[cfg(test)]
@@ -188,20 +192,21 @@ pub(crate) fn root(cwd: &Path) -> Result<PathBuf> {
         .context("invalid worktree root")
 }
 
-pub(crate) fn directory(cwd: &Path, args: &[&str]) -> Result<PathBuf> {
-    let bytes = run(cwd, args)?;
-    let line = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
+/// Output of one line, without its line end.
+pub(crate) fn one_line(bytes: &[u8]) -> &[u8] {
+    let line = bytes.strip_suffix(b"\n").unwrap_or(bytes);
     #[cfg(windows)]
     let line = line.strip_suffix(b"\r").unwrap_or(line);
-    path_from_bytes(line)
+    line
+}
+
+pub(crate) fn directory(cwd: &Path, args: &[&str]) -> Result<PathBuf> {
+    path_from_bytes(one_line(&run(cwd, args)?))
 }
 
 pub(crate) fn text(cwd: &Path, args: &[&str]) -> Result<String> {
     let output = run(cwd, args)?;
-    let line = output.strip_suffix(b"\n").unwrap_or(&output);
-    #[cfg(windows)]
-    let line = line.strip_suffix(b"\r").unwrap_or(line);
-    Ok(std::str::from_utf8(line)
+    Ok(std::str::from_utf8(one_line(&output))
         .context("Git returned non-UTF-8 identity")?
         .to_owned())
 }

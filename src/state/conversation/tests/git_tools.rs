@@ -3,7 +3,7 @@ use super::*;
 use crate::api::client::{BASE_SYSTEM_PROMPT, builtin_tool_schemas, is_readonly_tool};
 use crate::config::Config;
 use crate::git::GitTool;
-use crate::runtime::ToolPolicy;
+use crate::runtime::{ConfiguredSandbox, ToolPolicy};
 
 fn git_tools() -> Vec<String> {
     let names = builtin_tool_schemas().map(|(name, _)| name);
@@ -64,4 +64,49 @@ fn a_git_schema_is_as_strict_as_the_check_of_its_call() {
         // The check refuses an unknown field, so the schema has to say so.
         assert_eq!(schema["additionalProperties"], false, "{name}");
     }
+}
+
+/// The tool result of one `git_status` call, as the model would get it.
+#[cfg(unix)]
+async fn status_in(folder: &std::path::Path, sandbox: ConfiguredSandbox) -> Result<String> {
+    use serde_json::json;
+    let reply = |delta: serde_json::Value, finish: &str| {
+        let chunk = json!({"choices":[{"index":0,"delta":delta,"finish_reason":finish}]});
+        vec![format!("data: {chunk}\n\ndata: [DONE]\n\n")]
+    };
+    let call = json!({"index":0,"id":"call_0","type":"function",
+        "function":{"name":"git_status","arguments":"{}"}});
+    let replies = vec![
+        reply(json!({"tool_calls":[call]}), "tool_calls"),
+        reply(json!({"content":"end"}), "stop"),
+    ];
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(replies)));
+    let mut manager =
+        ConversationManager::new(client, ToolOperator::new(folder.into())).with_sandbox(sandbox);
+    manager.send_message("Show the status".into(), None).await?;
+    Ok(serde_json::to_string(&manager.api_messages)?)
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_delegated_call_uses_the_sandbox_that_the_session_configured() -> Result<()> {
+    let repo = TempDir::new()?;
+    crate::test_support::git::init_repo(repo.path());
+    let leases =
+        crate::runtime::WorktreeLeaseManager::new(repo.path(), repo.path().join(".vex/state"));
+    let lease = leases.lease_for_task("task", None, "worker", &leases.base_oid()?)?;
+    std::fs::write(lease.path.join("tracked.txt"), "changed\n")?;
+
+    let refused = status_in(&lease.path, ConfiguredSandbox::default()).await?;
+    assert!(
+        refused.contains("Git sandbox policy unsupported"),
+        "{refused}"
+    );
+    #[cfg(target_os = "macos")]
+    {
+        let driver = crate::runtime::sandbox::MacosSandboxExec::new(None);
+        let status = status_in(&lease.path, ConfiguredSandbox::MacosExec(driver)).await?;
+        assert!(status.contains("M tracked.txt"), "{status}");
+    }
+    Ok(())
 }

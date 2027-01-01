@@ -94,6 +94,11 @@ impl ConversationManager {
         .then_some(grant)
     }
 
+    /// The sandbox of a leased worktree's Git calls, from the session's own setting.
+    fn git_sandbox(&self) -> Arc<dyn crate::git::GitSandbox> {
+        Arc::new(crate::git::OsSandbox(self.sandbox.kind()))
+    }
+
     /// The Git state that the user is about to decide on.
     pub(super) async fn review_git(
         &self,
@@ -102,7 +107,8 @@ impl ConversationManager {
         if !crate::git::GitTool::changes_repository(call.name()) {
             return Ok(None);
         }
-        let operator = self.tool_operator.clone();
+        let mut operator = self.tool_operator.clone();
+        operator.git_sandbox = self.git_sandbox();
         let (name, input) = (call.name().to_owned(), call.input().clone());
         let review = tokio::task::spawn_blocking(move || operator.review_git(&name, &input));
         Ok(review.await??.map(Arc::new))
@@ -322,6 +328,7 @@ impl ConversationManager {
                 task_executor.approved = writes;
                 task_executor.approved_writes = proposal;
                 task_executor.git_review = review;
+                task_executor.git_sandbox = self.git_sandbox();
                 #[cfg(test)]
                 let task_mock_responses = self.mock_tool_operator_responses.clone();
 

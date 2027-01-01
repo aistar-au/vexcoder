@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 690
+- Total tracked files: 694
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -403,6 +403,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/tools/index.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/index.rs> |
 | `src/tools/operator/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/core.rs> |
 | `src/tools/operator/file_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/file_ops.rs> |
+| `src/tools/operator/git_delegated_hook_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_hook_tests.rs> |
+| `src/tools/operator/git_delegated_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_tests.rs> |
 | `src/tools/operator/git_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_ops.rs> |
 | `src/tools/operator/mod.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/mod.rs> |
 | `src/tools/operator/policy.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/policy.rs> |
@@ -474,6 +476,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/runtime/timestamp.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/timestamp.rs> |
 | `.config/nextest.toml` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/.config/nextest.toml> |
 | `src/git/admission.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission.rs> |
+| `src/git/delegated.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/delegated.rs> |
+| `src/git/os_sandbox.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/os_sandbox.rs> |
 | `src/git/admission/scope.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/scope.rs> |
 | `src/git/admission/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/git/admission/tests.rs> |
 | `src/mcp/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/mcp/evidence.rs> |

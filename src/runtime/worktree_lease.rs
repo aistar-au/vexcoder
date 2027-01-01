@@ -173,6 +173,11 @@ impl WorktreeLeaseManager {
         Ok(lease)
     }
 
+    /// The saved lease, not yet checked against the repository. It starts no Git process.
+    pub(crate) fn record(&self, task_id: &str) -> Result<WorktreeLease> {
+        self.read(task_id)
+    }
+
     pub fn load(&self, task_id: &str) -> Result<WorktreeLease> {
         let lease = self.read(task_id)?;
         self.validate_identity(&lease)?;

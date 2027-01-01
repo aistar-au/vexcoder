@@ -1,0 +1,107 @@
+//! The operating-system sandbox of a Git call in a leased worktree. Git and the hooks, filters and
+//! helpers that it starts may write only what a commit in this worktree needs, and have no network.
+//! Reads are not confined.
+use super::{GitRequest, GitSandbox};
+use crate::runtime::{SandboxKind, WorktreeLease};
+use anyhow::{Context, Result, bail, ensure};
+use std::path::{Path, PathBuf};
+use tokio::process::{Child, Command};
+
+/// The sandbox that the session has configured. Without a supported one, Git is refused.
+#[derive(Debug, Default)]
+pub(crate) struct OsSandbox(pub(crate) SandboxKind);
+
+impl GitSandbox for OsSandbox {
+    fn supports_process_tree(&self, _: &GitRequest<'_>) -> bool {
+        // The other kinds have no Git profile yet.
+        self.0 == SandboxKind::MacosExec && cfg!(target_os = "macos")
+    }
+
+    fn spawn(&self, request: &GitRequest<'_>, command: Command) -> Result<Child> {
+        ensure!(
+            self.supports_process_tree(request),
+            "no Git sandbox for this system"
+        );
+        let mut args = vec!["-p".into(), profile(request.lease)?.into()];
+        args.push(command.as_std().get_program().to_owned());
+        args.extend(command.as_std().get_args().map(ToOwned::to_owned));
+        let exe = Path::new("/usr/bin/sandbox-exec");
+        Ok(super::process(exe, request.cwd, &args).spawn()?)
+    }
+}
+
+/// The folder of the repository's common folder that holds this worktree's index and HEAD.
+fn admin_dir(lease: &WorktreeLease, common: &Path) -> Result<PathBuf> {
+    let link = std::fs::read_to_string(lease.path.join(".git"))?;
+    let target = link
+        .strip_prefix("gitdir: ")
+        .context("not a linked worktree")?;
+    let admin = dunce::canonicalize(lease.path.join(target.trim_end()))?;
+    ensure!(
+        admin.parent() == Some(&common.join("worktrees")),
+        "the worktree points outside its repository"
+    );
+    Ok(admin)
+}
+
+fn quoted(path: &Path) -> Result<String> {
+    let Some(text) = path.to_str() else {
+        bail!("a sandbox path is not UTF-8");
+    };
+    Ok(format!(
+        "\"{}\"",
+        text.replace('\\', "\\\\").replace('"', "\\\"")
+    ))
+}
+
+/// Everything is denied but what is listed. A later rule takes precedence over an earlier one.
+fn profile(lease: &WorktreeLease) -> Result<String> {
+    let work = dunce::canonicalize(&lease.path)?;
+    let common = dunce::canonicalize(&lease.common_dir)?;
+    let admin = admin_dir(lease, &common)?;
+    let objects = common.join("objects");
+    let mut writes = vec![
+        format!("(subpath {})", quoted(&work)?),
+        format!("(subpath {})", quoted(&objects)?),
+        format!("(subpath {})", quoted(&admin)?),
+        "(literal \"/dev/null\")".into(),
+    ];
+    // The task's own branch and its log. Git may make their folders, but not move or remove them.
+    let mut folders = Vec::new();
+    for kept in ["refs/heads", "logs/refs/heads"] {
+        let reference = common.join(kept).join(&lease.branch);
+        let lock = common.join(kept).join(format!("{}.lock", lease.branch));
+        writes.push(format!("(literal {})", quoted(&reference)?));
+        writes.push(format!("(literal {})", quoted(&lock)?));
+        for folder in reference.ancestors().skip(1).take_while(|at| *at != common) {
+            folders.push(format!("(literal {})", quoted(folder)?));
+        }
+    }
+    // A later call, in or out of the sandbox, finds its repository through these. Moving or
+    // rewriting one could give that call other settings, so none of them may change.
+    let mut fixed = Vec::new();
+    for path in [
+        work.clone(),
+        work.join(".git"),
+        admin.clone(),
+        admin.join("commondir"),
+        admin.join("gitdir"),
+        admin.join("config.worktree"),
+        objects.clone(),
+    ] {
+        fixed.push(format!("(literal {})", quoted(&path)?));
+    }
+    // Packed history is never written by these calls.
+    for path in [objects.join("info"), objects.join("pack")] {
+        fixed.push(format!("(subpath {})", quoted(&path)?));
+    }
+    Ok(format!(
+        "(version 1)\n(deny default)\n(allow process*)\n(allow signal (target same-sandbox))\n\
+         (allow file-read*)\n(allow sysctl-read)\n\
+         (allow mach-lookup (global-name \"com.apple.system.opendirectoryd.libinfo\"))\n\
+         (allow file-write* {})\n(allow file-write-create {})\n(deny file-write* {})\n",
+        writes.join(" "),
+        folders.join(" "),
+        fixed.join(" ")
+    ))
+}
