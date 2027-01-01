@@ -220,3 +220,72 @@ fn forbidden_names_fallback_reads_binary_files_as_ripgrep_does() {
     assert!(!out.status.success(), "{text}");
     assert!(text.contains("tests/note.txt:1:"), "{text}");
 }
+
+#[test]
+fn a_match_beside_an_invalid_byte_survives_a_limited_output_encoding() {
+    let temp = prepare_forbidden_names_fixture();
+    let note = [0x64, 0x65, 0x61, 0x64, 0x20, 0xff, 0x0a];
+    std::fs::write(temp.path().join("tests/note.txt"), note).unwrap();
+    let out = std::process::Command::new(forbidden_names_shell())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/scripts/check_forbidden_names.sh"
+        ))
+        .current_dir(temp.path())
+        .env("VEX_RG_BIN", "no-such-rg")
+        .env("PYTHONIOENCODING", "cp1252")
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "{text} {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        text.contains("tests/note.txt:1:") && text.contains('\u{fffd}'),
+        "{text}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_scanner_error_cannot_report_a_clean_tree() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = prepare_forbidden_names_fixture();
+    let dirs = std::iter::once(temp.path().to_path_buf())
+        .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))
+        .collect::<Vec<_>>();
+    for (name, status, scanner) in [
+        ("py", 1, "no-such-rg"),
+        ("py", 3, "no-such-rg"),
+        ("scan", 2, "scan"),
+    ] {
+        let shim = temp.path().join(name);
+        let consume = if name == "py" { "cat >/dev/null" } else { "" };
+        std::fs::write(&shim, format!("#!/bin/sh\n{consume}\nexit {status}\n")).unwrap();
+        std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let out = std::process::Command::new(forbidden_names_shell())
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/scripts/check_forbidden_names.sh"
+            ))
+            .current_dir(temp.path())
+            .env("VEX_RG_BIN", scanner)
+            .env("PATH", std::env::join_paths(&dirs).unwrap())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{name}: {out:?}");
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("clean"));
+    }
+}
+
+#[test]
+fn missing_scan_input_is_an_error() {
+    let temp = prepare_forbidden_names_fixture();
+    std::fs::remove_file(temp.path().join("AGENTS.md")).unwrap();
+    let out = run_forbidden_names_fallback(temp.path());
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("clean"));
+}
