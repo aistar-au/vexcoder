@@ -409,6 +409,7 @@ impl ConversationManager {
         if self
             .results
             .save(&state, &doc.info.id, id, name, input, text)
+            .and_then(|()| self.results.flush(&state, &doc.info.id))
             .is_err()
         {
             self.results.degraded = true;

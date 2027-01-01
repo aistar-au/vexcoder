@@ -136,7 +136,7 @@ impl ConversationManager {
                 .prompt_log
                 .result_lists
                 .values()
-                .map(|list| token_count(list))
+                .map(|list| token_count(&list.text))
                 .sum::<usize>()
     }
 

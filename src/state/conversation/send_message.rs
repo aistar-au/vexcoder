@@ -271,7 +271,10 @@ impl ConversationManager {
             let mut request = self.request_messages();
             request.extend(reminder);
             let mut stream = match self.client.stream_with_budget(&request, prompt).await {
-                Ok(s) => {
+                Ok((s, stamp)) => {
+                    if let Some(stamp) = stamp {
+                        self.record_delivery(stamp, &request);
+                    }
                     overflow_retry_count = 0;
                     s
                 }

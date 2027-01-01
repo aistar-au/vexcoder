@@ -56,6 +56,14 @@ impl ConversationManager {
             _ => return false,
         }
         let list = format!("\n{}", lists.join("\n"));
+        let sources = refused
+            .keys()
+            .filter_map(|id| self.results.numbers.get(id).copied())
+            .collect();
+        let feedback = super::super::prompt_log::Feedback {
+            text: list,
+            sources,
+        };
         self.rewrite_history(RewriteCause::RefusedRename, question..end, |this| {
             this.api_messages.splice(start..start + 2, pair);
             // Attach to the request copy, never to evidence used for read authority.
@@ -75,23 +83,23 @@ impl ConversationManager {
                     {
                         content.clone_from(receipt);
                     }
-                    if !content.ends_with(&list) {
+                    if !content.ends_with(&feedback.text) {
                         this.prompt_log
                             .result_lists
-                            .insert(tool_use_id.clone(), list);
+                            .insert(tool_use_id.clone(), feedback);
                     }
                     return;
                 }
             }
             if let Content::Text(text) = &mut this.api_messages[question].content {
                 if let Some(old) = this.prompt_log.question_list.take()
-                    && text.ends_with(&old)
+                    && text.ends_with(&old.text)
                 {
-                    text.truncate(text.len() - old.len());
+                    text.truncate(text.len() - old.text.len());
                 }
-                if !text.ends_with(&list) {
-                    text.push_str(&list);
-                    this.prompt_log.question_list = Some(list);
+                if !text.ends_with(&feedback.text) {
+                    text.push_str(&feedback.text);
+                    this.prompt_log.question_list = Some(feedback);
                 }
             }
         });

@@ -41,6 +41,8 @@ pub struct StateEnvelope {
     pub refs: StateRefs,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub results: Vec<super::ResultRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deliveries: Vec<super::evidence::Delivery>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub working_set: Option<WorkingSetRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -63,6 +65,7 @@ impl StateEnvelope {
             task_id: task_id.to_string(),
             refs: StateRefs::for_task(task_id),
             results: super::evidence::load(dir, task_id)?,
+            deliveries: super::evidence::deliveries(dir, task_id)?,
             working_set,
             join,
         })

@@ -308,7 +308,7 @@ impl ConversationManager {
                 } = block
                     && let Some(list) = self.prompt_log.result_lists.get(tool_use_id)
                 {
-                    content.push_str(list);
+                    content.push_str(&list.text);
                 }
                 let id = match block {
                     ContentBlock::ToolUse { id, .. }

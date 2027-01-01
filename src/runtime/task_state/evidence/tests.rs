@@ -59,3 +59,31 @@ fn a_link_cannot_redirect_results_to_a_different_task() {
     );
     assert!(outside.read_dir().unwrap().next().is_none());
 }
+
+#[test]
+fn result_receipts_separate_original_and_retained_digests() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = tmp.path().join(".vex/state");
+    let original = "x".repeat(ONE + 100);
+    ResultStore::default()
+        .save(
+            &state,
+            "bounded",
+            "call",
+            "search_files",
+            &serde_json::Value::Null,
+            &original,
+        )
+        .unwrap();
+    let index = serde_json::to_value(load(&state, "bounded").unwrap()).unwrap();
+    let bytes = fs::read(folder(&state, "bounded").unwrap().join("1")).unwrap();
+    assert_eq!(
+        index[0]["sha256"],
+        format!("{:x}", Sha256::digest(original))
+    );
+    assert_eq!(
+        index[0]["retained_sha256"],
+        format!("{:x}", Sha256::digest(&bytes))
+    );
+    assert_eq!(index[0]["retained_bytes"], bytes.len());
+}
