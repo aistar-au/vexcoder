@@ -209,3 +209,55 @@ pub(super) async fn recovery_parity() {
         }
     }
 }
+
+#[tokio::test]
+async fn interrupted_edit_file_dispatches_nothing_on_messages() {
+    interrupted_edit(ModelProtocol::MessagesV1).await;
+}
+
+#[tokio::test]
+async fn interrupted_edit_file_dispatches_nothing_on_chat() {
+    interrupted_edit(ModelProtocol::ChatCompat).await;
+}
+
+async fn interrupted_edit(api: ModelProtocol) {
+    use crate::runtime::json_handoff::CallRecovery;
+    let fields = r#"{"path":"a.rs","old_str":"let a=0;","new_str":"let b"#;
+    let wire = match api {
+        ModelProtocol::MessagesV1 => sse(&[
+            json!({"type":"message_start","message":{"id":"m","model":"test","role":"assistant","content":[]}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"edit","name":"edit_file","input":{}}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":fields}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":3}}),
+            json!({"type":"message_stop"}),
+        ]),
+        ModelProtocol::ChatCompat => sse(&[
+            json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"edit","type":"function","function":{"name":"edit_file","arguments":"{"}}]}}]}),
+            json!({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":&fields[1..]}}]}}]}),
+            json!({"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}),
+        ]),
+    };
+    let frames = crate::test_support::PARITY_INPUT
+        .scope(
+            (41, "2026-05-12T00:00:00.000Z".parse().unwrap()),
+            capture(api, wire, false, false),
+        )
+        .await;
+    assert!(
+        !frames
+            .iter()
+            .any(|f| matches!(f.signal, RuntimeSignal::ToolCallStarted { .. }))
+    );
+    assert!(
+        matches!(&frames.last().unwrap().signal, RuntimeSignal::Error {code, ..} if code=="cut_tool_call")
+    );
+    let chosen: Vec<_> = frames.iter().filter_map(|f| f.recovery.as_ref()).collect();
+    assert_eq!(
+        chosen,
+        [&CallRecovery::Cut {
+            edit: true,
+            rename: Some(("a.rs".into(), "let a=0;".into())),
+        }]
+    );
+}

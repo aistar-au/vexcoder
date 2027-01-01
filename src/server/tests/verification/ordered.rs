@@ -1,6 +1,7 @@
 use super::*;
 use crate::local_api::declared_rename;
 use std::fs;
+mod recovery;
 mod sequence;
 
 // A client that accepts the last edit finishes immediately. A refusal can

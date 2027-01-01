@@ -11,7 +11,31 @@ struct Remaining<'a> {
     lines: Vec<(usize, &'a str)>,
 }
 
+impl Remaining<'_> {
+    fn read_notice(&self, path: &str) -> String {
+        let offset = self.lines[0].0;
+        let limit = self.lines.last().unwrap().0 - offset + 1;
+        format!(
+            "{} Use offset {offset}, limit {limit}.",
+            read_before_editing(path)
+        )
+    }
+}
+
 impl FileChecks {
+    pub(crate) fn recovery_read(&self, op: &ToolOperator, ledger: &PulseLedger) -> Option<String> {
+        self.verification_notice()
+            .or_else(|| self.read_for_edit(op, ledger))
+    }
+
+    pub(crate) fn read_for_edit(&self, op: &ToolOperator, ledger: &PulseLedger) -> Option<String> {
+        let remaining = self.remaining(ledger, None, self.last_rename)?;
+        let path = &self.task.bindings[remaining.index].file;
+        ledger
+            .requires_edit_read(op, path, None)
+            .then(|| remaining.read_notice(path))
+    }
+
     fn preferred(&self, path: &str, old: &str) -> Option<usize> {
         self.task.bindings.iter().position(|b| {
             b.file == path
@@ -59,7 +83,9 @@ impl FileChecks {
         if let Some(order) = &self.order {
             let current = self.task.bindings.get(order.index)?;
             if order.pending() || path != current.file {
-                let hint = self.ordered_notice()?;
+                let hint = self
+                    .recovery_read(op, ledger)
+                    .or_else(|| self.ordered_notice())?;
                 let message = if hint.starts_with(prefix) {
                     hint
                 } else {
@@ -76,15 +102,16 @@ impl FileChecks {
         self.last_rename = None;
         let bindings = &self.task.bindings;
         let edited = preferred.or_else(|| bindings.iter().position(|b| b.file == path))?;
-        let Remaining { index, lines } =
-            self.remaining(ledger, Some(path), preferred).or_else(|| {
-                // A file can have more bindings after another file is declared.
-                let mut seen = std::collections::BTreeSet::from([path]);
-                bindings
-                    .iter()
-                    .filter(|b| seen.insert(b.file.as_str()))
-                    .find_map(|b| self.remaining(ledger, Some(&b.file), None))
-            })?;
+        let remaining = self.remaining(ledger, Some(path), preferred).or_else(|| {
+            // A file can have more bindings after another file is declared.
+            let mut seen = std::collections::BTreeSet::from([path]);
+            bindings
+                .iter()
+                .filter(|b| seen.insert(b.file.as_str()))
+                .find_map(|b| self.remaining(ledger, Some(&b.file), None))
+        })?;
+        let index = remaining.index;
+        let lines = &remaining.lines;
         let binding = &bindings[index];
         let next_file = binding.file != path;
         if next_file && self.task.native_failure_for(ledger, Some(path)).is_some() {
@@ -96,6 +123,12 @@ impl FileChecks {
         } else {
             prefix
         };
+        // Unordered refusals already carry the read instruction and retain
+        // the scoped source excerpt. A successful write can invalidate it.
+        let read = (!next_file
+            && (!refused || self.order.is_some())
+            && ledger.requires_edit_read(op, path, None))
+        .then(|| remaining.read_notice(path));
         let needs_read = next_file && !ledger.has_current_read(op, &binding.file);
         let render = |rows: &[(usize, &str)]| {
             if next_file {
@@ -106,11 +139,18 @@ impl FileChecks {
                     rows,
                     needs_read,
                 )
+            } else if let Some(read) = &read {
+                let message = if read.starts_with(prefix) {
+                    read.clone()
+                } else {
+                    format!("{prefix}\n{read}")
+                };
+                Some(super::super::validation::bounded_notice(&message))
             } else {
                 Some(format_lines(prefix, binding, rows))
             }
         };
-        let notice = render(&lines)?;
+        let notice = render(lines)?;
         let cut = if refused {
             // The full result stays in the record. Repeated refusals show
             // just the first remaining line, with the reason on every cut.

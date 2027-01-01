@@ -560,6 +560,31 @@ impl PulseLedger {
         self.turn_reads.retain(|_, read| read.round > round);
     }
 
+    // During dispatch a read from the same response cannot authorize a write.
+    // Feedback for the next response can use every delivered round.
+    pub(crate) fn requires_edit_read(
+        &self,
+        op: &ToolOperator,
+        path: &str,
+        dispatch_round: Option<usize>,
+    ) -> bool {
+        if op.needs_read(path) {
+            return true;
+        }
+        if !self.retrying {
+            return false;
+        }
+        let Ok(Some(file)) = op.existing_path(path) else {
+            return false;
+        };
+        let read = self
+            .turn_reads
+            .get(&file)
+            .or_else(|| self.turn_reads.get(&file.canonicalize().ok()?));
+        read.is_none_or(|read| dispatch_round.is_some_and(|round| read.round >= round))
+            || !self.has_current_read(op, path)
+    }
+
     pub(crate) fn retry_guard(
         &self,
         op: &ToolOperator,
@@ -577,17 +602,7 @@ impl PulseLedger {
         };
         for key in keys {
             let path = input[key].as_str()?;
-            if op.needs_read(path) {
-                return Some(read_before_editing(path));
-            }
-            let Ok(Some(file)) = op.existing_path(path) else {
-                continue;
-            };
-            let read = self
-                .turn_reads
-                .get(&file)
-                .or_else(|| self.turn_reads.get(&file.canonicalize().ok()?));
-            if read.is_none_or(|read| read.round >= round) || !self.has_current_read(op, path) {
+            if self.requires_edit_read(op, path, Some(round)) {
                 return Some(read_before_editing(path));
             }
         }

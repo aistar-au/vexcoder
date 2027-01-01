@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 715
+- Total tracked files: 716
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -367,6 +367,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/server/tests/teams.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/teams.rs> |
 | `src/server/tests/verification.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verification.rs> |
 | `src/server/tests/verification/ordered.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verification/ordered.rs> |
+| `src/server/tests/verification/ordered/recovery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verification/ordered/recovery.rs> |
 | `src/server/tests/verification/ordered/sequence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verification/ordered/sequence.rs> |
 | `src/server/tests/watch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/watch.rs> |
 | `src/server/util.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/util.rs> |
