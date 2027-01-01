@@ -1,6 +1,6 @@
 use super::*;
 
-// Debian last_line, task-edit/1/tx_10_0001. A check and its assertion are
+// Recorded last_line run, task-edit/1/tx_10_0001. A check and its assertion are
 // client feedback even if the user separately quotes the same diagnostic.
 fn notice_origin(native: bool) {
     let failure = "Exit 101. 1 check failed. focused test. left: 6 right: 4";

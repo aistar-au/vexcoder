@@ -1,6 +1,6 @@
 use super::*;
 
-// Debian b48f13c8, task-edit/1/tx_10_0001 restored the starting text.
+// Recorded on b48f13c8, task-edit/1/tx_10_0001 restored the starting text.
 // The next edit tried to restore it again.
 #[tokio::test]
 async fn restored_workspace_supersedes_the_previous_check() {

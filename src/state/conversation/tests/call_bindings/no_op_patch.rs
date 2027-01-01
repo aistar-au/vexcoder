@@ -2,7 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn no_op_patch_shows_the_unmarked_change_before_approval() -> Result<()> {
-    // Windows #510 range Messages 901, task-edit/1/tx_18_0001 (8192 cold).
+    // #510 range Messages 901, task-edit/1/tx_18_0001 (8192 cold).
     // The changed line was context. The two marked lines were identical.
     let original = "fn value() {\n    old();\n    other();\n}\n";
     for (patch, wanted) in [
@@ -68,7 +68,7 @@ async fn no_op_patch_shows_the_unmarked_change_before_approval() -> Result<()> {
 
 #[tokio::test]
 async fn no_op_patch_repeated_insertion_goes_through_approval() -> Result<()> {
-    // #510 Windows Messages 1108, b7b9cecf, task-edit/1/tx_2_0001.
+    // #510 Messages 1108, b7b9cecf, task-edit/1/tx_2_0001.
     let original = "fn value() {\n    open();\n    close();\n}\n";
     let patch = "@@ -1,4 +1,5 @@\n fn value() {\n     open();\n     write();\n     close();\n }";
     for allow in [true, false] {

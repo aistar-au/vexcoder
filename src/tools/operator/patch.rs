@@ -447,7 +447,7 @@ mod feedback_tests {
 
     #[test]
     fn no_op_patch_recognizes_unmarked_source_indent() {
-        // Debian boundary Messages 902 on bcda5f23, task-edit/1/tx_3_0001.
+        // Boundary Messages 902 on bcda5f23, task-edit/1/tx_3_0001.
         let visible = "before\n    first();\n    second();\n    third();\nafter\n";
         let patch = "@@ -1,3 +1,3 @@\n    first();\n    second();\n    third();";
         assert!(check_patch("x", patch).is_err());
@@ -465,7 +465,7 @@ mod feedback_tests {
 
     #[test]
     fn a_hunk_that_changes_nothing_does_not_hide_the_unmarked_one() {
-        // Windows boundary Messages 1147 with the change stated in the task.
+        // Boundary Messages 1147 with the change stated in the task.
         let visible = "start\n};\nself.pass(part);\nrest();\ntail();\ntrue\n}\n";
         let unmarked = "@@ -1,4 +1,7 @@\n };\n if inside {\n     return false;\n }\n self.pass(part);\n rest();\n tail();";
         let idle = "\n@@ -5,3 +8,3 @@\n tail();\n-true\n+true\n }";
@@ -512,7 +512,7 @@ mod feedback_tests {
 
     #[test]
     fn no_op_patch_recovers_markers_only_when_the_model_resubmits() {
-        // #510 Windows 8192 cold range Messages 901, task-edit/1/tx_18_0001.
+        // #510 range Messages 901 at 8192 cold, task-edit/1/tx_18_0001.
         let file = "begin\n    match mode {\n        A => n.max(0),\n        B => n,\n    }\nend\n";
         let patch = "@@\n begin\n     match mode {\n         A => n.max(1),\n-        B => n,\n+        B => n,\n     }\n end";
         assert!(patched("a", Some(file), patch).is_err());
@@ -559,7 +559,7 @@ mod insertion_tests {
 
 #[cfg(test)]
 mod refusal_tests {
-    /// #510 Debian carriage Messages 902, 5dfabeea, task-edit/1: a copy of the function with no
+    /// #510 carriage Messages 902, 5dfabeea, task-edit/1: a copy of the function with no
     /// marked line, sent twice.
     #[test]
     fn a_patch_without_markers_is_offered_edit_file() {
@@ -575,7 +575,7 @@ mod refusal_tests {
 
 #[cfg(test)]
 mod applied_tests {
-    /// #510 Debian range Chat 901, bcda5f23, task-edit/1/tx_25_0001: a hunk sent again
+    /// #510 range Chat 901, bcda5f23, task-edit/1/tx_25_0001: a hunk sent again
     /// after it had applied.
     #[test]
     fn a_hunk_whose_new_lines_are_in_the_file_says_so() {
