@@ -39,3 +39,11 @@ async fn the_git_answer_names_the_tools_of_the_session() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn the_call_grammar_accepts_every_git_tool() {
+    let grammar = include_str!("../../../../grammars/tool_call.gbnf");
+    for tool in git_tools() {
+        assert!(grammar.contains(&format!("\\\"{tool}\\\"")), "{tool}");
+    }
+}
