@@ -47,3 +47,11 @@ fn the_call_grammar_accepts_every_git_tool() {
         assert!(grammar.contains(&format!("\\\"{tool}\\\"")), "{tool}");
     }
 }
+
+#[test]
+fn a_git_schema_is_as_strict_as_the_check_of_its_call() {
+    for (name, schema) in builtin_tool_schemas().filter(|(name, _)| name.starts_with("git_")) {
+        // The check refuses an unknown field, so the schema has to say so.
+        assert_eq!(schema["additionalProperties"], false, "{name}");
+    }
+}
