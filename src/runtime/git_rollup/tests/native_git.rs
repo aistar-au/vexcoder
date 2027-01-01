@@ -99,3 +99,45 @@ fn unresolved_conflicts_are_not_staged_changes() {
     let entry = &rollup.parsed_status.unwrap().entries[0];
     assert_eq!((entry.index, entry.worktree), ('U', 'U'));
 }
+
+#[test]
+fn a_path_with_brackets_names_only_itself() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    init_repo(root);
+    for name in ["note[1].txt", "note1.txt"] {
+        std::fs::write(root.join(name), name).unwrap();
+    }
+    let op = ToolOperator::new(root.into());
+    op.git_add("note[1].txt").unwrap();
+    assert_eq!(
+        read_staged_paths(root).unwrap(),
+        [PathBuf::from("note[1].txt")]
+    );
+    let diff = op.git_diff(true, Some("note[1].txt")).unwrap();
+    assert!(diff.contains("+note[1].txt"), "{diff}");
+    op.git_add("note1.txt").unwrap();
+    let status = op.git_status(true, Some("note[1].txt")).unwrap();
+    assert!(!status.contains("note1.txt"), "{status}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_commit_hook_can_still_use_a_pattern() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    init_repo(root);
+    let hook = root.join(".git/hooks/pre-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(
+        &hook,
+        "#!/bin/sh\ngit diff --cached --name-only -- '*.txt' | grep -q tracked\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(root.join("tracked.txt"), "changed\n").unwrap();
+    let op = ToolOperator::new(root.into());
+    op.git_add("tracked.txt").unwrap();
+    op.git_commit("a hook that reads a pattern").unwrap();
+}

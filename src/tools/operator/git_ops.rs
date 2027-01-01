@@ -91,6 +91,10 @@ impl ToolOperator {
     }
 
     fn run_git(&self, args: Vec<String>) -> Result<String> {
+        // A path names one file. Git would take `note[1].txt` for a pattern that matches `note1.txt`.
+        // A commit has no path here, and its hooks would inherit the option.
+        let literal = (args[0] != "commit").then(|| "--literal-pathspecs".to_string());
+        let args = literal.into_iter().chain(args);
         let output = git::run(&self.working_dir, args)?;
         let stdout = String::from_utf8_lossy(&output).trim().to_owned();
         if stdout.is_empty() {
