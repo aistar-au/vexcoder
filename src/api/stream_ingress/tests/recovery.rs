@@ -103,6 +103,27 @@ pub(super) async fn recovery_parity() {
             message(vec![open(0, "a"), part(0, "{")], None),
             chat(vec![json!({"tool_calls":[start(0,"a")]})], None),
             vec![],
+            Some("incomplete_response"),
+            None,
+        ),
+        (
+            "duplicate argument in a finished reply",
+            message(
+                vec![
+                    open(0, "a"),
+                    part(0, r#"{"path":"a","path":"b"}"#),
+                    close(0),
+                ],
+                complete,
+            ),
+            chat(
+                vec![
+                    json!({"tool_calls":[start(0,"a")]}),
+                    json!({"tool_calls":[tail(0,r#""path":"a","path":"b"}"#)]}),
+                ],
+                finish,
+            ),
+            vec![],
             Some("incomplete_tool_arguments"),
             None,
         ),

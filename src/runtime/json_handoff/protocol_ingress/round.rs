@@ -65,13 +65,12 @@ impl RoundFacts {
         if self.calls.has_candidates() && self.unsupported_choice {
             return Err(Fault::Index);
         }
-        if !self.answer_ended && self.calls.interrupted_arguments() {
-            return Err(Fault::Arguments);
-        }
-        if self.calls.has_repeated_start() && !self.tool_stop {
-            return Err(Fault::Incomplete);
-        }
-        if self.calls.has_candidates() && !self.answer_ended {
+        // At a frame boundary the absent reply stop is a transport failure,
+        // even if the last argument fragment happens to be valid JSON.
+        // Only a completed reply can establish that an argument is missing.
+        if (self.calls.has_candidates() && !self.answer_ended)
+            || (self.calls.has_repeated_start() && !self.tool_stop)
+        {
             return Err(Fault::Incomplete);
         }
         let mut candidates = std::mem::take(&mut self.calls).select(protocol)?;
