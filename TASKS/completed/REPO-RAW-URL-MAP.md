@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 678
+- Total tracked files: 685
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -687,3 +687,10 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/app/tests/session/working_set.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/working_set.rs> |
 | `src/runtime/task_state/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence.rs> |
 | `src/runtime/task_state/evidence/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence/tests.rs> |
+| `src/runtime/edit_loop/tests/round/restored.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/edit_loop/tests/round/restored.rs> |
+| `src/server/tests/verified/retry_task/feedback/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/verified/retry_task/feedback/evidence.rs> |
+| `src/state/conversation/admission_contract_tests/origin.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_contract_tests/origin.rs> |
+| `src/state/conversation/admission_note_tests/restored.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/admission_note_tests/restored.rs> |
+| `src/state/conversation/tests/call_bindings/no_op_patch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/call_bindings/no_op_patch.rs> |
+| `src/state/conversation/tests/old_reads/refused_edit.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/old_reads/refused_edit.rs> |
+| `src/state/conversation/tests/reading/receipts.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/reading/receipts.rs> |
