@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 676
+- Total tracked files: 679
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -685,3 +685,6 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/app/tests/session/working_set.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/tests/session/working_set.rs> |
 | `src/runtime/task_state/evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence.rs> |
 | `src/runtime/task_state/evidence/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/task_state/evidence/tests.rs> |
+| `src/server/tests/approval/dispatch/git_review.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/approval/dispatch/git_review.rs> |
+| `src/state/conversation/tests/git_tools.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/git_tools.rs> |
+| `src/tools/operator/git_review.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_review.rs> |

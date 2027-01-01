@@ -1,5 +1,5 @@
 //! A client of the local API sees what one decision about a Git change covers.
-use super::{LocalApiMode, StatusCode};
+use super::super::{Fixture, LocalApiMode, StatusCode};
 use crate::api::{ApiClient, mock_client::MockApiClient};
 use crate::state::{ConversationManager, ConversationStreamUpdate};
 use crate::tools::ToolOperator;
@@ -49,7 +49,7 @@ async fn a_git_approval_request_shows_its_paths_tree_and_message() {
         ("git_commit", json!({"message":"Add two files"})),
     ];
     let mut task = caller(dir, &calls);
-    let mut fixture = super::Fixture::new().await;
+    let mut fixture = Fixture::new().await;
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let mut events = Vec::new();
     {
@@ -96,7 +96,7 @@ async fn a_git_approval_request_shows_its_paths_tree_and_message() {
 
 #[tokio::test]
 async fn other_approval_requests_have_no_git_review() {
-    let mut fixture = super::Fixture::new().await;
+    let mut fixture = Fixture::new().await;
     let (response_tx, _answer) = tokio::sync::oneshot::channel();
     let request = crate::state::ToolApprovalRequest {
         request_id: uuid::Uuid::new_v4().to_string(),

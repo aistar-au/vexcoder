@@ -111,8 +111,7 @@ async fn approval_acknowledges_only_live_receivers() {
     for approved in [true, false] {
         let (decision, mut rx) = fixture.pending(approved);
         let (status, body) = fixture.post(&decision).await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["ok"], true);
+        assert_eq!((status, &body["ok"]), (StatusCode::OK, &json!(true)));
         assert_eq!(rx.try_recv(), Ok(approved));
         let resolution = fixture.event();
         assert_eq!(resolution["signal"]["approved"], approved);
@@ -299,4 +298,3 @@ async fn approval_id_is_scoped_to_its_task() {
 
 mod dispatch;
 mod expiry;
-mod git_review;
