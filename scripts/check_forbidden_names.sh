@@ -18,7 +18,8 @@ if [[ "$RG_BIN" == *"/"* || "$RG_BIN" == *"\\"* ]]; then
     exit 1
   fi
 elif ! command -v "$RG_BIN" >/dev/null 2>&1; then
-  if command -v rg.exe >/dev/null 2>&1; then
+  # A named ripgrep that is missing goes to the fallback and not to another ripgrep.
+  if [[ -z "${VEX_RG_BIN:-}" ]] && command -v rg.exe >/dev/null 2>&1; then
     RG_BIN="rg.exe"
   elif [[ ${#PYTHON_BIN[@]} -gt 0 ]]; then
     SCAN_BACKEND="python"
@@ -75,7 +76,11 @@ for root in roots:
         if rel.startswith(".git/") or rel.startswith(".github/workflows/"):
             continue
         try:
-            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            # As ripgrep: a file found in a folder that holds a NUL is binary and is skipped.
+            data = path.read_bytes()
+            if path != root and b"\0" in data:
+                continue
+            lines = data.decode("utf-8", errors="ignore").splitlines()
         except OSError as exc:
             print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
             sys.exit(2)
@@ -108,7 +113,11 @@ for path in root.rglob("*"):
         continue
     rel = path.as_posix()
     try:
-        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        # As ripgrep: a file found in a folder that holds a NUL is binary and is skipped.
+        data = path.read_bytes()
+        if b"\0" in data:
+            continue
+        lines = data.decode("utf-8", errors="ignore").splitlines()
     except OSError as exc:
         print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
         sys.exit(2)
@@ -364,7 +373,11 @@ for root in roots:
         if rel in _TONE_EXCLUDES or rel.startswith(".git/") or rel.startswith(".github/workflows/"):
             continue
         try:
-            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            # As ripgrep: a file found in a folder that holds a NUL is binary and is skipped.
+            data = path.read_bytes()
+            if path != root and b"\0" in data:
+                continue
+            lines = data.decode("utf-8", errors="ignore").splitlines()
         except OSError as exc:
             print(f"FAIL: unable to read {rel}: {exc}", file=sys.stderr)
             sys.exit(2)
