@@ -224,7 +224,7 @@ P08b adds `results: Vec<ResultRef>` to [StateEnvelope](https://github.com/aistar
 | Frame log per task | None | 1,024 frames and 512 KiB |
 | One frame | Unbounded | 128 KiB |
 | UI queue, and each API stream | Unbounded | 128 items and 256 KiB |
-| Partial tool arguments per API task | 256 MiB | 1 MiB. Change `delta_accumulator_memory_watermark_mb` to 1 |
+| Partial tool arguments per API task | 256 MiB | 1 MiB. Change `delta_accumulator_eviction_threshold_mib` to 1 |
 | Resident result text per task | None | 1 MiB each and 4 MiB together (4.5). The separate #500 worker budget measures aggregate retained read results. |
 | Read anchors per pulse | 64 entries | 64 entries and 1 MiB, 64 KiB each |
 | File cache, per process | 2 MiB | 2 MiB |

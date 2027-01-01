@@ -152,7 +152,7 @@ impl Replay {
     }
 }
 
-use super::delta_accumulator::DeltaAccumulator;
+use super::delta_accumulator::{DEFAULT_EVICTION_THRESHOLD_BYTES, DeltaAccumulator};
 use super::json_handoff::RuntimeEnvelopeNormalizer;
 
 pub(crate) struct TaskRun {
@@ -286,7 +286,10 @@ impl TaskRun {
     }
 
     pub(crate) fn local(id: String) -> Self {
-        Self::with_peers(id, Arc::new(DeltaAccumulator::new(0)))
+        Self::with_peers(
+            id,
+            Arc::new(DeltaAccumulator::new(DEFAULT_EVICTION_THRESHOLD_BYTES)),
+        )
     }
 
     pub(crate) fn begin(&mut self, pulse: u32, input: String) -> Result<(), OrderError> {

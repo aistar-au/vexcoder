@@ -346,7 +346,7 @@ pub async fn turns_handler(
         state
             .config
             .api_client
-            .delta_accumulator_memory_watermark_bytes(),
+            .delta_accumulator_eviction_threshold_bytes(),
     )));
 
     {

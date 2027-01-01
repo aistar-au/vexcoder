@@ -68,11 +68,11 @@ impl LocalApiTaskShared {
         task_id: String,
         envelope_tx: delivery::Observer,
         quit: Arc<AtomicBool>,
-        memory_watermark_bytes: usize,
+        eviction_threshold_bytes: usize,
     ) -> Self {
         let (peer_update_tx, peer_update_rx) = mpsc::channel(PEER_EVENT_BUFFER);
         let delta_accumulator = Arc::new(DeltaAccumulator::new_with_peer_updates(
-            memory_watermark_bytes,
+            eviction_threshold_bytes,
             Some(peer_update_tx),
         ));
 
@@ -783,7 +783,7 @@ mod tests {
             "task-transcript".to_string(),
             envelope_tx,
             quit,
-            crate::runtime::delta_accumulator::DEFAULT_DELTA_ACCUMULATOR_MEMORY_WATERMARK_BYTES,
+            crate::runtime::delta_accumulator::DEFAULT_EVICTION_THRESHOLD_BYTES,
         )));
         let mut mode = LocalApiMode::new(Arc::clone(&shared));
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
@@ -883,7 +883,7 @@ mod tests {
             "task-materialized-peer-updates".to_string(),
             envelope_tx,
             quit,
-            crate::runtime::delta_accumulator::DEFAULT_DELTA_ACCUMULATOR_MEMORY_WATERMARK_BYTES,
+            crate::runtime::delta_accumulator::DEFAULT_EVICTION_THRESHOLD_BYTES,
         )));
         let mut mode = LocalApiMode::new(Arc::clone(&shared));
         let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));

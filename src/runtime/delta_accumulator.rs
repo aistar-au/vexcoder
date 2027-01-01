@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const DEFAULT_DELTA_ACCUMULATOR_MEMORY_WATERMARK_BYTES: usize = 256 * 1024 * 1024;
+pub const DEFAULT_EVICTION_THRESHOLD_BYTES: usize = 256 * 1024 * 1024;
 const MAX_STORED_PARTIAL_BYTES: usize = 65_536;
 const MAX_TOOL_DELTA_QUEUE_DEPTH: usize = 32;
 
@@ -46,22 +46,22 @@ pub struct ToolState {
 pub struct DeltaAccumulator {
     state: Arc<Mutex<HashMap<ToolCallId, ToolState>>>,
     peer_updates: Option<mpsc::Sender<PeerDelta>>,
-    memory_watermark_bytes: usize,
+    eviction_threshold_bytes: usize,
 }
 
 impl DeltaAccumulator {
-    pub fn new(memory_watermark_bytes: usize) -> Self {
-        Self::new_with_peer_updates(memory_watermark_bytes, None)
+    pub fn new(eviction_threshold_bytes: usize) -> Self {
+        Self::new_with_peer_updates(eviction_threshold_bytes, None)
     }
 
     pub fn new_with_peer_updates(
-        memory_watermark_bytes: usize,
+        eviction_threshold_bytes: usize,
         peer_updates: Option<mpsc::Sender<PeerDelta>>,
     ) -> Self {
         Self {
             state: Arc::new(Mutex::new(HashMap::new())),
             peer_updates,
-            memory_watermark_bytes,
+            eviction_threshold_bytes,
         }
     }
 
@@ -77,10 +77,10 @@ impl DeltaAccumulator {
                 return Err(AccumulationError::DuplicateId(id));
             }
 
-            if self.estimate_memory_usage(&map) > self.memory_watermark_bytes {
+            if self.estimate_memory_usage(&map) > self.eviction_threshold_bytes {
                 self.drop_oldest_pending(&mut map);
 
-                if self.estimate_memory_usage(&map) > self.memory_watermark_bytes {
+                if self.estimate_memory_usage(&map) > self.eviction_threshold_bytes {
                     return Err(AccumulationError::MemoryPressure);
                 }
             }
@@ -146,7 +146,7 @@ impl DeltaAccumulator {
                 }
             }
 
-            if self.estimate_memory_usage(&map) > self.memory_watermark_bytes {
+            if self.estimate_memory_usage(&map) > self.eviction_threshold_bytes {
                 self.drop_oldest_pending(&mut map);
             }
 
@@ -257,7 +257,7 @@ pub enum AccumulationError {
     #[error("malformed partial json")]
     MalformedPartial,
 
-    #[error("memory watermark exceeded")]
+    #[error("argument tracking exceeds the eviction threshold")]
     MemoryPressure,
 }
 
@@ -431,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn memory_watermark_evicts_oldest_pending_tool() {
+    fn pressure_evicts_the_least_recently_active_pending_call() {
         let accumulator = DeltaAccumulator::new(1);
 
         accumulator

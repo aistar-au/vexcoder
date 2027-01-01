@@ -2,6 +2,46 @@ use super::Config;
 use crate::test_support::EnvRestore;
 use rstest::rstest;
 
+#[test]
+fn argument_eviction_threshold_preserves_existing_settings() {
+    use super::ApiClientConfig;
+    let default = ApiClientConfig::default();
+    assert_eq!(
+        default.delta_accumulator_eviction_threshold_bytes(),
+        256 << 20
+    );
+    let previous = "delta_accumulator_memory_watermark_mb = 17";
+    let parse = |fields: &str| {
+        toml::from_str::<super::ConfigLayer>(&format!("[api_client]\n{fields}"))
+            .map(|layer| layer.api_client.unwrap())
+    };
+    let config = parse(previous).unwrap();
+    assert_eq!(
+        config.delta_accumulator_eviction_threshold_bytes(),
+        17 << 20
+    );
+    let saved = toml::to_string(&config).unwrap();
+    assert!(saved.contains("delta_accumulator_eviction_threshold_mib = 17"));
+    assert!(!saved.contains(previous));
+    assert_eq!(
+        parse(&saved)
+            .unwrap()
+            .delta_accumulator_eviction_threshold_mib,
+        17
+    );
+    let current = "delta_accumulator_eviction_threshold_mib = 23";
+    for fields in [
+        format!("{previous}\n{current}"),
+        format!("{current}\n{previous}"),
+    ] {
+        let error = parse(&fields).unwrap_err();
+        assert!(
+            error.message().contains("duplicate field"),
+            "expected a duplicate field error, got {error}"
+        );
+    }
+}
+
 #[rstest]
 #[case::rejects_non_loopback(
     "http://api.example.internal/v1/messages",
