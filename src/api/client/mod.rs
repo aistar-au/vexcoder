@@ -279,6 +279,31 @@ Always send non-empty string paths for file tools.\n\
 Avoid redundant loops: do not repeat identical read/search tool calls without new evidence.\n\
 Tool results from earlier pulses may be condensed to their first few lines; if you need the full output, re-run the tool instead of assuming the shortened excerpt is complete.";
 
+/// The two lines that list tools keep only the tools that the session has.
+fn base_prompt_for(offered: &[String]) -> String {
+    let keep = |line: &str| {
+        let (lead, rest) = line.split_once(": ")?;
+        let lists = lead == "Available tools are exactly"
+            || lead == "If asked what git tools are available, only list built-in git tools";
+        let (names, tail) = rest.split_once('.').filter(|_| lists)?;
+        let names: Vec<&str> = names
+            .split(", ")
+            .filter(|name| offered.iter().any(|tool| tool == name))
+            .collect();
+        let names = if names.is_empty() {
+            "none".to_string()
+        } else {
+            names.join(", ")
+        };
+        Some(format!("{lead}: {names}.{tail}"))
+    };
+    let lines = BASE_SYSTEM_PROMPT.split('\n');
+    lines
+        .map(|line| keep(line).unwrap_or_else(|| line.to_string()))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[cfg(test)]
 pub trait MockStreamProducer: Send + Sync {
     fn create_mock_stream(&self, messages: &[ApiMessage]) -> Result<SignalStream>;
@@ -641,6 +666,15 @@ impl ApiClient {
         )
     }
 
+    /// The names of the tools that the policy and the profile of this session allow.
+    pub(crate) fn offered_tools(&self) -> Vec<String> {
+        let tools = self.selected_tools();
+        let names = tools.as_array().into_iter().flatten();
+        names
+            .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
+            .collect()
+    }
+
     fn shared_prefix_tools(&self) -> Vec<ToolDescriptor> {
         if !self.supports_structured_tool_protocol() {
             return Vec::new();
@@ -686,7 +720,7 @@ impl ApiClient {
         let mut prompt = if self.uses_compact_prompt() {
             COMPACT_SYSTEM_PROMPT.to_owned()
         } else {
-            BASE_SYSTEM_PROMPT.to_owned()
+            base_prompt_for(&self.offered_tools())
         };
 
         if let Some(supplementary) = self

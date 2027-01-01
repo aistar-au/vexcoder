@@ -111,7 +111,9 @@ impl ConversationManager {
         self.begin_turn_doc(content.clone(), turn_tool_policy);
         let cache_hint = self.shared_prefix_cache_hint(shared_prefix_context.as_deref());
         self.push_user_message(content, cache_hint);
-        if let Some(response) = builtin_supported_git_tools_response(&original_user_input) {
+        if let Some(response) =
+            builtin_supported_git_tools_response(&original_user_input, &self.client.offered_tools())
+        {
             self.api_messages.push(ApiMessage {
                 role: "assistant".to_string(),
                 content: Content::Text(response.clone()),
