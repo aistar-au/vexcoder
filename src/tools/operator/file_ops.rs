@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, bail};
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::path::Path;
 
 use super::patch::patched;
@@ -68,58 +68,6 @@ impl ToolOperator {
             room.resize(text.len() * COPIES + lines * FOR_A_LINE)?;
             Ok((text, room))
         })
-    }
-
-    pub fn read_file_range(
-        &self,
-        path: &str,
-        offset: Option<usize>,
-        limit: Option<usize>,
-    ) -> Result<String> {
-        self.read_range(path, offset, limit).map(|(text, _)| text)
-    }
-
-    /// The flag records whether the read covered text or found an empty file.
-    pub(crate) fn read_range(
-        &self,
-        path: &str,
-        offset: Option<usize>,
-        limit: Option<usize>,
-    ) -> Result<(String, bool)> {
-        let resolved = self.resolve_path(path)?;
-        if resolved.is_dir() {
-            bail!("read_file expected a file path, got a directory: {path}");
-        }
-        #[cfg(test)]
-        crate::test_support::reads::observe(&resolved);
-        let offset = offset.unwrap_or(1);
-        if offset == 0 || limit == Some(0) {
-            bail!("read_file: offset and limit begin at 1");
-        }
-        let file = opened(fs::File::open(&resolved))?;
-        let mut selected = Vec::new();
-        let mut total = 0;
-        for line in BufReader::with_capacity(crate::tools::source::PIECE, file).lines() {
-            self.go_on()?;
-            let line = line?;
-            total += 1;
-            if total >= offset && selected.len() < limit.unwrap_or(usize::MAX) {
-                selected.push(format!("{total:>5}\t{line}"));
-            }
-        }
-        if offset > total {
-            return Ok((
-                format!("(file has {total} lines, offset {offset} is past end)"),
-                total == 0,
-            ));
-        }
-        let end = offset - 1 + selected.len();
-        let header = if offset > 1 || end < total {
-            format!("(showing lines {offset}-{end} of {total})\n")
-        } else {
-            String::new()
-        };
-        Ok((format!("{}{}", header, selected.join("\n")), true))
     }
 
     pub(crate) fn read_page(&self, path: &str, start: &Start, room: usize) -> Result<FilePage> {

@@ -233,7 +233,7 @@ impl ConversationManager {
         // A cursor stands for a file and a place. Hooks and rules get the file.
         let mut place = None;
         let mut named = None;
-        if name == "read_file" && self.client.targeted_reads() {
+        if name == "read_file" {
             let (path, start) = self.start_of_read(input, config::read_file_max_lines())?;
             if !input["cursor"].is_null() {
                 let mut with_path = input.clone();
@@ -361,16 +361,6 @@ impl ConversationManager {
                         return Ok(Done {
                             confirmed_read: page.empty_file(),
                             page: Some(Box::new(page)),
-                            ..Done::default()
-                        });
-                    }
-                    if task_name == "read_file" {
-                        let (text, confirmed_read) =
-                            routing::read_range(&task_executor, &task_input)?;
-                        return Ok(Done {
-                            room: admitted.map(|reader| reader.keep(text.capacity())),
-                            text,
-                            confirmed_read,
                             ..Done::default()
                         });
                     }

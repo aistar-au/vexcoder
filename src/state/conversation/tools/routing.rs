@@ -1,6 +1,4 @@
-use super::config::{
-    read_file_max_lines, write_file_diff_preferred_above_lines, write_file_max_lines,
-};
+use super::config::{write_file_diff_preferred_above_lines, write_file_max_lines};
 use super::index::search_index;
 use super::*;
 use crate::config::SearchConfig;
@@ -46,20 +44,6 @@ pub(crate) fn call_tool_routing(
     call_tool_routing_with_config(tool_operator, name, input, &SearchConfig::default())
 }
 
-pub(super) fn read_range(
-    files: &ToolOperator,
-    input: &serde_json::Value,
-) -> Result<(String, bool)> {
-    let path =
-        required_tool_string_any(input, "read_file", "path", &["path", "file_path", "file"])?;
-    let offset = input["offset"].as_u64().map(|v| v as usize);
-    let limit = input["limit"]
-        .as_u64()
-        .map(|v| v as usize)
-        .unwrap_or_else(read_file_max_lines);
-    files.read_range(path, offset, Some(limit))
-}
-
 pub(crate) fn call_tool_routing_with_config(
     tool_operator: &ToolOperator,
     name: &str,
@@ -77,7 +61,6 @@ pub(crate) fn call_tool_routing_with_config(
     };
 
     match name {
-        "read_file" => read_range(tool_operator, input).map(|(text, _)| text),
         "write_file" => {
             let path =
                 required_tool_string_any(input, name, "path", &["path", "file_path", "file"])?;

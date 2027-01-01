@@ -31,6 +31,8 @@ pub struct ToolOperator {
     ignores_case: Arc<std::sync::OnceLock<bool>>,
     /// Shared with the copies that run a call. Another conversation has its own.
     reads: Arc<Mutex<PulseLedger>>,
+    /// Whether text that was read may choose between equal places of an edit.
+    pub(crate) edits_follow_reads: bool,
     memory: Memory,
     /// Whether nobody waits for the call any more.
     stopped: Option<Arc<dyn Fn() -> bool + Send + Sync>>,

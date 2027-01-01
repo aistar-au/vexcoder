@@ -78,7 +78,7 @@ pub(super) async fn verify(api: ModelProtocol, fallback: bool) {
             let expected = if index == 0 || equal {
                 OUTPUT
             } else {
-                "(showing lines 1-1 of 3)\n    1\tα"
+                "(a.rs: line 1 of 3, 3 bytes from 0, version fe57c4c5, next offset 2)\nα\n"
             };
             assert_eq!(
                 results[index]["tool_call_id"],
@@ -96,25 +96,7 @@ pub(super) async fn verify(api: ModelProtocol, fallback: bool) {
                 assert_eq!(result["tool_call_id"], *id);
                 result
             };
-            let chars = expected.chars().count();
-            let lines = expected.lines().count();
-            let expected_history = if index == 1 && equal {
-                format!("No changes since last read of a.rs ({chars} chars, {lines} lines).")
-            } else {
-                let summary = if index == 0 {
-                    format!("{chars} chars, {lines} lines")
-                } else {
-                    format!(
-                        "content changed ({} chars/{} lines -> {chars} chars/{lines} lines)",
-                        OUTPUT.chars().count(),
-                        OUTPUT.lines().count()
-                    )
-                };
-                format!(
-                    "Read a.rs: {summary}. Snapshot included below for model context.\nContent for model context:\n--- a.rs ---\n{expected}\n--- end a.rs ---"
-                )
-            };
-            assert_eq!(result["content"], expected_history, "{result}");
+            assert_eq!(result["content"], expected, "{result}");
         }
     }
 }

@@ -51,13 +51,6 @@ fn file_crud_write_read_range_rename_list_and_search() {
     executor
         .write_file("lines.txt", "one\ntwo\nthree\n")
         .unwrap();
-    assert_eq!(
-        executor
-            .read_file_range("lines.txt", Some(5), None)
-            .unwrap(),
-        "(file has 3 lines, offset 5 is past end)"
-    );
-
     let listed = executor.list_files(Some("."), 100).unwrap();
     assert!(listed.contains("src/") && listed.contains("lines.txt"));
 

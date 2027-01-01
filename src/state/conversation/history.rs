@@ -2,10 +2,7 @@ use super::ConversationManager;
 use crate::config::CompactionConfig;
 use crate::edit_diff::DEFAULT_EDIT_DIFF_CONTEXT_LINES;
 use crate::state::conversation::tools::routing::missing_read_only_location_prompt;
-use crate::tool_preview::{
-    ReadFileRollupSummary, ReadFileSummaryMessageStyle, ToolPreviewStyle,
-    format_read_file_rollup_message, preview_tool_input, read_file_path,
-};
+use crate::tool_preview::{ToolPreviewStyle, preview_tool_input};
 use crate::types::{ApiMessage, Content, ContentBlock};
 use anyhow::Result;
 use std::time::Duration;
@@ -452,49 +449,11 @@ impl ConversationManager {
             return format_tool_error_for_model_context(name, input, &error);
         };
 
-        if name == "read_file" {
-            let path = read_file_path(input).unwrap_or_else(|| "<missing>".to_string());
-            let summary = self.read_file_history_cache.summarize(&path, output);
-            return self.format_read_file_result_for_model_context(&path, output, summary);
-        }
-
         if should_enrich_tool_result(name, output) {
             return format_generic_tool_result_for_model_context(name, input, output);
         }
 
         output.clone()
-    }
-
-    pub(super) fn format_read_file_result_for_model_context(
-        &self,
-        path: &str,
-        output: &str,
-        summary: ReadFileRollupSummary,
-    ) -> String {
-        match summary {
-            ReadFileRollupSummary::Unchanged { .. } => {
-                format_read_file_rollup_message(path, summary, ReadFileSummaryMessageStyle::History)
-            }
-            ReadFileRollupSummary::FirstRead { .. } | ReadFileRollupSummary::Changed { .. } => {
-                let summary_message = match summary {
-                    ReadFileRollupSummary::FirstRead { chars, lines } => format!(
-                        "Read {path}: {chars} chars, {lines} lines. Snapshot included below for model context."
-                    ),
-                    ReadFileRollupSummary::Changed {
-                        before_chars,
-                        before_lines,
-                        after_chars,
-                        after_lines,
-                    } => format!(
-                        "Read {path}: content changed ({before_chars} chars/{before_lines} lines -> {after_chars} chars/{after_lines} lines). Snapshot included below for model context."
-                    ),
-                    ReadFileRollupSummary::Unchanged { .. } => unreachable!(),
-                };
-                format!(
-                    "{summary_message}\nContent for model context:\n--- {path} ---\n{output}\n--- end {path} ---"
-                )
-            }
-        }
     }
 }
 
