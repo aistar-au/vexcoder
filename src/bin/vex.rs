@@ -417,6 +417,13 @@ async fn main() -> Result<ExitCode> {
             let json = overrides.set_map_encoding == "jsonl";
             return match sub {
                 TaskCommands::List => run_tasks_list(&cwd, json),
+                TaskCommands::Run { id } => {
+                    let config = Config::load()?;
+                    config.validate()?;
+                    let result = vexcoder::app::run_delegated_task(&config, &id).await?;
+                    println!("{}", result.output_lines.join("\n"));
+                    Ok(exit_code_for_status(result.status))
+                }
                 TaskCommands::Watch { id } => run_tasks_watch(&cwd, &id, json),
                 TaskCommands::ExportGraph => run_tasks_export_graph(&cwd),
                 TaskCommands::ExportTodos => run_tasks_export_todos(&cwd),

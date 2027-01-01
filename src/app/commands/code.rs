@@ -25,6 +25,7 @@ impl TuiMode {
         let task_id = self.task_doc.info.id.clone();
         let edit_loop = EditLoop::new(task_id)
             .with_working_dir(self.working_dir.clone())
+            .with_sandbox(self.sandbox.clone())
             .with_profile(self.model_profile.clone());
         self.active_edit_loop = Some(edit_loop.clone());
         self.begin_turn_capture(instruction.clone());
@@ -73,6 +74,7 @@ impl TuiMode {
         let task_id = self.task_doc.info.id.clone();
         let edit_loop = EditLoop::new(task_id)
             .with_working_dir(self.working_dir.clone())
+            .with_sandbox(self.sandbox.clone())
             .with_profile(self.model_profile.clone());
         self.active_edit_loop = Some(edit_loop.clone());
         self.begin_turn_capture(instruction.clone());

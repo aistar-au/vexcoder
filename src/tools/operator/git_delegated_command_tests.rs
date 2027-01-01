@@ -81,6 +81,17 @@ fn a_lease_that_is_no_longer_active_starts_no_command() {
 }
 
 #[test]
+fn bound_commands_cannot_change_to_a_second_worktree() {
+    let d = delegation();
+    let sandbox = macos().bind(&d.own.path);
+    let error = sandbox
+        .wrap(shell("true", &d.other.path))
+        .err()
+        .expect("wrong folder");
+    assert!(error.to_string().contains("outside the original worktree"));
+}
+
+#[test]
 fn a_command_of_an_ordinary_folder_starts_as_before() {
     let delegation = delegation();
     let folder = delegation.repo.path();

@@ -57,7 +57,7 @@ impl TuiMode {
             model_url: config.model_url.clone(),
             search_config: config.search.clone(),
             context_assembler,
-            sandbox: ConfiguredSandbox::default(),
+            sandbox: ConfiguredSandbox::default().bind(&config.working_dir),
             file_prompt_entries: RefCell::new(None),
             custom_commands,
             last_assembled_context: None,

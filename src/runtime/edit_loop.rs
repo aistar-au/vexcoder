@@ -246,7 +246,7 @@ impl EditLoop {
     }
 
     pub fn with_sandbox(mut self, sandbox: ConfiguredSandbox) -> Self {
-        self.sandbox = sandbox;
+        self.sandbox = sandbox.bind(&self.working_dir);
         self
     }
 

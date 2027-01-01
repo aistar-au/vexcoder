@@ -74,6 +74,15 @@ impl Delegated {
     ) -> Result<CommandRequest> {
         // The lease comes first, so that a bad one is told as such on every system.
         let (_, lease) = self.lease()?;
+        let folder = request
+            .working_dir
+            .as_deref()
+            .context("Missing command folder.")?;
+        let folder = dunce::canonicalize(folder)?;
+        ensure!(
+            folder.starts_with(&lease.path),
+            "The command folder is outside the original worktree lease."
+        );
         ensure!(
             sandbox == SandboxKind::MacosExec && cfg!(target_os = "macos"),
             "A delegated task runs commands only with the `macos-exec` sandbox. No command ran."
@@ -84,7 +93,7 @@ impl Delegated {
         Ok(CommandRequest {
             program: "/usr/bin/sandbox-exec".into(),
             args,
-            working_dir: request.working_dir,
+            working_dir: Some(folder),
         })
     }
 

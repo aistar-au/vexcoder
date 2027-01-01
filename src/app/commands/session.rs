@@ -336,6 +336,10 @@ impl TuiMode {
     }
 
     pub(crate) fn handle_undo_command(&mut self, ctx: &RuntimeContext) {
+        if self.sandbox.is_leased() {
+            self.push_history_line("[undo] unavailable in a leased worktree".into());
+            return;
+        }
         if !ctx.is_undo_enabled() {
             self.push_history_line("[undo] disabled in configuration".to_string());
             return;

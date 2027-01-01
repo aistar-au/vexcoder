@@ -69,6 +69,7 @@ pub(crate) fn build_task_context(
         .into());
     }
     let (sandbox, sandbox_warning) = resolve_configured_sandbox(&config.sandbox)?;
+    let sandbox = sandbox.bind(&config.working_dir);
     crate::state::warm_codebase_index_with_config(&config.working_dir, &config.search);
     let mcp_registry = McpRegistry::connect_all_blocking(&config.mcp_servers)?;
     let mcp_rollup = mcp_registry.as_ref().map(|registry| registry.rollup());

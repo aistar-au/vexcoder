@@ -2,6 +2,10 @@ use super::super::*;
 
 impl TuiMode {
     pub(crate) fn handle_init_command(&mut self, environment: &str) {
+        if self.sandbox.is_leased() {
+            self.push_history_line("[init] unavailable in a leased worktree".into());
+            return;
+        }
         match crate::init::scaffold_workspace(&self.working_dir) {
             Ok(summary) => {
                 for line in summary {
@@ -67,6 +71,7 @@ impl TuiMode {
                     let mut edit_loop = self.active_edit_loop.clone().unwrap_or_else(|| {
                         EditLoop::new(self.task_doc.info.id.clone())
                             .with_working_dir(self.working_dir.clone())
+                            .with_sandbox(self.sandbox.clone())
                             .with_profile(self.model_profile.clone())
                     });
                     edit_loop.set_last_validation_result(result.clone());

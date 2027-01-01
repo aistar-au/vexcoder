@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 708
+- Total tracked files: 709
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -220,6 +220,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/app/task_facade.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade.rs> |
 | `src/app/task_facade/agents.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/agents.rs> |
 | `src/app/task_facade/envelope.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/envelope.rs> |
+| `src/app/task_facade/launch.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/launch.rs> |
 | `src/app/task_facade/peer.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/peer.rs> |
 | `src/app/task_facade/projection.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/projection.rs> |
 | `src/app/task_facade/query.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/app/task_facade/query.rs> |

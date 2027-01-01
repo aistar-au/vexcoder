@@ -361,12 +361,20 @@ impl SandboxDriver for BubblewrapSandbox {
     }
 }
 
+/// The command driver and initial lease travel together through session clones.
+#[derive(Debug, Clone)]
+pub struct LeasedCommands {
+    driver: Box<ConfiguredSandbox>,
+    task: std::sync::Arc<crate::git::Delegated>,
+}
+
 #[derive(Debug, Clone)]
 pub enum ConfiguredSandbox {
     Passthrough(PassthroughSandbox),
     MacosExec(MacosSandboxExec),
     Container(ContainerSandbox),
     Bubblewrap(BubblewrapSandbox),
+    Leased(LeasedCommands),
 }
 
 impl Default for ConfiguredSandbox {
@@ -376,12 +384,30 @@ impl Default for ConfiguredSandbox {
 }
 
 impl ConfiguredSandbox {
+    pub(crate) fn bind(self, folder: &Path) -> Self {
+        if self.is_leased() {
+            return self;
+        }
+        let Some(task) = crate::git::Delegated::find(folder) else {
+            return self;
+        };
+        Self::Leased(LeasedCommands {
+            driver: Box::new(self),
+            task: std::sync::Arc::new(task),
+        })
+    }
+
+    pub(crate) fn is_leased(&self) -> bool {
+        matches!(self, Self::Leased(_))
+    }
+
     pub fn kind(&self) -> SandboxKind {
         match self {
             Self::Passthrough(_) => SandboxKind::Passthrough,
             Self::MacosExec(_) => SandboxKind::MacosExec,
             Self::Container(_) => SandboxKind::Container,
             Self::Bubblewrap(_) => SandboxKind::Bubblewrap,
+            Self::Leased(session) => session.driver.kind(),
         }
     }
 }
@@ -389,16 +415,21 @@ impl ConfiguredSandbox {
 impl SandboxDriver for ConfiguredSandbox {
     /// Every command of the app starts here. One in a leased worktree is confined to it.
     fn wrap(&self, req: CommandRequest) -> Result<CommandRequest> {
-        let folder = req.working_dir.clone();
-        let folder = folder.or_else(|| std::env::current_dir().ok());
-        if let Some(delegated) = folder.as_deref().and_then(crate::git::Delegated::find) {
-            return delegated.command(self.kind(), req);
+        if !self.is_leased() {
+            let folder = req
+                .working_dir
+                .clone()
+                .or_else(|| std::env::current_dir().ok());
+            if let Some(delegated) = folder.as_deref().and_then(crate::git::Delegated::find) {
+                return delegated.command(self.kind(), req);
+            }
         }
         match self {
             Self::Passthrough(driver) => driver.wrap(req),
             Self::MacosExec(driver) => driver.wrap(req),
             Self::Container(driver) => driver.wrap(req),
             Self::Bubblewrap(driver) => driver.wrap(req),
+            Self::Leased(session) => session.task.command(self.kind(), req),
         }
     }
 
@@ -408,6 +439,7 @@ impl SandboxDriver for ConfiguredSandbox {
             Self::MacosExec(driver) => driver.probe(),
             Self::Container(driver) => driver.probe(),
             Self::Bubblewrap(driver) => driver.probe(),
+            Self::Leased(session) => session.driver.probe(),
         }
     }
 }
