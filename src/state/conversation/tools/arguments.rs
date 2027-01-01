@@ -41,9 +41,7 @@ struct ToolSchema {
 static BUILT_IN: LazyLock<BTreeMap<String, ToolSchema>> = LazyLock::new(|| {
     let definitions = crate::api::client::builtin_tool_schemas();
     definitions
-        .map(|(name, mut schema)| {
-            // A field that no tool reads would be a silent loss.
-            schema["additionalProperties"] = false.into();
+        .map(|(name, schema)| {
             let validator = jsonschema::validator_for(&schema).expect("built-in tool schema");
             (name, ToolSchema { schema, validator })
         })

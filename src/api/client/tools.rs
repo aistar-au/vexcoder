@@ -47,7 +47,7 @@ pub(super) fn tool_definitions() -> &'static Value {
 
     TOOL_DEFINITIONS
         .get_or_init(|| {
-            json!([
+            let mut definitions = json!([
                 {
                     "name": "read_file",
                     "description": "Read file content from an explicit non-empty path. For repository overviews, use list_files or codebase_search first. For large files, use offset and limit to read specific line ranges instead of loading the entire file.",
@@ -96,7 +96,6 @@ pub(super) fn tool_definitions() -> &'static Value {
                             "old_str": { "type": "string", "minLength": 1 },
                             "new_str": { "type": "string" }
                         },
-                        "additionalProperties": false,
                         "required": ["path", "old_str", "new_str"]
                     }
                 },
@@ -188,7 +187,6 @@ pub(super) fn tool_definitions() -> &'static Value {
                     "description": "Show git repository status.",
                     "input_schema": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                             "short": { "type": "boolean" },
                             "path": { "type": "string" }
@@ -200,7 +198,6 @@ pub(super) fn tool_definitions() -> &'static Value {
                     "description": "Show git diff for working tree or staged changes.",
                     "input_schema": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                             "cached": { "type": "boolean" },
                             "path": { "type": "string" }
@@ -212,7 +209,6 @@ pub(super) fn tool_definitions() -> &'static Value {
                     "description": "Show recent git commit history.",
                     "input_schema": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                             "max_count": { "type": "integer", "minimum": 1, "maximum": 100 }
                         }
@@ -223,7 +219,6 @@ pub(super) fn tool_definitions() -> &'static Value {
                     "description": "Show details for a git revision.",
                     "input_schema": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                             "revision": { "type": "string" }
                         },
@@ -235,7 +230,6 @@ pub(super) fn tool_definitions() -> &'static Value {
                     "description": "Stage a file or directory for commit.",
                     "input_schema": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                             "path": { "type": "string" }
                         },
@@ -247,7 +241,6 @@ pub(super) fn tool_definitions() -> &'static Value {
                     "description": "Create a commit with the provided message.",
                     "input_schema": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                             "message": { "type": "string" }
                         },
@@ -314,7 +307,12 @@ pub(super) fn tool_definitions() -> &'static Value {
                         "required": ["command"]
                     }
                 }
-            ])
+            ]);
+            // The check of a call refuses an unknown field, so each schema says so.
+            for tool in definitions.as_array_mut().into_iter().flatten() {
+                tool["input_schema"]["additionalProperties"] = false.into();
+            }
+            definitions
         })
 }
 

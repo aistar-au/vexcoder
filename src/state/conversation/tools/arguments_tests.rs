@@ -127,3 +127,12 @@ fn a_diff_inside_path_is_named() {
     let error = call(json!({"path":"src/a.rs"}));
     assert!(error.contains("supply exactly one of patch or content"));
 }
+
+#[test]
+fn every_advertised_schema_refuses_the_fields_that_the_check_refuses() {
+    let open: Vec<String> = crate::api::client::builtin_tool_schemas()
+        .filter(|(_, schema)| schema["additionalProperties"] != false)
+        .map(|(name, _)| name)
+        .collect();
+    assert!(open.is_empty(), "open: {open:?}");
+}
