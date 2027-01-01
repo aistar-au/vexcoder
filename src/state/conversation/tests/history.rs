@@ -140,37 +140,6 @@ fn overflow_error() -> anyhow::Result<SignalStream> {
 }
 
 #[test]
-fn format_tool_result_tracks_read_diff_and_repeat_cycle() {
-    let mut manager = ConversationManager::new_mock(
-        ApiClient::new_mock(Arc::new(crate::api::mock_client::MockApiClient::new(
-            vec![],
-        ))),
-        HashMap::new(),
-    );
-    let input = serde_json::json!({ "path": "cal.rs" });
-    let first = manager.format_tool_result_for_history(
-        "read_file",
-        &input,
-        &Ok("line1\nline2".to_string()),
-    );
-    assert!(first.contains("Content for model context:") && first.contains("line1"));
-
-    let second = manager.format_tool_result_for_history(
-        "read_file",
-        &input,
-        &Ok("line1\nline2".to_string()),
-    );
-    assert!(second.contains("No changes since last read"));
-
-    let third = manager.format_tool_result_for_history(
-        "read_file",
-        &input,
-        &Ok("line1\nchanged".to_string()),
-    );
-    assert!(third.contains("content changed") && third.contains("line1\nchanged"));
-}
-
-#[test]
 fn text_protocol_tool_results_count_as_tool_result_messages() {
     let message = ApiMessage {
         role: "user".to_string(),

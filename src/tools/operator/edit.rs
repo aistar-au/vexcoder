@@ -147,7 +147,10 @@ impl ToolOperator {
             }
             [at] => at,
             _ => match shown_once(
-                &self.reads().reads(&resolved, &version),
+                &match self.edits_follow_reads {
+                    true => self.reads().reads(&resolved, &version),
+                    false => Vec::new(),
+                },
                 &content,
                 &places,
                 old.len(),

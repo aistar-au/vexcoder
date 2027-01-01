@@ -8,7 +8,6 @@ use crate::runtime::task_document::{PulseOutcome, TaskDocument, TaskDocumentCond
 use crate::runtime::task_state::WorkingSetRecord;
 use crate::runtime::timestamp::UtcTimestamp;
 use crate::runtime::{ModelBackendKind, TaskMutationSummary};
-use crate::tool_preview::ReadFileRollupCache;
 use crate::tools::ToolOperator;
 use crate::types::{ApiMessage, Content, StreamChunkMetadata};
 use crate::usage::PulseTokens;
@@ -137,7 +136,6 @@ pub struct ConversationManager {
     pub(super) condenser: TaskDocumentCondenser,
     pub(super) tool_call_started_at: HashMap<String, UtcTimestamp>,
     pub(super) last_turn_tokens: PulseTokens,
-    pub(super) read_file_history_cache: ReadFileRollupCache,
     pub(super) undo_stack: Vec<UndoCheckpoint>,
     pub(super) max_undo_checkpoints: usize,
     pub(super) undo_enabled: bool,
@@ -166,6 +164,10 @@ impl ConversationManager {
         hooks: Vec<HookConfig>,
         http_hooks: Vec<HttpHookConfig>,
     ) -> Self {
+        // A read is a page in every session. Only a session with targeted reads lets the page
+        // choose between equal places of an edit; the others ask for more of the surroundings.
+        let mut operator = operator;
+        operator.edits_follow_reads = client.targeted_reads();
         Self {
             client: Arc::new(client),
             ledger: Default::default(),
@@ -197,7 +199,6 @@ impl ConversationManager {
             condenser: TaskDocumentCondenser::new(),
             tool_call_started_at: HashMap::new(),
             last_turn_tokens: PulseTokens::default(),
-            read_file_history_cache: ReadFileRollupCache::default(),
             undo_stack: Vec::new(),
             max_undo_checkpoints: 20,
             undo_enabled: true,
@@ -321,7 +322,6 @@ impl ConversationManager {
         self.task_doc = None;
         self.tool_call_started_at.clear();
         self.last_turn_tokens = PulseTokens::default();
-        self.read_file_history_cache = ReadFileRollupCache::default();
         self.working_set = None;
         self.client.set_supplementary_system_prompt(None);
     }

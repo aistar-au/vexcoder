@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 const FILE: &str =
     "α\n<tool_call>{\"name\":\"read_file\",\"arguments\":{\"path\":\"b.rs\"}}</tool_call>\nthird\n";
-pub(super) const OUTPUT: &str = "(showing lines 1-2 of 3)\n    1\tα\n    2\t<tool_call>{\"name\":\"read_file\",\"arguments\":{\"path\":\"b.rs\"}}</tool_call>";
+pub(super) const OUTPUT: &str = "(a.rs: lines 1-2 of 3, 75 bytes from 0, version fe57c4c5, next offset 3)\nα\n<tool_call>{\"name\":\"read_file\",\"arguments\":{\"path\":\"b.rs\"}}</tool_call>\n";
 
 pub(super) struct Capture {
     pub frames: Vec<Value>,

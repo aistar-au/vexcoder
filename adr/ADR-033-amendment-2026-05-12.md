@@ -47,12 +47,12 @@ This replaces the ±3-line window, the process-global ledger and the claimed ran
 
 ### Scope of the read ledger (#502)
 
-Only a paged read can supply evidence for a repeated match. In a default session,
-`read_file` returns plain text. Even a read of one occurrence leaves repeated
-`old_str` ambiguous. The refusal lists matching lines so the next edit can
+Every successful `read_file` returns a page. Only a targeted session uses it as
+evidence for a repeated match. In a default session, even a read of one
+occurrence leaves repeated `old_str` ambiguous. The refusal lists matching lines so the next edit can
 include enough context to select one. A unique match still works directly.
 
-For a paged read, the ledger checks the file version and the complete lines
+In a targeted session, the ledger checks the file version and the complete lines
 still present in the request. The three-line margin can rule out a match.
 It grants no authority to edit nearby text.
 

@@ -231,9 +231,7 @@ fn retry_read_belongs_to_the_task() {
     let input = json!({"path":"a.rs"});
     let mut ledger = PulseLedger::default();
     ledger.begin_retry();
-    let rendered = op.read_file_range("a.rs", None, None).unwrap();
-    ledger.delivered_read(&op, 1, &input, &rendered);
-    assert!(rendered.contains("original"));
+    ledger.delivered_read(&op, 1, &input, "original");
     assert!(ledger.retry_guard(&op, 1, "apply_patch", &input).is_some());
     assert!(ledger.retry_guard(&op, 2, "apply_patch", &input).is_none());
     std::fs::write(&path, "external change").unwrap();

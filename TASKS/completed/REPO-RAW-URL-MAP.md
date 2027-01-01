@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 688
+- Total tracked files: 690
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -577,6 +577,8 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/state/conversation/tests/read_cursor.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_cursor.rs> |
 | `src/state/conversation/tests/read_evidence.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_evidence.rs> |
 | `src/state/conversation/tests/read_pages.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_pages.rs> |
+| `src/state/conversation/tests/read_refusals.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_refusals.rs> |
+| `src/state/conversation/tests/read_unpaged.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_unpaged.rs> |
 | `src/state/conversation/tests/read_pressure.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/read_pressure.rs> |
 | `src/state/conversation/tests/reading.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/reading.rs> |
 | `src/state/conversation/tests/two_readers.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/two_readers.rs> |

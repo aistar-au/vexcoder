@@ -497,12 +497,16 @@ parameter is provided. When not set, derives from `VEX_MAX_TOKENS`: roughly
 The `read_file` tool also accepts `offset` (1-based line number) and `limit`
 parameters for targeted partial reads.
 
-In a default session, `read_file` returns plain text. If `old_str` occurs
-several times, `edit_file` lists the matching lines even after a read.
-Include enough surrounding lines in both snippets to select one occurrence.
-Only a paged read can resolve repeated text through the read ledger. The file
-must still match the read and the request must still show every matching line
-of the selected snippet.
+Every successful read returns a page. Its first line gives the line range, the
+file size, the file version and the next offset or cursor. A result that cannot
+hold all the requested lines says where to continue.
+
+Only a targeted session uses a page to choose between repeated text. In a
+default session, if `old_str` occurs several times, `edit_file` lists the
+matching lines even after a read. Include enough surrounding lines in both
+snippets to select one occurrence. In a targeted session, the file must still
+match the read and the request must still show every matching line of the
+selected snippet.
 
 For a change with `edit_file` or a unified patch, the existing file may be up to
 4 MiB (4,194,304 bytes). Use paged reads and searches to inspect larger files.

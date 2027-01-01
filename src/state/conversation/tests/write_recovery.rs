@@ -3,6 +3,7 @@ use crate::state::conversation::{
     core::{CompletedToolCall, Produced},
     results::RoundResults,
 };
+use anyhow::{Context, bail};
 use std::fs;
 
 fn manager(dir: &TempDir) -> ConversationManager {
@@ -18,14 +19,26 @@ async fn read(m: &mut ConversationManager, args: serde_json::Value) -> Result<St
     let result = m
         .execute_with_evidence(&mut produced, &call, Duration::from_secs(3), None)
         .await;
-    let text = result.as_ref().cloned().map_err(|e| anyhow::anyhow!("{e}"));
+    let failed = result.as_ref().err().map(ToString::to_string);
+    let mut round = RoundResults::new(true, 2048);
     m.complete_call(
         CompletedToolCall::new("fresh", "read_file", &args, result, produced),
-        &mut RoundResults::new(true, 2048),
+        &mut round,
         None,
     );
+    let message = round.message();
     m.accept_results();
-    text
+    if let Some(error) = failed {
+        bail!(error);
+    }
+    let Content::Blocks(blocks) = message.content else {
+        bail!("a result of the call")
+    };
+    let text = blocks.into_iter().find_map(|block| match block {
+        ContentBlock::ToolResult { content, .. } => Some(content),
+        _ => None,
+    });
+    text.context("a result of the call")
 }
 
 async fn aliases(dir: &TempDir, alias: &str) -> Result<()> {

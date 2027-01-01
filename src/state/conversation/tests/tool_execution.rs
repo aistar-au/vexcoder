@@ -1,4 +1,5 @@
 use super::*;
+use crate::state::conversation::core::Produced;
 
 #[test]
 fn tool_round_classification_helpers() {
@@ -78,22 +79,20 @@ async fn multi_read_only_tool_round_reads_correct_content_per_file() -> Result<(
         ))),
         ToolOperator::new(dir.path().to_path_buf()),
     );
-    let result_a = manager
-        .execute_tool_with_timeout_with_updates(
-            "read_file",
-            &json!({"path": "a.txt"}),
-            Duration::from_secs(5),
-            None,
-        )
-        .await?;
-    let result_b = manager
-        .execute_tool_with_timeout_with_updates(
-            "read_file",
-            &json!({"path": "b.txt"}),
-            Duration::from_secs(5),
-            None,
-        )
-        .await?;
+    let read = |path| {
+        let manager = &manager;
+        async move {
+            let call = checked_read("read", "read_file", json!({ "path": path }))?;
+            let mut produced = Produced::default();
+            let limit = Duration::from_secs(5);
+            let result = manager.execute_with_evidence(&mut produced, &call, limit, None);
+            result.await?;
+            let page = produced.page.map(|page| page.text());
+            Ok::<_, anyhow::Error>(page.unwrap_or_default())
+        }
+    };
+    let result_a = read("a.txt").await?;
+    let result_b = read("b.txt").await?;
     assert!(
         result_a.contains("content-a"),
         "tool must read file a correctly"

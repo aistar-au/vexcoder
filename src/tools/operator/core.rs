@@ -53,6 +53,7 @@ impl ToolOperator {
             approved_writes: None,
             git_review: None,
             ignores_case: Default::default(),
+            edits_follow_reads: true,
             reads: Default::default(),
             memory: Memory::default(),
             stopped: None,
