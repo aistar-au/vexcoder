@@ -80,7 +80,9 @@ fn a_nested_repository_is_refused_before_the_decision() {
     assert!(refused.contains("nested repository"), "{refused}");
 }
 
-/// Spaces at either end are part of a name, and a name beside it stays unstaged.
+/// Spaces at either end are part of a name, and a name beside it stays unstaged. Not every
+/// system can make a name that ends in a space.
+#[cfg(unix)]
 #[test]
 fn a_name_with_outer_spaces_is_staged_alone() {
     let root = repository(&[(" lead", "1\n"), ("lead", "2\n"), ("trail ", "3\n")]);

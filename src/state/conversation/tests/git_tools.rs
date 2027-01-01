@@ -3,7 +3,9 @@ use super::*;
 use crate::api::client::{BASE_SYSTEM_PROMPT, builtin_tool_schemas, is_readonly_tool};
 use crate::config::Config;
 use crate::git::GitTool;
-use crate::runtime::{ConfiguredSandbox, ToolPolicy};
+#[cfg(unix)]
+use crate::runtime::ConfiguredSandbox;
+use crate::runtime::ToolPolicy;
 
 fn git_tools() -> Vec<String> {
     let names = builtin_tool_schemas().map(|(name, _)| name);
