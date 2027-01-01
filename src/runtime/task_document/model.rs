@@ -190,6 +190,8 @@ impl std::str::FromStr for Capability {
             "read_file" | "read-file" => Ok(Capability::ReadFile),
             "write_file" | "write-file" => Ok(Capability::WriteFile),
             "apply_patch" | "apply-patch" => Ok(Capability::ApplyPatch),
+            "git_add" | "git-add" => Ok(Capability::GitAdd),
+            "git_commit" | "git-commit" => Ok(Capability::GitCommit),
             "run_command" | "run-command" => Ok(Capability::RunCommand),
             "mcp_tool" | "mcp-tool" => Ok(Capability::McpTool),
             "network" => Ok(Capability::Network),

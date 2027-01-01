@@ -446,6 +446,8 @@ pub struct TuiMode {
 pub const ALL_CAPABILITIES: &[Capability] = &[
     Capability::ApplyPatch,
     Capability::Browser,
+    Capability::GitAdd,
+    Capability::GitCommit,
     Capability::McpTool,
     Capability::Network,
     Capability::ReadFile,

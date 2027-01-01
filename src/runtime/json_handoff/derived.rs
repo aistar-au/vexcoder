@@ -45,7 +45,9 @@ fn capability_name_for_tool(tool_name: &str) -> Option<&'static str> {
         | "search_files" | "search_content" | "find_files" | "git_status" | "git_diff"
         | "git_log" | "git_show" => Some("read-file"),
         "write_file" | "edit_file" | "rename_file" => Some("write-file"),
-        "apply_patch" | "git_add" | "git_commit" => Some("apply-patch"),
+        "apply_patch" => Some("apply-patch"),
+        "git_add" => Some("git-add"),
+        "git_commit" => Some("git-commit"),
         "run_command" => Some("run-command"),
         ToolApprovalRequest::REPOSITORY => Some("network"),
         _ => None,

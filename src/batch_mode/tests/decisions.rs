@@ -73,6 +73,8 @@ async fn plan_11_approval_leaves_once_for_the_first_eligible_call() {
             CancellationToken::new(),
         );
         for (index, tool) in [
+            "git_add",
+            "git_commit",
             "git_push",
             "git_reset",
             "delete_file",
@@ -97,8 +99,8 @@ async fn plan_11_approval_leaves_once_for_the_first_eligible_call() {
             );
             let expected = match scope {
                 None => false,
-                Some(AutoApproveScope::Once) => index == 5,
-                Some(AutoApproveScope::Task) => index >= 5,
+                Some(AutoApproveScope::Once) => index == 7,
+                Some(AutoApproveScope::Task) => index >= 7,
             };
             assert_eq!(rx.await.unwrap(), expected, "{scope:?} {tool}");
         }

@@ -73,6 +73,11 @@ pub enum ConversationStreamUpdate {
 
 impl ToolApprovalRequest {
     pub(crate) const REPOSITORY: &'static str = "repository_preflight";
+
+    /// These need a decision for each call. No earlier or wider approval stands in for it.
+    pub(crate) fn one_use(tool_name: &str) -> bool {
+        matches!(tool_name, Self::REPOSITORY | "git_add" | "git_commit")
+    }
 }
 
 #[derive(serde::Serialize)]
