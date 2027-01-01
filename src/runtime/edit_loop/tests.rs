@@ -107,6 +107,7 @@ async fn task_binding_at_admission() {
 
 pub(crate) mod readback;
 
+mod ordered;
 mod rename;
 
 mod retry;

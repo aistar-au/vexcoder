@@ -249,7 +249,11 @@ impl ConversationManager {
         };
         let mut place = None;
         let mut named = None;
-        if name == "read_file" && (self.client.targeted_reads() || self.asks_for_stored(input)) {
+        if name == "read_file"
+            && (self.client.targeted_reads()
+                || self.ledger.verification_reads
+                || self.asks_for_stored(input))
+        {
             let (path, start) = self.start_of_read(input, config::read_file_max_lines())?;
             if !input["cursor"].is_null() {
                 let mut with_path = input.clone();

@@ -108,6 +108,8 @@ pub(crate) struct PulseLedger {
     writes: BTreeMap<String, Receipt>,
     turn_reads: BTreeMap<PathBuf, DeliveredRead>,
     retrying: bool,
+    /// Ordered tasks need delivered byte ranges even on the ordinary read profile.
+    pub(crate) verification_reads: bool,
     /// Visible rereads since the last edit call, across attempts of this task.
     pub(crate) visible_rereads: u8,
     pub(crate) denied_call: Option<String>,

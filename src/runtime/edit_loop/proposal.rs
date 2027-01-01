@@ -1,12 +1,12 @@
 //! Compare a direct write with the scoped substitutions used by rename_only.
 use super::FileChecks;
-use super::admission::{Binding, Scope, parse};
+use super::admission::{Admission, Binding, Scope, parse};
 use super::native::{Substitutions, add_rename};
 use crate::tools::{
     ToolOperator,
     pulse_ledger::{ApprovedWrite, PulseLedger},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use std::collections::BTreeSet;
 use std::ops::Range;
 
@@ -21,6 +21,16 @@ impl FileChecks {
         // have no admission files.
         for write in writes {
             let (path, before, intended) = write.proposed_change();
+            if let Some(order) = &self.order {
+                let Some(current) = self.task.bindings.get(order.index) else {
+                    return Ok(Some("All declared edits are complete.".into()));
+                };
+                if order.pending() || path != current.file || writes.len() != 1 {
+                    return Ok(self
+                        .ordered_notice()
+                        .map(|s| super::super::validation::bounded_notice(&s)));
+                }
+            }
             let Some(original) = self.baseline().get(path) else {
                 for file in self.baseline().keys() {
                     if write.aliases(op, file)? {
@@ -45,23 +55,74 @@ impl FileChecks {
             let Some(next) = intended else {
                 return Ok(Some("A declared file cannot be removed.".into()));
             };
-            let tree = parse(original)?;
-            let mut plan = Plan {
-                original,
-                edits: Substitutions::new(),
-                scopes: Vec::new(),
+            let Some(plan) = self.task.plan(path)? else {
+                return Ok(Some("Conflicting renames in the requested scope.".into()));
             };
-            for binding in self.task.bindings.iter().filter(|b| b.file == path) {
-                let Some(scope) = add_rename(&mut plan.edits, original, binding, &tree) else {
-                    return Ok(Some("Conflicting renames in the requested scope.".into()));
-                };
-                plan.scopes.push((scope, binding));
-            }
+            let active = self
+                .order
+                .as_ref()
+                .map(|order| &self.task.steps[order.index].offsets);
             return Ok(plan
-                .problem(current, next)
+                .problem(current, next, active)
                 .map(|text| text.chars().take(300).collect()));
         }
         Ok(None)
+    }
+}
+
+impl Admission {
+    fn plan(&self, path: &str) -> Result<Option<Plan<'_>>> {
+        let original = &self.original[path];
+        let tree = parse(original)?;
+        let mut plan = Plan {
+            original,
+            edits: Substitutions::new(),
+            scopes: Vec::new(),
+        };
+        for binding in self.bindings.iter().filter(|b| b.file == path) {
+            let Some(scope) = add_rename(&mut plan.edits, original, binding, &tree) else {
+                return Ok(None);
+            };
+            plan.scopes.push((scope, binding));
+        }
+        Ok(Some(plan))
+    }
+
+    // Recheck the settled workspace too. An approved command has no direct
+    // write proposal and can change more than one declared file.
+    pub(super) fn step_complete(&self, ledger: &PulseLedger, active: usize) -> Result<bool> {
+        let mut complete = false;
+        for (file, original) in &self.original {
+            let plan = self.plan(file)?.context("Conflicting ordered renames")?;
+            let progress = plan.progress(ledger.current(file, original));
+            ensure!(
+                progress.extras.is_empty(),
+                "Unexpected change in {file} during ordered edits"
+            );
+            for (index, binding) in self
+                .bindings
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| b.file == *file)
+            {
+                let targets = &self.steps[index].offsets;
+                let done = targets.is_subset(&progress.renamed);
+                if index == active {
+                    complete = done;
+                } else {
+                    ensure!(
+                        if index < active {
+                            done
+                        } else {
+                            targets.is_disjoint(&progress.renamed)
+                        },
+                        "Change outside the active step in {}",
+                        binding.file
+                    );
+                }
+            }
+        }
+        Ok(complete)
     }
 }
 
@@ -91,9 +152,22 @@ struct Progress<'a> {
 }
 
 impl Plan<'_> {
-    fn problem(&self, current: &str, next: &str) -> Option<String> {
+    fn problem(
+        &self,
+        current: &str,
+        next: &str,
+        active: Option<&BTreeSet<usize>>,
+    ) -> Option<String> {
         let before = self.progress(current);
         let after = self.progress(next);
+        if let Some(targets) = active
+            && after
+                .renamed
+                .difference(&before.renamed)
+                .any(|at| !targets.contains(at))
+        {
+            return Some("Change only the current step before verifying it.".into());
+        }
         // A command can leave extra changes. A repair can remove them in
         // stages, but cannot trade one for another or move one elsewhere.
         let mut prior = before.extras.iter();

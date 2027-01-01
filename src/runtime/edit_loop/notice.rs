@@ -37,6 +37,7 @@ impl FileChecks {
         output: Result<&str, String>,
     ) -> Option<String> {
         let prefix = match &output {
+            Ok(text) if self.order.is_some() => text.split_inclusive(". ").next()?.trim_end(),
             Ok(text) => *text,
             // Keep the reason but omit the longer advice for ordinary edits.
             Err(reason) => reason.split_inclusive(". ").next()?.trim_end(),
@@ -55,6 +56,21 @@ impl FileChecks {
     ) -> Option<String> {
         let file_key = op.workspace_key(input["path"].as_str()?).ok()?;
         let path = file_key.as_str();
+        if let Some(order) = &self.order {
+            let current = self.task.bindings.get(order.index)?;
+            if order.pending() || path != current.file {
+                let hint = self.ordered_notice()?;
+                let message = if hint.starts_with(prefix) {
+                    hint
+                } else {
+                    format!("{prefix}\n{hint}")
+                };
+                if !refused && let Some(order) = &mut self.order {
+                    order.take_reminder();
+                }
+                return Some(super::super::validation::bounded_notice(&message));
+            }
+        }
         let old = input["old_str"].as_str().unwrap_or_default();
         let preferred = self.preferred(path, old);
         self.last_rename = None;
@@ -120,6 +136,11 @@ impl FileChecks {
     }
 
     pub(super) fn retry(&self, ledger: &PulseLedger, prefix: &str) -> Option<String> {
+        if let Some(read) = self.verification_notice() {
+            return Some(super::super::validation::bounded_notice(&format!(
+                "{prefix}\n{read}"
+            )));
+        }
         let Remaining { index, lines } = self.remaining(ledger, None, self.last_rename)?;
         Some(format_lines(prefix, &self.task.bindings[index], &lines))
     }
@@ -130,10 +151,16 @@ impl FileChecks {
         path: Option<&str>,
         preferred: Option<usize>,
     ) -> Option<Remaining<'a>> {
+        if let Some(order) = &self.order
+            && order.pending()
+        {
+            return None;
+        }
         let bindings = &self.task.bindings;
+        let preferred = self.order.as_ref().map(|order| order.index).or(preferred);
         let order = preferred
             .into_iter()
-            .chain((0..bindings.len()).filter(|i| Some(*i) != preferred));
+            .chain((0..bindings.len()).filter(|i| self.order.is_none() && Some(*i) != preferred));
         for index in order {
             let b = &bindings[index];
             if path.is_some_and(|file| file != b.file) {

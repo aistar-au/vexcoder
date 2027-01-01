@@ -1,3 +1,4 @@
+use super::ordered::{Readback, Step};
 use crate::skills::{CheckKind, SkillEntry, SkillsRegistry};
 use crate::tools::ToolOperator;
 use anyhow::{Context, Result, ensure};
@@ -16,6 +17,7 @@ struct Task {
     instruction: String,
     intent: Intent,
     skill: Option<String>,
+    readback: Option<Readback>,
     #[serde(default)]
     bindings: Vec<Binding>,
 }
@@ -56,6 +58,8 @@ pub(super) struct Admission {
     pub skill: Option<SkillEntry>,
     pub(super) bindings: Vec<Binding>,
     pub original: BTreeMap<String, String>,
+    pub(super) readback: Option<Readback>,
+    pub(super) steps: Vec<Step>,
 }
 
 impl Admission {
@@ -71,6 +75,7 @@ impl Admission {
                 intent: Intent::Edit,
                 instruction: input.into(),
                 skill: None,
+                readback: None,
                 bindings: Vec::new(),
             }
         };
@@ -102,6 +107,14 @@ impl Admission {
             ensure!(task.bindings.is_empty(), "Bindings require a skill");
             None
         };
+        let readback = task.readback.or_else(|| {
+            numbered_reads(&task.instruction, &task.bindings).then_some(Readback::BetweenSteps)
+        });
+        ensure!(
+            readback.is_none() || !task.bindings.is_empty(),
+            "Ordered reads require task bindings"
+        );
+        let mut steps: Vec<Step> = Vec::new();
         let op = ToolOperator::new(root.into());
         let mut original = BTreeMap::new();
         let mut words = std::borrow::Cow::Borrowed(task.instruction.as_str());
@@ -117,9 +130,7 @@ impl Admission {
         for binding in &mut task.bindings {
             for value in [&binding.identifier, &binding.replacement] {
                 ensure!(
-                    words
-                        .split(|c: char| c != '_' && !c.is_alphanumeric())
-                        .any(|token| token == value),
+                    names_identifier(&words, value),
                     "Instruction must name identifier {value}"
                 );
             }
@@ -146,10 +157,8 @@ impl Admission {
             };
             let tree = parse(source)?;
             let scope = binding.scope.resolve(source, true, &tree)?;
-            if super::native::identifiers(source, binding, scope, &tree)
-                .next()
-                .is_none()
-            {
+            let mut hits = super::native::identifiers(source, binding, scope, &tree).peekable();
+            if hits.peek().is_none() {
                 let location = match &binding.scope {
                     Scope::Function { function } => format!("function {function}"),
                     Scope::Range { first, last, .. } => format!("lines {first}-{last}"),
@@ -160,8 +169,25 @@ impl Admission {
                     binding.file
                 );
             }
+            if readback.is_some() {
+                steps.push(Step::new(hits)?);
+            }
+        }
+        for (index, step) in steps.iter().enumerate() {
+            ensure!(
+                steps[..index]
+                    .iter()
+                    .enumerate()
+                    .all(
+                        |(j, earlier)| task.bindings[j].file != task.bindings[index].file
+                            || step.offsets.is_disjoint(&earlier.offsets)
+                    ),
+                "Ordered steps share a rename target"
+            );
         }
         Ok(Self {
+            readback,
+            steps,
             instruction: task.instruction,
             intent: task.intent,
             skill,
@@ -187,6 +213,32 @@ impl Admission {
             _ => "This task uses the default verification policy.".into(),
         }
     }
+}
+
+fn names_identifier(text: &str, value: &str) -> bool {
+    text.split(|c: char| c != '_' && !c.is_alphanumeric())
+        .any(|word| word == value)
+}
+
+// Older task records have no readback field. Recognize only a complete,
+// numbered list of the declared bindings that names the workspace read tool.
+fn numbered_reads(text: &str, bindings: &[Binding]) -> bool {
+    if bindings.len() < 2 || !names_identifier(text, "read_file") {
+        return false;
+    }
+    let mut rows = text.lines().filter_map(|line| {
+        let (number, body) = line.trim_start().split_once(['.', ')'])?;
+        Some((number.parse::<usize>().ok()?, body))
+    });
+    bindings.iter().enumerate().all(|(i, b)| {
+        rows.next().is_some_and(|(number, line)| {
+            let names = line.replace(&b.file, " ");
+            number == i + 1
+                && names_file(line, &b.file)
+                && names_identifier(&names, &b.identifier)
+                && names_identifier(&names, &b.replacement)
+        })
+    }) && rows.next().is_none()
 }
 
 fn names_file(text: &str, path: &str) -> bool {

@@ -107,7 +107,7 @@ impl ConversationManager {
         self.all_output_kept()?;
         // The targeted study opts in by registry or explicit window. Preserve
         // full-profile handoff and the P03 transport bounds on other sessions.
-        let admitted_history = self.client.targeted_reads();
+        let admitted_history = self.client.targeted_reads() || self.ledger.verification_reads;
         let original_user_input = content.clone();
         self.ensure_task_doc();
         self.begin_turn_doc(content.clone(), turn_tool_policy);
@@ -632,6 +632,9 @@ impl ConversationManager {
                 anyhow::bail!(message);
             }
             self.accept_results();
+            if let Some(state) = checks.as_deref_mut() {
+                state.accept_verification(&self.tool_operator, &self.ledger)?;
+            }
             let assistant_text_for_history = assistant_text;
             let use_structured_round =
                 self.client.supports_structured_tool_protocol() && calls.written().is_empty();

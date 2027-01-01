@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
 const REMOTE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 pub(crate) use crate::runtime::edit_loop::tests::declared_rename;
 
 const SESSION_TASK_EVENT_BUFFER: usize = 64;
