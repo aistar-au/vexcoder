@@ -36,6 +36,7 @@ mod approval;
 mod call_bindings;
 mod edit_location_probe;
 mod git_output;
+mod git_output_max;
 mod git_tools;
 mod history;
 mod hooks;

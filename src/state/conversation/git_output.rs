@@ -1,12 +1,22 @@
 //! Git continuations name a numbered task result. Only a cursor delivered in an
 //! accepted request can advance it. The conversation keeps positions, not a second store.
 use crate::git::GitTool;
-use crate::runtime::json_handoff::is_tool_call_id;
+use crate::runtime::json_handoff::{TEXT_BYTES, is_tool_call_id};
 use crate::runtime::task_state::evidence;
 use anyhow::{Result, ensure};
 use std::collections::VecDeque;
 use std::path::Path;
 use uuid::Uuid;
+
+// Reserve the longest text prefix even when the result uses structured delivery.
+const PAGE_BYTES: usize = TEXT_BYTES - "tool_result git_output:\n".len();
+
+fn bounded(text: &str, most: usize) -> &str {
+    let text = &text[..text.floor_char_boundary(PAGE_BYTES)];
+    text.char_indices()
+        .nth(most)
+        .map_or(text, |(end, _)| &text[..end])
+}
 
 pub(super) fn valid_cursor(text: &str) -> bool {
     let Some((id, suffix)) = text.split_once(':') else {
@@ -43,7 +53,7 @@ impl Position {
                 && text.is_char_boundary(self.at),
             "cursor_expired: the saved Git result changed"
         );
-        Ok(text[self.at..].chars().take(most).collect())
+        Ok(bounded(&text[self.at..], most).to_owned())
     }
 }
 
@@ -109,7 +119,7 @@ impl Page {
         Self {
             position,
             from,
-            bytes: text.chars().take(room).collect(),
+            bytes: bounded(text, room).to_owned(),
             next: None,
             delivered: false,
         }
@@ -129,6 +139,7 @@ impl Page {
         let p = &self.position;
         let header = format!("Git page {}:{}/{} ", p.call, p.at, p.total);
         if p.at + self.bytes.len() == p.total
+            && header.len() + 4 + self.bytes.len() <= PAGE_BYTES
             && header.len() + 4 + self.bytes.chars().count() <= room
         {
             self.delivered = true;
@@ -148,6 +159,10 @@ impl Page {
             .char_indices()
             .nth(room - reserve)
             .map_or(self.bytes.len(), |(i, _)| i);
+        // Only advance past complete characters that fit with this cursor in the published frame.
+        let end = self
+            .bytes
+            .floor_char_boundary(end.min(PAGE_BYTES - reserve));
         let at = p.at + end;
         let token = format!("{}:{at}:{nonce}", p.call);
         let text = format!("{header}git_output cursor {token}\n{}", &self.bytes[..end]);

@@ -3,7 +3,7 @@ use super::*;
 use crate::state::conversation::results::RoundResults;
 use crate::test_support::git::init_repo;
 
-async fn run(manager: &ConversationManager, token: &str) -> Result<String> {
+pub(super) async fn run(manager: &ConversationManager, token: &str) -> Result<String> {
     manager
         .execute_tool_with_timeout_with_updates(
             "git_output",

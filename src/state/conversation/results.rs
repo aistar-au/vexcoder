@@ -363,9 +363,14 @@ impl ConversationManager {
             false => ToolStatus::Complete,
         };
         self.set_tool_call_status(&id, status, updates);
-        // A part of a file or of a comparison is the same text for everybody. Everything else is
-        // shown whole, and only the prompt has a short form of it.
-        let is_part = result.is_ok() && (page.is_some() || compared.is_some());
+        // Publish the same page and byte cursor that the prompt receives.
+        let git_page = GitTool::from_name(&name).is_some_and(|tool| {
+            tool == GitTool::Output
+                || result
+                    .as_ref()
+                    .is_ok_and(|text| text.len() > crate::runtime::json_handoff::TEXT_BYTES)
+        });
+        let is_part = result.is_ok() && (page.is_some() || compared.is_some() || git_page);
         if let (Some(compared), Ok(_)) = (compared, &result) {
             self.keep_comparison(&id, compared);
         }
@@ -514,7 +519,19 @@ impl ConversationManager {
                 "path": page.path, "offset": page.lines().map(|(first, _)| first).unwrap_or(1)
             })
         });
+        let tool = GitTool::from_name(name);
         let (mut body, mut text) = match (result, page) {
+            (Ok(full), None) if tool == Some(GitTool::Output) => {
+                let token = input["cursor"].as_str().unwrap_or_default();
+                match self.read_pages.git.lookup(token, self.task_id()) {
+                    Ok(pos) => {
+                        let mut page = Page::new(pos, Some(token.into()), full, room);
+                        let text = page.show(room);
+                        (Body::Git(Box::new(page)), text)
+                    }
+                    Err(_) => self.excerpt(name, input, result, room),
+                }
+            }
             (Ok(_), Some(page)) => self.page_of_read(&id, input, *page, room),
             (Ok(_), None) if name == COMPARE => {
                 let text = self.show_comparison(&id, room).unwrap_or_default();
@@ -523,26 +540,25 @@ impl ConversationManager {
             _ => self.excerpt(name, input, result, room),
         };
         let input = source.as_ref().unwrap_or(input);
-        let number = match result {
-            Ok(full) if !full.is_empty() => self.save_result(&id, name, input, full, round),
-            Ok(_) => self.save_result(&id, name, input, &text, round),
-            Err(error) => self.save_result(&id, name, input, &error.to_string(), round),
-        };
-        if let (Some(number), Some(task), Ok(full), Some(tool)) =
-            (number, self.task_id(), result, GitTool::from_name(name))
-        {
-            let page = if tool == GitTool::Output {
-                input["cursor"].as_str().and_then(|token| {
-                    let pos = self.read_pages.git.lookup(token, Some(task)).ok()?;
-                    Some(Page::new(pos, Some(token.into()), full, room))
-                })
-            } else {
-                Page::first(task, &id, number, full, room)
-            };
-            if let Some(mut page) = page {
-                text = page.show(room);
-                body = Body::Git(Box::new(page));
+        // A continuation is a view of its source. Keep that number for receipts without
+        // allocating a new result. Refusals and execution errors still have their own records.
+        let number = if let Body::Git(page) = &body {
+            self.results.numbers.insert(id.clone(), page.number());
+            None
+        } else {
+            match result {
+                Ok(full) if !full.is_empty() => self.save_result(&id, name, input, full, round),
+                Ok(_) => self.save_result(&id, name, input, &text, round),
+                Err(error) => self.save_result(&id, name, input, &error.to_string(), round),
             }
+        };
+        if let (Some(number), Some(task), Ok(full), Some(_)) =
+            (number, self.task_id(), result, tool)
+            && tool != Some(GitTool::Output)
+            && let Some(mut page) = Page::first(task, &id, number, full, room)
+        {
+            text = page.show(room);
+            body = Body::Git(Box::new(page));
         }
         let previewed = matches!(result, Ok(full) if is_previewed(name, full));
         if let (Some(number), Body::Text(excerpt)) = (number, &mut body)

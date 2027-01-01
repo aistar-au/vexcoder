@@ -5,7 +5,7 @@ use crate::api::stream::text_normaliser::MAX_ARGUMENT_BYTES;
 #[cfg(test)]
 mod tests;
 
-const TEXT_BYTES: usize = 16 * 1024;
+pub(crate) const TEXT_BYTES: usize = 16 * 1024;
 
 pub(super) fn shorten(text: &mut String) {
     if text.len() > TEXT_BYTES {

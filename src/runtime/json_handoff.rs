@@ -21,6 +21,7 @@ use self::protocol_ingress::RoundFacts;
 use self::tool_calls::{PendingToolCall, PendingToolCallContext, ResultReference};
 
 mod publication;
+pub(crate) use publication::TEXT_BYTES;
 
 #[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderError {
