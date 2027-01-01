@@ -190,6 +190,15 @@ mod tests {
     }
 
     #[test]
+    fn the_retained_read_budget_is_64_mib() {
+        let memory = Memory::default();
+        let room = memory.take(64 * 1024 * 1024).unwrap();
+        assert!(memory.take(1).is_err());
+        drop(room);
+        assert_eq!(memory.free(), 64 * 1024 * 1024);
+    }
+
+    #[test]
     fn room_is_taken_before_it_is_used_and_given_back_once() {
         let memory = Memory::new(100, 1);
         let mut one = memory.take(60).unwrap();

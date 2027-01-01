@@ -277,7 +277,8 @@ pub struct ApiClientConfig {
 
     pub probe_timeout_ms: u64,
 
-    pub delta_accumulator_memory_watermark_mb: usize,
+    #[serde(alias = "delta_accumulator_memory_watermark_mb")]
+    pub delta_accumulator_eviction_threshold_mib: usize,
 }
 
 impl Default for ApiClientConfig {
@@ -287,14 +288,15 @@ impl Default for ApiClientConfig {
             read_profile: ReadProfile::default(),
             explicit_protocol: None,
             probe_timeout_ms: 2000,
-            delta_accumulator_memory_watermark_mb: 256,
+            delta_accumulator_eviction_threshold_mib:
+                crate::runtime::delta_accumulator::DEFAULT_EVICTION_THRESHOLD_BYTES / (1024 * 1024),
         }
     }
 }
 
 impl ApiClientConfig {
-    pub fn delta_accumulator_memory_watermark_bytes(&self) -> usize {
-        self.delta_accumulator_memory_watermark_mb
+    pub fn delta_accumulator_eviction_threshold_bytes(&self) -> usize {
+        self.delta_accumulator_eviction_threshold_mib
             .saturating_mul(1024 * 1024)
     }
 }

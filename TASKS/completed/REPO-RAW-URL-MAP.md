@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 707
+- Total tracked files: 708
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -551,6 +551,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/runtime/json_handoff/protocol_ingress/tests/chat.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/protocol_ingress/tests/chat.rs> |
 | `src/runtime/json_handoff/publication.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/publication.rs> |
 | `src/runtime/json_handoff/publication/tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/publication/tests.rs> |
+| `src/runtime/json_handoff/publication/tests/argument_parity.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/runtime/json_handoff/publication/tests/argument_parity.rs> |
 | `src/server/handlers/request.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/handlers/request.rs> |
 | `src/server/tests/schema/plan_03_call_schemas.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas.rs> |
 | `src/server/tests/schema/plan_03_call_schemas/fixture.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/server/tests/schema/plan_03_call_schemas/fixture.rs> |

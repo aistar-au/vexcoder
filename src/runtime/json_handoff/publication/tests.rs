@@ -2,6 +2,8 @@ use super::*;
 use crate::api::stream::StreamParser;
 use serde_json::{Value, json};
 
+mod argument_parity;
+
 fn writer(task: &str) -> RuntimeEnvelopeNormalizer {
     RuntimeEnvelopeNormalizer::new_with_delta_accumulator(
         task,
