@@ -139,3 +139,18 @@ fn a_commit_hook_removes_and_adds_no_shared_object() {
     let title = git::run(&delegation.own.path, ["log", "-1", "--format=%s"]).unwrap();
     assert_eq!(title, b"Change\n");
 }
+
+#[test]
+fn a_worktree_that_points_at_another_worktrees_folder_is_refused() {
+    let delegation = delegation();
+    let other = std::fs::read(delegation.other.path.join(".git")).unwrap();
+    std::fs::write(delegation.own.path.join(".git"), other).unwrap();
+    let mut operator = ToolOperator::new(delegation.own.path.clone());
+    operator.git_sandbox = Arc::new(crate::git::OsSandbox(SandboxKind::MacosExec));
+
+    let error = operator.git_status(true, None).expect_err("another folder");
+    assert!(
+        format!("{error:#}").contains("another worktree's folder"),
+        "{error:#}"
+    );
+}

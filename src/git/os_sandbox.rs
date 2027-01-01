@@ -76,6 +76,13 @@ fn admin_dir(lease: &WorktreeLease, common: &Path) -> Result<PathBuf> {
         admin.parent() == Some(&common.join("worktrees")),
         "the worktree points outside its repository"
     );
+    // Another worktree's folder is in the same place, and it points to that worktree.
+    let back = std::fs::read_to_string(admin.join("gitdir"))?;
+    ensure!(
+        dunce::canonicalize(admin.join(back.trim_end()))?
+            == dunce::canonicalize(lease.path.join(".git"))?,
+        "the worktree points to another worktree's folder"
+    );
     Ok(admin)
 }
 
