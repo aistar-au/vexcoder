@@ -153,43 +153,6 @@
         "annotations"
       ]
     },
-    "GitReviewEnvelope": {
-      "description": "What one decision about a Git change covers. The tool refuses anything else.",
-      "type": "object",
-      "properties": {
-        "message": {
-          "description": "The message that a commit records.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "path_count": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
-        },
-        "paths": {
-          "description": "The first paths, relative to the workspace. `path_count` has the number of all.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "tree": {
-          "description": "The tree that a commit records.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "paths",
-        "path_count"
-      ]
-    },
     "Omission": {
       "type": "string",
       "enum": [
@@ -766,17 +729,6 @@
             "capability": {
               "type": "string",
               "minLength": 1
-            },
-            "review": {
-              "description": "Sent for `git_add` and `git_commit` only.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/GitReviewEnvelope"
-                },
-                {
-                  "type": "null"
-                }
-              ]
             },
             "scope": {
               "type": "string",
