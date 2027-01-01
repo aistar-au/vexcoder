@@ -1163,6 +1163,9 @@ impl ConversationManager {
                     .await?
             {
                 self.push_feedback(notice);
+                if let Some(notice) = state.moved_assertion(&self.tool_operator) {
+                    self.push_feedback(notice);
+                }
             }
             if rounds == 1
                 && admitted_history

@@ -301,3 +301,67 @@ async fn undo_feedback_messages() {
 async fn undo_feedback_chat() {
     check_restoration(ModelProtocol::ChatCompat).await;
 }
+
+// #510, Windows 3d65a400, task-edit/1/tx_5_0001, src/tools/pages.rs, no rename.
+// An edit moved the failure to another assertion of the same test, and the
+// request still quoted only the first one.
+async fn check_moved_assertion(protocol: ModelProtocol) {
+    let space = tempfile::tempdir().unwrap();
+    let root = space.path();
+    declared_rename(root);
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname='moved-assertion'\nversion='0.1.0'\nedition='2021'\n[lib]\npath='a.rs'\n[workspace]\n",
+    )
+    .unwrap();
+    std::fs::write(root.join(".vex/validate.toml"),
+        "[[commands]]\nlabel='focused'\nprogram='cargo'\nargs=['test','--offline','--target-dir','built','--lib','tests::short_read','--','--exact']\n").unwrap();
+    let source = |sum: &str| {
+        format!(
+            "pub fn last(first: usize, ends: usize) -> usize {{\n    {sum}\n}}\n#[cfg(test)]\n#[path = \"reader_tests.rs\"]\nmod tests;\n"
+        )
+    };
+    std::fs::write(root.join("a.rs"), source("first + ends")).unwrap();
+    std::fs::write(root.join("reader_tests.rs"),
+        "use super::*;\n#[test]\nfn short_read() {\n    let open = last(2, 0);\n    assert!(open == 2, \"got {open}\");\n    let closed = last(2, 2);\n    assert!(closed == 3, \"got {closed}\");\n}\n// unrelated source\n").unwrap();
+    let words = "The Rust test tests::short_read fails:\nthread 'tests::short_read' (7) panicked at reader_tests.rs:7:5:\ngot 4\nRepair the sum in a.rs.";
+    let task = format!("[task]\nintent='edit'\ninstruction={}", json!(words));
+    let change = |id, old: &str, new: &str| {
+        tool_reply(
+            protocol,
+            id,
+            "edit_file",
+            json!({"path":"a.rs","old_str":old,"new_str":new}),
+        )
+    };
+    let replies = vec![
+        tool_reply(protocol, "read", "read_file", json!({"path":"a.rs"})),
+        change("first", "    first + ends\n", "    first + ends - 1\n"),
+        change("second", "ends - 1\n", "ends - usize::from(true)\n"),
+        done(protocol),
+        done(protocol),
+        done(protocol),
+    ];
+    let (requests, _) = run(root, protocol, task, replies).await;
+    let wire = |i: usize| requests[i]["messages"].to_string();
+    assert!(wire(1).contains("closed == 3"));
+    assert!(!wire(1).contains("open == 2"));
+    let moved = wire(2);
+    assert!(moved.contains("reader_tests.rs:5"), "{moved}");
+    assert!(moved.contains("open == 2"), "missing the new assertion");
+    assert!(moved.contains("last(2, 0)"));
+    assert!(!moved.contains("unrelated source"));
+    // The same line failed again, so its source is not repeated.
+    assert_eq!(wire(3).matches("open == 2").count(), 1);
+    assert_eq!(requests[0]["tools"], requests[3]["tools"]);
+}
+
+#[tokio::test]
+async fn moved_assertion_reaches_the_next_request_messages() {
+    check_moved_assertion(ModelProtocol::MessagesV1).await;
+}
+
+#[tokio::test]
+async fn moved_assertion_reaches_the_next_request_chat() {
+    check_moved_assertion(ModelProtocol::ChatCompat).await;
+}

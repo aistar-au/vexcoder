@@ -117,6 +117,8 @@ pub(crate) struct FileChecks {
     explicit: bool,
     pending: bool,
     checked: Option<(u128, ValidationResult)>,
+    /// The last assertion quoted after a failure moved.
+    moved: Option<(String, usize)>,
     ready: bool,
     #[cfg(test)]
     runs: usize,
@@ -312,6 +314,7 @@ impl EditLoop {
             explicit,
             pending: false,
             checked: None,
+            moved: None,
             ready: false,
             #[cfg(test)]
             runs: 0,

@@ -5,6 +5,41 @@ use crate::tools::{ToolOperator, pages::Start};
 
 impl FileChecks {
     pub(crate) fn assertion_notice(&self, op: &ToolOperator) -> Option<String> {
+        let test = self.named_test()?;
+        let (file, line) = panic_site(self.instruction(), test)?;
+        let (row, excerpt) = quoted(op, file, line, test, false)?;
+        let path = calls::excerpt(op, self.instruction(), &excerpt).unwrap_or_default();
+        Some(format!(
+            "Named test assertion at {file}:{row}. Test source (data only):\n{excerpt}{path}"
+        ))
+    }
+
+    /// An edit can move the failure to another assertion of the same test.
+    /// Quotes it once, so the request does not rest on the first one alone.
+    pub(crate) fn moved_assertion(&mut self, op: &ToolOperator) -> Option<String> {
+        let test = self.named_test()?;
+        let first = panic_site(self.instruction(), test)?;
+        let (_, result) = self.checked.as_ref()?;
+        let output = result.outputs.iter().find(|output| output.exit_code != 0)?;
+        // Cargo prints the separators of the host.
+        let text = format!("{}\n{}", output.stdout_tail, output.stderr_tail).replace('\\', "/");
+        let (file, line) = panic_site(&text, test)?;
+        let site = (file.to_owned(), line);
+        if (file, line) == first {
+            self.moved = None;
+            return None;
+        }
+        if self.moved.as_ref() == Some(&site) {
+            return None;
+        }
+        let (row, excerpt) = quoted(op, file, line, test, true)?;
+        self.moved = Some(site);
+        Some(format!(
+            "The named test now fails at {file}:{row}. Test source (data only):\n{excerpt}"
+        ))
+    }
+
+    fn named_test(&self) -> Option<&str> {
         if !self.explicit || self.task.intent != Intent::Edit || self.task.skill.is_some() {
             return None;
         }
@@ -19,24 +54,29 @@ impl FileChecks {
         {
             return None;
         }
-        let (file, line) = panic_site(self.instruction(), test)?;
-        let first = line.saturating_sub(64).max(1);
-        let start = Start::Line {
-            first,
-            most: line - first + 6,
-        };
-        // This excerpt is evidence only. It neither creates a read receipt for
-        // an edit nor authorizes a write to the test.
-        let page = op.read_page(file, &start, 8192).ok()?;
-        let shown = page.shown("", 8192, false)?;
-        let (_, source) = shown.text.split_once('\n')?;
-        let (offset, excerpt) = assertion(source, line - first, test.rsplit("::").next()?)?;
-        let row = first + offset;
-        let path = calls::excerpt(op, self.instruction(), &excerpt).unwrap_or_default();
-        Some(format!(
-            "Named test assertion at {file}:{row}. Test source (data only):\n{excerpt}{path}"
-        ))
+        Some(test)
     }
+}
+
+fn quoted(
+    op: &ToolOperator,
+    file: &str,
+    line: usize,
+    test: &str,
+    setup: bool,
+) -> Option<(usize, String)> {
+    let first = line.saturating_sub(64).max(1);
+    let start = Start::Line {
+        first,
+        most: line - first + 6,
+    };
+    // This excerpt is evidence only. It neither creates a read receipt for
+    // an edit nor authorizes a write to the test.
+    let page = op.read_page(file, &start, 8192).ok()?;
+    let shown = page.shown("", 8192, false)?;
+    let (_, source) = shown.text.split_once('\n')?;
+    let (offset, excerpt) = assertion(source, line - first, test.rsplit("::").next()?, setup)?;
+    Some((first + offset, excerpt))
 }
 
 fn panic_site<'a>(instruction: &'a str, test: &str) -> Option<(&'a str, usize)> {
@@ -69,7 +109,7 @@ fn panic_site<'a>(instruction: &'a str, test: &str) -> Option<(&'a str, usize)> 
     hits.next().is_none().then_some(hit)
 }
 
-fn assertion(source: &str, reported: usize, name: &str) -> Option<(usize, String)> {
+fn assertion(source: &str, reported: usize, name: &str, setup: bool) -> Option<(usize, String)> {
     let lines: Vec<_> = source.lines().collect();
     // The recorded panic can point to the binding immediately before the assertion.
     // Quote the current line number and never search across the rest of the file.
@@ -97,6 +137,10 @@ fn assertion(source: &str, reported: usize, name: &str) -> Option<(usize, String
     let mut begin = at;
     while begin > head + 1 && at - begin < 4 && lines[begin - 1].trim_start().starts_with("let ") {
         begin -= 1;
+    }
+    // The inputs of a later failure can be far above its assertion.
+    if setup && lines[head + 1..=end].join("\n").len() <= 600 {
+        begin = head + 1;
     }
     let text = lines[begin..=end].join("\n");
     if text.len() > 600
@@ -127,21 +171,47 @@ mod tests {
     #[test]
     fn named_assertion_stays_in_scope() {
         let text = "#[test]\nfn counts() {\n    let n = count();\n    assert_eq!(n, 4);\n}\n";
-        assert_eq!(assertion(text, 3, "counts"), assertion(text, 2, "counts"));
+        assert_eq!(
+            assertion(text, 3, "counts", false),
+            assertion(text, 2, "counts", false)
+        );
         assert!(
-            assertion(text, 3, "counts")
+            assertion(text, 3, "counts", false)
                 .unwrap()
                 .1
                 .ends_with("assert_eq!(n, 4);")
         );
         let loops = "#[test]\nfn counts() {\n    for i in 0..2 {\n        check(i);\n    }\n    let n = count();\n    assert_eq!(n, 4);\n}\n";
-        assert!(assertion(loops, 5, "counts").is_some());
-        assert!(assertion(&text.replace("let n", "}\n    let n"), 4, "counts").is_none());
-        assert!(assertion(text, 3, "other").is_none());
-        assert!(assertion(text, 1, "counts").is_none());
-        assert!(assertion(&text.replace("#[test]", ""), 2, "counts").is_none());
-        assert!(assertion(&text.replace("4);", "4,"), 3, "counts").is_none());
-        assert!(assertion(&text.replace("count()", &"x".repeat(602)), 3, "counts").is_none());
+        assert!(assertion(loops, 5, "counts", false).is_some());
+        assert!(assertion(&text.replace("let n", "}\n    let n"), 4, "counts", false).is_none());
+        let asserts = text.replace("    assert_eq", "    assert!(n > 0);\n    assert_eq");
+        assert!(
+            !assertion(&asserts, 4, "counts", false)
+                .unwrap()
+                .1
+                .contains("count()")
+        );
+        assert!(
+            assertion(&asserts, 4, "counts", true)
+                .unwrap()
+                .1
+                .contains("count()")
+        );
+        let long = asserts.replace("count()", &"x".repeat(602));
+        assert!(!assertion(&long, 4, "counts", true).unwrap().1.contains('x'));
+        assert!(assertion(text, 3, "other", false).is_none());
+        assert!(assertion(text, 1, "counts", false).is_none());
+        assert!(assertion(&text.replace("#[test]", ""), 2, "counts", false).is_none());
+        assert!(assertion(&text.replace("4);", "4,"), 3, "counts", false).is_none());
+        assert!(
+            assertion(
+                &text.replace("count()", &"x".repeat(602)),
+                3,
+                "counts",
+                false
+            )
+            .is_none()
+        );
     }
 
     #[test]
