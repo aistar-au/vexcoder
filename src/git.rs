@@ -21,7 +21,21 @@ mod tests;
 const OUTPUT_LIMIT: u64 = 8 * 1024 * 1024;
 pub(crate) const TIMEOUT: Duration = Duration::from_secs(60);
 
+/// How many Git processes were started in each folder.
+#[cfg(test)]
+static STARTED: std::sync::Mutex<std::collections::BTreeMap<PathBuf, usize>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+#[cfg(test)]
+pub(crate) fn started(cwd: &Path) -> usize {
+    STARTED.lock().unwrap().get(cwd).copied().unwrap_or(0)
+}
+
 fn command(cwd: &Path, args: &[OsString]) -> Result<Command> {
+    #[cfg(test)]
+    {
+        *STARTED.lock().unwrap().entry(cwd.into()).or_default() += 1;
+    }
     Ok(process(
         &which::which("git").context("Git executable missing")?,
         cwd,

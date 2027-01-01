@@ -75,9 +75,12 @@ impl ConversationManager {
         call: &'a CheckedCall,
         writes: &[crate::tools::operator::ApprovalFile],
         preview: Option<String>,
+        review: Option<Arc<crate::tools::operator::git_review::GitReview>>,
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> Option<Grant<'a>> {
-        let grant = Grant::new(self, call);
+        let mut grant = Grant::new(self, call);
+        let preview = preview.or_else(|| review.as_ref().map(|review| review.describe()));
+        grant.review = review;
         self.request_approval(
             Some(call.id()),
             call.name(),
@@ -87,6 +90,20 @@ impl ConversationManager {
         )
         .await
         .then_some(grant)
+    }
+
+    /// The Git state that the user is about to decide on.
+    pub(super) async fn review_git(
+        &self,
+        call: &CheckedCall,
+    ) -> Result<Option<Arc<crate::tools::operator::git_review::GitReview>>> {
+        if !matches!(call.name(), "git_add" | "git_commit") {
+            return Ok(None);
+        }
+        let operator = self.tool_operator.clone();
+        let (name, input) = (call.name().to_owned(), call.input().clone());
+        let review = tokio::task::spawn_blocking(move || operator.review_git(&name, &input));
+        Ok(review.await??.map(Arc::new))
     }
 
     async fn request_approval(
@@ -234,7 +251,11 @@ impl ConversationManager {
         if self.file_tools.try_read().is_err() {
             drop(self.alone_or_with_readers(name, tool_timeout).await?);
         }
-        if grant.is_some_and(|grant| !grant.redeem(self, call)) {
+        let mut review = None;
+        if grant.is_some_and(|mut grant| {
+            review = grant.review.take();
+            !grant.redeem(self, call)
+        }) {
             bail!("The call or its policy changed after approval. Request a new decision.");
         }
         let tool_name = name.to_string();
@@ -296,6 +317,7 @@ impl ConversationManager {
                 task_executor.write_claim = write_claim.clone();
                 task_executor.approved = writes;
                 task_executor.approved_writes = proposal;
+                task_executor.git_review = review;
                 #[cfg(test)]
                 let task_mock_responses = self.mock_tool_operator_responses.clone();
 

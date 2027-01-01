@@ -78,7 +78,7 @@ impl ToolOperator {
         ])
     }
 
-    fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {
+    pub(super) fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {
         if path.trim() == "." {
             return Ok(".".to_string());
         }

@@ -932,6 +932,14 @@ impl ConversationManager {
                                 continue;
                             }
                         };
+                        let review = match self.review_git(call).await {
+                            Ok(review) => review,
+                            Err(error) => {
+                                let failed = CompletedToolCall::new(&id,&name,&input,Err(error),Produced::default());
+                                self.complete_call(failed,&mut round,stream_delta_tx);
+                                continue;
+                            }
+                        };
                         let proposal = matches!(turn_tool_policy, PulseToolPolicy::EditLoop { .. })
                             .then(|| {
                                 crate::tools::pulse_ledger::PulseLedger::proposal_with_rename(
@@ -996,7 +1004,7 @@ impl ConversationManager {
                             if let Some(diff) = &preview {
                                 emit_stream_update(stream_delta_tx, ConversationStreamUpdate::TranscriptLine(diff.clone()));
                             }
-                            grant = self.request_tool_approval(call, &files, preview, stream_delta_tx).await;
+                            grant = self.request_tool_approval(call, &files, preview, review, stream_delta_tx).await;
                             grant.is_some()
                         } else {
                             true

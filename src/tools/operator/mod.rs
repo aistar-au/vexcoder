@@ -7,6 +7,7 @@ pub(crate) use file_ops::MissingRead;
 mod patch;
 pub(crate) use patch::check_patch;
 mod git_ops;
+pub(crate) mod git_review;
 pub(crate) mod policy;
 mod search;
 
@@ -41,6 +42,7 @@ pub struct ToolOperator {
     #[cfg(test)]
     pub(crate) before_persist: Option<Arc<dyn Fn() + Send + Sync>>,
     pub(crate) approved_writes: Option<std::sync::Arc<Vec<super::pulse_ledger::ApprovedWrite>>>,
+    pub(crate) git_review: Option<Arc<git_review::GitReview>>,
 }
 
 pub struct PendingPatch {

@@ -51,6 +51,7 @@ impl ToolOperator {
             working_dir,
             canonical_working_dir,
             approved_writes: None,
+            git_review: None,
             ignores_case: Default::default(),
             reads: Default::default(),
             memory: Memory::default(),
