@@ -5,7 +5,7 @@ mod edit;
 mod file_ops;
 pub(crate) use file_ops::MissingRead;
 mod patch;
-pub(crate) use patch::check_patch;
+pub(crate) use patch::{PatchFeedback, check_patch, marked_insertion, patch_feedback};
 mod git_ops;
 pub(crate) mod policy;
 mod search;

@@ -287,3 +287,6 @@ async fn cleared_edit_notes_keep_only_path_and_outcome_on_both_apis() {
         }
     }
 }
+
+#[path = "admission_note_tests/restored.rs"]
+mod restored;

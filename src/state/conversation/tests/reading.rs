@@ -208,3 +208,5 @@ fn plan_08_budget_numbered_evidence_survives_the_prompt_excerpt() {
     assert_eq!(fs::read_to_string(folder.join("1")).unwrap(), body);
     assert!(!folder.join("2").exists());
 }
+
+mod receipts;

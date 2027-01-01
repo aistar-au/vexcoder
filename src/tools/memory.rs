@@ -13,6 +13,7 @@ pub(crate) const WORK: usize = 1024 * 1024;
 #[derive(Debug)]
 struct Budget {
     used: AtomicUsize,
+    peak: AtomicUsize,
     most: usize,
 }
 
@@ -52,7 +53,11 @@ impl Memory {
     pub(crate) fn new(most: usize, workers: u32) -> Self {
         let used = AtomicUsize::new(0);
         Self {
-            budget: Arc::new(Budget { used, most }),
+            budget: Arc::new(Budget {
+                used,
+                most,
+                peak: AtomicUsize::new(0),
+            }),
             workers: Arc::new(Semaphore::new(workers as usize)),
             most_workers: workers,
         }
@@ -60,6 +65,11 @@ impl Memory {
 
     pub(crate) fn used(&self) -> usize {
         self.budget.used.load(Ordering::Acquire)
+    }
+
+    /// Process high-water mark. The sample driver starts a fresh client per pulse.
+    pub(crate) fn peak(&self) -> usize {
+        self.budget.peak.load(Ordering::Acquire)
     }
 
     pub(crate) fn free(&self) -> usize {
@@ -103,7 +113,10 @@ impl Room {
                 };
                 match used.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
                 {
-                    Ok(_) => break,
+                    Ok(_) => {
+                        self.budget.peak.fetch_max(next, Ordering::Release);
+                        break;
+                    }
                     Err(actual) => current = actual,
                 }
             }
@@ -122,7 +135,11 @@ impl Room {
     pub(crate) fn follow(&mut self, bytes: usize) {
         let used = &self.budget.used;
         if bytes >= self.bytes {
-            used.fetch_add(bytes - self.bytes, Ordering::AcqRel);
+            let more = bytes - self.bytes;
+            let previous = used.fetch_add(more, Ordering::AcqRel);
+            self.budget
+                .peak
+                .fetch_max(previous + more, Ordering::Release);
         } else {
             used.fetch_sub(self.bytes - bytes, Ordering::AcqRel);
         }
@@ -139,6 +156,23 @@ impl Drop for Room {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retained_peak_includes_shared_and_followed_bytes_after_release() {
+        let memory = Memory::new(100, 1);
+        let mut one = memory.take(40).unwrap();
+        let two = memory.clone().take(25).unwrap();
+        assert!(one.resize(90).is_err());
+        drop(two);
+        assert_eq!(memory.peak(), 65);
+        one.grow(40).unwrap();
+        assert_eq!(memory.peak(), 80);
+        one.follow(125);
+        drop(one);
+        assert_eq!(memory.used(), 0);
+        assert_eq!(memory.peak(), 125);
+        assert_eq!(Memory::new(100, 1).peak(), 0);
+    }
 
     #[test]
     fn there_are_one_or_two_readers() {

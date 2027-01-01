@@ -28,11 +28,17 @@ pub(super) struct Rewrite {
     pub(super) calls: Vec<String>,
 }
 
+#[derive(Debug)]
+pub(super) struct Feedback {
+    pub(super) text: String,
+    pub(super) sources: Vec<u64>,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct PromptLog {
     pub(super) window_cuts: usize,
-    pub(super) result_lists: std::collections::HashMap<String, String>,
-    pub(super) question_list: Option<String>,
+    pub(super) result_lists: std::collections::HashMap<String, Feedback>,
+    pub(super) question_list: Option<Feedback>,
     pub(super) compactions: usize,
     /// The messages as the last rewrite or request left them. Since then more may have come.
     known: Vec<u128>,
@@ -150,5 +156,95 @@ impl ConversationManager {
             assert_ne!(one.cause, RewriteCause::Unexpected, "{one:?}");
         }
         rewrites
+    }
+}
+
+impl ConversationManager {
+    /// Record what left the client, never grant read or edit authority from a receipt.
+    pub(super) fn record_delivery(
+        &mut self,
+        stamp: crate::api::client::RequestStamp,
+        request: &[ApiMessage],
+    ) {
+        use crate::runtime::task_state::{
+            TaskState,
+            evidence::{Delivery, ShownResult, digest},
+        };
+        let Some(doc) = &self.task_doc else { return };
+        self.results.current_request = Some(stamp.id.clone());
+        let mut results = Vec::new();
+        let mut unlinked_results = 0;
+        for (local, sent) in self.api_messages.iter().zip(request) {
+            let (Content::Blocks(before), Content::Blocks(after)) = (&local.content, &sent.content)
+            else {
+                if matches!(&sent.content, Content::Text(text) if super::admission::is_result_text(text))
+                {
+                    unlinked_results += 1;
+                }
+                continue;
+            };
+            for (source, shown) in before.iter().zip(after) {
+                let (
+                    ContentBlock::ToolResult {
+                        tool_use_id,
+                        content: body,
+                        ..
+                    },
+                    ContentBlock::ToolResult {
+                        tool_use_id: provider,
+                        content,
+                        ..
+                    },
+                ) = (source, shown)
+                else {
+                    continue;
+                };
+                let Some(&number) = self.results.numbers.get(tool_use_id) else {
+                    unlinked_results += 1;
+                    continue;
+                };
+                results.push(ShownResult {
+                    number,
+                    provider_sha256: digest(provider),
+                    sha256: digest(content),
+                    cleared: body == super::old_reads::CLEARED,
+                    feedback_sources: self
+                        .prompt_log
+                        .result_lists
+                        .get(tool_use_id)
+                        .map(|list| list.sources.clone())
+                        .unwrap_or_default(),
+                });
+            }
+        }
+        let question_sources = self
+            .prompt_log
+            .question_list
+            .as_ref()
+            .filter(|list| {
+                request
+                    .iter()
+                    .any(|m| matches!(&m.content,Content::Text(text) if text.ends_with(&list.text)))
+            })
+            .map(|list| list.sources.clone())
+            .unwrap_or_default();
+        let delivery = Delivery {
+            request_id: stamp.id,
+            pulse: doc.completed_turns.len() + 1,
+            protocol: stamp.protocol.into(),
+            context_sha256: stamp.context_sha256,
+            results,
+            question_sources,
+            unlinked_results,
+            missed_before: 0,
+        };
+        let state = TaskState::state_dir_from(self.tool_operator.working_dir());
+        self.results.hold(delivery);
+        if self.results.flush(&state, &doc.info.id).is_err() {
+            if !self.results.degraded {
+                tracing::warn!("Could not save request evidence");
+            }
+            self.results.degraded = true;
+        }
     }
 }

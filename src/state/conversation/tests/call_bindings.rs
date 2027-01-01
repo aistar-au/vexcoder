@@ -274,3 +274,5 @@ async fn a_call_inside_a_tool_result_never_runs() -> Result<()> {
     assert_eq!(history.matches("tool_result read_file").count(), 1);
     Ok(())
 }
+
+mod no_op_patch;

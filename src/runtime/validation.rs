@@ -9,9 +9,11 @@ use crate::runtime::{CommandRequest, CommandRunner, SandboxDriver};
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
 pub const VALIDATION_TAIL_BYTES: usize = 8_192;
 
+const NOTICE_CHARS: usize = 300;
+
 pub(super) fn bounded_notice(text: &str) -> String {
     let mut chars = text.chars().map(|c| if c.is_control() { ' ' } else { c });
-    let mut out: String = chars.by_ref().take(300).collect();
+    let mut out: String = chars.by_ref().take(NOTICE_CHARS).collect();
     if chars.next().is_some() {
         out.pop();
         out.push('…');
@@ -20,7 +22,7 @@ pub(super) fn bounded_notice(text: &str) -> String {
 }
 
 // Cargo writes progress to stderr even when the test reports its failure on stdout.
-fn first_diagnostic<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
+fn first_diagnostic_line<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
     let mut fallback = None;
     let mut warning = false;
     for line in stderr
@@ -89,11 +91,72 @@ fn first_diagnostic<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a str> {
     fallback
 }
 
+// Room for "Exit <code>. <count> checks failed. " and separators in a retry notice.
+const RETRY_PREFIX_CHARS: usize = 40;
+
+// A panic header ends with a colon. The message follows on the next lines.
+fn first_diagnostic(stderr: &str, stdout: &str, label: &str) -> Option<String> {
+    let line = first_diagnostic_line(stderr, stdout)?;
+    let used = RETRY_PREFIX_CHARS + label.chars().count() + line.chars().count();
+    let message = (line.contains(" panicked at ") && line.ends_with(':'))
+        .then(|| {
+            [stderr, stdout]
+                .iter()
+                .find_map(|text| text.split_once(line))
+                .map(|(_, rest)| panic_message(rest, NOTICE_CHARS.saturating_sub(used)))
+        })
+        .flatten()
+        .filter(|message| !message.is_empty());
+    Some(match message {
+        Some(message) => bounded_notice(&format!("{line} {message}")),
+        None => bounded_notice(line),
+    })
+}
+
+fn panic_message(rest: &str, room: usize) -> String {
+    let lines: Vec<&str> = rest
+        .lines()
+        .map(str::trim)
+        .take_while(|line| {
+            !(line.starts_with("note: run with `RUST_BACKTRACE")
+                || line.starts_with("stack backtrace:")
+                || line.starts_with("---- ")
+                || line.starts_with("test result: ")
+                || *line == "failures:")
+        })
+        .filter(|line| !line.is_empty())
+        .collect();
+    let total: usize = lines.iter().map(|line| line.chars().count() + 1).sum();
+    if total <= room {
+        return lines.join(" ");
+    }
+    let shown = &lines[..lines.len().min(4)];
+    let limit = room / shown.len().max(1);
+    shown
+        .iter()
+        .map(|line| both_ends(line, limit.saturating_sub(1)))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+// The deciding part of a long value can be at either end.
+fn both_ends(line: &str, limit: usize) -> String {
+    let count = line.chars().count();
+    if count <= limit {
+        return line.to_string();
+    }
+    let kept = limit.saturating_sub(1);
+    let tail = kept * 2 / 5;
+    let head: String = line.chars().take(kept - tail).collect();
+    let end: String = line.chars().skip(count - tail).collect();
+    format!("{head}…{end}")
+}
+
 fn command_output(
     command: &ValidationCommand,
     output: crate::runtime::CommandResult,
 ) -> ValidationOutput {
-    let first_diagnostic = first_diagnostic(&output.stderr, &output.stdout).map(bounded_notice);
+    let first_diagnostic = first_diagnostic(&output.stderr, &output.stdout, &command.label);
     let (stdout_tail, stdout_tail_limited) =
         truncate_tail_bytes(&output.stdout, VALIDATION_TAIL_BYTES);
     let (stderr_tail, stderr_tail_limited) =
@@ -169,11 +232,12 @@ struct ValidateConfig {
 }
 
 impl ValidationOutput {
-    fn diagnostic(&self) -> Option<&str> {
+    fn diagnostic(&self) -> Option<String> {
         self.first_diagnostic
             .as_deref()
             .filter(|s| !s.trim().is_empty())
-            .or_else(|| first_diagnostic(&self.stderr_tail, &self.stdout_tail))
+            .map(str::to_string)
+            .or_else(|| first_diagnostic(&self.stderr_tail, &self.stdout_tail, &self.label))
     }
 }
 
@@ -265,7 +329,7 @@ impl ValidationSuite {
         let Some(first) = result.retry_failure() else {
             return "Validation result missing.".into();
         };
-        let diagnostic = first.diagnostic().unwrap_or("");
+        let diagnostic = first.diagnostic().unwrap_or_default();
         let noun = if failures == 1 { "check" } else { "checks" };
         bounded_notice(
             format!(
@@ -386,8 +450,7 @@ where
     let stopped = |reason: ValidationStop, detail: Option<String>| {
         let first_diagnostic = detail
             .as_deref()
-            .and_then(|text| first_diagnostic(text, ""))
-            .map(bounded_notice);
+            .and_then(|text| first_diagnostic(text, "", &command.label));
         let message = detail.unwrap_or_else(|| reason.to_string());
         let (stderr_tail, stderr_tail_limited) =
             truncate_tail_bytes(&message, VALIDATION_TAIL_BYTES);
