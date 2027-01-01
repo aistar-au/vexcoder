@@ -241,7 +241,7 @@ pub(crate) fn call_tool_routing_with_config(
         ),
         "git_log" => tool_operator.git_log(get_usize("max_count", 10)),
         "git_show" => tool_operator.git_show(required_tool_string(input, name, "revision")?),
-        "git_add" => tool_operator.git_add(required_tool_string_any(
+        "git_add" => tool_operator.git_add(required_tool_string_any_preserve(
             input,
             name,
             "path",

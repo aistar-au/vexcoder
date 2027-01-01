@@ -271,8 +271,8 @@ impl ToolOperator {
     }
 
     fn workspace_path(&self, path: &str) -> Result<PathBuf> {
-        let path = path.trim();
-        if path.is_empty() {
+        // Spaces are part of a file name.
+        if path.trim().is_empty() {
             bail!("Path cannot be empty");
         }
 

@@ -132,6 +132,23 @@ fn a_path_with_brackets_names_only_itself() {
     assert!(!status.contains("note1.txt"), "{status}");
 }
 
+// Windows removes the spaces at the end of a name.
+#[cfg(unix)]
+#[test]
+fn a_path_keeps_the_spaces_in_its_name() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    init_repo(root);
+    std::fs::write(root.join("lead.txt"), "other").unwrap();
+    std::fs::write(root.join(" lead.txt"), "asked for").unwrap();
+    let op = ToolOperator::new(root.into());
+    op.git_add(" lead.txt").unwrap();
+    assert_eq!(
+        read_staged_paths(root).unwrap(),
+        [PathBuf::from(" lead.txt")]
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_commit_hook_can_still_use_a_pattern() {

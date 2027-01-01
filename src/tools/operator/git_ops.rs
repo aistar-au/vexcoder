@@ -10,7 +10,7 @@ impl ToolOperator {
         if short {
             args.push("--short".to_string());
         }
-        if let Some(pathspec) = path.and_then(non_empty_trimmed) {
+        if let Some(pathspec) = path.filter(|path| !path.trim().is_empty()) {
             args.push("--".to_string());
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
@@ -22,7 +22,7 @@ impl ToolOperator {
         if cached {
             args.push("--cached".to_string());
         }
-        if let Some(pathspec) = path.and_then(non_empty_trimmed) {
+        if let Some(pathspec) = path.filter(|path| !path.trim().is_empty()) {
             args.push("--".to_string());
             args.push(self.sanitize_git_pathspec(pathspec)?);
         }
@@ -79,9 +79,8 @@ impl ToolOperator {
     }
 
     fn sanitize_git_pathspec(&self, path: &str) -> Result<String> {
-        let path = non_empty_trimmed(path).context("Path cannot be empty")?;
-        if path == "." {
-            return Ok(path.to_string());
+        if path.trim() == "." {
+            return Ok(".".to_string());
         }
         let resolved = self.resolve_path(path)?;
         let relative = resolved
