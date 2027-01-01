@@ -244,7 +244,7 @@ async fn named_test_links_the_selector_chat() {
     check_selector(ModelProtocol::ChatCompat).await;
 }
 
-// ASRock b48f13c8, task-edit/1/tx_12_0001 and task-edit/1/tx_14_0001.
+// Linux CPU run on b48f13c8, task-edit/1/tx_12_0001 and task-edit/1/tx_14_0001.
 // A successful restoration must be visible before another edit.
 async fn check_restoration(protocol: ModelProtocol) {
     let space = tempfile::tempdir().unwrap();
@@ -302,7 +302,7 @@ async fn undo_feedback_chat() {
     check_restoration(ModelProtocol::ChatCompat).await;
 }
 
-// #510, Windows 3d65a400, task-edit/1/tx_5_0001, src/tools/pages.rs, no rename.
+// #510, Windows 5d70fde3, task-edit/1/tx_5_0001, src/tools/pages.rs, no rename.
 // An edit moved the failure to another assertion of the same test, and the
 // request still quoted only the first one.
 async fn check_moved_assertion(protocol: ModelProtocol) {

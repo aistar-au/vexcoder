@@ -109,7 +109,7 @@ fn extension_preserves_string_alternatives_and_rejects_nested_duplicates() {
     assert!(call(r#"{"a":1,"\u0061":2}"#).is_err());
 }
 
-// #510, Windows 4777db81, task-edit/1/tx_13_0001, tx_15_0001 and tx_17_0001.
+// #510, Windows 8a59e1b5, task-edit/1/tx_13_0001, tx_15_0001 and tx_17_0001.
 // src/tools/pages.rs, no rename. The whole diff arrived inside path, and the
 // refusal did not say so. The model sent the same call three times.
 #[test]
