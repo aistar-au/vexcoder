@@ -276,3 +276,5 @@ async fn validation_runs_once_per_declared_revision() {
             .contains("Exit 1.")
     );
 }
+
+mod restored;

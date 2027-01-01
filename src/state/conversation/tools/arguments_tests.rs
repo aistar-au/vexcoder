@@ -108,3 +108,22 @@ fn extension_preserves_string_alternatives_and_rejects_nested_duplicates() {
     );
     assert!(call(r#"{"a":1,"\u0061":2}"#).is_err());
 }
+
+// #510, 8a59e1b5, task-edit/1/tx_13_0001, tx_15_0001 and tx_17_0001.
+// src/tools/pages.rs, no rename. The whole diff arrived inside path, and the
+// refusal did not say so. The model sent the same call three times.
+#[test]
+fn a_diff_inside_path_is_named() {
+    let call = |input| checked("apply_patch", input, ArgumentSource::Json).unwrap_err();
+    for path in [
+        "src/a.rs\n<parameter=patch>\n--- a/src/a.rs\n+++ b/src/a.rs",
+        "<parameter=path>\nsrc/a.rs",
+    ] {
+        let error = call(json!({ "path": path }));
+        assert!(error.contains("path must be one line"), "{error}");
+        assert!(error.contains("separate patch argument"), "{error}");
+        assert!(!error.contains("<parameter"), "{error}");
+    }
+    let error = call(json!({"path":"src/a.rs"}));
+    assert!(error.contains("supply exactly one of patch or content"));
+}

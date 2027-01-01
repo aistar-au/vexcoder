@@ -89,6 +89,11 @@ fn limited(slots: usize, bytes: usize) -> (Observer, mpsc::Receiver<Pending>) {
 
 impl Observer {
     pub(crate) fn on_accepted(&mut self, frame: Arc<AcceptedFrame>) {
+        if frame.verdict.is_some() && std::env::var("VEX_READ_METRICS").as_deref() == Ok("1") {
+            use std::io::Write;
+            let peak = crate::tools::memory::Memory::default().peak();
+            let _ = writeln!(std::io::stderr().lock(), "VEX_RETAINED_PEAK {peak}");
+        }
         if self.queue.is_some()
             && let Err(reason) = self.offer(frame)
         {

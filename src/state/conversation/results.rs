@@ -87,6 +87,26 @@ pub(super) struct HeldPages {
 }
 
 impl HeldPages {
+    pub(super) fn compare_patch<T>(
+        &self,
+        input: &Value,
+        task: Option<&String>,
+        compare: fn(&str, &str, &str) -> Option<T>,
+    ) -> Option<T> {
+        let path = input["path"].as_str()?;
+        let patch = input["patch"].as_str()?;
+        let (id, held) = self.order.iter().rev().find_map(|id| {
+            let held = self.pages.get(id)?;
+            (held.page.path == path && held.task.as_ref() == task).then_some((id, held))
+        })?;
+        if !held.in_prompt {
+            return None;
+        }
+        let shown = held.shown(id)?;
+        let (_, visible) = shown.text.split_once('\n')?;
+        compare(path, patch, visible)
+    }
+
     /// The last read of a file that a call names as it did then, or by the name in a cursor.
     pub(super) fn file_named(
         &self,
@@ -389,6 +409,7 @@ impl ConversationManager {
         if self
             .results
             .save(&state, &doc.info.id, id, name, input, text)
+            .and_then(|()| self.results.flush(&state, &doc.info.id))
             .is_err()
         {
             self.results.degraded = true;

@@ -1,4 +1,12 @@
 use self::protocol_discovery::discover_protocol;
+use sha2::{Digest, Sha256};
+
+pub(crate) struct RequestStamp {
+    pub id: String,
+    pub protocol: &'static str,
+    pub context_sha256: String,
+}
+
 use super::logging::{debug_payload_enabled, emit_debug_payload};
 use super::stream_ingress::{PreparedRequest, open_signal_stream};
 use crate::config::Config;
@@ -777,18 +785,20 @@ impl ApiClient {
     }
 
     pub async fn create_stream(&self, messages: &[ApiMessage]) -> Result<SignalStream> {
-        self.stream_with_budget(messages, None).await
+        self.stream_with_budget(messages, None)
+            .await
+            .map(|(s, _)| s)
     }
 
     pub(crate) async fn stream_with_budget(
         &self,
         messages: &[ApiMessage],
         prompt: Option<usize>,
-    ) -> Result<SignalStream> {
+    ) -> Result<(SignalStream, Option<RequestStamp>)> {
         #[cfg(test)]
         {
             if let Some(producer) = &self.mock_stream_producer {
-                return producer.create_mock_stream(messages);
+                return producer.create_mock_stream(messages).map(|s| (s, None));
             }
         }
 
@@ -959,6 +969,17 @@ impl ApiClient {
             reqwest::header::HeaderValue::from_str(&request_id)
                 .map_err(|error| anyhow!("invalid x-request-id header: {error}"))?,
         );
+        // Both the stream and the fallback send this same context.
+        let mut context = Sha256::new();
+        serde_json::to_writer(
+            &mut context,
+            &[
+                &payload["model"],
+                &payload["system"],
+                &payload["tools"],
+                &payload["messages"],
+            ],
+        )?;
         let mut request = PreparedRequest::encode(request_url.clone(), headers, payload)?;
         let payload_bytes = request.len();
         let request_span = tracing::info_span!(
@@ -1013,9 +1034,20 @@ impl ApiClient {
             "routing model request"
         );
 
-        open_signal_stream(self.http.clone(), request, api_protocol, &request_id)
+        let stream = open_signal_stream(self.http.clone(), request, api_protocol, &request_id)
             .instrument(request_span)
-            .await
+            .await?;
+        Ok((
+            stream,
+            Some(RequestStamp {
+                id: request_id,
+                protocol: match api_protocol {
+                    ModelProtocol::MessagesV1 => "messages",
+                    ModelProtocol::ChatCompat => "chat",
+                },
+                context_sha256: format!("{:x}", context.finalize()),
+            }),
+        ))
     }
 
     #[cfg(test)]

@@ -274,6 +274,18 @@ impl ConversationManager {
         }
     }
 
+    // Keep client feedback distinct during compaction. Only the copy for
+    // the provider uses the user role required by the wire protocols.
+    pub(super) const FEEDBACK_ROLE: &'static str = "client_feedback";
+
+    pub(super) fn push_feedback(&mut self, text: String) {
+        self.api_messages.push(ApiMessage {
+            role: Self::FEEDBACK_ROLE.into(),
+            content: Content::Text(text),
+            cache_hint: None,
+        });
+    }
+
     pub fn push_user_message(&mut self, input: String, cache_hint: Option<String>) {
         self.api_messages.push(ApiMessage {
             role: "user".to_string(),

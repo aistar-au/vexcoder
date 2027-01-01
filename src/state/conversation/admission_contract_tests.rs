@@ -281,3 +281,6 @@ fn fallback_keeps_an_edit_that_fits_after_pruning_reads() {
         edit.iter().chain(&tail).map(text_of).collect::<Vec<_>>()
     );
 }
+
+#[path = "admission_contract_tests/origin.rs"]
+mod origin;

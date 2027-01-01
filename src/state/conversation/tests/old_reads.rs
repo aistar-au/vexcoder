@@ -203,3 +203,5 @@ fn clearing_leaves_persistent_stores_unchanged() {
     assert_eq!(causes, [RewriteCause::BudgetPrune]);
     assert_eq!(files(&root), before);
 }
+
+mod refused_edit;

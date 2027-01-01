@@ -1,4 +1,5 @@
 mod admission;
+mod assertion;
 mod native;
 mod notice;
 mod proposal;
@@ -116,6 +117,8 @@ pub(crate) struct FileChecks {
     explicit: bool,
     pending: bool,
     checked: Option<(u128, ValidationResult)>,
+    /// The last assertion quoted after a failure moved.
+    moved: Option<(String, usize)>,
     ready: bool,
     #[cfg(test)]
     runs: usize,
@@ -128,8 +131,15 @@ impl FileChecks {
         root: &Path,
         ledger: &crate::tools::pulse_ledger::PulseLedger,
     ) -> Result<Option<String>> {
-        if !std::mem::take(&mut self.pending) || !ledger.readback(root, self.baseline())? {
+        if !std::mem::take(&mut self.pending) {
             return Ok(None);
+        }
+        // A write can succeed while undoing the entire repair. Report the settled
+        // state before another call can rely on the previous revision's check.
+        if !ledger.readback(root, self.baseline())? {
+            return Ok(Some(
+                crate::runtime::policy::RESTORED_WORKSPACE_NOTICE.into(),
+            ));
         }
         self.validate(root, ledger).await?;
         Ok(self
@@ -304,6 +314,7 @@ impl EditLoop {
             explicit,
             pending: false,
             checked: None,
+            moved: None,
             ready: false,
             #[cfg(test)]
             runs: 0,

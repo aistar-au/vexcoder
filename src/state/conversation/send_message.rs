@@ -273,7 +273,10 @@ impl ConversationManager {
             let mut request = self.request_messages();
             request.extend(reminder);
             let mut stream = match self.client.stream_with_budget(&request, prompt).await {
-                Ok(s) => {
+                Ok((s, stamp)) => {
+                    if let Some(stamp) = stamp {
+                        self.record_delivery(stamp, &request);
+                    }
                     overflow_retry_count = 0;
                     s
                 }
@@ -342,7 +345,13 @@ impl ConversationManager {
             count_reads = false;
             let mut assistant_text = String::new();
             let mut tool_use_blocks = Vec::new();
-            let mut calls = RoundCalls::default();
+            let mut calls = RoundCalls::begin(
+                &mut correction_budget,
+                matches!(
+                    turn_tool_policy,
+                    PulseToolPolicy::EditLoop { read_only: false }
+                ),
+            );
             let mut pending_tool_block_indices = VecDeque::new();
             let mut visible_blocks = HashSet::new();
             let mut block_tool_call_ids: HashMap<usize, String> = HashMap::new();
@@ -1163,7 +1172,19 @@ impl ConversationManager {
                     .validation_feedback(self.tool_operator.working_dir(), &self.ledger)
                     .await?
             {
-                self.push_user_message(notice, None);
+                self.push_feedback(notice);
+                if let Some(notice) = state.moved_assertion(&self.tool_operator) {
+                    self.push_feedback(notice);
+                }
+            }
+            if rounds == 1
+                && admitted_history
+                && !retrying
+                && !self.round.has_edit_call()
+                && let Some(state) = checks.as_ref()
+                && let Some(notice) = state.assertion_notice(&self.tool_operator)
+            {
+                self.push_feedback(notice);
             }
             // Settle the whole response, including any later refusal, before
             // handing this revision to the loop for validation.

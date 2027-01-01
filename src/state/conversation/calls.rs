@@ -14,11 +14,17 @@ use std::collections::{HashMap, HashSet};
 #[derive(Default)]
 pub(super) struct CorrectionBudget {
     refused: HashSet<String>,
+    hunk_sent: bool,
+    insertion: Option<serde_json::Value>,
     admitted: Vec<(String, serde_json::Value)>,
 }
 
 #[derive(Default)]
 pub(super) struct RoundCalls {
+    edit: bool,
+    suggests_hunk: bool,
+    retry: Option<serde_json::Value>,
+    offered: Option<serde_json::Value>,
     native_ids: HashMap<String, String>,
     ingress_ids: HashMap<String, String>,
     provider_ids: HashSet<String>,
@@ -28,6 +34,15 @@ pub(super) struct RoundCalls {
 }
 
 impl RoundCalls {
+    pub(super) fn begin(previous: &mut CorrectionBudget, edit: bool) -> Self {
+        let retry = previous.insertion.take().filter(|_| edit);
+        Self {
+            edit,
+            retry,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn bind(
         &mut self,
         signal: &mut RuntimeSignal,
@@ -102,6 +117,19 @@ impl RoundCalls {
                 .insert(id.clone(), format!("{name} is not in the selected tools"));
             return Ok(());
         }
+        // Only a native resubmission immediately after the refused proposal.
+        // Bind the marked hunk before schema, policy, approval and dispatch.
+        if name == "apply_patch"
+            && self.native_ids.contains_key(id)
+            && self.retry.take().as_ref() == Some(input)
+            && let Some(marked) = manager.read_pages.compare_patch(
+                input,
+                manager.task_id(),
+                crate::tools::operator::marked_insertion,
+            )
+        {
+            input["patch"] = marked.into();
+        }
         match CheckedCall::new(
             id,
             name,
@@ -118,10 +146,28 @@ impl RoundCalls {
             Err(reason) => {
                 let prompt = missing_read_only_location_prompt(name, input)
                     .or_else(|| missing_mutating_location_prompt(name, input));
-                let reason = match prompt {
+                let mut reason = match prompt {
                     Some(prompt) => format!("{prompt} {reason}"),
                     None => reason,
                 };
+                if name == "apply_patch"
+                    && input.get("content").is_none()
+                    && let Some(hint) = manager.read_pages.compare_patch(
+                        input,
+                        manager.task_id(),
+                        crate::tools::operator::patch_feedback,
+                    )
+                {
+                    if self.native_ids.contains_key(id)
+                        && input.as_object().is_some_and(|o| o.len() == 2)
+                    {
+                        self.suggests_hunk = self.edit
+                            && matches!(hint, crate::tools::operator::PatchFeedback::Hunk(_));
+                        self.offered = Some(input.clone());
+                    }
+                    reason.push('\n');
+                    reason.push_str(hint.message());
+                }
                 self.refused.insert(id.clone(), reason);
             }
         }
@@ -152,7 +198,8 @@ impl RoundCalls {
             .collect()
     }
 
-    /// A second refused call of the same tool ends the round before any effect.
+    /// Give a single native edit one chance to use its first concrete hunk.
+    /// Otherwise a second refusal of the same tool ends the round before any effect.
     /// Only a complete accepted round restores that opportunity.
     pub(super) fn correction_failed(
         &mut self,
@@ -164,9 +211,11 @@ impl RoundCalls {
             if let ContentBlock::ToolUse { id, name, .. } = block
                 && let Some(reason) = self.refused.get(id)
             {
-                if previous.refused.contains(name) {
+                let deliver = calls.len() == 1 && self.suggests_hunk && !previous.hunk_sent;
+                if previous.refused.contains(name) && !deliver {
                     return Some(format!("Wrong tool arguments twice. {reason}"));
                 }
+                previous.hunk_sent |= self.suggests_hunk;
                 refused.insert(name.clone());
             }
         }
@@ -199,7 +248,11 @@ impl RoundCalls {
                 );
             }
         }
+        if calls.len() == 1 {
+            previous.insertion = self.offered.take();
+        }
         if refused.is_empty() {
+            previous.hunk_sent = false;
             previous.refused.clear();
             previous.admitted.clear();
         } else {
@@ -240,6 +293,9 @@ impl ConversationManager {
     pub(super) fn request_messages(&self) -> Vec<crate::types::ApiMessage> {
         let mut messages = self.api_messages.clone();
         for message in &mut messages {
+            if message.role == Self::FEEDBACK_ROLE {
+                message.role = "user".into();
+            }
             message.cache_hint = None;
             let crate::types::Content::Blocks(blocks) = &mut message.content else {
                 continue;
@@ -252,7 +308,7 @@ impl ConversationManager {
                 } = block
                     && let Some(list) = self.prompt_log.result_lists.get(tool_use_id)
                 {
-                    content.push_str(list);
+                    content.push_str(&list.text);
                 }
                 let id = match block {
                     ContentBlock::ToolUse { id, .. }
