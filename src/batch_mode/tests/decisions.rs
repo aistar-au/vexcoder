@@ -93,6 +93,7 @@ async fn plan_11_approval_leaves_once_for_the_first_eligible_call() {
                     call_id: Some(format!("request-{index}")),
                     tool_name: tool.into(),
                     input_preview: String::new(),
+                    review: None,
                     response_tx,
                 }),
                 &mut ctx,

@@ -60,6 +60,7 @@ fn tool_approval_lifecycle_transitions_from_pending_to_approved() {
             call_id: None,
             tool_name: "read_file".to_string(),
             input_preview: "{\"path\":\"src/main.rs\"}".to_string(),
+            review: None,
             response_tx,
         }),
         &mut ctx,

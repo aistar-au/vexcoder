@@ -60,6 +60,7 @@ impl Fixture {
                 call_id: None,
                 tool_name: "run_command".into(),
                 input_preview: "{}".into(),
+                review: None,
                 response_tx,
             },
         );
@@ -298,3 +299,4 @@ async fn approval_id_is_scoped_to_its_task() {
 
 mod dispatch;
 mod expiry;
+mod git_review;

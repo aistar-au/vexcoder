@@ -105,6 +105,7 @@ async fn plan_11_approval_reuses_the_request_id_in_the_stream() {
         call_id: None,
         tool_name: "run_command".into(),
         input_preview: "private argument".into(),
+        review: None,
         response_tx,
     };
     super::LocalApiMode::request_approval(&mut fixture.shared.lock().unwrap(), request);
@@ -176,6 +177,7 @@ async fn plan_11_approval_requires_visible_repository_scope() {
         call_id: None,
         tool_name: "repository_preflight".into(),
         input_preview: "review repository access".into(),
+        review: None,
         response_tx,
     };
     let offered =
@@ -230,6 +232,7 @@ async fn plan_11_approval_scoped_reply_matches_every_field() {
             call_id: None,
             tool_name: "repository_preflight".into(),
             input_preview: scope.to_string(),
+            review: None,
             response_tx,
         };
         assert!(

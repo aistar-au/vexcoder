@@ -73,6 +73,7 @@ impl Binding {
             call_id: None,
             tool_name: ToolApprovalRequest::REPOSITORY.into(),
             input_preview: serde_json::to_string(scope).map_err(|_| Failure::Denied)?,
+            review: None,
             response_tx,
         };
         updates

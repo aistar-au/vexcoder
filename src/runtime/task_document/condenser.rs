@@ -297,6 +297,7 @@ impl TaskDocumentCondenser {
                 capability,
                 scope,
                 tool_name,
+                review,
             } => {
                 if let Some(active) = doc.active_pulse.as_mut()
                     && let (Ok(capability), Ok(scope)) = (
@@ -311,6 +312,7 @@ impl TaskDocumentCondenser {
                         scope,
                         tool_name,
                         input_preview: String::new(),
+                        review,
                     };
                     active.pending_approval = Some(approval.clone());
                     active

@@ -80,11 +80,13 @@ impl ConversationManager {
     ) -> Option<Grant<'a>> {
         let mut grant = Grant::new(self, call);
         let preview = preview.or_else(|| review.as_ref().map(|review| review.describe()));
+        let envelope = review.as_ref().map(|review| Box::new(review.envelope()));
         grant.review = review;
         self.request_approval(
             Some(call.id()),
             call.name(),
             preview.unwrap_or_else(|| tool_input_preview(call.name(), call.input())),
+            envelope,
             writes,
             stream_delta_tx,
         )
@@ -111,6 +113,7 @@ impl ConversationManager {
         call_id: Option<&str>,
         name: &str,
         mut input_preview: String,
+        review: Option<Box<crate::runtime::GitReviewEnvelope>>,
         writes: &[crate::tools::operator::ApprovalFile],
         stream_delta_tx: Option<&mpsc::UnboundedSender<ConversationStreamUpdate>>,
     ) -> bool {
@@ -127,6 +130,7 @@ impl ConversationManager {
             call_id: call_id.map(str::to_owned),
             tool_name: name.to_string(),
             input_preview,
+            review,
             response_tx,
         };
 
@@ -580,6 +584,7 @@ impl ConversationManager {
                     None,
                     "run_command",
                     tool_input_preview("run_command", &approval_input),
+                    None,
                     &[],
                     stream_delta_tx,
                 )

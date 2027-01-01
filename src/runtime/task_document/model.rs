@@ -148,6 +148,8 @@ pub struct ApprovalDocument {
     pub scope: ApprovalScope,
     pub tool_name: Option<String>,
     pub input_preview: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Box<crate::runtime::GitReviewEnvelope>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

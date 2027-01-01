@@ -107,6 +107,7 @@ impl TuiMode {
                 tool_name,
                 input_preview,
                 response_tx,
+                ..
             }) => {
                 if self
                     .task_doc

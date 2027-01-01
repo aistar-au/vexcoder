@@ -87,6 +87,7 @@ pub struct ToolApprovalRequest {
     pub(crate) call_id: Option<String>,
     pub tool_name: String,
     pub input_preview: String,
+    pub(crate) review: Option<Box<crate::runtime::GitReviewEnvelope>>,
     #[serde(skip)]
     pub response_tx: oneshot::Sender<bool>,
 }

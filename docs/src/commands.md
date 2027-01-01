@@ -195,6 +195,7 @@ Commands entered inside the interactive UI start with `/`.
 approval and `--auto-approve` do not cover them. Batch mode denies both. The prompt for
 `git_add` lists the exact paths. The prompt for `git_commit` shows the message, the staged paths
 and their tree. The commit is refused when the index or HEAD changed after the prompt.
+The local API sends the same facts in the `review` field of the `approval_request` event.
 An approval for `run_command` still covers any command, including Git commands.
 
 ### Model and diff helpers

@@ -54,6 +54,25 @@ fn names(output: &[u8]) -> Result<Vec<String>> {
 }
 
 impl GitReview {
+    /// The same facts for a client of the local API.
+    pub(crate) fn envelope(&self) -> crate::runtime::GitReviewEnvelope {
+        let (paths, tree, message) = match self {
+            Self::Add { paths, .. } => (paths, None, None),
+            Self::Commit {
+                message,
+                tree,
+                staged,
+                ..
+            } => (staged, Some(tree.clone()), Some(message.clone())),
+        };
+        crate::runtime::GitReviewEnvelope {
+            paths: paths.iter().take(MOST_PATHS).cloned().collect(),
+            path_count: paths.len(),
+            tree,
+            message,
+        }
+    }
+
     /// The text of the prompt. Names are quoted, so a space or a line break in one is visible.
     pub(crate) fn describe(&self) -> String {
         let list = |paths: &[String]| {

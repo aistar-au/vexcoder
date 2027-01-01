@@ -36,6 +36,7 @@ pub fn approval_request_signal(request: &ToolApprovalRequest) -> RuntimeSignal {
         capability: capability.to_string(),
         scope: "once".to_string(),
         tool_name: Some(request.tool_name.clone()),
+        review: request.review.clone(),
     }
 }
 

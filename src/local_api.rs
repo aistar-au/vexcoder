@@ -668,6 +668,7 @@ mod tests {
                 call_id: None,
                 tool_name: "run_command".to_string(),
                 input_preview: "{}".to_string(),
+                review: None,
                 response_tx,
             }),
             &mut ctx,
