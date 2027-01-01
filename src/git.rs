@@ -14,7 +14,9 @@ use tokio::process::{Child, Command};
 
 pub mod admission;
 mod sandbox;
+mod tool;
 pub use sandbox::{GitApproval, GitRequest, GitSandbox, invoke};
+pub(crate) use tool::GitTool;
 #[cfg(test)]
 mod tests;
 

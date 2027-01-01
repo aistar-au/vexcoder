@@ -4,6 +4,7 @@ use super::config::{
 use super::index::search_index;
 use super::*;
 use crate::config::SearchConfig;
+use crate::git::GitTool;
 use crate::tools::search;
 use crate::tools::{ToolOperator, WriteFileOutcome, glob_files, list_dir};
 use anyhow::{Result, bail};
@@ -75,6 +76,33 @@ pub(crate) fn call_tool_routing_with_config(
             .map(|v| v as usize)
             .unwrap_or(default)
     };
+
+    if let Some(tool) = GitTool::from_name(name) {
+        return match tool {
+            GitTool::Status => tool_operator.git_status(
+                get_bool("short", true),
+                input.get("path").and_then(|v| v.as_str()),
+            ),
+            GitTool::Diff => tool_operator.git_diff(
+                get_bool("cached", false),
+                input.get("path").and_then(|v| v.as_str()),
+            ),
+            GitTool::Log => tool_operator.git_log(get_usize("max_count", 10)),
+            GitTool::Show => tool_operator.git_show(required_tool_string(input, name, "revision")?),
+            GitTool::Add => tool_operator.reviewed_add(required_tool_string_any_preserve(
+                input,
+                name,
+                "path",
+                &["path", "file_path", "file"],
+            )?),
+            GitTool::Commit => tool_operator.reviewed_commit(required_tool_string_any(
+                input,
+                name,
+                "message",
+                &["message", "msg", "commit_message"],
+            )?),
+        };
+    }
 
     match name {
         "read_file" => read_range(tool_operator, input).map(|(text, _)| text),
@@ -231,28 +259,6 @@ pub(crate) fn call_tool_routing_with_config(
                 first_tool_usize(input, &["max_results", "limit", "max_entries"]).unwrap_or(30),
             )
         }
-        "git_status" => tool_operator.git_status(
-            get_bool("short", true),
-            input.get("path").and_then(|v| v.as_str()),
-        ),
-        "git_diff" => tool_operator.git_diff(
-            get_bool("cached", false),
-            input.get("path").and_then(|v| v.as_str()),
-        ),
-        "git_log" => tool_operator.git_log(get_usize("max_count", 10)),
-        "git_show" => tool_operator.git_show(required_tool_string(input, name, "revision")?),
-        "git_add" => tool_operator.reviewed_add(required_tool_string_any_preserve(
-            input,
-            name,
-            "path",
-            &["path", "file_path", "file"],
-        )?),
-        "git_commit" => tool_operator.reviewed_commit(required_tool_string_any(
-            input,
-            name,
-            "message",
-            &["message", "msg", "commit_message"],
-        )?),
         "search_content" => {
             let query = required_tool_string(input, name, "query")?;
             let path_glob = input.get("path_glob").and_then(|v| v.as_str());

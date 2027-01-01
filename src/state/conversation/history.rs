@@ -715,11 +715,7 @@ fn should_enrich_tool_result(name: &str, output: &str) -> bool {
             | "search"
             | "search_content"
             | "codebase_search"
-            | "git_status"
-            | "git_diff"
-            | "git_log"
-            | "git_show"
-    )
+    ) || crate::git::GitTool::reads_repository(name)
 }
 
 fn format_generic_tool_result_for_model_context(
@@ -803,7 +799,7 @@ fn tool_error_hint(name: &str) -> Option<&'static str> {
         "write_file" | "apply_patch" | "edit_file" | "rename_file" => Some(
             "Re-read the target path and retry with a streamlined file edit or patch that preserves local style; for Rust, keep the diff rustfmt-consistent.",
         ),
-        "git_status" | "git_diff" | "git_log" | "git_show" => {
+        name if crate::git::GitTool::reads_repository(name) => {
             Some("Retry with a focused git target if the repository state is larger than expected.")
         }
         _ => None,

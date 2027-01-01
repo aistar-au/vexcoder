@@ -1,7 +1,7 @@
 //! What one decision about `git_add` or `git_commit` covers. It is used once. The worktree lease
 //! in `git::sandbox` is a separate permission.
 use super::ToolOperator;
-use crate::git;
+use crate::git::{self, GitTool};
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -111,16 +111,16 @@ impl ToolOperator {
         name: &str,
         input: &serde_json::Value,
     ) -> Result<Option<GitReview>> {
-        match name {
-            "git_add" => {
+        match GitTool::from_name(name) {
+            Some(GitTool::Add) => {
                 let asked = input["path"].as_str().context("Missing path")?;
                 self.review_add(asked).map(Some)
             }
-            "git_commit" => {
+            Some(GitTool::Commit) => {
                 let message = input["message"].as_str().context("Missing message")?;
                 self.review_commit(message.trim()).map(Some)
             }
-            _ => Ok(None),
+            Some(GitTool::Status | GitTool::Diff | GitTool::Log | GitTool::Show) | None => Ok(None),
         }
     }
 

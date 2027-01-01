@@ -99,7 +99,7 @@ impl ConversationManager {
         &self,
         call: &CheckedCall,
     ) -> Result<Option<Arc<crate::tools::operator::git_review::GitReview>>> {
-        if !matches!(call.name(), "git_add" | "git_commit") {
+        if !crate::git::GitTool::changes_repository(call.name()) {
             return Ok(None);
         }
         let operator = self.tool_operator.clone();

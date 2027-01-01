@@ -1,5 +1,7 @@
 use super::{RuntimeSignal, TokenUsageEnvelope};
+use crate::git::GitTool;
 use crate::pulse_evidence::TurnEvidenceRecord;
+use crate::runtime::Capability;
 use crate::runtime::task_state::CommandEvidence;
 use crate::state::ToolApprovalRequest;
 use crate::usage::PulseTokens;
@@ -41,14 +43,19 @@ pub fn approval_request_signal(request: &ToolApprovalRequest) -> RuntimeSignal {
 }
 
 fn capability_name_for_tool(tool_name: &str) -> Option<&'static str> {
+    if let Some(tool) = GitTool::from_name(tool_name) {
+        return match tool.capability() {
+            Capability::ReadFile => Some("read-file"),
+            Capability::GitAdd => Some("git-add"),
+            Capability::GitCommit => Some("git-commit"),
+            _ => None,
+        };
+    }
     match tool_name {
         "read_file" | "list_files" | "list_directory" | "list_dir" | "glob_files" | "search"
-        | "search_files" | "search_content" | "find_files" | "git_status" | "git_diff"
-        | "git_log" | "git_show" => Some("read-file"),
+        | "search_files" | "search_content" | "find_files" => Some("read-file"),
         "write_file" | "edit_file" | "rename_file" => Some("write-file"),
         "apply_patch" => Some("apply-patch"),
-        "git_add" => Some("git-add"),
-        "git_commit" => Some("git-commit"),
         "run_command" => Some("run-command"),
         ToolApprovalRequest::REPOSITORY => Some("network"),
         _ => None,

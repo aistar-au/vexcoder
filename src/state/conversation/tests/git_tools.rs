@@ -1,7 +1,8 @@
 //! What the model and the user are told about Git follows the tools that this session has.
 use super::*;
-use crate::api::client::{builtin_tool_schemas, is_readonly_tool};
+use crate::api::client::{BASE_SYSTEM_PROMPT, builtin_tool_schemas, is_readonly_tool};
 use crate::config::Config;
+use crate::git::GitTool;
 use crate::runtime::ToolPolicy;
 
 fn git_tools() -> Vec<String> {
@@ -41,11 +42,20 @@ async fn the_git_answer_names_the_tools_of_the_session() -> Result<()> {
 }
 
 #[test]
-fn the_call_grammar_accepts_every_git_tool() {
+fn the_schemas_the_grammar_and_the_prompt_follow_the_git_table() {
+    let table: Vec<&str> = GitTool::ALL.iter().map(|tool| tool.name()).collect();
+    assert_eq!(git_tools(), table, "schemas");
+
     let grammar = include_str!("../../../../grammars/tool_call.gbnf");
-    for tool in git_tools() {
-        assert!(grammar.contains(&format!("\\\"{tool}\\\"")), "{tool}");
-    }
+    let listed: Vec<&str> = grammar
+        .lines()
+        .filter_map(|line| line.split("\\\"").nth(1))
+        .filter(|name| name.starts_with("git_"))
+        .collect();
+    assert_eq!(listed, table, "grammar");
+
+    let named = format!("git tools: {}.", table.join(", "));
+    assert!(BASE_SYSTEM_PROMPT.contains(&named), "prompt");
 }
 
 #[test]

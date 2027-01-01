@@ -279,7 +279,7 @@ fn usable_values(tool: &str, input: &Value, schema: &Value) -> Result<(), String
         let Some(text) = value.as_str() else {
             continue;
         };
-        let git = tool.starts_with("git_");
+        let git = crate::git::GitTool::from_name(tool).is_some();
         let empty = match name.as_str() {
             "content" | "new_str" => false, // An empty file, or text that is taken out.
             _ => text.trim().is_empty(),
