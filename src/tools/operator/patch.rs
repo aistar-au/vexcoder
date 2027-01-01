@@ -370,10 +370,18 @@ pub(crate) fn patch_feedback(path: &str, patch: &str, visible: &str) -> Option<P
         return None;
     }
     let hunks = parse(path, patch).ok()?;
-    let [hunk] = hunks.as_slice() else {
-        return None;
-    };
     check_change(&hunks, patch).err()?;
+    // A hunk that replaces lines with themselves says nothing about the others.
+    let mut meant = hunks
+        .iter()
+        .filter(|hunk| hunk.lines.iter().all(|(kind, _)| *kind == Kind::Same));
+    let hunk = match hunks.as_slice() {
+        [hunk] => hunk,
+        _ => meant.next()?,
+    };
+    if hunks.len() > 1 && meant.next().is_some() {
+        return None;
+    }
     let proposed: Vec<_> = hunk
         .lines
         .iter()
@@ -453,6 +461,33 @@ mod feedback_tests {
         assert!(patch_feedback("x", patch, "unrelated").is_none());
         let changed = patch.replace("second", "changed");
         assert!(patch_feedback("x", &changed, visible).is_none());
+    }
+
+    #[test]
+    fn a_hunk_that_changes_nothing_does_not_hide_the_unmarked_one() {
+        // Windows boundary Messages 1147 with the change stated in the task.
+        let visible = "start\n};\nself.pass(part);\nrest();\ntail();\ntrue\n}\n";
+        let unmarked = "@@ -1,4 +1,7 @@\n };\n if inside {\n     return false;\n }\n self.pass(part);\n rest();\n tail();";
+        let idle = "\n@@ -5,3 +8,3 @@\n tail();\n-true\n+true\n }";
+        let alone = patch_feedback("x", unmarked, visible).unwrap();
+        assert!(
+            alone
+                .message()
+                .contains("+if inside {\n+    return false;\n+}\n")
+        );
+        let both = format!("{unmarked}{idle}");
+        assert!(check_patch("x", &both).is_err());
+        assert_eq!(patch_feedback("x", &both, visible).as_ref(), Some(&alone));
+        let reversed = format!("{}\n{unmarked}", &idle[1..]);
+        assert_eq!(
+            patch_feedback("x", &reversed, visible).as_ref(),
+            Some(&alone)
+        );
+        // Two hunks that may both mean something are not guessed at.
+        let twice = format!("{unmarked}\n{unmarked}");
+        assert_eq!(patch_feedback("x", &twice, visible), None);
+        let idle_twice = format!("{}{idle}", &idle[1..]);
+        assert_eq!(patch_feedback("x", &idle_twice, visible), None);
     }
 
     #[test]
