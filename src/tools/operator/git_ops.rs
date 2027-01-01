@@ -88,7 +88,12 @@ impl ToolOperator {
         Ok(path_to_repo_relative_string(relative))
     }
 
-    pub(super) fn check_lease(&self) -> Result<()> {
+    /// The folder of a leased worktree, where a delegated session's commands and hooks start.
+    pub(crate) fn leased_folder(&self) -> Option<&std::path::Path> {
+        self.delegated.as_ref().map(|_| self.working_dir())
+    }
+
+    pub(crate) fn check_lease(&self) -> Result<()> {
         match &self.delegated {
             Some(delegated) => delegated.lease().map(drop),
             None => Ok(()),

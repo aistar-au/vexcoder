@@ -2,7 +2,9 @@
 //! to the lease as it was when the session began. An ordinary folder has no such binding.
 use super::{GitApproval, GitRequest, GitSandbox, invoke};
 use crate::runtime::worktree_lease::LeaseLifecycle;
-use crate::runtime::{WorktreeLease, WorktreeLeaseManager, block_on_context_task};
+use crate::runtime::{
+    CommandRequest, SandboxKind, WorktreeLease, WorktreeLeaseManager, block_on_context_task,
+};
 use anyhow::{Context, Result, ensure};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -62,6 +64,27 @@ impl Delegated {
             "The worktree lease is for another folder."
         );
         Ok((manager, now))
+    }
+
+    /// The command of a delegated task, confined to its worktree. There is no unconfined form.
+    pub(crate) fn command(
+        &self,
+        sandbox: SandboxKind,
+        request: CommandRequest,
+    ) -> Result<CommandRequest> {
+        ensure!(
+            sandbox == SandboxKind::MacosExec && cfg!(target_os = "macos"),
+            "A delegated task runs commands only with the `macos-exec` sandbox. No command ran."
+        );
+        let (_, lease) = self.lease()?;
+        let profile = super::os_sandbox::command_profile(&lease, &self.state_dir)?;
+        let mut args = vec!["-p".into(), profile, request.program];
+        args.extend(request.args);
+        Ok(CommandRequest {
+            program: "/usr/bin/sandbox-exec".into(),
+            args,
+            working_dir: request.working_dir,
+        })
     }
 
     /// Runs one Git command in the sandbox. There is no fallback to the host.

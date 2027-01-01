@@ -610,7 +610,10 @@ impl ConversationManager {
             let wrapped_req = sandbox.wrap(CommandRequest {
                 program: hook.command.clone(),
                 args,
-                working_dir: None,
+                working_dir: self
+                    .tool_operator
+                    .leased_folder()
+                    .map(std::path::Path::to_path_buf),
             })?;
             if self.cancel.is_cancelled() {
                 bail!("Hook cancelled");
@@ -842,6 +845,8 @@ async fn execute_run_command_tool(
         });
     }
 
+    // The lease that the session began with, not one that has replaced it.
+    tool_operator.check_lease()?;
     let request = sandbox.wrap(CommandRequest {
         program: program.to_string(),
         args,

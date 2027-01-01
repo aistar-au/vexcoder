@@ -145,3 +145,30 @@ fn profile(lease: &WorktreeLease) -> Result<String> {
         fixed.join(" ")
     ))
 }
+
+/// A command may write in its worktree and the temporary folder, and has no network. It may not
+/// write the repository, its history or the leases, so a commit goes through the reviewed Git tools.
+/// Reads are not confined.
+pub(super) fn command_profile(lease: &WorktreeLease, state_dir: &Path) -> Result<String> {
+    let work = dunce::canonicalize(&lease.path)?;
+    let temporary = dunce::canonicalize(std::env::temp_dir())?;
+    let mut kept = Vec::new();
+    for path in [&lease.repository_root, &lease.common_dir, state_dir] {
+        kept.push(format!(
+            "(subpath {})",
+            quoted(&dunce::canonicalize(path)?)?
+        ));
+    }
+    Ok(format!(
+        "(version 1)\n(deny default)\n(allow process*)\n(allow signal (target same-sandbox))\n\
+         (allow file-read*)\n(allow sysctl-read)\n\
+         (allow mach-lookup (global-name \"com.apple.system.opendirectoryd.libinfo\"))\n\
+         (allow file-write* (subpath {}) (literal \"/dev/null\"))\n(deny file-write* {})\n\
+         (allow file-write* (subpath {}))\n(deny file-write* (literal {}) (literal {}))\n",
+        quoted(&temporary)?,
+        kept.join(" "),
+        quoted(&work)?,
+        quoted(&work)?,
+        quoted(&work.join(".git"))?
+    ))
+}

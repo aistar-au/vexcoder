@@ -66,16 +66,21 @@ fn a_git_schema_is_as_strict_as_the_check_of_its_call() {
     }
 }
 
-/// The tool result of one `git_status` call, as the model would get it.
+/// The messages after one call, as the model would get them.
 #[cfg(unix)]
-async fn status_in(folder: &std::path::Path, sandbox: ConfiguredSandbox) -> Result<String> {
+async fn messages_after(
+    folder: &std::path::Path,
+    sandbox: ConfiguredSandbox,
+    name: &str,
+    arguments: serde_json::Value,
+) -> Result<String> {
     use serde_json::json;
     let reply = |delta: serde_json::Value, finish: &str| {
         let chunk = json!({"choices":[{"index":0,"delta":delta,"finish_reason":finish}]});
         vec![format!("data: {chunk}\n\ndata: [DONE]\n\n")]
     };
     let call = json!({"index":0,"id":"call_0","type":"function",
-        "function":{"name":"git_status","arguments":"{}"}});
+        "function":{"name":name,"arguments":arguments.to_string()}});
     let replies = vec![
         reply(json!({"tool_calls":[call]}), "tool_calls"),
         reply(json!({"content":"end"}), "stop"),
@@ -83,7 +88,7 @@ async fn status_in(folder: &std::path::Path, sandbox: ConfiguredSandbox) -> Resu
     let client = ApiClient::new_mock(Arc::new(MockApiClient::new(replies)));
     let mut manager =
         ConversationManager::new(client, ToolOperator::new(folder.into())).with_sandbox(sandbox);
-    manager.send_message("Show the status".into(), None).await?;
+    manager.send_message("Do it".into(), None).await?;
     Ok(serde_json::to_string(&manager.api_messages)?)
 }
 
@@ -97,7 +102,9 @@ async fn a_delegated_call_uses_the_sandbox_that_the_session_configured() -> Resu
     let lease = leases.lease_for_task("task", None, "worker", &leases.base_oid()?)?;
     std::fs::write(lease.path.join("tracked.txt"), "changed\n")?;
 
-    let refused = status_in(&lease.path, ConfiguredSandbox::default()).await?;
+    let status =
+        |sandbox| messages_after(&lease.path, sandbox, "git_status", serde_json::json!({}));
+    let refused = status(ConfiguredSandbox::default()).await?;
     assert!(
         refused.contains("Git sandbox policy unsupported"),
         "{refused}"
@@ -105,8 +112,18 @@ async fn a_delegated_call_uses_the_sandbox_that_the_session_configured() -> Resu
     #[cfg(target_os = "macos")]
     {
         let driver = crate::runtime::sandbox::MacosSandboxExec::new(None);
-        let status = status_in(&lease.path, ConfiguredSandbox::MacosExec(driver)).await?;
-        assert!(status.contains("M tracked.txt"), "{status}");
+        let listed = status(ConfiguredSandbox::MacosExec(driver)).await?;
+        assert!(listed.contains("M tracked.txt"), "{listed}");
     }
+
+    // Past approval, the default sandbox still starts nothing.
+    let client = ApiClient::new_mock(Arc::new(MockApiClient::new(vec![])));
+    let session = ConversationManager::new(client, ToolOperator::new(lease.path.clone()));
+    let command = serde_json::json!({"command":"true"});
+    let limit = std::time::Duration::from_secs(5);
+    let result =
+        session.execute_tool_with_timeout_with_updates("run_command", &command, limit, None);
+    let refused = result.await.expect_err("no command").to_string();
+    assert!(refused.contains("No command ran"), "{refused}");
     Ok(())
 }

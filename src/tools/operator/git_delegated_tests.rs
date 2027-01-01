@@ -280,3 +280,6 @@ fn an_ordinary_session_never_uses_the_sandbox() {
 #[cfg(target_os = "macos")]
 #[path = "git_delegated_hook_tests.rs"]
 mod hook;
+
+#[path = "git_delegated_command_tests.rs"]
+mod command;

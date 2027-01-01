@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 695
+- Total tracked files: 696
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -403,6 +403,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/tools/index.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/index.rs> |
 | `src/tools/operator/core.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/core.rs> |
 | `src/tools/operator/file_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/file_ops.rs> |
+| `src/tools/operator/git_delegated_command_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_command_tests.rs> |
 | `src/tools/operator/git_delegated_hook_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_hook_tests.rs> |
 | `src/tools/operator/git_delegated_tests.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_delegated_tests.rs> |
 | `src/tools/operator/git_ops.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/git_ops.rs> |
