@@ -5,7 +5,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 - Ref: `main`
 - Template: `https://raw.githubusercontent.com/aistar-au/vexcoder/main/<path>`
 - Source: `git ls-files`
-- Total tracked files: 716
+- Total tracked files: 717
 
 | Path | Raw URL |
 | :--- | :--- |
@@ -625,6 +625,7 @@ Canonical GitHub raw-content URL for every path from `git ls-files`. This file w
 | `src/tools/operator/approval.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/tools/operator/approval.rs> |
 | `src/state/conversation/tests/write_result.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result.rs> |
 | `src/state/conversation/tests/write_result/started.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_result/started.rs> |
+| `adr/ADR-056-amendment-2027-01-02.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-056-amendment-2027-01-02.md> |
 | `adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md> |
 | `src/state/conversation/tests/write_recovery.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_recovery.rs> |
 | `src/state/conversation/tests/write_protection.rs` | <https://raw.githubusercontent.com/aistar-au/vexcoder/main/src/state/conversation/tests/write_protection.rs> |
