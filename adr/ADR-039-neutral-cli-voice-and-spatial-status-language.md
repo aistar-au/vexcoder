@@ -14,7 +14,7 @@ User-facing strings used anthropomorphic and vendor-adjacent language. This ADR 
 - Completion phrase: `State synchronized.`
 - Tool, agent, and orchestrator updates are concise and observational; no celebratory language.
 - Active indicator: a pulsing glyph (with plain-text fallback `[…]` for non-Unicode terminals).
-- Status line color: violet (`#6B3B8F`) for status/tool/agent text where the console supports it.
+- Colors: `Color::DarkGray` for the status line and `Color::Magenta` for the waiting indicator and tool markers. The original specification was violet (`#6B3B8F`).
 - Transcript uses a paragraph-oriented timeline; no inline callouts or banners.
 - Batch A: status anchors and semantic color applied (merged PR #292).
 - Batches B to D: vocabulary normalization, active indicator, paragraph progress stream.

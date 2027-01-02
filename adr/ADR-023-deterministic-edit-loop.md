@@ -15,7 +15,7 @@ No runtime construct drove a coding task from instruction to validated outcome. 
 - `ContextAssembler` assembles file snapshots, git metadata, and inferred related paths before each pulse.
 - `EditLoop` enforces a bounded cycle (default max 6 pulses, ceiling 12); ends when validation passes or the user cancels.
 - `ValidationSuite` infers test commands from repo structure (`cargo test` for Cargo.toml, `npm test` for package.json, etc.).
-- A pulse has 24 tool rounds on every endpoint; `VEX_MAX_TOOL_ROUNDS` sets 2 to 64. Three rounds without progress end it earlier. A tool call after the limit does not run.
+- A pulse has 12 tool rounds on a local endpoint and 24 elsewhere; `VEX_MAX_TOOL_ROUNDS` sets 2 to 64. Three rounds without progress end it earlier. A tool call after the limit does not run.
 - Eight slash commands: `/edit`, `/fix`, `/explain`, `/run`, `/test`, `/review`, `/plan`, `/context`.
 - `/review` and `/plan` are read-only, single-pulse; both clear pending patches on entry.
 - `/context` is zero-pulse status display; `/commands` renders from the work table.

@@ -18,4 +18,4 @@ Near the end of an 8,192-token window, a local model sent `read_file` with `inpu
 
 ## Current source (2027-01-02)
 
-[`routing.rs`](../src/state/conversation/tools/routing.rs) keeps the request for an explicit path and accepts a `cursor` from an earlier page. Neither `last_read_file_path` nor `last_read_file_anchor` is present, so the answer names no recent file. Whether to restore that guidance remains open.
+[`routing.rs`](../src/state/conversation/tools/routing.rs) keeps the request for an explicit path and accepts a `cursor` from an earlier page. The source has removed `last_read_file_path` and `last_read_file_anchor`. The answer leaves the recent path out.
