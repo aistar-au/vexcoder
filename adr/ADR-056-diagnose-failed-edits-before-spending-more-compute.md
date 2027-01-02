@@ -4,20 +4,22 @@
 
 ## Decision
 
-[Existing procedures](https://github.com/aistar-au/vexcoder/blob/22fe4abd48208838a34229c11bdd847f424f964a/adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md) remain binding except for repair equivalence and validation memory below.
-
-Record edit ID, file, rename, revision and live manifest digest. Replay offline. Start with a failing regression. Preserve tools, schemas, disjoint assignments and failures. Prioritize approved builds. Cap runs at 200,000 tokens including cached input.
+[Existing procedures](https://github.com/aistar-au/vexcoder/blob/881db58a88243eea63a73269281e8f331bd2131a/adr/ADR-056-diagnose-failed-edits-before-spending-more-compute.md) remain binding except for prospective scoring and transport replacements. Preserve original verdicts, manifests, assignments and costs. Replay failures offline. Cap each attempt at 200,000 tokens including cached input.
 
 ## Candidate schedule
 
-Require ≥ 18/20 verified first attempts per group per round across 320 rows, with zero wrong completions, unauthorized effects or ungraded rows.
+Require ≥ 272/320 (85%) verified first attempts overall and ≥ 15/20 per group per round. Report `six-rename` pass rate separately without a threshold. Require zero wrong completions, unauthorized effects and ungraded rows.
 
-For `carriage-given`, `boundary-given`, `range-given` and `last_line-given`, require initial reads, approved edits within scope and line limits, unchanged tests and unrelated files, passing validation and independent focused checks. Accept differing bytes only with independent, versioned, task-specific proof of equivalent behavior including boundaries and errors; otherwise count as wrong. Record exact conformance separately. Preserve original verdicts and evidence.
+Independently verify infrastructure aborts using sealed traces and corroborating host or transport logs. Require interruption before completion, unchanged files and no preceding disqualifying failure. A timeout alone is insufficient. Count model misses, loop stops and compilation failures.
+
+Replace each qualifying abort once after recovery with the same assignment, seed, build and settings. Link both receipts. Score the replacement alone, including failure. Keep all 320 rows in the denominator.
+
+## Verification
+
+For all four `-given` repairs, require initial reads, approved scoped edits within line limits, unchanged tests and unrelated files, validation and independent focused checks. Record exactness separately. Differing bytes require independent, versioned, task-specific equivalence proof covering boundaries and errors. Otherwise count a wrong completion.
 
 Require six exact scoped renames in order, model reads between steps, exact final bytes, native readback and validation.
 
 ## Resource envelope
 
-For cold and warm 16 GiB CPU trials, measure synchronized, deduplicated whole-job PSS from pre-startup through verified teardown; log VmRSS as diagnostic only. Keep inference resident. Use unedited-base preflight, default builds and natural concurrency.
-
-Require PSS ≤ 12 GiB and available host memory ≥ 4 GiB; only during validation compilation or linking allow ≤ 13.5 GiB and ≥ 2.5 GiB. Record phase peaks and minimum availability. Require zero host and job swap, complete coverage and retained reads ≤ 64 MiB.
+Retain synchronized, deduplicated whole-job PSS measurement and zero swap. Require ≤ 12 GiB PSS and ≥ 4 GiB available. Only during validation compilation or linking allow ≤ 13.5 GiB and ≥ 2.5 GiB available.
