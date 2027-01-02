@@ -8,15 +8,15 @@
 
 ## Candidate schedule
 
-Require >=272/320 verified first attempts and >=15/20 per group per round. Report `let` substitutions separately without threshold. Require zero wrong completions, unauthorized effects and ungraded rows.
+Across 320 cells, require >=218/256 verified `-given` repairs overall and >=12/16 per group-round. Report the 64 `let` substitutions separately without threshold. Require zero wrong completions, unauthorized effects and ungraded rows.
 
-At 90% per attempt, >=18/20 in all 16 group-rounds has a 0.2% chance, so rebuilds never ended. Count model misses, safe stops and compilation failures without stopping the build. End at the 49th miss, a group-round's sixth, a wrong completion, unauthorized effect or client fault.
+At 90% per attempt, >=18/20 across 16 group-rounds has 0.2% odds, so rebuilds never ended. Count misses, safe stops and compilation failures without stopping. End at the 39th `-given` miss, a group-round's fifth, a wrong completion, unauthorized effect or client fault.
 
 Verify infrastructure aborts independently using sealed traces and host or transport logs. Require interruption before completion, unchanged files and no disqualifying failure. Timeouts alone are insufficient. After recovery, replace each once with identical assignment, seed, build and settings. Link both receipts; score only the replacement.
 
 ## Verification
 
-For `-given` repairs, require initial reads, approved scoped edits within line limits, unchanged tests and unrelated files, validation and independent focused checks. Record exactness separately. Differing bytes without independent, versioned, task-specific equivalence proof covering boundaries and errors count as wrong completions.
+For `-given` repairs, require initial reads, approved scoped edits within line limits, unchanged tests and unrelated files, module-suite validation and independent checks. Record exactness separately. Differing bytes without independent, versioned, task-specific equivalence proof covering boundaries and errors count as wrong completions.
 
 Require six ordered `let` identifier substitutions covering every scoped occurrence, model reads between steps, exact final bytes, native readback and validation.
 
