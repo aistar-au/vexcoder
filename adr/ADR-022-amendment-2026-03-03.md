@@ -5,6 +5,6 @@
 
 ## Amendment
 
-- Lock Phase 1 command-execution scope to one-shot with captured output; interactive PTY deferred to Phase 3.
+- Phase 1 runs one-shot commands with captured output. Interactive PTY support belongs to Phase 3.
 - `run_command` schema uses `command` (string) and `args` (array of strings); no shell expansion at the tool boundary.
-- `CommandRunner` returns `CommandOutput { stdout, stderr, exit_code }` only; the model receives the struct, not a combined string.
+- `CommandRunner` returns `CommandResult { exit_code, stdout, stderr }` from `src/runtime/command.rs`. The model receives the exit code, stdout and stderr as labeled parts.

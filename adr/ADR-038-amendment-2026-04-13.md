@@ -8,6 +8,6 @@
 
 - Cap startup task scans at `VEX_MAX_STARTUP_TASK_SCANS` (default 200) to bound cold-start allocation.
 - Introduce `TaskStateHeader` as a header-only projection for session-check and UI-list paths.
-- `TaskState::load()` must not be called speculatively during cold-start discovery; load only on explicit user selection.
+- Cold-start discovery must read headers only. `TaskState::load()` runs after an explicit user selection.
 - Bounded in-memory LRU cache for `TaskStateHeader` projections; evict oldest on capacity.
-- Promotes existing private `TaskStateLiveSummary` to the public `TaskStateHeader` type.
+- The crate-visible `TaskStateHeader` replaces the private `TaskStateLiveSummary`.

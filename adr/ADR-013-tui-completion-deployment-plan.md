@@ -6,7 +6,7 @@
 ## Decision
 
 - Full-screen TUI activated via `--ui` flag; batch/headless paths remain unchanged.
-- Deployment gated on passing `tests/tui_integration.rs` with a real console emulator.
+- Deployment required `tests/tui_integration.rs` to pass with a real console emulator.
 - All phases complete; see `adr/completed/` records for archived and deprecated design context.
 
 ## Current applicability (2026-12-11)

@@ -1,6 +1,6 @@
 # ADR-039: Neutral CLI Voice and Spatial Status Language
 
-**Status:** Proposed (Batch A merged; Batches B–D pending)  
+**Status:** Proposed (Batch A merged; Batches B to D pending)  
 **Chain:** ADR-023, ADR-030, ADR-031, ADR-034
 
 ## Context
@@ -17,9 +17,9 @@ User-facing strings used anthropomorphic and vendor-adjacent language. This ADR 
 - Status line color: violet (`#6B3B8F`) for status/tool/agent text where the console supports it.
 - Transcript uses a paragraph-oriented timeline; no inline callouts or banners.
 - Batch A: status anchors and semantic color applied (merged PR #292).
-- Batches B–D: vocabulary normalization, active indicator, paragraph progress stream.
+- Batches B to D: vocabulary normalization, active indicator, paragraph progress stream.
 
 ## References
 
-- [`crossterm`](https://docs.rs/crossterm) — console color and style
-- [`ratatui`](https://docs.rs/ratatui) — widget rendering
+- [`crossterm`](https://docs.rs/crossterm): console color and style
+- [`ratatui`](https://docs.rs/ratatui): widget rendering

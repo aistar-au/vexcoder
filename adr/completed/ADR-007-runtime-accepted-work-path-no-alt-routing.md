@@ -1,4 +1,4 @@
-# ADR-007: Accepted Work Path — No Alternate Routing
+# ADR-007: Accepted Work Path, No Alternate Routing
 
 **Status:** Accepted  
 

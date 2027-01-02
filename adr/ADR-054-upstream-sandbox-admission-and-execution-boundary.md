@@ -12,7 +12,7 @@ Local agent workloads require OS-enforced isolation and native developer tool co
 - Vexcoder MUST own task leases, scoped approval, bounded Git process invocation and canonical evidence. The upstream sandbox MUST enforce the admitted OS policy.
 - Evaluate MXC V1 first. A5 and F require admitted isolation independent of vendor.
 - Derive permissions from trusted configuration, approved operations and verified leases. Reject unsupported policies, unavailable backends and unsupported capabilities before workload launch.
-- Evaluate Windows ProcessContainer with enforced filesystem/network policy and standard streams. Reject unsupported agent PTY before spawn. Inherited streams are not PTY; the CLI's Ratatui surface is independent. Require secure PTY parity or explicit approval of restricted platform capabilities.
+- Evaluate Windows ProcessContainer with enforced filesystem/network policy and standard streams. Reject unsupported agent PTY before launch. Standard streams provide no PTY; the CLI's Ratatui surface is independent. Require secure PTY parity or explicit approval of restricted platform capabilities.
 - Replace pre-release drivers and configuration directly after admission; retain one invocation interface and one upstream enforcement implementation.
 
 ## Verification

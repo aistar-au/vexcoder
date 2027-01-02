@@ -23,10 +23,10 @@ Test files exceeded 300 lines with duplicated setup helpers, inconsistent async 
 
 ## References
 
-- [`rstest`](https://docs.rs/rstest) — parameterized test macros with async + fixture support
-- [`tokio`](https://docs.rs/tokio) — `#[tokio::test]` async test runtime
-- [`tempfile`](https://docs.rs/tempfile) — temporary file fixtures
+- [`rstest`](https://docs.rs/rstest): parameterized test macros with async + fixture support
+- [`tokio`](https://docs.rs/tokio): `#[tokio::test]` async test runtime
+- [`tempfile`](https://docs.rs/tempfile): temporary file fixtures
 
-## Implementation assessment (2026-12-11)
+## Implementation assessment (2027-01-02)
 
-The proposed `tests/all.rs` and `tests/common/test_support.rs` paths are not in the current tree. [`tests/integration_test.rs`](../tests/integration_test.rs), [`tests/live_server_test.rs`](../tests/live_server_test.rs), and [`tests/dependency_direction_tests.rs`](../tests/dependency_direction_tests.rs) exceed the approximately 300-line target. [`src/test_support.rs`](../src/test_support.rs) already provides shared helpers, including `TempEnv`. Keep the existing regression tests until a replacement test layout has equivalent assertions and a documented execution result.
+The proposed `tests/all.rs` and `tests/common/test_support.rs` paths are not in the current tree. Among the files directly under `tests/`, only [`dependency_direction_tests.rs`](../tests/dependency_direction_tests.rs) (377 lines) exceeds the approximate 300-line limit. [`src/test_support.rs`](../src/test_support.rs) provides shared helpers, including `TempEnv`. Keep the existing regression tests until a replacement layout has equivalent assertions and a documented run.

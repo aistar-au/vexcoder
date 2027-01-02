@@ -24,7 +24,7 @@ The pre-ADR-031 TUI used a fixed layout with no scrolling transcript and mixed o
 
 ## References
 
-- [`ratatui 0.30`](https://docs.rs/ratatui/0.30.0/ratatui/) - TUI framework
-- [`crossterm 0.29`](https://docs.rs/crossterm/0.29.0/crossterm/) - console backend
-- [`insert_before(height, fn)`](https://docs.rs/ratatui/0.30.0/ratatui/?search=insert_before) - streaming insert above inline viewport (`src/tui_handle.rs`)
-- [`ratatui::Viewport::Inline`](https://docs.rs/ratatui/0.30.0/ratatui/enum.Viewport.html) - primary-screen inline viewport
+- [`ratatui 0.30`](https://docs.rs/ratatui/0.30.0/ratatui/): TUI framework
+- [`crossterm 0.29`](https://docs.rs/crossterm/0.29.0/crossterm/): console backend
+- [`insert_before(height, fn)`](https://docs.rs/ratatui/0.30.0/ratatui/?search=insert_before): streaming insert above inline viewport (`src/tui_handle.rs`)
+- [`ratatui::Viewport::Inline`](https://docs.rs/ratatui/0.30.0/ratatui/enum.Viewport.html): primary-screen inline viewport
