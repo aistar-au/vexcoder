@@ -11,5 +11,5 @@
 
 ## References
 
-- [RFC 7231 §5.3.2](https://www.rfc-editor.org/rfc/rfc7231#section-5.3.2) — HTTP `Accept` header
-- [WHATWG Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) — `text/event-stream`
+- [RFC 7231 section 5.3.2](https://www.rfc-editor.org/rfc/rfc7231#section-5.3.2): HTTP `Accept` header
+- [WHATWG Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html): `text/event-stream`

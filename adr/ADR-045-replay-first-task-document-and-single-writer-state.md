@@ -20,9 +20,9 @@
 
 ## References
 
-- [`serde_json`](https://docs.rs/serde_json) — event log serialization
-- [`tokio`](https://docs.rs/tokio) — async condenser pipeline
+- [`serde_json`](https://docs.rs/serde_json): event log serialization
+- [`tokio`](https://docs.rs/tokio): async condenser pipeline
 
-## Implementation scope still outstanding (2026-12-11)
+## Implementation scope still outstanding (2027-01-02)
 
-The current source contains `TaskDocumentCondenser`, but the complete `RuntimeEventLog` and `TaskDocumentCheckpoint` architecture defined above is not yet implemented. The [conversation loop](../src/state/conversation/send_message.rs) can apply one tool-result signal through two reducer pathways; [#453](https://github.com/aistar-au/vexcoder/issues/453) requires exact-result-count and replay assertions before this ADR can claim full single-writer conformance. [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) supplies the versioned, typed evidence boundary needed by that implementation.
+The current source contains `TaskDocumentCondenser`, but the complete `RuntimeEventLog` and `TaskDocumentCheckpoint` architecture defined above is not yet implemented. `TaskDocumentCondenser` appends an entry for every result signal, including a repeated one; [#453](https://github.com/aistar-au/vexcoder/issues/453) requires exact-result-count and replay assertions before this ADR can claim full single-writer conformance. [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) supplies the versioned, typed evidence boundary needed by that implementation.

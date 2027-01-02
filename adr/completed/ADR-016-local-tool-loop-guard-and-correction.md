@@ -4,6 +4,6 @@
 
 ## Decision
 
-- Tool-call depth at the conversation layer capped at `VEX_MAX_TOOL_CALLS` (default 20).
-- On cap hit, the runtime injects a structured correction pulse rather than truncating silently.
+- The conversation layer caps tool rounds per pulse. `VEX_MAX_TOOL_ROUNDS` replaced the original `VEX_MAX_TOOL_CALLS` (default 20); [ADR-023](../ADR-023-deterministic-edit-loop.md) sets its range.
+- At the cap, the runtime asks for a final answer, as the [ADR-023 amendment](../ADR-023-amendment-2026-05-03.md) specifies.
 - Cap applies per conversation pulse, not per session.

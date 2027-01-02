@@ -1,10 +1,10 @@
 # Architecture Decision Records
 
-Amended ADRs target ≤250 words counted across the whole file (wc -w, including headings, metadata and references).
+Keep each ADR at about 250 words and at most 252, counted across the whole file with `wc -w` in a UTF-8 locale, including headings, metadata and references. Link the earlier full text by permalink when a shorter version omits detail.
 
 ADR files follow the format: `ADR-XXX-<slug>.md`. Records under active maintenance live in `adr/`. Implementation-complete ADRs may remain in `adr/` until archival is finished; archived completed records live in `adr/completed/`. A numbered decision has exactly one primary file across both directories. Separately named `ADR-XXX-amendment-*.md` files may accompany that decision.
 
-Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For the current internal API and Ratatui acceptance requirements, follow [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) / [#450](https://github.com/aistar-au/vexcoder/issues/450) and [ADR-053](ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md) / [#449](https://github.com/aistar-au/vexcoder/issues/449). These records are active until their executable acceptance checks pass.
+Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For the current internal API and Ratatui acceptance requirements, follow [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) / [#450](https://github.com/aistar-au/vexcoder/issues/450) and [ADR-053](ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md) / [#449](https://github.com/aistar-au/vexcoder/issues/449). These records are active until their automated acceptance checks pass.
 
 **File authority:** one primary file per ADR number is indexed here; each amendment has its own index entry. The primary record is authoritative regardless of directory. Five older duplicate copies (ADR-013, ADR-018, ADR-025, ADR-026 and ADR-027) were retired after their unique material was preserved. Their previous contents remain accessible in [Git history at the pre-cleanup revision](https://github.com/aistar-au/vexcoder/tree/d18b8f6c9b996375cb2d8859f60cd6b1e864a232/adr/completed). The [documentation workflow](../.github/workflows/doc-ref-check.yml) rejects a second primary record for the same number, including when one copy is under `completed/`.
 
@@ -15,7 +15,7 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | **Proposed** | Under discussion; implementation may be in progress |
 | **Active** | Decision adopted or in progress; one or more implementation or verification requirements remain |
 | **Accepted** | Binding design decision; current implementation conformance must be supported by test evidence |
-| **Locked** | Accepted and immutable — requires a new ADR to amend |
+| **Locked** | Accepted and immutable; requires a new ADR to amend |
 | **Complete** | Scoped changes completed at a referenced revision; later source changes may require another conformance review |
 | **Amended** | Base decision unchanged; specific items updated by an amendment ADR |
 | **Deprecated by ADR-XXX** | Replaced; retained as a deprecated design record |
@@ -24,11 +24,11 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 
 | ADR | Title | Status |
 | :--- | :--- | :--- |
-| [ADR-021](ADR-021-codebase-audit-unused-code-duplication-shared-code-opportunities.md) | Codebase audit — unused code | Accepted |
-| [ADR-022](ADR-022-free-open-coding-agent-roadmap.md) | Free/open coding agent roadmap | Proposed (Phases G–H pending) |
-| [ADR-022 amend 03-03](ADR-022-amendment-2026-03-03.md) | Command-execution scope | Amended |
+| [ADR-021](ADR-021-codebase-audit-unused-code-duplication-shared-code-opportunities.md) | Codebase audit: unused code | Accepted |
+| [ADR-022](ADR-022-free-open-coding-agent-roadmap.md) | Free/open coding agent roadmap | Proposed (Phases G and H pending) |
+| [ADR-022 amend 03-03](ADR-022-amendment-2026-03-03.md) | One-shot command scope | Amended |
 | [ADR-022 amend 03-13](ADR-022-amendment-2026-03-13.md) | Capability-based approval | Amended |
-| [ADR-022 amend 04-20](ADR-022-amendment-2026-04-20.md) | Phase G–H gate | Amended |
+| [ADR-022 amend 04-20](ADR-022-amendment-2026-04-20.md) | Phases G and H gate | Amended |
 | [ADR-023](ADR-023-deterministic-edit-loop.md) | Deterministic edit loop | Amended |
 | [ADR-023 amend 05-01](ADR-023-amendment-2026-05-01.md) | Repeated read-only signature detection | Amended |
 | [ADR-023 amend 05-03](ADR-023-amendment-2026-05-03.md) | Final-answer fallback at tool-round limit | Amended |
@@ -40,12 +40,12 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-032](ADR-032-prompt-area-interactivity-and-context-guard.md) | Prompt area interactivity and context guard | Accepted |
 | [ADR-032 amend 05-01](ADR-032-amendment-2026-05-01.md) | Read-file continuation guidance | Amended |
 | [ADR-033](ADR-033-hybrid-retrieval-context-architecture.md) | Hybrid retrieval context architecture | Accepted |
-| [ADR-033 amend 05-12](ADR-033-amendment-2026-05-12.md) | Locate-then-edit cache | Amended |
-| [ADR-034](ADR-034-multi-agent-parallel-task-execution.md) | Multi-agent parallel task execution | Active ([#464](https://github.com/aistar-au/vexcoder/issues/464), [#469](https://github.com/aistar-au/vexcoder/issues/469)) |
+| [ADR-033 amend 05-12](ADR-033-amendment-2026-05-12.md) | Locate-then-edit ledger | Amended |
+| [ADR-034](ADR-034-multi-agent-parallel-task-execution.md) | Multi-agent parallel tasks | Active ([#464](https://github.com/aistar-au/vexcoder/issues/464), [#469](https://github.com/aistar-au/vexcoder/issues/469)) |
 | [ADR-035](ADR-035-undo-checkpoints-and-binary-safe-rollback.md) | Undo checkpoints and binary-safe rollback | Accepted |
 | [ADR-038](ADR-038-memory-first-architecture-with-minimal-disk-io.md) | Memory-first architecture with minimal disk I/O | Accepted |
 | [ADR-038 amend 04-13](ADR-038-amendment-2026-04-13.md) | Task-state cold-start memory bounds | Amended |
-| [ADR-039](ADR-039-neutral-cli-voice-and-spatial-status-language.md) | Neutral CLI voice and spatial status language | Proposed (Batches B–D pending) |
+| [ADR-039](ADR-039-neutral-cli-voice-and-spatial-status-language.md) | Neutral CLI voice and spatial status language | Proposed (Batches B to D pending) |
 | [ADR-040](ADR-040-real-time-local-pulse-telemetry.md) | Real-time local pulse telemetry | Proposed |
 | [ADR-041](ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md) | Transcript renderer and compact tool paragraphs | Accepted |
 | [ADR-042](ADR-042-tool-registration-and-approval-layer.md) | Tool registration and approval layer | Active (amended 2026-12-12; #459, [#466](https://github.com/aistar-au/vexcoder/issues/466)) |
@@ -63,8 +63,8 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-048](ADR-048-operator-permissions-overlay-and-mode-precedence.md) | Operator permissions overlay and mode precedence | Proposed |
 | [ADR-049](ADR-049-shared-prefix-prompt-caching-and-fork-controls.md) | Shared-prefix prompt caching and fork controls | Active (shared prefix exists; runtime verification pending) |
 | [ADR-050](ADR-050-doc-codepath-drift-detection.md) | Source-map and documentation path verification | Active (file inventory check implemented; other follow-ups pending) |
-| [ADR-051](ADR-051-durable-working-set-record-and-context-continuity.md) | Durable working-set and context continuity | Accepted (Phases 1–5 merged; #460, [#462](https://github.com/aistar-au/vexcoder/issues/462) pending) |
-| [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) | Canonical tool evidence and internal API conformance | Active (implementation pending; #450–#455) |
+| [ADR-051](ADR-051-durable-working-set-record-and-context-continuity.md) | Durable working-set and context continuity | Accepted (Phases 1-5 merged; [#460](https://github.com/aistar-au/vexcoder/issues/460) pending) |
+| [ADR-052](ADR-052-canonical-tool-evidence-and-internal-api-conformance.md) | Canonical tool evidence and internal API conformance | Active (implementation pending; #450 to #455) |
 | [ADR-053](ADR-053-ratatui-inline-viewport-and-scrollback-integrity.md) | Ratatui inline viewport and scrollback integrity | Active (implementation pending; #449) |
 | [ADR-054](ADR-054-upstream-sandbox-admission-and-execution-boundary.md) | Upstream sandbox admission and native process isolation | Proposed ([#472](https://github.com/aistar-au/vexcoder/issues/472)) |
 | [ADR-055](ADR-055-runtime-result-ownership.md) | Runtime result ownership across surfaces | Proposed ([#495](https://github.com/aistar-au/vexcoder/issues/495), [implementation checklist](../TASKS/REF-02-runtime-implementation-checklist.md), [audit](../TASKS/REF-02-runtime-direction-audit.md)) |

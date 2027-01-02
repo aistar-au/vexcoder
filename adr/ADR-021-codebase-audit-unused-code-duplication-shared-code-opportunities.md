@@ -1,4 +1,4 @@
-# ADR-021: Codebase Audit — Unused Code, Duplication, and Shared Code Opportunities
+# ADR-021: Codebase Audit: Unused Code, Duplication, and Shared Code Opportunities
 
 **Status:** Accepted  
 **Chain:** ADR-006, ADR-014, ADR-016, ADR-020
@@ -13,8 +13,8 @@ A structured post-ADR-020 audit identified unreachable exports, duplicated parsi
 - Merge duplicate SSE line-parsing logic into a single `src/api/stream.rs` impl.
 - Promote `EnvLockGuard` and `EnvRestore` to `src/test_support` as canonical safe env-mutation helpers.
 - Unify `StreamTextNormaliser` initialization into one construction site.
-- All removals gate on `cargo nextest run` green across all targets.
+- Each removal requires `cargo nextest run` to pass with `--all-targets`.
 
 ## References
 
-- [`cargo-nextest`](https://docs.rs/cargo-nextest) — test harness
+- [`cargo-nextest`](https://docs.rs/cargo-nextest): test harness

@@ -5,7 +5,7 @@
 ## Decision
 
 - Tool paths are lexically normalized with `Path::components()` before workspace checks or policy evaluation.
-- `fs::canonicalize` is reserved for the working directory and the nearest existing ancestor during symlink-escape checks.
+- `fs::canonicalize` is reserved for the working directory and the nearest existing enclosing directory during symlink-escape checks.
 - No runtime path resolution performs speculative filesystem traversal outside those guard checks.
 
 ## References

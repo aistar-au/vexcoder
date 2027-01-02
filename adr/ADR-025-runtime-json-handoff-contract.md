@@ -18,4 +18,4 @@ Serde controls serialization and field names. Schemars generates both Draft 2020
 
 ## Serialization references retained from the historical record
 
-- [`serde_json`](https://docs.rs/serde_json) — envelope serialization and the [JSON standard, RFC 8259](https://www.rfc-editor.org/rfc/rfc8259).
+- [`serde_json`](https://docs.rs/serde_json): envelope serialization and the [JSON standard, RFC 8259](https://www.rfc-editor.org/rfc/rfc8259).

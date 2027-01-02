@@ -10,14 +10,14 @@ Unstructured `read_file` calls were the sole context-gathering mechanism, produc
 ## Decision
 
 - Phase 1: `codebase_search` tool indexes Rust symbols via [`tree-sitter`](https://docs.rs/tree-sitter); returns named items (functions, structs, enums, impls) with `file:line` references.
-- Search ranking: name exact match → substring/fuzzy → content keywords → recency.
-- Results capped at `VEX_SEARCH_MAX_RESULTS` (default 10) and `VEX_SEARCH_MAX_TOKENS`.
+- Search ranking: exact name, partial name, scope, then content terms with a BM25 weight and optional semantic scores.
+- `VEX_SEARCH_MAX_RESULTS` caps results (default 10).
 - Phase 2: Optional vector embeddings when provider is configured; not required for operation.
-- Phase 3: `apply_diff` preferred for files >200 lines; `write_file` rejected for files >500 lines.
-- Phase 4: Context condensing — summarize conversation history older than N pulses via a compaction pass.
+- Phase 3: above 200 lines `write_file` recommends `apply_patch` or `edit_file`. Above 500 lines it refuses the write. `VEX_DIFF_PREFERRED_ABOVE_LINES` and `VEX_WRITE_FILE_MAX_LINES` set the limits.
+- Phase 4: a compaction pass summarizes conversation history older than N pulses.
 - All four phases are accepted and in effect as of 2026-03-26.
 
 ## References
 
-- [`tree-sitter`](https://docs.rs/tree-sitter) — structural indexing
-- [`tokenizers`](https://docs.rs/tokenizers) — token counting for budget enforcement
+- [`tree-sitter`](https://docs.rs/tree-sitter): structural indexing
+- [`tiktoken`](https://docs.rs/tiktoken): token counting for budget enforcement

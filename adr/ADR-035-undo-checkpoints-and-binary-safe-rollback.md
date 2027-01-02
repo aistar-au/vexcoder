@@ -10,7 +10,7 @@ No runtime mechanism existed to reverse individual mutating tool calls within a 
 ## Decision
 
 - `/undo` is a slash command, not a model tool; it operates on the session undo stack.
-- Before each mutating tool call, the runtime captures a checkpoint: `(path, Option<Vec<u8>>)`.
+- Before each mutating tool call, the runtime captures an `UndoCheckpoint` with the path and its previous content as `Option<Vec<u8>>`.
 - If the file did not exist, checkpoint records `None`; undo removes the newly created file.
 - Restore uses `std::fs::write` with the captured bytes, preserving binary content exactly.
 - Checkpoints held in-memory only; cleared at session end.
@@ -19,4 +19,4 @@ No runtime mechanism existed to reverse individual mutating tool calls within a 
 ## References
 
 - Rust std [`std::fs::write`](https://doc.rust-lang.org/std/fs/fn.write.html)
-- [`Vec<u8>`](https://doc.rust-lang.org/std/vec/struct.Vec.html) — binary-safe payload
+- [`Vec<u8>`](https://doc.rust-lang.org/std/vec/struct.Vec.html): binary-safe payload

@@ -1,6 +1,7 @@
-# ADR-047 amendment · Written calls and model history
+# ADR-047 Amendment (2026-12-30): Written Calls and Model History
 
-**Status:** Amended
+**Status:** Amended  
+**Amends:** ADR-047, ADR-047-amendment-2026-05-01
 
 Merged in #519 under [REF-04 sections 4.2 and 5](../TASKS/REF-04-runtime-contract.md#52-calls-written-as-text).
 

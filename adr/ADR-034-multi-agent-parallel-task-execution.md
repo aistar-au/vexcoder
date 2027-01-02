@@ -1,4 +1,4 @@
-# ADR-034: Multi-Agent Parallel Task Execution
+# ADR-034: Multi-Agent Parallel Tasks
 
 **Status:** Active (native worktree contract accepted; [#464](https://github.com/aistar-au/vexcoder/issues/464), [#469](https://github.com/aistar-au/vexcoder/issues/469) pending)
 **Chain:** ADR-024, ADR-025, ADR-026, ADR-030, ADR-033, ADR-045, ADR-051
@@ -9,7 +9,7 @@ Concurrent coding tasks require independently verifiable worktree and branch own
 
 ## Decision
 
-- Orchestrator owns task lifecycle; agents MUST NOT self-spawn. Profiles, teams and isolation are declared in `.vex/agents.toml`.
+- The orchestrator owns the task lifecycle and is the only component that starts agents. Profiles, teams and isolation are declared in `.vex/agents.toml`.
 - Native `git worktree` MUST allocate one verified worktree and unique task branch per mutable agent, from an explicit base OID. Detached worktrees are for exact-revision diagnostics or read-only tasks; read-only tasks MAY share the origin.
 - A lease records task/owner, repository/common directory, base OID, branch, path and lifecycle. Failed creation MUST return error without publishing a successful lease. Worktrees do not replace sandbox enforcement.
 - Verify persisted leases against `git worktree list --porcelain -z`; use native lock/unlock, repair and prune with verified ownership. Ordinary removal MUST preserve dirty work and unintegrated commits; forced discard requires explicit authorization. No recursive filesystem fallback.

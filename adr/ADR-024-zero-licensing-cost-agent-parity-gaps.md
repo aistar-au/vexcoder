@@ -10,7 +10,7 @@ Local coding agents require repository, remote collaboration, isolation and sess
 ## Decision
 
 - Preserve layered enterprise/user/trusted-project/default configuration, neutral keys and project instructions.
-- Retain headless execution with status-derived exit codes, OS sandboxing and capability approval. Network admission follows ADR-042/048.
+- Retain headless runs with status-derived exit codes, OS sandboxing and capability approval. Network admission follows ADR-042/048.
 - Expose native Git repository, history, branch, worktree, remote, integration, recovery, signing, submodule and sparse/partial checkout operations; LFS when installed. ADR-034 governs isolation.
 - Require native Git; require authenticated `gh` for GitHub features. Admit optional MCP and evidence-gated upstream clients under ADR-028/042. Expose repositories, issues, PRs, reviews, Actions, releases, projects, security and supported hosted workflows; load available schemas on demand.
 - Preserve MCP stdio/HTTP, model switching, file injection, shell passthrough, custom commands, tool enumeration, diff, pre/post hooks and shell completions.
@@ -20,7 +20,7 @@ Local coding agents require repository, remote collaboration, isolation and sess
 
 ## Verification
 
-[#463](https://github.com/aistar-au/vexcoder/issues/463) requires a capability inventory and executable Git/GitHub acceptance. Existing parity work remains recorded in ACTIVE-ROADMAP; PG-03 remains pending.
+[#463](https://github.com/aistar-au/vexcoder/issues/463) requires a capability inventory and automated Git/GitHub acceptance. Existing parity work remains recorded in ACTIVE-ROADMAP; PG-03 remains pending.
 
 ## References
 
