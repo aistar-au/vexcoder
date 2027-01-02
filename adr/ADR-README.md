@@ -69,7 +69,6 @@ Full implementation roadmap: [ACTIVE-ROADMAP](../TASKS/ACTIVE-ROADMAP.md). For t
 | [ADR-054](ADR-054-upstream-sandbox-admission-and-execution-boundary.md) | Upstream sandbox admission and native process isolation | Proposed ([#472](https://github.com/aistar-au/vexcoder/issues/472)) |
 | [ADR-055](ADR-055-runtime-result-ownership.md) | Runtime result ownership across surfaces | Proposed ([#495](https://github.com/aistar-au/vexcoder/issues/495), [implementation checklist](../TASKS/REF-02-runtime-implementation-checklist.md), [audit](../TASKS/REF-02-runtime-direction-audit.md)) |
 | [ADR-056](ADR-056-diagnose-failed-edits-before-spending-more-compute.md) | Diagnose failed edits before spending more compute | Active ([#510](https://github.com/aistar-au/vexcoder/issues/510)) |
-| [ADR-056 amend 01-02](ADR-056-amendment-2027-01-02.md) | Repair verification and validation memory | Proposed ([#510](https://github.com/aistar-au/vexcoder/issues/510)) |
 
 ## Top-Level ADRs Pending Archival
 
