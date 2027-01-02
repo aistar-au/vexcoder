@@ -3,6 +3,8 @@
 **Status:** Accepted (2026-04-08 host-scrollback amendment deprecated 2026-04-09)  
 **Chain:** ADR-029, ADR-030, ADR-031, ADR-040
 
+The [earlier text](https://github.com/aistar-au/vexcoder/blob/b12aebd8d022639d1ad40abe7955e4d2f6c578cd/adr/ADR-041-transcript-renderer-wiring-and-compact-tool-paragraphs.md) lists each API with its call site.
+
 ## Context
 
 Tool output was rendered inline as raw text, so transcript paragraphs grew without a bound. The renderer had no delta-native path for incremental updates.
